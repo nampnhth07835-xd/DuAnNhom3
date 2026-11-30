@@ -1,0 +1,55 @@
+<%@ page pageEncoding="UTF-8" %>
+<footer class="site-footer">
+    <div class="container">
+        <div class="footer-grid">
+            <div>
+                <div class="brand-logo mb-2">
+                    <span class="brand-mark"><i class="fa-solid fa-champagne-glasses"></i></span>
+                    <span class="brand-text">
+                        <span class="brand-name" style="color: #FFF;">L'Amour Dining</span>
+                        <span class="brand-tagline">Romantic Reservations</span>
+                    </span>
+                </div>
+                <p style="font-size: 0.88rem; margin-top: 12px;">
+                    Nền tảng đặt bàn nhà hàng hẹn hò, cầu hôn và tổ chức kỷ niệm trọn gói dành riêng cho các cặp đôi.
+                </p>
+            </div>
+            <div>
+                <h4 class="footer-heading">Trải nghiệm Hẹn hò</h4>
+                <ul class="footer-links">
+                    <li><a href="${ctx}/restaurants">Tìm không gian riêng tư</a></li>
+                    <li><a href="${ctx}/themes">Chủ đề &amp; Trang trí bàn tiệc</a></li>
+                    <li><a href="${ctx}/cakes-gifts">Bánh kem, Hoa &amp; Quà tặng</a></li>
+                    <li><a href="${ctx}/menu">Combo cặp đôi &amp; Thực đơn</a></li>
+                    <li><a href="${ctx}/surprises">Kịch bản cầu hôn &amp; Chụp ảnh</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="footer-heading">Dành cho Khách hàng</h4>
+                <ul class="footer-links">
+                    <li><a href="${ctx}/booking/create">Đặt bàn trực tuyến</a></li>
+                    <li><a href="${ctx}/booking/my-bookings">Tra cứu đơn đặt bàn</a></li>
+                    <li><a href="${ctx}/account/profile">Hồ sơ &amp; Ngày kỷ niệm</a></li>
+                    <li><a href="${ctx}/favorites">Danh sách yêu thích</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="footer-heading">Liên hệ &amp; Hỗ trợ</h4>
+                <ul class="footer-links">
+                    <li><i class="fa-solid fa-phone" style="color: var(--color-accent);"></i> Hotline: 1900 6868</li>
+                    <li><i class="fa-regular fa-envelope" style="color: var(--color-accent);"></i> concierge@lamour.vn</li>
+                    <li><i class="fa-solid fa-location-dot" style="color: var(--color-accent);"></i> Hoàn Kiếm, Hà Nội</li>
+                    <li><i class="fa-regular fa-clock" style="color: var(--color-accent);"></i> 10:00 – 23:00 mỗi ngày</li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <span>&copy; 2026 L'Amour Dining — RomanticDiningStore (54 Tables · Jakarta EE 10).</span>
+            <span>Thiết kế chuẩn kiến trúc MVC 3 lớp · SQL Server</span>
+        </div>
+    </div>
+</footer>
+<script src="${ctx}/assets/js/app.js"></script>
+<script src="${ctx}/assets/js/validation.js"></script>
+</body>
+</html>

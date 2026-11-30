@@ -1,0 +1,235 @@
+package com.romanticdining.service;
+
+import com.romanticdining.constant.BookingStatus;
+import com.romanticdining.dao.StaffAuditLogDAO;
+import com.romanticdining.dao.UserDAO;
+import com.romanticdining.dao.UserVerificationDAO;
+import com.romanticdining.entity.User;
+import com.romanticdining.util.PasswordUtil;
+import com.romanticdining.util.ValidationUtil;
+
+import java.security.SecureRandom;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+/**
+ * Service handling authentication, customer registration, OTP verification,
+ * password recovery, and password change workflows.
+ */
+public class AuthService {
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int OTP_EXPIRY_MINUTES = 15;
+
+    private final UserDAO userDAO = new UserDAO();
+    private final UserVerificationDAO verificationDAO = new UserVerificationDAO();
+    private final StaffAuditLogDAO auditLogDAO = new StaffAuditLogDAO();
+
+    public record RegistrationResult(User user, String otpCode) {}
+
+    public record RecoveryOtpResult(int userId, String email, String otpCode) {}
+
+    /**
+     * Authenticates a user by email & password. Upgrades legacy seeded hashes to BCrypt on login.
+     */
+    public User login(String email, String rawPassword) throws SQLException {
+        if (!ValidationUtil.isValidEmail(email)) {
+            throw new BusinessException("Địa chỉ email không hợp lệ.");
+        }
+        if (ValidationUtil.isBlank(rawPassword)) {
+            throw new BusinessException("Vui lòng nhập mật khẩu.");
+        }
+
+        User user = userDAO.findByEmail(email.trim().toLowerCase());
+        if (user == null || !PasswordUtil.verify(rawPassword, user.getPasswordHash())) {
+            throw new BusinessException("Email hoặc mật khẩu không chính xác.");
+        }
+        if (BookingStatus.USER_LOCKED.equalsIgnoreCase(user.getStatus())) {
+            throw new BusinessException("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
+        }
+        if (!BookingStatus.USER_ACTIVE.equalsIgnoreCase(user.getStatus())) {
+            throw new BusinessException("Tài khoản hiện không ở trạng thái hoạt động.");
+        }
+
+        // Transparently upgrade non-BCrypt demo password hashes on successful sign-in
+        if (PasswordUtil.needsRehash(user.getPasswordHash())) {
+            String upgraded = PasswordUtil.hash(rawPassword);
+            userDAO.updatePassword(user.getUserId(), upgraded);
+            user.setPasswordHash(upgraded);
+        }
+
+        if (user.isStaff()) {
+            auditLogDAO.recordStandalone(user.getUserId(), "LOGIN", "users", user.getUserId(),
+                    "Nhân sự đăng nhập hệ thống: " + user.getEmail());
+        }
+
+        return user;
+    }
+
+    public void logStaffLogout(User user) {
+        if (user != null && user.isStaff()) {
+            try {
+                auditLogDAO.recordStandalone(user.getUserId(), "LOGOUT", "users", user.getUserId(),
+                        "Nhân sự đăng xuất hệ thống: " + user.getEmail());
+            } catch (SQLException ignored) {
+                // Do not block logout if audit logging transiently fails
+            }
+        }
+    }
+
+    /**
+     * Registers a new CUSTOMER account inside an atomic SQL transaction and generates an EMAIL OTP.
+     */
+    public RegistrationResult registerCustomer(String fullName,
+                                               String email,
+                                               String phoneNumber,
+                                               LocalDate dob,
+                                               String password,
+                                               String confirmPassword) throws SQLException {
+        if (ValidationUtil.isBlank(fullName) || fullName.trim().length() < 2) {
+            throw new BusinessException("Vui lòng nhập họ tên hợp lệ (tối thiểu 2 ký tự).");
+        }
+        if (!ValidationUtil.isValidEmail(email)) {
+            throw new BusinessException("Địa chỉ email không đúng định dạng.");
+        }
+        String normalizedEmail = email.trim().toLowerCase();
+        String normalizedPhone = ValidationUtil.trimOrNull(phoneNumber);
+        if (normalizedPhone != null && !ValidationUtil.isValidPhone(normalizedPhone)) {
+            throw new BusinessException("Số điện thoại Việt Nam không hợp lệ (VD: 0901234567).");
+        }
+        if (!ValidationUtil.isStrongPassword(password)) {
+            throw new BusinessException("Mật khẩu phải có từ 6 đến 100 ký tự.");
+        }
+        if (!password.equals(confirmPassword)) {
+            throw new BusinessException("Mật khẩu xác nhận không khớp.");
+        }
+        if (userDAO.existsByEmail(normalizedEmail, null)) {
+            throw new BusinessException("Email này đã được đăng ký trong hệ thống.");
+        }
+        if (normalizedPhone != null && userDAO.existsByPhone(normalizedPhone, null)) {
+            throw new BusinessException("Số điện thoại này đã được sử dụng bởi tài khoản khác.");
+        }
+
+        User newUser = new User();
+        newUser.setFullName(fullName.trim());
+        newUser.setEmail(normalizedEmail);
+        newUser.setPhoneNumber(normalizedPhone);
+        newUser.setDob(dob);
+        newUser.setPasswordHash(PasswordUtil.hash(password));
+
+        String otpCode = generateSixDigitOtp();
+        LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES);
+
+        int userId = userDAO.registerCustomer(newUser, otpCode, expiresAt);
+        User created = userDAO.findById(userId);
+        return new RegistrationResult(created, otpCode);
+    }
+
+    public String resendOtp(int userId, String type) throws SQLException {
+        String normalizedType = normalizeOtpType(type);
+        String otpCode = generateSixDigitOtp();
+        verificationDAO.createOtp(userId, normalizedType, otpCode, LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES));
+        return otpCode;
+    }
+
+    public void verifyOtp(int userId, String type, String code) throws SQLException {
+        String normalizedType = normalizeOtpType(type);
+        if (ValidationUtil.isBlank(code)) {
+            throw new BusinessException("Vui lòng nhập mã xác thực OTP.");
+        }
+        boolean ok = verificationDAO.verifyOtp(userId, normalizedType, code.trim());
+        if (!ok) {
+            throw new BusinessException("Mã OTP không chính xác, đã được sử dụng hoặc đã hết hạn.");
+        }
+    }
+
+    public RecoveryOtpResult requestPasswordRecovery(String email) throws SQLException {
+        if (!ValidationUtil.isValidEmail(email)) {
+            throw new BusinessException("Vui lòng nhập địa chỉ email hợp lệ.");
+        }
+        User user = userDAO.findByEmail(email.trim().toLowerCase());
+        if (user == null) {
+            throw new BusinessException("Không tìm thấy tài khoản nào gắn với email này.");
+        }
+        if (BookingStatus.USER_LOCKED.equalsIgnoreCase(user.getStatus())) {
+            throw new BusinessException("Tài khoản đang bị khóa, vui lòng liên hệ quản trị viên để hỗ trợ.");
+        }
+
+        String otpCode = generateSixDigitOtp();
+        verificationDAO.createOtp(user.getUserId(), "RECOVERY", otpCode,
+                LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES));
+        return new RecoveryOtpResult(user.getUserId(), user.getEmail(), otpCode);
+    }
+
+    public void resetPassword(String email, String otpCode, String newPassword, String confirmPassword)
+            throws SQLException {
+        if (!ValidationUtil.isValidEmail(email)) {
+            throw new BusinessException("Email không hợp lệ.");
+        }
+        if (ValidationUtil.isBlank(otpCode)) {
+            throw new BusinessException("Vui lòng nhập mã OTP khôi phục.");
+        }
+        if (!ValidationUtil.isStrongPassword(newPassword)) {
+            throw new BusinessException("Mật khẩu mới phải có từ 6 đến 100 ký tự.");
+        }
+        if (!newPassword.equals(confirmPassword)) {
+            throw new BusinessException("Mật khẩu xác nhận không khớp.");
+        }
+
+        User user = userDAO.findByEmail(email.trim().toLowerCase());
+        if (user == null) {
+            throw new BusinessException("Tài khoản không tồn tại.");
+        }
+
+        String hashed = PasswordUtil.hash(newPassword);
+        boolean success = verificationDAO.resetPasswordWithOtp(user.getUserId(), otpCode.trim(), hashed);
+        if (!success) {
+            throw new BusinessException("Mã OTP khôi phục không đúng hoặc đã hết hạn.");
+        }
+    }
+
+    public void changePassword(int userId, String currentPassword, String newPassword, String confirmPassword)
+            throws SQLException {
+        if (ValidationUtil.isBlank(currentPassword)) {
+            throw new BusinessException("Vui lòng nhập mật khẩu hiện tại.");
+        }
+        if (!ValidationUtil.isStrongPassword(newPassword)) {
+            throw new BusinessException("Mật khẩu mới phải có từ 6 đến 100 ký tự.");
+        }
+        if (!newPassword.equals(confirmPassword)) {
+            throw new BusinessException("Mật khẩu xác nhận không khớp.");
+        }
+
+        User user = userDAO.findById(userId);
+        if (user == null) {
+            throw new BusinessException("Không tìm thấy tài khoản.");
+        }
+        if (!PasswordUtil.verify(currentPassword, user.getPasswordHash())) {
+            throw new BusinessException("Mật khẩu hiện tại không chính xác.");
+        }
+        if (currentPassword.equals(newPassword)) {
+            throw new BusinessException("Mật khẩu mới phải khác mật khẩu hiện tại.");
+        }
+
+        userDAO.updatePassword(userId, PasswordUtil.hash(newPassword));
+    }
+
+    public boolean isEmailVerified(int userId) throws SQLException {
+        return verificationDAO.isTypeVerified(userId, "EMAIL");
+    }
+
+    public boolean isPhoneVerified(int userId) throws SQLException {
+        return verificationDAO.isTypeVerified(userId, "PHONE");
+    }
+
+    private String normalizeOtpType(String type) {
+        if ("PHONE".equalsIgnoreCase(type)) return "PHONE";
+        if ("RECOVERY".equalsIgnoreCase(type)) return "RECOVERY";
+        return "EMAIL";
+    }
+
+    private String generateSixDigitOtp() {
+        return String.format("%06d", RANDOM.nextInt(1_000_000));
+    }
+}

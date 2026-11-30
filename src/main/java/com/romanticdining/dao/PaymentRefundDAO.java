@@ -1,0 +1,313 @@
+package com.romanticdining.dao;
+
+import com.romanticdining.config.DBContext;
+import com.romanticdining.constant.BookingStatus;
+import com.romanticdining.entity.BookingPayment;
+import com.romanticdining.entity.BookingRefund;
+
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * DAO for [booking_payments] and [booking_refunds] with atomic remaining_amount & status sync.
+ */
+public class PaymentRefundDAO extends BaseDAO {
+
+    /**
+     * Atomically inserts a payment into [booking_payments], recalculates remaining_amount in
+     * [booking_bill_summaries], and auto-confirms a PENDING booking once payment is PAID.
+     */
+    public int recordPayment(int bookingId,
+                             String paymentType,
+                             String paymentMethod,
+                             String transactionCode,
+                             BigDecimal amount,
+                             String paymentStatus,
+                             Integer actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            String insSql = """
+                    INSERT INTO [booking_payments]
+                        ([booking_id], [payment_type], [payment_method], [transaction_code], [amount], [payment_status], [paid_at])
+                    VALUES (?, ?, ?, ?, ?, ?, CASE WHEN ? = 'PAID' THEN GETDATE() ELSE NULL END)
+                    """;
+            int paymentId;
+            try (PreparedStatement ps = conn.prepareStatement(insSql, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setInt(1, bookingId);
+                ps.setString(2, paymentType);
+                ps.setString(3, paymentMethod);
+                setNullableNString(ps, 4, transactionCode);
+                ps.setBigDecimal(5, amount);
+                ps.setString(6, paymentStatus);
+                ps.setString(7, paymentStatus);
+                ps.executeUpdate();
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("Failed creating payment record.");
+                    paymentId = keys.getInt(1);
+                }
+            }
+
+            if (BookingStatus.PAYMENT_PAID.equalsIgnoreCase(paymentStatus)) {
+                syncBillAndConfirmBooking(conn, bookingId);
+            }
+
+            if (actorStaffId != null) {
+                logStaffAudit(conn, actorStaffId, "CREATE_PAYMENT", "booking_payments", paymentId,
+                        "Ghi nhận thanh toán " + paymentType + " (" + paymentMethod + ") " + amount + "đ cho booking #" + bookingId);
+            }
+            return paymentId;
+        });
+    }
+
+    /**
+     * Updates an existing payment's status (PENDING -> PAID / FAILED) and syncs bill + booking status.
+     */
+    public void updatePaymentStatus(int paymentId, String newStatus, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            Integer bookingId = null;
+            try (PreparedStatement ps = conn.prepareStatement("SELECT [booking_id] FROM [booking_payments] WHERE [payment_id] = ?")) {
+                ps.setInt(1, paymentId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) bookingId = rs.getInt("booking_id");
+                }
+            }
+            if (bookingId == null) throw new IllegalArgumentException("Không tìm thấy giao dịch thanh toán #" + paymentId);
+
+            String updSql = """
+                    UPDATE [booking_payments]
+                    SET [payment_status] = ?,
+                        [paid_at] = CASE WHEN ? = 'PAID' THEN GETDATE() ELSE NULL END
+                    WHERE [payment_id] = ?
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(updSql)) {
+                ps.setString(1, newStatus);
+                ps.setString(2, newStatus);
+                ps.setInt(3, paymentId);
+                ps.executeUpdate();
+            }
+
+            syncBillAndConfirmBooking(conn, bookingId);
+            logStaffAudit(conn, actorStaffId, "UPDATE_PAYMENT", "booking_payments", paymentId,
+                    "Cập nhật trạng thái thanh toán #" + paymentId + " -> " + newStatus);
+        });
+    }
+
+    public List<BookingPayment> findPaymentsByBookingId(int bookingId) throws SQLException {
+        String sql = """
+                SELECT bp.*, b.[booking_code], u.[full_name] AS customer_name, r.[restaurant_name]
+                FROM [booking_payments] bp
+                INNER JOIN [bookings] b ON bp.[booking_id] = b.[booking_id]
+                INNER JOIN [users] u ON b.[user_id] = u.[user_id]
+                INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
+                WHERE bp.[booking_id] = ?
+                ORDER BY bp.[payment_id] DESC
+                """;
+        List<BookingPayment> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(mapPayment(rs));
+            }
+        }
+        return list;
+    }
+
+    public List<BookingPayment> searchPayments(String keyword, String status, LocalDate fromDate, LocalDate toDate)
+            throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT bp.*, b.[booking_code], u.[full_name] AS customer_name, r.[restaurant_name]
+                FROM [booking_payments] bp
+                INNER JOIN [bookings] b ON bp.[booking_id] = b.[booking_id]
+                INNER JOIN [users] u ON b.[user_id] = u.[user_id]
+                INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
+                WHERE 1=1
+                """);
+        List<Object> params = new ArrayList<>();
+        if (keyword != null && !keyword.isBlank()) {
+            sql.append(" AND (b.[booking_code] LIKE ? OR u.[full_name] LIKE ? OR bp.[transaction_code] LIKE ?) ");
+            String kw = "%" + keyword.trim() + "%";
+            params.add(kw); params.add(kw); params.add(kw);
+        }
+        if (status != null && !status.isBlank()) {
+            sql.append(" AND bp.[payment_status] = ? ");
+            params.add(status.trim());
+        }
+        if (fromDate != null) {
+            sql.append(" AND bp.[paid_at] >= ? ");
+            params.add(Date.valueOf(fromDate));
+        }
+        if (toDate != null) {
+            sql.append(" AND bp.[paid_at] < DATEADD(DAY, 1, ?) ");
+            params.add(Date.valueOf(toDate));
+        }
+        sql.append(" ORDER BY bp.[payment_id] DESC");
+
+        List<BookingPayment> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) {
+                Object p = params.get(i);
+                if (p instanceof Date d) ps.setDate(i + 1, d);
+                else ps.setNString(i + 1, String.valueOf(p));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(mapPayment(rs));
+            }
+        }
+        return list;
+    }
+
+    // ---------- Refunds ----------
+
+    public List<BookingRefund> findRefunds(String statusFilter) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT rf.*, b.[booking_code], b.[booker_name], b.[booker_phone], r.[restaurant_name]
+                FROM [booking_refunds] rf
+                INNER JOIN [bookings] b ON rf.[booking_id] = b.[booking_id]
+                INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
+                WHERE 1=1
+                """);
+        if (statusFilter != null && !statusFilter.isBlank()) {
+            sql.append(" AND rf.[refund_status] = ? ");
+        }
+        sql.append(" ORDER BY rf.[refund_id] DESC");
+
+        List<BookingRefund> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            if (statusFilter != null && !statusFilter.isBlank()) {
+                ps.setNString(1, statusFilter.trim());
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(mapRefund(rs));
+            }
+        }
+        return list;
+    }
+
+    public List<BookingRefund> findRefundsByBookingId(int bookingId) throws SQLException {
+        String sql = """
+                SELECT rf.*, b.[booking_code], b.[booker_name], b.[booker_phone], r.[restaurant_name]
+                FROM [booking_refunds] rf
+                INNER JOIN [bookings] b ON rf.[booking_id] = b.[booking_id]
+                INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
+                WHERE rf.[booking_id] = ?
+                ORDER BY rf.[refund_id] DESC
+                """;
+        List<BookingRefund> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(mapRefund(rs));
+            }
+        }
+        return list;
+    }
+
+    public void updateRefundStatus(int refundId, String newStatus, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            String sql = """
+                    UPDATE [booking_refunds]
+                    SET [refund_status] = ?, [processed_at] = GETDATE()
+                    WHERE [refund_id] = ?
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setNString(1, newStatus);
+                ps.setInt(2, refundId);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "UPDATE_REFUND", "booking_refunds", refundId,
+                    "Xử lý yêu cầu hoàn tiền cọc #" + refundId + " -> " + newStatus);
+        });
+    }
+
+    private void syncBillAndConfirmBooking(Connection conn, int bookingId) throws SQLException {
+        BigDecimal totalPaid = BigDecimal.ZERO;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT ISNULL(SUM([amount]), 0) FROM [booking_payments] WHERE [booking_id] = ? AND [payment_status] = 'PAID'")) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) totalPaid = rs.getBigDecimal(1);
+            }
+        }
+
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        BigDecimal depositRequired = BigDecimal.ZERO;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT [total_amount], [deposit_amount] FROM [booking_bill_summaries] WHERE [booking_id] = ?")) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    totalAmount = getBigDecimalOrZero(rs, "total_amount");
+                    depositRequired = getBigDecimalOrZero(rs, "deposit_amount");
+                }
+            }
+        }
+
+        BigDecimal remaining = totalAmount.subtract(totalPaid).max(BigDecimal.ZERO);
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE [booking_bill_summaries] SET [remaining_amount] = ? WHERE [booking_id] = ?")) {
+            ps.setBigDecimal(1, remaining);
+            ps.setInt(2, bookingId);
+            ps.executeUpdate();
+        }
+
+        // Automatically promote PENDING booking to CONFIRMED once deposit is covered
+        if (totalPaid.compareTo(depositRequired) >= 0 && totalPaid.compareTo(BigDecimal.ZERO) > 0) {
+            int updated;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE [bookings] SET [booking_status] = 'CONFIRMED' WHERE [booking_id] = ? AND [booking_status] = 'PENDING'")) {
+                ps.setInt(1, bookingId);
+                updated = ps.executeUpdate();
+            }
+            if (updated > 0) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "INSERT INTO [event_progress_logs] ([booking_id], [status_step], [note]) VALUES (?, N'DEPOSIT_PAID_CONFIRMED', N'Đã thanh toán đủ tiền cọc — Đơn tự động xác nhận.')")) {
+                    ps.setInt(1, bookingId);
+                    ps.executeUpdate();
+                }
+            }
+        }
+    }
+
+    private static BookingPayment mapPayment(ResultSet rs) throws SQLException {
+        BookingPayment p = new BookingPayment();
+        p.setPaymentId(rs.getInt("payment_id"));
+        p.setBookingId(rs.getInt("booking_id"));
+        p.setPaymentType(rs.getString("payment_type"));
+        p.setPaymentMethod(rs.getString("payment_method"));
+        p.setTransactionCode(rs.getString("transaction_code"));
+        p.setAmount(getBigDecimalOrZero(rs, "amount"));
+        p.setPaymentStatus(rs.getString("payment_status"));
+        p.setPaidAt(getLocalDateTime(rs, "paid_at"));
+        p.setBookingCode(rs.getString("booking_code"));
+        p.setCustomerName(rs.getNString("customer_name"));
+        p.setRestaurantName(rs.getNString("restaurant_name"));
+        return p;
+    }
+
+    private static BookingRefund mapRefund(ResultSet rs) throws SQLException {
+        BookingRefund r = new BookingRefund();
+        r.setRefundId(rs.getInt("refund_id"));
+        r.setBookingId(rs.getInt("booking_id"));
+        r.setCancellationReason(rs.getNString("cancellation_reason"));
+        r.setCancellationFee(getBigDecimalOrZero(rs, "cancellation_fee"));
+        r.setRefundAmount(getBigDecimalOrZero(rs, "refund_amount"));
+        r.setRefundStatus(rs.getNString("refund_status"));
+        r.setProcessedAt(getLocalDateTime(rs, "processed_at"));
+        r.setBookingCode(rs.getString("booking_code"));
+        r.setBookerName(rs.getNString("booker_name"));
+        r.setBookerPhone(rs.getString("booker_phone"));
+        r.setRestaurantName(rs.getNString("restaurant_name"));
+        return r;
+    }
+}

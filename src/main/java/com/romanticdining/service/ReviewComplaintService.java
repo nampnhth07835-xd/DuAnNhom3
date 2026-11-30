@@ -1,0 +1,156 @@
+package com.romanticdining.service;
+
+import com.romanticdining.constant.BookingStatus;
+import com.romanticdining.dao.BookingDAO;
+import com.romanticdining.dao.ReviewComplaintDAO;
+import com.romanticdining.entity.Booking;
+import com.romanticdining.entity.BookingReview;
+import com.romanticdining.entity.ComplaintCompensation;
+import com.romanticdining.entity.CustomerComplaint;
+import com.romanticdining.util.ValidationUtil;
+
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Business service for 5-Criteria Booking Reviews (strictly for COMPLETED bookings)
+ * and Customer Complaints & Compensations (Subsystem 10).
+ */
+public class ReviewComplaintService {
+
+    private static final Set<String> VALID_COMPLAINT_TYPES = Set.of(
+            "WRONG_DECOR", "LATE_CAKE", "NO_PRIVACY", "BAD_SERVICE", "OTHER"
+    );
+    private static final Set<String> VALID_COMPLAINT_STATUS = Set.of(
+            "OPEN", "INVESTIGATING", "RESOLVED", "REJECTED"
+    );
+    private static final Set<String> VALID_COMPENSATION_TYPES = Set.of(
+            "REFUND_PARTIAL", "VOUCHER", "FREE_DECOR_NEXT_TIME"
+    );
+
+    private final ReviewComplaintDAO dao = new ReviewComplaintDAO();
+    private final BookingDAO bookingDAO = new BookingDAO();
+
+    // ---------- Reviews ----------
+
+    public BookingReview getReviewByBooking(int bookingId) throws SQLException {
+        return dao.findReviewByBookingId(bookingId);
+    }
+
+    public List<BookingReview> searchReviews(Integer restaurantId, Integer minRating, String keyword)
+            throws SQLException {
+        return dao.findReviews(restaurantId, minRating, keyword);
+    }
+
+    /**
+     * Validates strict rule: Only the booking owner can submit a review,
+     * ONLY when booking_status == 'COMPLETED', and only once per booking.
+     */
+    public int submitCustomerReview(int userId, int bookingId,
+                                    int overall, int privacy, int food, int decor, int service,
+                                    String comment, List<String> photoUrls) throws SQLException {
+        Booking booking = bookingDAO.findBookingById(bookingId);
+        if (booking == null || booking.getUserId() != userId) {
+            throw new BusinessException("Không tìm thấy đơn đặt bàn hợp lệ thuộc tài khoản của bạn.");
+        }
+        if (!BookingStatus.COMPLETED.equalsIgnoreCase(booking.getBookingStatus())) {
+            throw new BusinessException("Chỉ có thể gửi đánh giá cho đơn đặt bàn đã hoàn tất (COMPLETED).");
+        }
+        if (dao.findReviewByBookingId(bookingId) != null) {
+            throw new BusinessException("Đơn đặt bàn này đã được bạn đánh giá trước đó.");
+        }
+        validateRating(overall, "Đánh giá tổng thể");
+        validateRating(privacy, "Đánh giá độ riêng tư");
+        validateRating(food, "Đánh giá ẩm thực");
+        validateRating(decor, "Đánh giá trang trí");
+        validateRating(service, "Đánh giá thái độ phục vụ");
+
+        BookingReview rv = new BookingReview();
+        rv.setBookingId(bookingId);
+        rv.setUserId(userId);
+        rv.setOverallRating(overall);
+        rv.setPrivacyRating(privacy);
+        rv.setFoodRating(food);
+        rv.setDecorRating(decor);
+        rv.setServiceRating(service);
+        rv.setComment(ValidationUtil.trimOrNull(comment));
+        return dao.createReviewWithPhotos(rv, photoUrls, booking.getRestaurantId());
+    }
+
+    public void deleteReviewByAdmin(int reviewId, int actorStaffId) throws SQLException {
+        dao.deleteReviewByAdmin(reviewId, actorStaffId);
+    }
+
+    // ---------- Complaints & Compensations ----------
+
+    public List<CustomerComplaint> getCustomerComplaints(int userId) throws SQLException {
+        return dao.findComplaints(userId, null, null);
+    }
+
+    public List<CustomerComplaint> searchAdminComplaints(String statusFilter, String typeFilter) throws SQLException {
+        return dao.findComplaints(null, statusFilter, typeFilter);
+    }
+
+    public int submitCustomerComplaint(int userId, int bookingId, String complaintType, String content)
+            throws SQLException {
+        Booking booking = bookingDAO.findBookingById(bookingId);
+        if (booking == null || booking.getUserId() != userId) {
+            throw new BusinessException("Không tìm thấy đơn đặt bàn thuộc tài khoản của bạn.");
+        }
+        String type = complaintType != null ? complaintType.trim().toUpperCase() : "OTHER";
+        if (!VALID_COMPLAINT_TYPES.contains(type)) {
+            throw new BusinessException("Loại khiếu nại không hợp lệ.");
+        }
+        if (ValidationUtil.isBlank(content) || content.trim().length() < 10) {
+            throw new BusinessException("Vui lòng mô tả chi tiết sự cố tối thiểu 10 ký tự để nhà hàng xử lý nhanh nhất.");
+        }
+        CustomerComplaint c = new CustomerComplaint();
+        c.setBookingId(bookingId);
+        c.setUserId(userId);
+        c.setComplaintType(type);
+        c.setContent(content.trim());
+        return dao.createComplaint(c);
+    }
+
+    public void updateComplaintStatusByStaff(int complaintId, String newStatus, int actorStaffId) throws SQLException {
+        String st = newStatus != null ? newStatus.trim().toUpperCase() : "";
+        if (!VALID_COMPLAINT_STATUS.contains(st)) {
+            throw new BusinessException("Trạng thái khiếu nại không hợp lệ.");
+        }
+        dao.updateComplaintStatus(complaintId, st, actorStaffId);
+    }
+
+    public void resolveComplaintWithCompensation(int complaintId, String compensationType,
+                                                 BigDecimal amount, String voucherCode,
+                                                 String resolutionNote, int actorStaffId) throws SQLException {
+        String type = compensationType != null ? compensationType.trim().toUpperCase() : "";
+        if (!VALID_COMPENSATION_TYPES.contains(type)) {
+            throw new BusinessException("Hình thức bồi hoàn không hợp lệ.");
+        }
+        if (ValidationUtil.isBlank(resolutionNote)) {
+            throw new BusinessException("Vui lòng nhập phương án xử lý / ghi chú bồi hoàn gửi khách hàng.");
+        }
+        if ("REFUND_PARTIAL".equals(type) && !ValidationUtil.isPositive(amount)) {
+            throw new BusinessException("Vui lòng nhập số tiền hoàn một phần lớn hơn 0.");
+        }
+        if ("VOUCHER".equals(type) && ValidationUtil.isBlank(voucherCode)) {
+            throw new BusinessException("Vui lòng nhập mã Voucher bồi hoàn cho khách hàng.");
+        }
+
+        ComplaintCompensation comp = new ComplaintCompensation();
+        comp.setComplaintId(complaintId);
+        comp.setCompensationType(type);
+        comp.setAmount(amount);
+        comp.setVoucherCode(ValidationUtil.isBlank(voucherCode) ? null : voucherCode.trim().toUpperCase());
+        comp.setResolutionNote(resolutionNote.trim());
+        dao.resolveWithCompensation(complaintId, comp, actorStaffId);
+    }
+
+    private void validateRating(int value, String label) {
+        if (value < 1 || value > 5) {
+            throw new BusinessException(label + " phải nằm trong khoảng từ 1 đến 5 sao.");
+        }
+    }
+}

@@ -1,0 +1,76 @@
+package com.romanticdining.controller;
+
+import com.romanticdining.constant.SessionKeys;
+import com.romanticdining.entity.User;
+import com.romanticdining.service.BusinessException;
+import com.romanticdining.service.PaymentCouponService;
+import com.romanticdining.util.FlashMessageUtil;
+import com.romanticdining.util.JsonResponseUtil;
+import com.romanticdining.util.ValidationUtil;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.util.Map;
+
+/**
+ * Payment Processing & Live Coupon Validation Controller:
+ *   - GET  /api/coupons/validate?code=...&subtotal=...  (AJAX JSON discount preview)
+ *   - POST /payments/process                             (Customer online deposit / full payment)
+ */
+@WebServlet(name = "PaymentCouponApiServlet", urlPatterns = {"/api/coupons/validate", "/payments/process"})
+public class PaymentCouponApiServlet extends HttpServlet {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(PaymentCouponApiServlet.class);
+    private final PaymentCouponService paymentCouponService = new PaymentCouponService();
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        if (!"/api/coupons/validate".equals(req.getServletPath())) {
+            resp.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+            return;
+        }
+        String code = req.getParameter("code");
+        BigDecimal subtotal = ValidationUtil.parseBigDecimalOrNull(req.getParameter("subtotal"));
+        try {
+            Map<String, Object> data = paymentCouponService.previewCouponDiscount(code, subtotal);
+            JsonResponseUtil.sendSuccess(resp, "Áp dụng mã giảm giá thành công!", data);
+        } catch (BusinessException ex) {
+            JsonResponseUtil.sendError(resp, HttpServletResponse.SC_BAD_REQUEST, ex.getMessage());
+        } catch (SQLException ex) {
+            LOGGER.error("Coupon validation error", ex);
+            JsonResponseUtil.sendError(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Không thể kiểm tra mã giảm giá.");
+        }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        User currentUser = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        Integer bookingId = ValidationUtil.parseIntOrNull(req.getParameter("bookingId"));
+        String paymentType = req.getParameter("paymentType");
+        String paymentMethod = req.getParameter("paymentMethod");
+
+        if (bookingId == null) {
+            resp.sendRedirect(req.getContextPath() + "/booking/my-bookings");
+            return;
+        }
+
+        try {
+            paymentCouponService.processPayment(
+                    bookingId, currentUser.getUserId(), paymentType, paymentMethod, null, null);
+            FlashMessageUtil.setSuccess(req, "Ghi nhận thanh toán thành công! Hóa đơn và trạng thái đặt bàn đã được cập nhật.");
+        } catch (BusinessException ex) {
+            FlashMessageUtil.setError(req, ex.getMessage());
+        } catch (SQLException ex) {
+            LOGGER.error("Customer payment processing error", ex);
+            FlashMessageUtil.setError(req, "Lỗi ghi nhận giao dịch thanh toán.");
+        }
+        resp.sendRedirect(req.getContextPath() + "/booking/detail?id=" + bookingId);
+    }
+}

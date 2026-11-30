@@ -1,0 +1,216 @@
+/* ============================================================================
+   L'AMOUR DINING — 2D INTERACTIVE SVG FLOOR PLAN STYLES
+   ============================================================================ */
+:root {
+    --svg-avail: #1E7E57;
+    --svg-hold: #D97706;
+    --svg-booked: #8B1E3F;
+    --svg-blocked: #64748B;
+    --svg-canvas-bg: #FFFFFF;
+    --svg-floor-fill: #FFF9FA;
+    --svg-floor-stroke: #7B1E3B;
+    --svg-grid-line: #F1DCE2;
+    --svg-wall-fill: #6E2B42;
+    --svg-door-fill: #C8A26A;
+    --svg-window-fill: #0284C7;
+    --svg-stage-fill: #5B21B6;
+}
+
+.svg-builder-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 18px;
+    align-items: start;
+}
+
+@media (max-width: 1080px) {
+    .svg-builder-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.svg-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--color-bg, #FAF5F6);
+    border: 1px solid var(--color-border, #E8D5DB);
+    border-radius: 10px;
+    margin-bottom: 10px;
+}
+
+.svg-toolbar-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--color-primary, #7B1E3B);
+    margin-right: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.svg-preset-btn.active-preset {
+    background: var(--color-primary, #7B1E3B);
+    color: #FFFFFF;
+    border-color: var(--color-primary, #7B1E3B);
+}
+
+.svg-stage-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 12px;
+    border: 2px solid var(--color-border, #E6D2D8);
+    background: var(--svg-canvas-bg);
+    box-shadow: inset 0 1px 4px rgba(58, 13, 29, 0.05);
+}
+
+.plan-svg {
+    width: 100%;
+    height: auto;
+    min-width: 680px;
+    display: block;
+    touch-action: none;
+    user-select: none;
+}
+
+.svg-floor-polygon {
+    fill: var(--svg-floor-fill);
+    stroke: var(--svg-floor-stroke);
+    stroke-width: 4;
+    stroke-linejoin: round;
+    transition: stroke 0.15s ease;
+}
+
+.svg-floor-polygon.boundary-warn {
+    stroke: #DC2626;
+    stroke-width: 6;
+}
+
+.svg-area-rect {
+    opacity: 0.78;
+    stroke: #B24568;
+    stroke-width: 1.5;
+    stroke-dasharray: 6 3;
+}
+
+.svg-area-text {
+    fill: #5C162C;
+    font-weight: 700;
+    font-size: 14px;
+    pointer-events: none;
+}
+
+.svg-wall-label {
+    fill: #4A192A;
+    font-size: 11px;
+    font-weight: 700;
+    pointer-events: none;
+}
+
+.svg-table-group {
+    transition: filter 0.15s ease;
+}
+
+.svg-table-group:hover .svg-main-shape {
+    filter: brightness(1.08) drop-shadow(0 3px 6px rgba(58, 13, 29, 0.25));
+}
+
+.svg-vertex-handle {
+    fill: #FFFFFF;
+    stroke: #7B1E3B;
+    stroke-width: 3;
+    cursor: grab;
+}
+
+.svg-vertex-handle:hover {
+    fill: #7B1E3B;
+}
+
+.svg-wall-edge-hit {
+    stroke: transparent;
+    stroke-width: 16;
+    cursor: context-menu;
+}
+
+.svg-wall-edge-hit:hover {
+    stroke: #7B1E3B;
+    stroke-opacity: 0.35;
+}
+
+.svg-legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    padding: 8px 14px;
+    margin-top: 10px;
+    background: var(--color-bg, #FAF5F6);
+    border: 1px solid var(--color-border, #E8D5DB);
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.svg-legend-row span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.svg-legend-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.svg-inspector-card {
+    background: var(--color-surface, #FFFFFF);
+    border: 1px solid var(--color-border, #E8D5DB);
+    border-radius: 12px;
+    padding: 15px;
+    box-shadow: 0 4px 14px rgba(58, 13, 29, 0.05);
+}
+
+.svg-inspector-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.svg-ctx-menu {
+    position: fixed;
+    z-index: 9999;
+    background: #FFFFFF;
+    border: 1.5px solid #7B1E3B;
+    border-radius: 9px;
+    padding: 4px;
+    min-width: 185px;
+    box-shadow: 0 10px 26px rgba(58, 13, 29, 0.2);
+    display: none;
+}
+
+.svg-ctx-menu button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #2B1A20;
+    cursor: pointer;
+}
+
+.svg-ctx-menu button:hover {
+    background: #FCE4EC;
+    color: #7B1E3B;
+}
+
+.svg-ctx-menu button.danger:hover {
+    background: #FEE2E2;
+    color: #B91C1C;
+}

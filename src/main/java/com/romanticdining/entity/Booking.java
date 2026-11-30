@@ -1,0 +1,109 @@
+package com.romanticdining.entity;
+
+import java.io.Serializable;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+
+/**
+ * Entity mapped 1:1 to table [bookings], enriched with joined restaurant, area, table, slot, and bill fields.
+ */
+public class Booking implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    private int bookingId;
+    private String bookingCode;
+    private int userId;
+    private int restaurantId;
+    private int tableId;
+    private int slotId;
+    private LocalDate bookingDate;
+    private int guestCount = 2;
+    private BigDecimal durationHours = new BigDecimal("2.0");
+    private String bookerName;
+    private String bookerPhone;
+    private String partnerName;
+    private String specialNotes;
+    private String bookingStatus = "PENDING"; // PENDING, CONFIRMED, ARRIVED, COMPLETED, CANCELLED
+    private LocalDateTime createdAt;
+
+    // Transient joined display fields
+    private String customerEmail;
+    private String restaurantName;
+    private String restaurantAddress;
+    private String areaName;
+    private String tableNumber;
+    private String slotName;
+    private LocalTime slotStartTime;
+    private LocalTime slotEndTime;
+    private BigDecimal totalAmount = BigDecimal.ZERO;
+    private BigDecimal depositAmount = BigDecimal.ZERO;
+    private BigDecimal remainingAmount = BigDecimal.ZERO;
+    private BigDecimal totalPaid = BigDecimal.ZERO;
+
+    public int getBookingId() { return bookingId; }
+    public void setBookingId(int bookingId) { this.bookingId = bookingId; }
+    public String getBookingCode() { return bookingCode; }
+    public void setBookingCode(String bookingCode) { this.bookingCode = bookingCode; }
+    public int getUserId() { return userId; }
+    public void setUserId(int userId) { this.userId = userId; }
+    public int getRestaurantId() { return restaurantId; }
+    public void setRestaurantId(int restaurantId) { this.restaurantId = restaurantId; }
+    public int getTableId() { return tableId; }
+    public void setTableId(int tableId) { this.tableId = tableId; }
+    public int getSlotId() { return slotId; }
+    public void setSlotId(int slotId) { this.slotId = slotId; }
+    public LocalDate getBookingDate() { return bookingDate; }
+    public void setBookingDate(LocalDate bookingDate) { this.bookingDate = bookingDate; }
+    public int getGuestCount() { return guestCount; }
+    public void setGuestCount(int guestCount) { this.guestCount = guestCount; }
+    public BigDecimal getDurationHours() { return durationHours; }
+    public void setDurationHours(BigDecimal durationHours) { this.durationHours = durationHours; }
+    public String getBookerName() { return bookerName; }
+    public void setBookerName(String bookerName) { this.bookerName = bookerName; }
+    public String getBookerPhone() { return bookerPhone; }
+    public void setBookerPhone(String bookerPhone) { this.bookerPhone = bookerPhone; }
+    public String getPartnerName() { return partnerName; }
+    public void setPartnerName(String partnerName) { this.partnerName = partnerName; }
+    public String getSpecialNotes() { return specialNotes; }
+    public void setSpecialNotes(String specialNotes) { this.specialNotes = specialNotes; }
+    public String getBookingStatus() { return bookingStatus; }
+    public void setBookingStatus(String bookingStatus) { this.bookingStatus = bookingStatus; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public String getCustomerEmail() { return customerEmail; }
+    public void setCustomerEmail(String customerEmail) { this.customerEmail = customerEmail; }
+    public String getRestaurantName() { return restaurantName; }
+    public void setRestaurantName(String restaurantName) { this.restaurantName = restaurantName; }
+    public String getRestaurantAddress() { return restaurantAddress; }
+    public void setRestaurantAddress(String restaurantAddress) { this.restaurantAddress = restaurantAddress; }
+    public String getAreaName() { return areaName; }
+    public void setAreaName(String areaName) { this.areaName = areaName; }
+    public String getTableNumber() { return tableNumber; }
+    public void setTableNumber(String tableNumber) { this.tableNumber = tableNumber; }
+    public String getSlotName() { return slotName; }
+    public void setSlotName(String slotName) { this.slotName = slotName; }
+    public LocalTime getSlotStartTime() { return slotStartTime; }
+    public void setSlotStartTime(LocalTime slotStartTime) { this.slotStartTime = slotStartTime; }
+    public LocalTime getSlotEndTime() { return slotEndTime; }
+    public void setSlotEndTime(LocalTime slotEndTime) { this.slotEndTime = slotEndTime; }
+    public BigDecimal getTotalAmount() { return totalAmount; }
+    public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
+    public BigDecimal getDepositAmount() { return depositAmount; }
+    public void setDepositAmount(BigDecimal depositAmount) { this.depositAmount = depositAmount; }
+    public BigDecimal getRemainingAmount() { return remainingAmount; }
+    public void setRemainingAmount(BigDecimal remainingAmount) { this.remainingAmount = remainingAmount; }
+    public BigDecimal getTotalPaid() { return totalPaid; }
+    public void setTotalPaid(BigDecimal totalPaid) { this.totalPaid = totalPaid; }
+
+    public boolean isModifiable() {
+        return "PENDING".equalsIgnoreCase(bookingStatus) || "CONFIRMED".equalsIgnoreCase(bookingStatus);
+    }
+
+    public boolean isReviewable() {
+        return "COMPLETED".equalsIgnoreCase(bookingStatus);
+    }
+}

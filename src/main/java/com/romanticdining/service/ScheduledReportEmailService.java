@@ -1,0 +1,396 @@
+package com.romanticdining.service;
+
+import com.romanticdining.config.AppConfig;
+import com.romanticdining.dao.AnalyticsDAO;
+import com.romanticdining.entity.DailyRestaurantAnalytics;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.math.BigDecimal;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
+import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * R280: Automated Periodic Revenue Email Report Service for Management (ADMIN role).
+ * Supports real production SMTP over:
+ *   - STARTTLS (port 587: Gmail, Outlook/Office365, Brevo, Mailtrap)
+ *   - SSL/TLS  (port 465: Gmail SMTPS, Zoho, Yahoo)
+ *   - PLAIN    (port 25/1025/2525: local SMTP relay / MailHog)
+ * Sends responsive UTF-8 HTML Vietnamese reports with Base64 MIME encoding (zero extra JAR dependencies).
+ */
+public class ScheduledReportEmailService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ScheduledReportEmailService.class);
+    private static final DateTimeFormatter TS_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final List<Map<String, Object>> DISPATCH_HISTORY = new CopyOnWriteArrayList<>();
+
+    private final AnalyticsDAO analyticsDAO = new AnalyticsDAO();
+
+    public record DispatchResult(boolean success, int recipientCount, String deliveryMode, String subject, String summaryNote) {}
+
+    public DispatchResult sendPeriodicRevenueReport(Integer actorStaffId, String triggerSource) throws SQLException {
+        return sendRevenueReport(actorStaffId, triggerSource, null);
+    }
+
+    public DispatchResult sendRevenueReport(Integer actorStaffId, String triggerSource, String explicitRecipient)
+            throws SQLException {
+        List<Map<String, Object>> admins = analyticsDAO.findAdminEmailRecipients();
+        Map<String, Object> kpis = analyticsDAO.findLiveExecutiveKpis();
+        List<DailyRestaurantAnalytics> recentDaily = analyticsDAO.findDailyAnalytics(null, LocalDate.now().minusDays(30), LocalDate.now());
+        List<Map<String, Object>> topCombos = analyticsDAO.findTopCombosLive(5);
+        List<Map<String, Object>> topExtras = analyticsDAO.findTopExtraItems(null, 5);
+
+        String dateLabel = LocalDate.now().toString();
+        String subject = "[L'Amour Dining] Báo cáo Doanh thu Định kỳ — " + dateLabel;
+        String htmlBody = buildHtmlReportBody(dateLabel, triggerSource, kpis, recentDaily, topCombos, topExtras);
+
+        String smtpHost = AppConfig.getMail("mail.smtp.host", "MAIL_SMTP_HOST", "");
+        int smtpPort = AppConfig.getMailInt("mail.smtp.port", "MAIL_SMTP_PORT", 587);
+        String security = AppConfig.getMail("mail.smtp.security", "MAIL_SMTP_SECURITY", "STARTTLS").toUpperCase(Locale.ROOT);
+        String smtpUser = AppConfig.getMail("mail.smtp.username", "MAIL_SMTP_USER", "");
+        String smtpPass = AppConfig.getMail("mail.smtp.password", "MAIL_SMTP_PASSWORD", "").replaceAll("\\s+", "");
+        String fromEmail = AppConfig.getMail("mail.from", "MAIL_FROM", smtpUser);
+        if (fromEmail.isBlank()) fromEmail = "noreply@lamourdining.local";
+        String fromName = AppConfig.getMail("mail.from.name", "MAIL_FROM_NAME", "L'Amour Dining Reports");
+        String overrideRecipient = AppConfig.getMail("mail.override.recipient", "MAIL_OVERRIDE_RECIPIENT", "");
+
+        // Resolve target recipient emails (explicit test email > configured override > all active ADMINs in DB)
+        Set<String> targetEmails = new LinkedHashSet<>();
+        if (explicitRecipient != null && !explicitRecipient.isBlank()) {
+            addCommaEmails(targetEmails, explicitRecipient);
+        } else if (!overrideRecipient.isBlank()) {
+            addCommaEmails(targetEmails, overrideRecipient);
+        } else {
+            for (Map<String, Object> admin : admins) {
+                String em = (String) admin.get("email");
+                if (em != null && !em.isBlank()) targetEmails.add(em.trim());
+            }
+        }
+
+        boolean smtpReady = !smtpHost.isBlank()
+                && ("NONE".equals(security) || (!smtpUser.isBlank() && !smtpPass.isBlank()));
+
+        List<String> sentEmails = new ArrayList<>();
+        List<String> failedReasons = new ArrayList<>();
+        String deliveryMode;
+        String statusNote;
+        boolean okOverall;
+
+        if (smtpReady && !targetEmails.isEmpty()) {
+            deliveryMode = "SMTP " + security + " (" + smtpHost + ":" + smtpPort + ")";
+            for (String toEmail : targetEmails) {
+                try {
+                    sendSmtpHtmlEmail(smtpHost, smtpPort, security, smtpUser, smtpPass, fromEmail, fromName, toEmail, subject, htmlBody);
+                    sentEmails.add(toEmail);
+                } catch (IOException ex) {
+                    String friendly = humanizeSmtpError(ex.getMessage());
+                    LOGGER.warn("SMTP dispatch failed for {}: {}", toEmail, ex.getMessage());
+                    failedReasons.add(toEmail + ": " + friendly);
+                }
+            }
+            if (!sentEmails.isEmpty() && failedReasons.isEmpty()) {
+                okOverall = true;
+                statusNote = "Đã gửi Email HTML thật thành công qua " + deliveryMode + " tới "
+                        + sentEmails.size() + " địa chỉ (" + String.join(", ", sentEmails) + ").";
+            } else if (!sentEmails.isEmpty()) {
+                okOverall = true;
+                statusNote = "Đã gửi thành công " + sentEmails.size() + "/" + targetEmails.size()
+                        + " email. Lỗi: " + String.join(" | ", failedReasons);
+            } else {
+                okOverall = false;
+                statusNote = "Gửi SMTP thất bại: " + String.join(" | ", failedReasons);
+            }
+        } else if (targetEmails.isEmpty()) {
+            okOverall = false;
+            deliveryMode = "NO_RECIPIENT";
+            statusNote = "Không tìm thấy địa chỉ email người nhận nào (chưa có tài khoản ADMIN hoặc email nhận thử).";
+        } else {
+            okOverall = true;
+            sentEmails.addAll(targetEmails);
+            deliveryMode = "AUDIT_LOG_MODE (Chưa điền Tài khoản/App Password SMTP)";
+            statusNote = "Chế độ ghi nhận (chưa nhập mật khẩu SMTP): đã tạo báo cáo cho "
+                    + sentEmails.size() + " Quản trị viên (" + String.join(", ", sentEmails)
+                    + "). Hãy nhập Gmail & App Password ở khung Cấu hình SMTP để gửi email thật.";
+            LOGGER.info("[R280-EMAIL-REPORT] Trigger={} | Mode=AUDIT_LOG | Recipients={} | Subject={}",
+                    triggerSource, sentEmails, subject);
+        }
+
+        Map<String, Object> logEntry = new LinkedHashMap<>();
+        logEntry.put("sentAt", LocalDateTime.now().format(TS_FMT));
+        logEntry.put("triggerSource", triggerSource);
+        logEntry.put("subject", subject);
+        logEntry.put("success", okOverall);
+        logEntry.put("recipientCount", sentEmails.size());
+        logEntry.put("recipients", String.join(", ", targetEmails));
+        logEntry.put("deliveryMode", deliveryMode);
+        logEntry.put("statusNote", statusNote);
+        DISPATCH_HISTORY.add(0, logEntry);
+        while (DISPATCH_HISTORY.size() > 15) {
+            DISPATCH_HISTORY.remove(DISPATCH_HISTORY.size() - 1);
+        }
+
+        if (actorStaffId != null) {
+            analyticsDAO.logEmailReportAudit(actorStaffId,
+                    "[" + triggerSource + "] " + deliveryMode + " -> " + String.join(", ", targetEmails)
+                            + " | " + (okOverall ? "OK" : "FAILED"));
+        }
+
+        return new DispatchResult(okOverall, sentEmails.size(), deliveryMode, subject, statusNote);
+    }
+
+    public static List<Map<String, Object>> getDispatchHistory() {
+        return Collections.unmodifiableList(new ArrayList<>(DISPATCH_HISTORY));
+    }
+
+    /**
+     * Full RFC 5321 + RFC 3207 (STARTTLS) + SMTPS (SSL) client using Java 17 stdlib SSLSocketFactory.
+     */
+    private void sendSmtpHtmlEmail(String host, int port, String security,
+                                   String user, String pass,
+                                   String fromEmail, String fromName,
+                                   String toEmail, String subject, String htmlBody) throws IOException {
+        Socket socket = null;
+        try {
+            if ("SSL".equalsIgnoreCase(security) || "SMTPS".equalsIgnoreCase(security) || port == 465) {
+                SSLSocketFactory sslFactory = (SSLSocketFactory) SSLSocketFactory.getDefault();
+                SSLSocket sslSock = (SSLSocket) sslFactory.createSocket();
+                sslSock.connect(new InetSocketAddress(host, port), 15000);
+                sslSock.setSoTimeout(15000);
+                sslSock.startHandshake();
+                socket = sslSock;
+            } else {
+                socket = new Socket();
+                socket.connect(new InetSocketAddress(host, port), 15000);
+                socket.setSoTimeout(15000);
+            }
+
+            BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+            BufferedWriter out = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
+
+            expectSmtpCode(in, "220");
+            sendSmtpCmd(out, in, "EHLO lamourdining.local", "250");
+
+            // Upgrade to TLS via STARTTLS when using port 587 / STARTTLS mode
+            if ("STARTTLS".equalsIgnoreCase(security) && !(socket instanceof SSLSocket)) {
+                sendSmtpCmd(out, in, "STARTTLS", "220");
+                SSLSocketFactory sslFactory = (SSLSocketFactory) SSLSocketFactory.getDefault();
+                SSLSocket tlsSock = (SSLSocket) sslFactory.createSocket(socket, host, port, true);
+                tlsSock.setSoTimeout(15000);
+                tlsSock.startHandshake();
+                socket = tlsSock;
+                in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+                out = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
+                sendSmtpCmd(out, in, "EHLO lamourdining.local", "250");
+            }
+
+            if (user != null && !user.isBlank()) {
+                sendSmtpCmd(out, in, "AUTH LOGIN", "334");
+                sendSmtpCmd(out, in, Base64.getEncoder().encodeToString(user.getBytes(StandardCharsets.UTF_8)), "334");
+                sendSmtpCmd(out, in, Base64.getEncoder().encodeToString(pass.getBytes(StandardCharsets.UTF_8)), "235");
+            }
+
+            sendSmtpCmd(out, in, "MAIL FROM:<" + fromEmail + ">", "250");
+            sendSmtpCmd(out, in, "RCPT TO:<" + toEmail + ">", "250");
+            sendSmtpCmd(out, in, "DATA", "354");
+
+            String encodedSubject = "=?UTF-8?B?" + Base64.getEncoder().encodeToString(subject.getBytes(StandardCharsets.UTF_8)) + "?=";
+            String encodedFromName = "=?UTF-8?B?" + Base64.getEncoder().encodeToString(fromName.getBytes(StandardCharsets.UTF_8)) + "?=";
+            String dateHeader = DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.now());
+            String msgId = "<" + UUID.randomUUID() + "@lamourdining.local>";
+            String base64Body = Base64.getMimeEncoder(76, "\r\n".getBytes(StandardCharsets.US_ASCII))
+                    .encodeToString(htmlBody.getBytes(StandardCharsets.UTF_8));
+
+            out.write("Date: " + dateHeader + "\r\n");
+            out.write("Message-ID: " + msgId + "\r\n");
+            out.write("From: " + encodedFromName + " <" + fromEmail + ">\r\n");
+            out.write("To: <" + toEmail + ">\r\n");
+            out.write("Subject: " + encodedSubject + "\r\n");
+            out.write("MIME-Version: 1.0\r\n");
+            out.write("Content-Type: text/html; charset=UTF-8\r\n");
+            out.write("Content-Transfer-Encoding: base64\r\n");
+            out.write("\r\n");
+            out.write(base64Body);
+            out.write("\r\n.\r\n");
+            out.flush();
+            expectSmtpCode(in, "250");
+
+            try {
+                sendSmtpCmd(out, in, "QUIT", "221");
+            } catch (IOException ignored) {
+                // Server already accepted the message (250 OK)
+            }
+        } finally {
+            if (socket != null) {
+                try { socket.close(); } catch (IOException ignored) {}
+            }
+        }
+    }
+
+    private String buildHtmlReportBody(String dateLabel,
+                                       String triggerSource,
+                                       Map<String, Object> kpis,
+                                       List<DailyRestaurantAnalytics> recentDaily,
+                                       List<Map<String, Object>> topCombos,
+                                       List<Map<String, Object>> topExtras) {
+        NumberFormat nf = NumberFormat.getIntegerInstance(Locale.US);
+        BigDecimal gross = (BigDecimal) kpis.getOrDefault("grossBookedRevenue", BigDecimal.ZERO);
+        BigDecimal collected = (BigDecimal) kpis.getOrDefault("collectedRevenue", BigDecimal.ZERO);
+        BigDecimal avgSpend = (BigDecimal) kpis.getOrDefault("avgSpendingPerCouple", BigDecimal.ZERO);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("<!DOCTYPE html><html lang=\"vi\"><head><meta charset=\"UTF-8\"></head>");
+        sb.append("<body style=\"margin:0;padding:20px;background:#FAF6F7;font-family:'Segoe UI',Arial,sans-serif;color:#261C20;\">");
+        sb.append("<div style=\"max-width:720px;margin:0 auto;background:#FFFFFF;border-radius:14px;overflow:hidden;border:1px solid #E8DCE0;\">");
+
+        // Header
+        sb.append("<div style=\"background:#7B1E3B;color:#FFFFFF;padding:24px 28px;\">");
+        sb.append("<div style=\"font-size:12px;letter-spacing:1.2px;color:#F3D9B1;text-transform:uppercase;\">L'AMOUR DINING · AUTOMATED BI DIGEST (R280)</div>");
+        sb.append("<h1 style=\"margin:6px 0 4px 0;font-size:22px;\">Báo cáo Doanh thu &amp; Xu hướng Định kỳ</h1>");
+        sb.append("<div style=\"font-size:13px;color:#F8E7EC;\">Ngày tổng hợp: ").append(escHtml(dateLabel))
+                .append(" · Nguồn kích hoạt: ").append(escHtml(triggerSource)).append("</div>");
+        sb.append("</div>");
+
+        // KPI Grid
+        sb.append("<div style=\"padding:22px 28px;\">");
+        sb.append("<table width=\"100%\" cellpadding=\"8\" cellspacing=\"0\" style=\"border-collapse:separate;border-spacing:8px;\"><tr>");
+        sb.append(kpiCell("Tổng doanh thu đặt bàn", nf.format(gross) + " đ", "#7B1E3B"));
+        sb.append(kpiCell("Đã thực thu (PAID)", nf.format(collected) + " đ", "#1E7E4C"));
+        sb.append("</tr><tr>");
+        sb.append(kpiCell("Tổng đơn / Tỷ lệ hủy",
+                kpis.getOrDefault("totalBookings", 0) + " đơn · " + kpis.getOrDefault("cancellationRate", 0) + "% hủy", "#B92B38"));
+        sb.append(kpiCell("Chi tiêu TB/Cặp &amp; Đánh giá",
+                nf.format(avgSpend) + " đ · " + kpis.getOrDefault("avgRating", 0) + "/5 ★", "#8A6228"));
+        sb.append("</tr></table>");
+
+        // Daily Revenue Table
+        sb.append("<h3 style=\"color:#7B1E3B;border-bottom:2px solid #C8A26A;padding-bottom:6px;margin:20px 0 10px 0;\">1. Doanh thu gần nhất theo Ngày &amp; Nhà hàng</h3>");
+        sb.append("<table width=\"100%\" cellpadding=\"7\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px;\">");
+        sb.append("<thead><tr style=\"background:#3A222B;color:#FFFFFF;text-align:left;\">");
+        sb.append("<th>Ngày</th><th>Nhà hàng</th><th>Đơn (T/HT/H)</th><th style=\"text-align:right;\">DT Combo</th><th style=\"text-align:right;\">Tổng DT</th>");
+        sb.append("</tr></thead><tbody>");
+        int count = 0;
+        for (DailyRestaurantAnalytics d : recentDaily) {
+            if (count++ >= 8) break;
+            String bg = (count % 2 == 0) ? "#FAF7F8" : "#FFFFFF";
+            sb.append("<tr style=\"background:").append(bg).append(";border-bottom:1px solid #EFE5E8;\">");
+            sb.append("<td>").append(d.getStatDate()).append("</td>");
+            sb.append("<td><strong>").append(escHtml(d.getRestaurantName())).append("</strong></td>");
+            sb.append("<td>").append(d.getTotalBookings()).append("/").append(d.getCompletedBookings()).append("/").append(d.getCancelledBookings()).append("</td>");
+            sb.append("<td style=\"text-align:right;\">").append(nf.format(d.getTotalComboRevenue())).append(" đ</td>");
+            sb.append("<td style=\"text-align:right;font-weight:700;color:#7B1E3B;\">").append(nf.format(d.getTotalGrossRevenue())).append(" đ</td>");
+            sb.append("</tr>");
+        }
+        if (count == 0) {
+            sb.append("<tr><td colspan=\"5\" style=\"text-align:center;color:#777;padding:12px;\">Chưa có dòng thống kê ngày trong 30 ngày qua.</td></tr>");
+        }
+        sb.append("</tbody></table>");
+
+        // Top Combos & Extra Items
+        sb.append("<h3 style=\"color:#7B1E3B;border-bottom:2px solid #C8A26A;padding-bottom:6px;margin:22px 0 10px 0;\">2. Top Combo bán chạy &amp; Món gọi thêm (EXTRA_ITEM)</h3>");
+        sb.append("<table width=\"100%\" cellpadding=\"7\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px;\">");
+        sb.append("<thead><tr style=\"background:#3A222B;color:#FFFFFF;text-align:left;\">");
+        sb.append("<th>Combo Cặp đôi</th><th>Nhà hàng</th><th>Lượt đặt</th><th style=\"text-align:right;\">Doanh thu</th>");
+        sb.append("</tr></thead><tbody>");
+        for (Map<String, Object> c : topCombos) {
+            sb.append("<tr style=\"border-bottom:1px solid #EFE5E8;\">");
+            sb.append("<td><strong>").append(escHtml(String.valueOf(c.get("comboName")))).append("</strong></td>");
+            sb.append("<td>").append(escHtml(String.valueOf(c.get("restaurantName")))).append("</td>");
+            sb.append("<td>").append(c.get("usageCount")).append(" lượt</td>");
+            sb.append("<td style=\"text-align:right;font-weight:600;\">").append(nf.format(c.get("revenue"))).append(" đ</td>");
+            sb.append("</tr>");
+        }
+        sb.append("</tbody></table>");
+
+        if (!topExtras.isEmpty()) {
+            sb.append("<p style=\"font-size:12.5px;margin-top:12px;color:#4B3E43;\"><strong>Món gọi thêm phổ biến:</strong> ");
+            for (int i = 0; i < topExtras.size(); i++) {
+                Map<String, Object> ex = topExtras.get(i);
+                if (i > 0) sb.append(" · ");
+                sb.append(escHtml(String.valueOf(ex.get("itemName")))).append(" (").append(ex.get("extraQuantity")).append(" phần)");
+            }
+            sb.append("</p>");
+        }
+
+        sb.append("<div style=\"margin-top:24px;padding-top:14px;border-top:1px solid #EFE5E8;font-size:12px;color:#7B6C71;\">");
+        sb.append("Email được gửi tự động từ hệ thống <strong>L'Amour Dining Management Portal</strong> (Job R280).<br>");
+        sb.append("Thời điểm gửi: ").append(LocalDateTime.now().format(TS_FMT));
+        sb.append("</div></div></div></body></html>");
+        return sb.toString();
+    }
+
+    private String kpiCell(String label, String value, String color) {
+        return "<td width=\"50%\" style=\"background:#FAF7F8;border:1px solid #EDE2E6;border-radius:10px;padding:12px 14px;\">"
+                + "<div style=\"font-size:11px;color:#6E5F65;text-transform:uppercase;\">" + label + "</div>"
+                + "<div style=\"font-size:17px;font-weight:700;color:" + color + ";margin-top:4px;\">" + value + "</div>"
+                + "</td>";
+    }
+
+    private void addCommaEmails(Set<String> set, String raw) {
+        for (String part : raw.split("[,;\\s]+")) {
+            String em = part.trim();
+            if (em.contains("@") && em.contains(".")) set.add(em);
+        }
+    }
+
+    private String humanizeSmtpError(String raw) {
+        if (raw == null) return "Lỗi kết nối SMTP không xác định.";
+        if (raw.contains("535") || raw.contains("534")) {
+            return "Xác thực SMTP bị từ chối (535). Với Gmail hãy bật xác minh 2 bước và dùng App Password 16 ký tự (không dùng mật khẩu Gmail thường).";
+        }
+        if (raw.contains("530")) {
+            return "Máy chủ yêu cầu bảo mật STARTTLS/SSL (530). Hãy chọn Security = STARTTLS (cổng 587) hoặc SSL (cổng 465).";
+        }
+        if (raw.contains("timed out") || raw.contains("Connection refused")) {
+            return "Không kết nối được tới máy chủ SMTP (" + raw + "). Kiểm tra Host/Port hoặc tường lửa mạng.";
+        }
+        return raw;
+    }
+
+    private String escHtml(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
+    private void sendSmtpCmd(BufferedWriter out, BufferedReader in, String cmd, String expectedPrefix) throws IOException {
+        out.write(cmd + "\r\n");
+        out.flush();
+        expectSmtpCode(in, expectedPrefix);
+    }
+
+    private void expectSmtpCode(BufferedReader in, String prefix) throws IOException {
+        String line;
+        String last = null;
+        while ((line = in.readLine()) != null) {
+            last = line;
+            if (line.length() < 4 || line.charAt(3) != '-') break;
+        }
+        if (last == null || !last.startsWith(prefix)) {
+            throw new IOException("SMTP response error (expected " + prefix + "): " + last);
+        }
+    }
+}

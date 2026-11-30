@@ -1,0 +1,441 @@
+package com.romanticdining.service;
+
+import com.romanticdining.dao.AnalyticsDAO;
+import com.romanticdining.entity.DailyRestaurantAnalytics;
+import com.romanticdining.entity.ThemeComboTrendAnalytics;
+import com.romanticdining.util.SimplePdfExporter;
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVPrinter;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.DataFormat;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
+import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Business service covering ALL 10 Analytics & Reporting Use Cases (R274–R283):
+ *   - Booking Status Ratios, Daily Revenue, Promo Effectiveness, Satisfaction Ratings,
+ *     Top 10 Combos/Items, Top 10 Extra Items, Period-over-Period Growth,
+ *     Live Sync Engine, and Excel (.xlsx) / CSV (.csv) / Binary PDF (.pdf) Report Exports.
+ */
+public class AnalyticsService {
+
+    private final AnalyticsDAO dao = new AnalyticsDAO();
+
+    public List<DailyRestaurantAnalytics> getDailyAnalytics(Integer restaurantId, LocalDate fromDate, LocalDate toDate)
+            throws SQLException {
+        return dao.findDailyAnalytics(restaurantId, fromDate, toDate);
+    }
+
+    public List<Map<String, Object>> getBookingStatusByRestaurant(Integer restaurantId, LocalDate fromDate, LocalDate toDate)
+            throws SQLException {
+        return dao.findBookingStatusByRestaurant(restaurantId, fromDate, toDate);
+    }
+
+    public Map<String, Object> getPromotionEffectiveness() throws SQLException {
+        return dao.findPromotionEffectiveness();
+    }
+
+    public List<Map<String, Object>> getSatisfactionByRestaurant(Integer restaurantId) throws SQLException {
+        return dao.findSatisfactionByRestaurant(restaurantId);
+    }
+
+    public List<ThemeComboTrendAnalytics> getMonthlyTrends() throws SQLException {
+        return dao.findMonthlyTrends();
+    }
+
+    public List<Map<String, Object>> getTopThemesLive(int limit) throws SQLException {
+        return dao.findTopThemesLive(limit);
+    }
+
+    public List<Map<String, Object>> getTopCombosLive(int limit) throws SQLException {
+        return dao.findTopCombosLive(limit);
+    }
+
+    public List<Map<String, Object>> getTopCombosAndItemsByRestaurant(Integer restaurantId, int limit) throws SQLException {
+        return dao.findTopCombosAndItemsByRestaurant(restaurantId, limit);
+    }
+
+    public List<Map<String, Object>> getTopExtraItems(Integer restaurantId, int limit) throws SQLException {
+        return dao.findTopExtraItems(restaurantId, limit);
+    }
+
+    public List<Map<String, Object>> getPeriodGrowthComparison(Integer restaurantId) throws SQLException {
+        return dao.findPeriodGrowthComparison(restaurantId);
+    }
+
+    public List<Map<String, Object>> getAdminEmailRecipients() throws SQLException {
+        return dao.findAdminEmailRecipients();
+    }
+
+    public Map<String, Object> getLiveExecutiveKpis() throws SQLException {
+        return dao.findLiveExecutiveKpis();
+    }
+
+    public int syncAnalytics(Integer actorStaffId) throws SQLException {
+        return dao.syncAnalyticsFromLiveBookings(actorStaffId);
+    }
+
+    /**
+     * R278: Generates a comprehensive 5-sheet styled Excel (.xlsx) report via Apache POI.
+     */
+    public void exportExcelReport(Integer restaurantId, LocalDate fromDate, LocalDate toDate, OutputStream out)
+            throws SQLException, IOException {
+        List<DailyRestaurantAnalytics> daily = dao.findDailyAnalytics(restaurantId, fromDate, toDate);
+        List<ThemeComboTrendAnalytics> trends = dao.findMonthlyTrends();
+        List<Map<String, Object>> statusRows = dao.findBookingStatusByRestaurant(restaurantId, fromDate, toDate);
+        List<Map<String, Object>> satisfaction = dao.findSatisfactionByRestaurant(restaurantId);
+        List<Map<String, Object>> topCombosItems = dao.findTopCombosAndItemsByRestaurant(restaurantId, 10);
+        List<Map<String, Object>> topExtras = dao.findTopExtraItems(restaurantId, 10);
+        List<Map<String, Object>> periodGrowth = dao.findPeriodGrowthComparison(restaurantId);
+
+        try (Workbook wb = new XSSFWorkbook()) {
+            CellStyle headerStyle = wb.createCellStyle();
+            Font headerFont = wb.createFont();
+            headerFont.setBold(true);
+            headerFont.setColor(IndexedColors.WHITE.getIndex());
+            headerStyle.setFont(headerFont);
+            headerStyle.setFillForegroundColor(IndexedColors.DARK_RED.getIndex());
+            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+            CellStyle moneyStyle = wb.createCellStyle();
+            DataFormat df = wb.createDataFormat();
+            moneyStyle.setDataFormat(df.getFormat("#,##0"));
+
+            // Sheet 1: Daily Restaurant Revenue & Cancellation
+            Sheet s1 = wb.createSheet("1_Doanh_Thu_Ngay");
+            String[] h1 = {
+                    "Ngày", "Nhà hàng", "Tổng đơn", "Hoàn tất", "Đã hủy", "Tỷ lệ hủy (%)",
+                    "Phòng riêng", "DT Trang trí", "DT Bánh & Quà", "DT Combo/Menu", "Tổng Doanh thu", "Chi tiêu TB/Cặp"
+            };
+            writeHeaderRow(s1, h1, headerStyle);
+            int rowIdx = 1;
+            for (DailyRestaurantAnalytics d : daily) {
+                Row r = s1.createRow(rowIdx++);
+                r.createCell(0).setCellValue(d.getStatDate() != null ? d.getStatDate().toString() : "");
+                r.createCell(1).setCellValue(d.getRestaurantName() != null ? d.getRestaurantName() : "");
+                r.createCell(2).setCellValue(d.getTotalBookings());
+                r.createCell(3).setCellValue(d.getCompletedBookings());
+                r.createCell(4).setCellValue(d.getCancelledBookings());
+                r.createCell(5).setCellValue(d.getCancellationRatePercent());
+                r.createCell(6).setCellValue(d.getPrivateRoomBookings());
+                setMoneyCell(r, 7, d.getTotalDecorRevenue().doubleValue(), moneyStyle);
+                setMoneyCell(r, 8, d.getTotalCakeGiftRevenue().doubleValue(), moneyStyle);
+                setMoneyCell(r, 9, d.getTotalComboRevenue().doubleValue(), moneyStyle);
+                setMoneyCell(r, 10, d.getTotalGrossRevenue().doubleValue(), moneyStyle);
+                setMoneyCell(r, 11, d.getAvgSpendingPerCouple().doubleValue(), moneyStyle);
+            }
+            autoSize(s1, h1.length);
+
+            // Sheet 2: Booking Status Ratios & Satisfaction (R274 + R277)
+            Sheet s2 = wb.createSheet("2_Trang_Thai_Hai_Long");
+            String[] h2 = {"Nhà hàng", "Tổng đơn", "PENDING", "CONFIRMED", "ARRIVED", "COMPLETED", "CANCELLED", "Tỷ lệ HT (%)", "Tỷ lệ hủy (%)"};
+            writeHeaderRow(s2, h2, headerStyle);
+            rowIdx = 1;
+            for (Map<String, Object> row : statusRows) {
+                Row r = s2.createRow(rowIdx++);
+                r.createCell(0).setCellValue(String.valueOf(row.get("restaurantName")));
+                r.createCell(1).setCellValue(((Number) row.get("totalBookings")).intValue());
+                r.createCell(2).setCellValue(((Number) row.get("pendingCount")).intValue());
+                r.createCell(3).setCellValue(((Number) row.get("confirmedCount")).intValue());
+                r.createCell(4).setCellValue(((Number) row.get("arrivedCount")).intValue());
+                r.createCell(5).setCellValue(((Number) row.get("completedCount")).intValue());
+                r.createCell(6).setCellValue(((Number) row.get("cancelledCount")).intValue());
+                r.createCell(7).setCellValue(((Number) row.get("completionRate")).doubleValue());
+                r.createCell(8).setCellValue(((Number) row.get("cancellationRate")).doubleValue());
+            }
+            rowIdx += 2;
+            String[] hSat = {"Nhà hàng", "Số đánh giá", "Điểm chung", "Món ăn", "Phục vụ", "Trang trí", "Riêng tư"};
+            Row rSatH = s2.createRow(rowIdx++);
+            for (int i = 0; i < hSat.length; i++) {
+                Cell c = rSatH.createCell(i);
+                c.setCellValue(hSat[i]);
+                c.setCellStyle(headerStyle);
+            }
+            for (Map<String, Object> row : satisfaction) {
+                Row r = s2.createRow(rowIdx++);
+                r.createCell(0).setCellValue(String.valueOf(row.get("restaurantName")));
+                r.createCell(1).setCellValue(((Number) row.get("reviewCount")).intValue());
+                r.createCell(2).setCellValue(((Number) row.get("avgOverall")).doubleValue());
+                r.createCell(3).setCellValue(((Number) row.get("avgFood")).doubleValue());
+                r.createCell(4).setCellValue(((Number) row.get("avgService")).doubleValue());
+                r.createCell(5).setCellValue(((Number) row.get("avgDecor")).doubleValue());
+                r.createCell(6).setCellValue(((Number) row.get("avgPrivacy")).doubleValue());
+            }
+            autoSize(s2, h2.length);
+
+            // Sheet 3: Monthly Trends (R276)
+            Sheet s3 = wb.createSheet("3_Xu_Huong_Thang");
+            String[] h3 = {"Tháng (YYYY-MM)", "Chủ đề Hot nhất", "Combo Hot nhất", "Số buổi Cầu hôn", "Số buổi Kỷ niệm"};
+            writeHeaderRow(s3, h3, headerStyle);
+            rowIdx = 1;
+            for (ThemeComboTrendAnalytics t : trends) {
+                Row r = s3.createRow(rowIdx++);
+                r.createCell(0).setCellValue(t.getStatMonth() != null ? t.getStatMonth() : "");
+                r.createCell(1).setCellValue(t.getTopThemeName() != null ? t.getTopThemeName() : "-");
+                r.createCell(2).setCellValue(t.getTopComboName() != null ? t.getTopComboName() : "-");
+                r.createCell(3).setCellValue(t.getTotalProposalsOrganized());
+                r.createCell(4).setCellValue(t.getTotalAnniversariesOrganized());
+            }
+            autoSize(s3, h3.length);
+
+            // Sheet 4: Top 10 Combos/Items & Top 10 Extra Items (R281 + R282)
+            Sheet s4 = wb.createSheet("4_Top_Combo_Extra");
+            String[] h4 = {"Nhà hàng", "Combo", "Món ăn", "Số lượt đặt", "Tổng doanh thu (VND)"};
+            writeHeaderRow(s4, h4, headerStyle);
+            rowIdx = 1;
+            for (Map<String, Object> row : topCombosItems) {
+                Row r = s4.createRow(rowIdx++);
+                r.createCell(0).setCellValue(String.valueOf(row.get("restaurantName")));
+                r.createCell(1).setCellValue(String.valueOf(row.get("comboName")));
+                r.createCell(2).setCellValue(String.valueOf(row.get("itemName")));
+                r.createCell(3).setCellValue(((Number) row.get("orderCount")).intValue());
+                setMoneyCell(r, 4, ((BigDecimal) row.get("totalRevenue")).doubleValue(), moneyStyle);
+            }
+            rowIdx += 2;
+            String[] hEx = {"Món gọi thêm (EXTRA_ITEM)", "Nhóm món", "Nhà hàng", "Tổng SL gọi thêm", "Doanh thu gọi thêm (VND)"};
+            Row rExH = s4.createRow(rowIdx++);
+            for (int i = 0; i < hEx.length; i++) {
+                Cell c = rExH.createCell(i);
+                c.setCellValue(hEx[i]);
+                c.setCellStyle(headerStyle);
+            }
+            for (Map<String, Object> row : topExtras) {
+                Row r = s4.createRow(rowIdx++);
+                r.createCell(0).setCellValue(String.valueOf(row.get("itemName")));
+                r.createCell(1).setCellValue(String.valueOf(row.get("category")));
+                r.createCell(2).setCellValue(String.valueOf(row.get("restaurantName")));
+                r.createCell(3).setCellValue(((Number) row.get("extraQuantity")).intValue());
+                setMoneyCell(r, 4, ((BigDecimal) row.get("extraRevenue")).doubleValue(), moneyStyle);
+            }
+            autoSize(s4, h4.length);
+
+            // Sheet 5: Period-over-Period Growth (R283)
+            Sheet s5 = wb.createSheet("5_Tang_Truong_Ky");
+            String[] h5 = {"Nhà hàng", "Kỳ (YYYY-MM)", "Tổng lượt đặt", "Hoàn tất", "Đã hủy", "Tổng doanh thu (VND)", "TB hóa đơn (VND)", "Tăng trưởng DT MoM (%)"};
+            writeHeaderRow(s5, h5, headerStyle);
+            rowIdx = 1;
+            for (Map<String, Object> row : periodGrowth) {
+                Row r = s5.createRow(rowIdx++);
+                r.createCell(0).setCellValue(String.valueOf(row.get("restaurantName")));
+                r.createCell(1).setCellValue(String.valueOf(row.get("periodLabel")));
+                r.createCell(2).setCellValue(((Number) row.get("totalBookings")).intValue());
+                r.createCell(3).setCellValue(((Number) row.get("completedBookings")).intValue());
+                r.createCell(4).setCellValue(((Number) row.get("cancelledBookings")).intValue());
+                setMoneyCell(r, 5, ((BigDecimal) row.get("totalRevenue")).doubleValue(), moneyStyle);
+                setMoneyCell(r, 6, ((BigDecimal) row.get("avgBill")).doubleValue(), moneyStyle);
+                Double g = (Double) row.get("revenueGrowthPct");
+                r.createCell(7).setCellValue(g != null ? (g + "%") : "Kỳ gốc");
+            }
+            autoSize(s5, h5.length);
+
+            wb.write(out);
+        }
+    }
+
+    /**
+     * R278: Generates a real multi-page binary PDF Executive Analytics Report (.pdf).
+     */
+    public void exportPdfReport(Integer restaurantId, LocalDate fromDate, LocalDate toDate, OutputStream out)
+            throws SQLException, IOException {
+        Map<String, Object> kpis = dao.findLiveExecutiveKpis();
+        List<DailyRestaurantAnalytics> daily = dao.findDailyAnalytics(restaurantId, fromDate, toDate);
+        List<Map<String, Object>> statusRows = dao.findBookingStatusByRestaurant(restaurantId, fromDate, toDate);
+        List<Map<String, Object>> satisfaction = dao.findSatisfactionByRestaurant(restaurantId);
+        List<Map<String, Object>> topExtras = dao.findTopExtraItems(restaurantId, 10);
+        List<Map<String, Object>> growth = dao.findPeriodGrowthComparison(restaurantId);
+        NumberFormat nf = NumberFormat.getIntegerInstance(Locale.US);
+
+        BigDecimal gross = (BigDecimal) kpis.getOrDefault("grossBookedRevenue", BigDecimal.ZERO);
+        BigDecimal collected = (BigDecimal) kpis.getOrDefault("collectedRevenue", BigDecimal.ZERO);
+        BigDecimal avgSpend = (BigDecimal) kpis.getOrDefault("avgSpendingPerCouple", BigDecimal.ZERO);
+
+        List<String> summary = List.of(
+                "Tong doanh thu dat ban: " + nf.format(gross) + " d | Da thuc thu: " + nf.format(collected) + " d | TB/cap: " + nf.format(avgSpend) + " d",
+                "Tong don: " + kpis.getOrDefault("totalBookings", 0)
+                        + " | Hoan tat: " + kpis.getOrDefault("completedBookings", 0)
+                        + " | Ty le huy: " + kpis.getOrDefault("cancellationRate", 0) + "%"
+                        + " | Hai long TB: " + kpis.getOrDefault("avgRating", 0) + "/5 (" + kpis.getOrDefault("totalReviews", 0) + " danh gia)"
+        );
+
+        List<List<String>> dailyRows = new ArrayList<>();
+        for (DailyRestaurantAnalytics d : daily) {
+            dailyRows.add(List.of(
+                    d.getStatDate() != null ? d.getStatDate().toString() : "",
+                    d.getRestaurantName() != null ? d.getRestaurantName() : "",
+                    d.getTotalBookings() + "/" + d.getCompletedBookings() + "/" + d.getCancelledBookings(),
+                    d.getCancellationRatePercent() + "%",
+                    nf.format(d.getTotalDecorRevenue()),
+                    nf.format(d.getTotalComboRevenue()),
+                    nf.format(d.getTotalGrossRevenue()) + " d",
+                    nf.format(d.getAvgSpendingPerCouple()) + " d"
+            ));
+        }
+
+        List<List<String>> stRows = new ArrayList<>();
+        for (Map<String, Object> r : statusRows) {
+            stRows.add(List.of(
+                    String.valueOf(r.get("restaurantName")),
+                    String.valueOf(r.get("totalBookings")),
+                    String.valueOf(r.get("pendingCount")),
+                    String.valueOf(r.get("confirmedCount")),
+                    String.valueOf(r.get("completedCount")),
+                    String.valueOf(r.get("cancelledCount")),
+                    r.get("completionRate") + "%",
+                    r.get("cancellationRate") + "%"
+            ));
+        }
+
+        List<List<String>> satRows = new ArrayList<>();
+        for (Map<String, Object> r : satisfaction) {
+            satRows.add(List.of(
+                    String.valueOf(r.get("restaurantName")),
+                    String.valueOf(r.get("reviewCount")),
+                    r.get("avgOverall") + "/5",
+                    r.get("avgFood") + "/5",
+                    r.get("avgService") + "/5",
+                    r.get("avgDecor") + "/5",
+                    r.get("avgPrivacy") + "/5"
+            ));
+        }
+
+        List<List<String>> exRows = new ArrayList<>();
+        for (Map<String, Object> r : topExtras) {
+            exRows.add(List.of(
+                    String.valueOf(r.get("itemName")),
+                    String.valueOf(r.get("category")),
+                    String.valueOf(r.get("restaurantName")),
+                    String.valueOf(r.get("extraQuantity")),
+                    nf.format(r.get("extraRevenue")) + " d"
+            ));
+        }
+
+        List<List<String>> grRows = new ArrayList<>();
+        for (Map<String, Object> r : growth) {
+            Double g = (Double) r.get("revenueGrowthPct");
+            grRows.add(List.of(
+                    String.valueOf(r.get("restaurantName")),
+                    String.valueOf(r.get("periodLabel")),
+                    String.valueOf(r.get("totalBookings")),
+                    nf.format(r.get("totalRevenue")) + " d",
+                    nf.format(r.get("avgBill")) + " d",
+                    g != null ? ((g >= 0 ? "+" : "") + g + "%") : "Ky goc"
+            ));
+        }
+
+        List<SimplePdfExporter.Section> sections = List.of(
+                new SimplePdfExporter.Section(
+                        "1. DOANH THU CHI TIET THEO NGAY & NHA HANG",
+                        List.of("Ngay", "Nha hang", "Don (T/HT/H)", "Huy %", "DT Decor", "DT Combo", "Tong DT", "TB/Cap"),
+                        new float[]{72f, 145f, 82f, 52f, 95f, 95f, 115f, 114f},
+                        dailyRows
+                ),
+                new SimplePdfExporter.Section(
+                        "2. TY LE TRANG THAI DON DAT BAN THEO NHA HANG",
+                        List.of("Nha hang", "Tong", "Cho", "Xac nhan", "Hoan tat", "Da huy", "Ty le HT", "Ty le huy"),
+                        new float[]{200f, 70f, 70f, 85f, 85f, 80f, 90f, 90f},
+                        stRows
+                ),
+                new SimplePdfExporter.Section(
+                        "3. MUC DO HAI LONG KHACH HANG (BOOKING REVIEWS)",
+                        List.of("Nha hang", "Luot DG", "Tong the", "Mon an", "Phuc vu", "Trang tri", "Rieng tu"),
+                        new float[]{230f, 80f, 92f, 92f, 92f, 92f, 92f},
+                        satRows
+                ),
+                new SimplePdfExporter.Section(
+                        "4. TOP MON LE GOI THEM (EXTRA_ITEM) PHO BIEN NHAT",
+                        List.of("Ten mon goi them", "Nhom", "Nha hang", "SL goi them", "Doanh thu"),
+                        new float[]{220f, 100f, 190f, 100f, 160f},
+                        exRows
+                ),
+                new SimplePdfExporter.Section(
+                        "5. SO SANH TANG TRUONG DOANH THU & LUOT DAT THEO KY",
+                        List.of("Nha hang", "Ky (YYYY-MM)", "Luot dat", "Tong doanh thu", "TB hoa don", "Tang truong MoM"),
+                        new float[]{190f, 95f, 85f, 145f, 135f, 120f},
+                        grRows
+                )
+        );
+
+        String scope = "Pham vi: "
+                + (restaurantId != null ? ("Nha hang #" + restaurantId) : "Toan chuoi nha hang")
+                + (fromDate != null ? (" | Tu " + fromDate) : "")
+                + (toDate != null ? (" | Den " + toDate) : "");
+
+        SimplePdfExporter.writeReport(
+                out,
+                "BAO CAO THONG KE KINH DOANH & XU HUONG - L'AMOUR DINING",
+                scope,
+                summary,
+                sections
+        );
+    }
+
+    public void exportCsvReport(Integer restaurantId, LocalDate fromDate, LocalDate toDate, OutputStream out)
+            throws SQLException, IOException {
+        List<DailyRestaurantAnalytics> daily = dao.findDailyAnalytics(restaurantId, fromDate, toDate);
+        out.write(0xEF);
+        out.write(0xBB);
+        out.write(0xBF);
+        try (OutputStreamWriter writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
+             CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT.builder()
+                     .setHeader("Ngay", "Nha hang", "Tong don", "Hoan tat", "Da huy", "Ty le huy (%)",
+                             "Phong rieng", "DT Trang tri", "DT Banh & Qua", "DT Combo/Menu",
+                             "Tong Doanh thu", "Chi tieu TB/Cap")
+                     .build())) {
+            for (DailyRestaurantAnalytics d : daily) {
+                printer.printRecord(
+                        d.getStatDate(),
+                        d.getRestaurantName(),
+                        d.getTotalBookings(),
+                        d.getCompletedBookings(),
+                        d.getCancelledBookings(),
+                        d.getCancellationRatePercent(),
+                        d.getPrivateRoomBookings(),
+                        d.getTotalDecorRevenue(),
+                        d.getTotalCakeGiftRevenue(),
+                        d.getTotalComboRevenue(),
+                        d.getTotalGrossRevenue(),
+                        d.getAvgSpendingPerCouple()
+                );
+            }
+            printer.flush();
+        }
+    }
+
+    private void writeHeaderRow(Sheet sheet, String[] headers, CellStyle style) {
+        Row r = sheet.createRow(0);
+        for (int i = 0; i < headers.length; i++) {
+            Cell c = r.createCell(i);
+            c.setCellValue(headers[i]);
+            c.setCellStyle(style);
+        }
+    }
+
+    private void autoSize(Sheet sheet, int cols) {
+        for (int i = 0; i < cols; i++) sheet.autoSizeColumn(i);
+    }
+
+    private void setMoneyCell(Row row, int col, double val, CellStyle style) {
+        Cell cell = row.createCell(col);
+        cell.setCellValue(val);
+        cell.setCellStyle(style);
+    }
+}

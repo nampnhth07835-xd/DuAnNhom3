@@ -1,0 +1,51 @@
+package com.romanticdining.entity;
+
+import java.io.Serializable;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+/**
+ * Entity mapped 1:1 to table [booking_payments].
+ */
+public class BookingPayment implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    private int paymentId;
+    private int bookingId;
+    private String paymentType; // DEPOSIT, FULL_PREPAY, REMAINING_AT_STORE
+    private String paymentMethod; // VNPAY, ZALOPAY, MOMO, CREDIT_CARD, CASH
+    private String transactionCode;
+    private BigDecimal amount = BigDecimal.ZERO;
+    private String paymentStatus = "PENDING"; // PENDING, PAID, FAILED
+    private LocalDateTime paidAt;
+
+    // Transient joined fields
+    private String bookingCode;
+    private String customerName;
+    private String restaurantName;
+
+    public int getPaymentId() { return paymentId; }
+    public void setPaymentId(int paymentId) { this.paymentId = paymentId; }
+    public int getBookingId() { return bookingId; }
+    public void setBookingId(int bookingId) { this.bookingId = bookingId; }
+    public String getPaymentType() { return paymentType; }
+    public void setPaymentType(String paymentType) { this.paymentType = paymentType; }
+    public String getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
+    public String getTransactionCode() { return transactionCode; }
+    public void setTransactionCode(String transactionCode) { this.transactionCode = transactionCode; }
+    public BigDecimal getAmount() { return amount; }
+    public void setAmount(BigDecimal amount) { this.amount = amount; }
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
+    public LocalDateTime getPaidAt() { return paidAt; }
+    public void setPaidAt(LocalDateTime paidAt) { this.paidAt = paidAt; }
+
+    public String getBookingCode() { return bookingCode; }
+    public void setBookingCode(String bookingCode) { this.bookingCode = bookingCode; }
+    public String getCustomerName() { return customerName; }
+    public void setCustomerName(String customerName) { this.customerName = customerName; }
+    public String getRestaurantName() { return restaurantName; }
+    public void setRestaurantName(String restaurantName) { this.restaurantName = restaurantName; }
+}

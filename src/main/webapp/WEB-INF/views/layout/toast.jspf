@@ -1,0 +1,15 @@
+<%@ page pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<div id="toastContainer" class="toast-container" aria-live="polite"></div>
+<c:if test="${not empty requestScope.flashSuccess}">
+    <span hidden data-flash-toast data-flash-type="success" data-flash-message="<c:out value='${requestScope.flashSuccess}'/>"></span>
+</c:if>
+<c:if test="${not empty requestScope.flashError}">
+    <span hidden data-flash-toast data-flash-type="error" data-flash-message="<c:out value='${requestScope.flashError}'/>"></span>
+</c:if>
+<c:if test="${not empty requestScope.flashWarning}">
+    <span hidden data-flash-toast data-flash-type="warning" data-flash-message="<c:out value='${requestScope.flashWarning}'/>"></span>
+</c:if>
+<c:if test="${not empty requestScope.flashInfo}">
+    <span hidden data-flash-toast data-flash-type="info" data-flash-message="<c:out value='${requestScope.flashInfo}'/>"></span>
+</c:if>

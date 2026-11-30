@@ -1,0 +1,1790 @@
+package com.romanticdining.dao;
+
+import com.romanticdining.config.DBContext;
+import com.romanticdining.entity.BookingDraft;
+import com.romanticdining.entity.ComboDetail;
+import com.romanticdining.entity.CoupleCombo;
+import com.romanticdining.entity.MenuItem;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * DAO for Phân hệ 6 (7 tables): [menu_items], [couple_combos], [combo_details],
+ * [user_favorite_menu_items], [booking_menu_orders], [booking_menu_item_details], [booking_dietary_requirements],
+ * plus direct synchronization with [booking_service_links] & [booking_bill_summaries].
+ */
+public class MenuComboDAO extends BaseDAO {
+
+    public record ExcelImportResult(int menuInserted, int menuUpdated, int comboInserted, int comboUpdated) {}
+
+    // ---------- Menu Items (R207, R211, R215, R218, R228) ----------
+
+    public List<MenuItem> findMenuItems(Integer restaurantId, String keyword, String category,
+                                        Boolean vegetarianOnly, BigDecimal maxPrice, String sortBy,
+                                        boolean activeOnly, Integer currentUserId) throws SQLException {
+        return findMenuItems(restaurantId, keyword, category, vegetarianOnly, null, maxPrice, null, sortBy, activeOnly, currentUserId);
+    }
+
+    public List<MenuItem> findMenuItems(Integer restaurantId, String keyword, String category,
+                                        Boolean vegetarianOnly, BigDecimal minPrice, BigDecimal maxPrice,
+                                        String statusFilter, String sortBy,
+                                        boolean activeOnly, Integer currentUserId) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT m.*, r.[restaurant_name]
+                """);
+        List<Object> params = new ArrayList<>();
+        if (currentUserId != null) {
+            sql.append("""
+                    , CASE WHEN EXISTS (
+                        SELECT 1 FROM [user_favorite_menu_items] f
+                        WHERE f.[user_id] = ? AND f.[item_id] = m.[item_id]
+                    ) THEN 1 ELSE 0 END AS is_favorited
+                    """);
+            params.add(currentUserId);
+        } else {
+            sql.append(", 0 AS is_favorited ");
+        }
+
+        sql.append(" FROM [menu_items] m INNER JOIN [restaurants] r ON m.[restaurant_id] = r.[restaurant_id] WHERE 1=1 ");
+        if (activeOnly) {
+            sql.append(" AND m.[status] = 'AVAILABLE' ");
+        } else if (statusFilter != null && !statusFilter.isBlank()) {
+            sql.append(" AND m.[status] = ? ");
+            params.add(statusFilter.trim().toUpperCase());
+        }
+        if (restaurantId != null && restaurantId > 0) {
+            sql.append(" AND m.[restaurant_id] = ? ");
+            params.add(restaurantId);
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            sql.append(" AND (m.[item_name] LIKE ? OR m.[allergen_ingredients] LIKE ? OR r.[restaurant_name] LIKE ?) ");
+            String kw = "%" + keyword.trim() + "%";
+            params.add(kw); params.add(kw); params.add(kw);
+        }
+        if (category != null && !category.isBlank()) {
+            sql.append(" AND m.[category] = ? ");
+            params.add(category.trim());
+        }
+        if (Boolean.TRUE.equals(vegetarianOnly)) {
+            sql.append(" AND m.[is_vegetarian] = 1 ");
+        }
+        if (minPrice != null) {
+            sql.append(" AND m.[unit_price] >= ? ");
+            params.add(minPrice);
+        }
+        if (maxPrice != null) {
+            sql.append(" AND m.[unit_price] <= ? ");
+            params.add(maxPrice);
+        }
+
+        if ("price_desc".equals(sortBy)) sql.append(" ORDER BY m.[unit_price] DESC, m.[item_id] ASC");
+        else if ("price_asc".equals(sortBy)) sql.append(" ORDER BY m.[unit_price] ASC, m.[item_id] ASC");
+        else sql.append(" ORDER BY m.[restaurant_id] ASC, m.[category] ASC, m.[unit_price] ASC");
+
+        List<MenuItem> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindDynamic(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(mapMenuItem(rs));
+            }
+        }
+        return list;
+    }
+
+    public MenuItem findMenuItemById(int itemId) throws SQLException {
+        String sql = """
+                SELECT m.*, r.[restaurant_name], 0 AS is_favorited
+                FROM [menu_items] m
+                INNER JOIN [restaurants] r ON m.[restaurant_id] = r.[restaurant_id]
+                WHERE m.[item_id] = ?
+                """;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, itemId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapMenuItem(rs) : null;
+            }
+        }
+    }
+
+    public void saveMenuItem(MenuItem item, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            if (item.getItemId() > 0) {
+                String sql = """
+                        UPDATE [menu_items]
+                        SET [restaurant_id] = ?, [item_name] = ?, [category] = ?, [unit_price] = ?,
+                            [image_url] = ?, [is_vegetarian] = ?, [status] = ?, [allergen_ingredients] = ?
+                        WHERE [item_id] = ?
+                        """;
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setInt(1, item.getRestaurantId());
+                    ps.setNString(2, item.getItemName());
+                    ps.setNString(3, item.getCategory());
+                    ps.setBigDecimal(4, item.getUnitPrice());
+                    setNullableNString(ps, 5, item.getImageUrl());
+                    ps.setBoolean(6, item.isVegetarian());
+                    ps.setNString(7, item.getStatus());
+                    setNullableNString(ps, 8, item.getAllergenIngredients());
+                    ps.setInt(9, item.getItemId());
+                    ps.executeUpdate();
+                }
+                logStaffAudit(conn, actorStaffId, "UPDATE", "menu_items", item.getItemId(),
+                        "Cập nhật món ăn #" + item.getItemId() + " (" + item.getItemName() + ")");
+            } else {
+                String sql = """
+                        INSERT INTO [menu_items]
+                            ([restaurant_id], [item_name], [category], [unit_price], [image_url],
+                             [is_vegetarian], [status], [allergen_ingredients])
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """;
+                int newId;
+                try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                    ps.setInt(1, item.getRestaurantId());
+                    ps.setNString(2, item.getItemName());
+                    ps.setNString(3, item.getCategory());
+                    ps.setBigDecimal(4, item.getUnitPrice());
+                    setNullableNString(ps, 5, item.getImageUrl());
+                    ps.setBoolean(6, item.isVegetarian());
+                    ps.setNString(7, item.getStatus());
+                    setNullableNString(ps, 8, item.getAllergenIngredients());
+                    ps.executeUpdate();
+                    try (ResultSet keys = ps.getGeneratedKeys()) {
+                        newId = keys.next() ? keys.getInt(1) : 0;
+                    }
+                }
+                logStaffAudit(conn, actorStaffId, "CREATE", "menu_items", newId,
+                        "Thêm món ăn mới: " + item.getItemName());
+            }
+        });
+    }
+
+    public void updateMenuItemStatus(int itemId, String status, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("UPDATE [menu_items] SET [status] = ? WHERE [item_id] = ?")) {
+                ps.setNString(1, status);
+                ps.setInt(2, itemId);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "UPDATE_STATUS", "menu_items", itemId,
+                    "Cập nhật trạng thái món #" + itemId + " -> " + status);
+        });
+    }
+
+    /**
+     * R211: Restores all OUT_OF_STOCK menu items back to AVAILABLE at start of day.
+     */
+    public int restoreAllMenuItemsToAvailable(Integer restaurantId, int actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            String sql = (restaurantId != null && restaurantId > 0)
+                    ? "UPDATE [menu_items] SET [status] = 'AVAILABLE' WHERE [status] = 'OUT_OF_STOCK' AND [restaurant_id] = ?"
+                    : "UPDATE [menu_items] SET [status] = 'AVAILABLE' WHERE [status] = 'OUT_OF_STOCK'";
+            int count;
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                if (restaurantId != null && restaurantId > 0) ps.setInt(1, restaurantId);
+                count = ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "BULK_RESTOCK", "menu_items", restaurantId,
+                    "Khôi phục đầu ngày " + count + " món ăn từ OUT_OF_STOCK sang AVAILABLE.");
+            return count;
+        });
+    }
+
+    public boolean deleteMenuItem(int itemId, int actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            String check = """
+                    SELECT TOP 1 1 FROM [combo_details] WHERE [item_id] = ?
+                    UNION
+                    SELECT TOP 1 1 FROM [booking_menu_item_details] WHERE [item_id] = ?
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(check)) {
+                ps.setInt(1, itemId);
+                ps.setInt(2, itemId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) return false;
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [user_favorite_menu_items] WHERE [item_id] = ?")) {
+                ps.setInt(1, itemId);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [menu_items] WHERE [item_id] = ?")) {
+                ps.setInt(1, itemId);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "DELETE", "menu_items", itemId, "Xóa món ăn #" + itemId);
+            return true;
+        });
+    }
+
+    /**
+     * R215: Bulk upsert Menu Items (Sheet 1) and Couple Combos (Sheet 2) in one atomic SQL transaction.
+     */
+    public ExcelImportResult batchUpsertMenuItemsAndCombos(List<MenuItem> items, List<CoupleCombo> combos, int actorStaffId)
+            throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            int menuInserted = 0;
+            int menuUpdated = 0;
+            int comboInserted = 0;
+            int comboUpdated = 0;
+
+            if (items != null) {
+                for (MenuItem item : items) {
+                    Integer existingId = null;
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "SELECT [item_id] FROM [menu_items] WHERE [restaurant_id] = ? AND [item_name] = ?")) {
+                        ps.setInt(1, item.getRestaurantId());
+                        ps.setNString(2, item.getItemName());
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (rs.next()) existingId = rs.getInt(1);
+                        }
+                    }
+                    if (existingId != null) {
+                        String upd = """
+                                UPDATE [menu_items]
+                                SET [category] = ?, [unit_price] = ?, [is_vegetarian] = ?, [allergen_ingredients] = ?, [status] = ?
+                                WHERE [item_id] = ?
+                                """;
+                        try (PreparedStatement ps = conn.prepareStatement(upd)) {
+                            ps.setNString(1, item.getCategory());
+                            ps.setBigDecimal(2, item.getUnitPrice());
+                            ps.setBoolean(3, item.isVegetarian());
+                            setNullableNString(ps, 4, item.getAllergenIngredients());
+                            ps.setNString(5, item.getStatus() != null ? item.getStatus() : "AVAILABLE");
+                            ps.setInt(6, existingId);
+                            ps.executeUpdate();
+                        }
+                        menuUpdated++;
+                    } else {
+                        String ins = """
+                                INSERT INTO [menu_items]
+                                    ([restaurant_id], [item_name], [category], [unit_price], [is_vegetarian], [allergen_ingredients], [status])
+                                VALUES (?, ?, ?, ?, ?, ?, ?)
+                                """;
+                        try (PreparedStatement ps = conn.prepareStatement(ins)) {
+                            ps.setInt(1, item.getRestaurantId());
+                            ps.setNString(2, item.getItemName());
+                            ps.setNString(3, item.getCategory());
+                            ps.setBigDecimal(4, item.getUnitPrice());
+                            ps.setBoolean(5, item.isVegetarian());
+                            setNullableNString(ps, 6, item.getAllergenIngredients());
+                            ps.setNString(7, item.getStatus() != null ? item.getStatus() : "AVAILABLE");
+                            ps.executeUpdate();
+                        }
+                        menuInserted++;
+                    }
+                }
+            }
+
+            if (combos != null) {
+                for (CoupleCombo c : combos) {
+                    Integer existingId = null;
+                    if (c.getComboId() > 0) {
+                        try (PreparedStatement ps = conn.prepareStatement("SELECT [combo_id] FROM [couple_combos] WHERE [combo_id] = ?")) {
+                            ps.setInt(1, c.getComboId());
+                            try (ResultSet rs = ps.executeQuery()) {
+                                if (rs.next()) existingId = rs.getInt(1);
+                            }
+                        }
+                    }
+                    if (existingId == null) {
+                        try (PreparedStatement ps = conn.prepareStatement(
+                                "SELECT [combo_id] FROM [couple_combos] WHERE [restaurant_id] = ? AND [combo_name] = ?")) {
+                            ps.setInt(1, c.getRestaurantId());
+                            ps.setNString(2, c.getComboName());
+                            try (ResultSet rs = ps.executeQuery()) {
+                                if (rs.next()) existingId = rs.getInt(1);
+                            }
+                        }
+                    }
+
+                    if (existingId != null) {
+                        String upd = """
+                                UPDATE [couple_combos]
+                                SET [combo_type] = ?, [combo_price] = ?, [promotional_price] = ?,
+                                    [occasion_tag] = ?, [description] = ?, [status] = ?
+                                WHERE [combo_id] = ?
+                                """;
+                        try (PreparedStatement ps = conn.prepareStatement(upd)) {
+                            ps.setNString(1, c.getComboType());
+                            ps.setBigDecimal(2, c.getComboPrice());
+                            setNullableBigDecimal(ps, 3, c.getPromotionalPrice());
+                            setNullableNString(ps, 4, c.getOccasionTag());
+                            setNullableNString(ps, 5, c.getDescription());
+                            ps.setNString(6, c.getStatus() != null ? c.getStatus() : "ACTIVE");
+                            ps.setInt(7, existingId);
+                            ps.executeUpdate();
+                        }
+                        comboUpdated++;
+                    } else {
+                        String ins = """
+                                INSERT INTO [couple_combos]
+                                    ([restaurant_id], [combo_name], [combo_type], [total_items_count], [combo_price],
+                                     [promotional_price], [occasion_tag], [description], [status])
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                """;
+                        try (PreparedStatement ps = conn.prepareStatement(ins)) {
+                            ps.setInt(1, c.getRestaurantId());
+                            ps.setNString(2, c.getComboName());
+                            ps.setNString(3, c.getComboType());
+                            ps.setInt(4, Math.max(1, c.getTotalItemsCount()));
+                            ps.setBigDecimal(5, c.getComboPrice());
+                            setNullableBigDecimal(ps, 6, c.getPromotionalPrice());
+                            setNullableNString(ps, 7, c.getOccasionTag());
+                            setNullableNString(ps, 8, c.getDescription());
+                            ps.setNString(9, c.getStatus() != null ? c.getStatus() : "ACTIVE");
+                            ps.executeUpdate();
+                        }
+                        comboInserted++;
+                    }
+                }
+            }
+
+            logStaffAudit(conn, actorStaffId, "IMPORT_EXCEL", "menu_items", null,
+                    "Import Excel: +" + menuInserted + " món mới, cập nhật " + menuUpdated
+                            + " món; +" + comboInserted + " combo mới, cập nhật " + comboUpdated + " combo.");
+            return new ExcelImportResult(menuInserted, menuUpdated, comboInserted, comboUpdated);
+        });
+    }
+
+    // ---------- Couple Combos & Combo Details (R208, R213, R214, R217, R228) ----------
+
+    public List<CoupleCombo> findCombos(Integer restaurantId, String keyword, String comboType,
+                                        String occasionTag, BigDecimal maxPrice, String sortBy,
+                                        boolean activeOnly, Integer currentUserId) throws SQLException {
+        return findCombos(restaurantId, keyword, comboType, occasionTag, null, null, null, maxPrice, null, sortBy, activeOnly, currentUserId);
+    }
+
+    public List<CoupleCombo> findCombos(Integer restaurantId, String keyword, String comboType,
+                                        String occasionTag, String cuisineType, Integer minItemsCount,
+                                        BigDecimal minPrice, BigDecimal maxPrice, String promoStatusFilter,
+                                        String sortBy, boolean activeOnly, Integer currentUserId) throws SQLException {
+        String effectivePriceExpr = """
+                CASE
+                    WHEN c.[promotional_price] IS NOT NULL AND c.[promotional_price] > 0
+                         AND (c.[promo_start_date] IS NULL OR c.[promo_start_date] <= CAST(GETDATE() AS DATE))
+                         AND (c.[promo_end_date] IS NULL OR c.[promo_end_date] >= CAST(GETDATE() AS DATE))
+                    THEN c.[promotional_price]
+                    ELSE c.[combo_price]
+                END
+                """;
+        StringBuilder sql = new StringBuilder("""
+                SELECT c.*, r.[restaurant_name], r.[cuisine_type], ts.[slot_name] AS applicable_slot_name,
+                       CASE WHEN EXISTS (
+                           SELECT 1 FROM [combo_details] cd
+                           INNER JOIN [menu_items] mi ON cd.[item_id] = mi.[item_id]
+                           WHERE cd.[combo_id] = c.[combo_id] AND mi.[status] = 'OUT_OF_STOCK'
+                       ) THEN 1 ELSE 0 END AS has_out_of_stock
+                """);
+        List<Object> params = new ArrayList<>();
+        if (currentUserId != null) {
+            sql.append("""
+                    , CASE WHEN EXISTS (
+                        SELECT 1 FROM [user_favorite_menu_items] f
+                        WHERE f.[user_id] = ? AND f.[combo_id] = c.[combo_id]
+                    ) THEN 1 ELSE 0 END AS is_favorited
+                    """);
+            params.add(currentUserId);
+        } else {
+            sql.append(", 0 AS is_favorited ");
+        }
+
+        sql.append("""
+                 FROM [couple_combos] c
+                 INNER JOIN [restaurants] r ON c.[restaurant_id] = r.[restaurant_id]
+                 LEFT JOIN [time_slots] ts ON c.[applicable_slot_id] = ts.[slot_id]
+                 WHERE 1=1
+                """);
+        if (activeOnly) {
+            sql.append(" AND c.[status] = 'ACTIVE' ");
+        }
+        if (restaurantId != null && restaurantId > 0) {
+            sql.append(" AND c.[restaurant_id] = ? ");
+            params.add(restaurantId);
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            sql.append(" AND (c.[combo_name] LIKE ? OR c.[description] LIKE ? OR c.[occasion_tag] LIKE ? OR r.[restaurant_name] LIKE ?) ");
+            String kw = "%" + keyword.trim() + "%";
+            params.add(kw); params.add(kw); params.add(kw); params.add(kw);
+        }
+        if (comboType != null && !comboType.isBlank()) {
+            sql.append(" AND c.[combo_type] = ? ");
+            params.add(comboType.trim().toUpperCase());
+        }
+        if (occasionTag != null && !occasionTag.isBlank()) {
+            sql.append(" AND c.[occasion_tag] LIKE ? ");
+            params.add("%" + occasionTag.trim() + "%");
+        }
+        if (cuisineType != null && !cuisineType.isBlank()) {
+            sql.append(" AND r.[cuisine_type] LIKE ? ");
+            params.add("%" + cuisineType.trim() + "%");
+        }
+        if (minItemsCount != null && minItemsCount > 0) {
+            sql.append(" AND c.[total_items_count] >= ? ");
+            params.add(minItemsCount);
+        }
+        if (minPrice != null) {
+            sql.append(" AND (").append(effectivePriceExpr).append(") >= ? ");
+            params.add(minPrice);
+        }
+        if (maxPrice != null) {
+            sql.append(" AND (").append(effectivePriceExpr).append(") <= ? ");
+            params.add(maxPrice);
+        }
+        if ("ACTIVE_PROMO".equalsIgnoreCase(promoStatusFilter)) {
+            sql.append("""
+                     AND c.[promotional_price] IS NOT NULL AND c.[promotional_price] > 0
+                     AND (c.[promo_start_date] IS NULL OR c.[promo_start_date] <= CAST(GETDATE() AS DATE))
+                     AND (c.[promo_end_date] IS NULL OR c.[promo_end_date] >= CAST(GETDATE() AS DATE))
+                    """);
+        } else if ("EXPIRED_PROMO".equalsIgnoreCase(promoStatusFilter)) {
+            sql.append(" AND c.[promotional_price] IS NOT NULL AND c.[promo_end_date] < CAST(GETDATE() AS DATE) ");
+        } else if ("HAS_PROMO".equalsIgnoreCase(promoStatusFilter)) {
+            sql.append(" AND c.[promotional_price] IS NOT NULL ");
+        } else if ("NO_PROMO".equalsIgnoreCase(promoStatusFilter)) {
+            sql.append(" AND c.[promotional_price] IS NULL ");
+        }
+
+        if ("price_desc".equals(sortBy)) {
+            sql.append(" ORDER BY (").append(effectivePriceExpr).append(") DESC, c.[combo_id] ASC");
+        } else {
+            sql.append(" ORDER BY (").append(effectivePriceExpr).append(") ASC, c.[combo_id] ASC");
+        }
+
+        List<CoupleCombo> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindDynamic(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(mapCombo(rs));
+            }
+            attachComboDetails(conn, list);
+        }
+        return list;
+    }
+
+    public CoupleCombo findComboById(int comboId) throws SQLException {
+        String sql = """
+                SELECT c.*, r.[restaurant_name], r.[cuisine_type], ts.[slot_name] AS applicable_slot_name,
+                       CASE WHEN EXISTS (
+                           SELECT 1 FROM [combo_details] cd
+                           INNER JOIN [menu_items] mi ON cd.[item_id] = mi.[item_id]
+                           WHERE cd.[combo_id] = c.[combo_id] AND mi.[status] = 'OUT_OF_STOCK'
+                       ) THEN 1 ELSE 0 END AS has_out_of_stock,
+                       0 AS is_favorited
+                FROM [couple_combos] c
+                INNER JOIN [restaurants] r ON c.[restaurant_id] = r.[restaurant_id]
+                LEFT JOIN [time_slots] ts ON c.[applicable_slot_id] = ts.[slot_id]
+                WHERE c.[combo_id] = ?
+                """;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, comboId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    CoupleCombo combo = mapCombo(rs);
+                    attachComboDetails(conn, List.of(combo));
+                    return combo;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * R214: Alerts admin about ACTIVE combos that currently contain OUT_OF_STOCK menu items,
+     * including comboDetailId and restaurantId for immediate 1-click swap/restock/hide actions.
+     */
+    public List<Map<String, Object>> findCombosAffectedByOutOfStock() throws SQLException {
+        String sql = """
+                SELECT c.[combo_id], c.[restaurant_id], c.[combo_name], r.[restaurant_name],
+                       cd.[combo_detail_id], m.[item_id], m.[item_name], m.[category], m.[status]
+                FROM [couple_combos] c
+                INNER JOIN [restaurants] r ON c.[restaurant_id] = r.[restaurant_id]
+                INNER JOIN [combo_details] cd ON c.[combo_id] = cd.[combo_id]
+                INNER JOIN [menu_items] m ON cd.[item_id] = m.[item_id]
+                WHERE m.[status] = 'OUT_OF_STOCK' AND c.[status] = 'ACTIVE'
+                ORDER BY c.[combo_id] ASC, cd.[combo_detail_id] ASC
+                """;
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("comboId", rs.getInt("combo_id"));
+                row.put("restaurantId", rs.getInt("restaurant_id"));
+                row.put("comboName", rs.getNString("combo_name"));
+                row.put("restaurantName", rs.getNString("restaurant_name"));
+                row.put("comboDetailId", rs.getInt("combo_detail_id"));
+                row.put("itemId", rs.getInt("item_id"));
+                row.put("itemName", rs.getNString("item_name"));
+                row.put("category", rs.getNString("category"));
+                list.add(row);
+            }
+        }
+        return list;
+    }
+
+    public int saveCombo(CoupleCombo combo, int actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            if (combo.getComboId() > 0) {
+                String sql = """
+                        UPDATE [couple_combos]
+                        SET [restaurant_id] = ?, [combo_name] = ?, [combo_type] = ?, [total_items_count] = ?,
+                            [combo_price] = ?, [description] = ?, [promotional_price] = ?, [occasion_tag] = ?,
+                            [applicable_slot_id] = ?, [promo_start_date] = ?, [promo_end_date] = ?, [status] = ?
+                        WHERE [combo_id] = ?
+                        """;
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setInt(1, combo.getRestaurantId());
+                    ps.setNString(2, combo.getComboName());
+                    ps.setNString(3, combo.getComboType());
+                    ps.setInt(4, combo.getTotalItemsCount());
+                    ps.setBigDecimal(5, combo.getComboPrice());
+                    setNullableNString(ps, 6, combo.getDescription());
+                    setNullableBigDecimal(ps, 7, combo.getPromotionalPrice());
+                    setNullableNString(ps, 8, combo.getOccasionTag());
+                    setNullableInt(ps, 9, combo.getApplicableSlotId());
+                    setNullableDate(ps, 10, combo.getPromoStartDate());
+                    setNullableDate(ps, 11, combo.getPromoEndDate());
+                    ps.setNString(12, combo.getStatus());
+                    ps.setInt(13, combo.getComboId());
+                    ps.executeUpdate();
+                }
+                logStaffAudit(conn, actorStaffId, "UPDATE", "couple_combos", combo.getComboId(),
+                        "Cập nhật combo #" + combo.getComboId() + " (" + combo.getComboName() + ")");
+                return combo.getComboId();
+            } else {
+                String sql = """
+                        INSERT INTO [couple_combos]
+                            ([restaurant_id], [combo_name], [combo_type], [total_items_count], [combo_price],
+                             [description], [promotional_price], [occasion_tag], [applicable_slot_id],
+                             [promo_start_date], [promo_end_date], [status])
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """;
+                int newId;
+                try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                    ps.setInt(1, combo.getRestaurantId());
+                    ps.setNString(2, combo.getComboName());
+                    ps.setNString(3, combo.getComboType());
+                    ps.setInt(4, combo.getTotalItemsCount());
+                    ps.setBigDecimal(5, combo.getComboPrice());
+                    setNullableNString(ps, 6, combo.getDescription());
+                    setNullableBigDecimal(ps, 7, combo.getPromotionalPrice());
+                    setNullableNString(ps, 8, combo.getOccasionTag());
+                    setNullableInt(ps, 9, combo.getApplicableSlotId());
+                    setNullableDate(ps, 10, combo.getPromoStartDate());
+                    setNullableDate(ps, 11, combo.getPromoEndDate());
+                    ps.setNString(12, combo.getStatus());
+                    ps.executeUpdate();
+                    try (ResultSet keys = ps.getGeneratedKeys()) {
+                        if (!keys.next()) throw new SQLException("Failed creating couple_combos.");
+                        newId = keys.getInt(1);
+                    }
+                }
+                logStaffAudit(conn, actorStaffId, "CREATE", "couple_combos", newId,
+                        "Tạo Combo cặp đôi: " + combo.getComboName());
+                return newId;
+            }
+        });
+    }
+
+    public boolean deleteCombo(int comboId, int actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("SELECT TOP 1 1 FROM [booking_menu_orders] WHERE [combo_id] = ?")) {
+                ps.setInt(1, comboId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) return false;
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [combo_details] WHERE [combo_id] = ?")) {
+                ps.setInt(1, comboId);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [user_favorite_menu_items] WHERE [combo_id] = ?")) {
+                ps.setInt(1, comboId);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [couple_combos] WHERE [combo_id] = ?")) {
+                ps.setInt(1, comboId);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "DELETE", "couple_combos", comboId, "Xóa Combo #" + comboId);
+            return true;
+        });
+    }
+
+    public void updateComboStatus(int comboId, String status, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("UPDATE [couple_combos] SET [status] = ? WHERE [combo_id] = ?")) {
+                ps.setNString(1, status);
+                ps.setInt(2, comboId);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "UPDATE_STATUS", "couple_combos", comboId,
+                    "Cập nhật trạng thái Combo #" + comboId + " -> " + status);
+        });
+    }
+
+    public void clearComboPromotion(int comboId, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            String sql = """
+                    UPDATE [couple_combos]
+                    SET [promotional_price] = NULL, [occasion_tag] = NULL, [applicable_slot_id] = NULL,
+                        [promo_start_date] = NULL, [promo_end_date] = NULL
+                    WHERE [combo_id] = ?
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, comboId);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "CLEAR_PROMO", "couple_combos", comboId,
+                    "Gỡ bỏ chương trình ưu đãi cho Combo #" + comboId);
+        });
+    }
+
+    /**
+     * R208 & R213 Background Job: Automatically clears overdue combo promotions whose promo_end_date < today.
+     */
+    public int expireOverdueComboPromotions(Integer actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            String sql = """
+                    UPDATE [couple_combos]
+                    SET [promotional_price] = NULL, [promo_start_date] = NULL, [promo_end_date] = NULL
+                    WHERE [promotional_price] IS NOT NULL
+                      AND [promo_end_date] IS NOT NULL
+                      AND [promo_end_date] < CAST(GETDATE() AS DATE)
+                    """;
+            int count;
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                count = ps.executeUpdate();
+            }
+            if (count > 0 && actorStaffId != null) {
+                logStaffAudit(conn, actorStaffId, "EXPIRE_PROMOS", "couple_combos", null,
+                        "Job kiểm tra Combo đã tự động kết thúc " + count + " ưu đãi quá hạn.");
+            }
+            return count;
+        });
+    }
+
+    public void addComboDetail(int comboId, int itemId, int quantity, boolean optionalSwap, int actorStaffId)
+            throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            String sql = "INSERT INTO [combo_details] ([combo_id], [item_id], [quantity], [is_optional_swap]) VALUES (?, ?, ?, ?)";
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, comboId);
+                ps.setInt(2, itemId);
+                ps.setInt(3, quantity);
+                ps.setBoolean(4, optionalSwap);
+                ps.executeUpdate();
+            }
+            syncComboItemsCount(conn, comboId);
+            logStaffAudit(conn, actorStaffId, "UPDATE", "combo_details", comboId,
+                    "Thêm món #" + itemId + " (x" + quantity + ") vào Combo #" + comboId);
+        });
+    }
+
+    public void deleteComboDetail(int comboDetailId, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            Integer comboId = null;
+            try (PreparedStatement ps = conn.prepareStatement("SELECT [combo_id] FROM [combo_details] WHERE [combo_detail_id] = ?")) {
+                ps.setInt(1, comboDetailId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) comboId = rs.getInt(1);
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [combo_details] WHERE [combo_detail_id] = ?")) {
+                ps.setInt(1, comboDetailId);
+                ps.executeUpdate();
+            }
+            if (comboId != null) syncComboItemsCount(conn, comboId);
+            logStaffAudit(conn, actorStaffId, "DELETE", "combo_details", comboDetailId,
+                    "Xóa món chi tiết #" + comboDetailId + " khỏi Combo");
+        });
+    }
+
+    public void toggleComboDetailSwap(int comboDetailId, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE [combo_details] SET [is_optional_swap] = CASE WHEN [is_optional_swap] = 1 THEN 0 ELSE 1 END WHERE [combo_detail_id] = ?")) {
+                ps.setInt(1, comboDetailId);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "UPDATE", "combo_details", comboDetailId,
+                    "Đổi quyền tùy chọn đổi món cho combo_detail #" + comboDetailId);
+        });
+    }
+
+    /**
+     * R214 Quick Action: Replaces an OUT_OF_STOCK item inside combo_details with an AVAILABLE replacement item.
+     */
+    public void replaceComboDetailItem(int comboDetailId, int newItemId, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE [combo_details] SET [item_id] = ? WHERE [combo_detail_id] = ?")) {
+                ps.setInt(1, newItemId);
+                ps.setInt(2, comboDetailId);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "REPLACE_COMBO_ITEM", "combo_details", comboDetailId,
+                    "Thay thế món hết hàng tại combo_detail #" + comboDetailId + " bằng món #" + newItemId);
+        });
+    }
+
+    private void syncComboItemsCount(Connection conn, int comboId) throws SQLException {
+        String sql = """
+                UPDATE [couple_combos]
+                SET [total_items_count] = ISNULL((SELECT SUM([quantity]) FROM [combo_details] WHERE [combo_id] = ?), 0)
+                WHERE [combo_id] = ?
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, comboId);
+            ps.setInt(2, comboId);
+            ps.executeUpdate();
+        }
+    }
+
+    // ---------- Favorite Menu Items & Combos ([user_favorite_menu_items], R224) ----------
+
+    public boolean toggleFavoriteMenu(int userId, Integer comboId, Integer itemId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            String checkSql = comboId != null
+                    ? "SELECT [fav_menu_id] FROM [user_favorite_menu_items] WHERE [user_id] = ? AND [combo_id] = ?"
+                    : "SELECT [fav_menu_id] FROM [user_favorite_menu_items] WHERE [user_id] = ? AND [item_id] = ?";
+            Integer favId = null;
+            try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
+                ps.setInt(1, userId);
+                ps.setInt(2, comboId != null ? comboId : itemId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) favId = rs.getInt("fav_menu_id");
+                }
+            }
+            if (favId != null) {
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [user_favorite_menu_items] WHERE [fav_menu_id] = ?")) {
+                    ps.setInt(1, favId);
+                    ps.executeUpdate();
+                }
+                return false;
+            } else {
+                String ins = "INSERT INTO [user_favorite_menu_items] ([user_id], [combo_id], [item_id]) VALUES (?, ?, ?)";
+                try (PreparedStatement ps = conn.prepareStatement(ins)) {
+                    ps.setInt(1, userId);
+                    setNullableInt(ps, 2, comboId);
+                    setNullableInt(ps, 3, itemId);
+                    ps.executeUpdate();
+                }
+                return true;
+            }
+        });
+    }
+
+    public List<Map<String, Object>> findFavoriteMenuByUser(int userId) throws SQLException {
+        String sql = """
+                SELECT f.[fav_menu_id], f.[combo_id], f.[item_id], f.[created_at],
+                       c.[combo_name], ISNULL(c.[promotional_price], c.[combo_price]) AS combo_effective_price,
+                       m.[item_name], m.[unit_price] AS item_price, m.[category] AS item_category, m.[status] AS item_status
+                FROM [user_favorite_menu_items] f
+                LEFT JOIN [couple_combos] c ON f.[combo_id] = c.[combo_id]
+                LEFT JOIN [menu_items] m ON f.[item_id] = m.[item_id]
+                WHERE f.[user_id] = ?
+                ORDER BY f.[created_at] DESC
+                """;
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("favMenuId", rs.getInt("fav_menu_id"));
+                    row.put("comboId", getNullableInt(rs, "combo_id"));
+                    row.put("itemId", getNullableInt(rs, "item_id"));
+                    row.put("comboName", rs.getNString("combo_name"));
+                    row.put("comboPrice", rs.getBigDecimal("combo_effective_price"));
+                    row.put("itemName", rs.getNString("item_name"));
+                    row.put("itemPrice", rs.getBigDecimal("item_price"));
+                    row.put("itemCategory", rs.getNString("item_category"));
+                    row.put("itemStatus", rs.getNString("item_status"));
+                    row.put("createdAt", getLocalDateTime(rs, "created_at"));
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+
+    // ---------- Past Customer Menu Orders (R226 & R227) ----------
+
+    public List<Map<String, Object>> findPastMenuOrdersByUser(int userId) throws SQLException {
+        return findPastMenuOrdersByUser(userId, null, null);
+    }
+
+    public List<Map<String, Object>> findPastMenuOrdersByUser(int userId, Integer restaurantId, String keyword)
+            throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT b.[booking_id], b.[booking_code], b.[booking_date], b.[booking_status],
+                       r.[restaurant_id], r.[restaurant_name],
+                       o.[menu_order_id], o.[combo_id], c.[combo_name], c.[status] AS combo_status,
+                       o.[total_menu_price], o.[serving_schedule_note],
+                       dr.[food_allergies], dr.[is_vegetarian], dr.[excluded_ingredients], dr.[seasoning_request]
+                FROM [bookings] b
+                INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
+                INNER JOIN [booking_service_links] l ON b.[booking_id] = l.[booking_id]
+                INNER JOIN [booking_menu_orders] o ON l.[menu_order_id] = o.[menu_order_id]
+                LEFT JOIN [couple_combos] c ON o.[combo_id] = c.[combo_id]
+                LEFT JOIN [booking_dietary_requirements] dr ON o.[menu_order_id] = dr.[menu_order_id]
+                WHERE b.[user_id] = ?
+                """);
+        List<Object> params = new ArrayList<>();
+        params.add(userId);
+        if (restaurantId != null && restaurantId > 0) {
+            sql.append(" AND b.[restaurant_id] = ? ");
+            params.add(restaurantId);
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            sql.append(" AND (b.[booking_code] LIKE ? OR r.[restaurant_name] LIKE ? OR c.[combo_name] LIKE ?) ");
+            String kw = "%" + keyword.trim() + "%";
+            params.add(kw); params.add(kw); params.add(kw);
+        }
+        sql.append(" ORDER BY b.[booking_date] DESC, o.[menu_order_id] DESC");
+
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindDynamic(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    int menuOrderId = rs.getInt("menu_order_id");
+                    row.put("bookingId", rs.getInt("booking_id"));
+                    row.put("bookingCode", rs.getString("booking_code"));
+                    row.put("bookingDate", getLocalDate(rs, "booking_date"));
+                    row.put("bookingStatus", rs.getNString("booking_status"));
+                    row.put("restaurantId", rs.getInt("restaurant_id"));
+                    row.put("restaurantName", rs.getNString("restaurant_name"));
+                    row.put("menuOrderId", menuOrderId);
+                    row.put("comboId", getNullableInt(rs, "combo_id"));
+                    row.put("comboName", rs.getNString("combo_name"));
+                    row.put("comboStatus", rs.getNString("combo_status"));
+                    row.put("totalMenuPrice", getBigDecimalOrZero(rs, "total_menu_price"));
+                    row.put("servingScheduleNote", rs.getNString("serving_schedule_note"));
+                    row.put("foodAllergies", rs.getNString("food_allergies"));
+                    row.put("vegetarian", rs.getBoolean("is_vegetarian"));
+                    row.put("excludedIngredients", rs.getNString("excluded_ingredients"));
+                    row.put("seasoningRequest", rs.getNString("seasoning_request"));
+                    row.put("items", findOrderItemDetails(conn, menuOrderId));
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+
+    public Map<String, Object> findMenuOrderSnapshotForReorder(int userId, int menuOrderId) throws SQLException {
+        String sql = """
+                SELECT b.[restaurant_id], o.[menu_order_id], o.[combo_id], o.[serving_schedule_note],
+                       c.[combo_name], c.[status] AS combo_status,
+                       dr.[food_allergies], dr.[is_vegetarian], dr.[excluded_ingredients], dr.[seasoning_request]
+                FROM [booking_menu_orders] o
+                INNER JOIN [booking_service_links] l ON o.[menu_order_id] = l.[menu_order_id]
+                INNER JOIN [bookings] b ON l.[booking_id] = b.[booking_id]
+                LEFT JOIN [couple_combos] c ON o.[combo_id] = c.[combo_id]
+                LEFT JOIN [booking_dietary_requirements] dr ON o.[menu_order_id] = dr.[menu_order_id]
+                WHERE o.[menu_order_id] = ? AND b.[user_id] = ?
+                """;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, menuOrderId);
+            ps.setInt(2, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return null;
+                Map<String, Object> snap = new LinkedHashMap<>();
+                snap.put("restaurantId", rs.getInt("restaurant_id"));
+                snap.put("menuOrderId", rs.getInt("menu_order_id"));
+                snap.put("comboId", getNullableInt(rs, "combo_id"));
+                snap.put("comboName", rs.getNString("combo_name"));
+                snap.put("comboStatus", rs.getNString("combo_status"));
+                snap.put("servingScheduleNote", rs.getNString("serving_schedule_note"));
+                snap.put("foodAllergies", rs.getNString("food_allergies"));
+                snap.put("vegetarian", rs.getBoolean("is_vegetarian"));
+                snap.put("excludedIngredients", rs.getNString("excluded_ingredients"));
+                snap.put("seasoningRequest", rs.getNString("seasoning_request"));
+                snap.put("items", findOrderItemDetails(conn, menuOrderId));
+                return snap;
+            }
+        }
+    }
+
+    private List<Map<String, Object>> findOrderItemDetails(Connection conn, int menuOrderId) throws SQLException {
+        String sql = """
+                SELECT d.[menu_item_detail_id], d.[item_id], d.[quantity], d.[unit_price],
+                       d.[item_source], d.[serving_time_note], d.[prep_status],
+                       m.[item_name], m.[category], m.[status] AS item_status, m.[allergen_ingredients]
+                FROM [booking_menu_item_details] d
+                INNER JOIN [menu_items] m ON d.[item_id] = m.[item_id]
+                WHERE d.[menu_order_id] = ?
+                ORDER BY CASE d.[item_source] WHEN 'COMBO_DEFAULT' THEN 1 WHEN 'COMBO_SWAPPED' THEN 2 ELSE 3 END, d.[menu_item_detail_id] ASC
+                """;
+        List<Map<String, Object>> items = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, menuOrderId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("detailId", rs.getInt("menu_item_detail_id"));
+                    m.put("itemId", rs.getInt("item_id"));
+                    m.put("quantity", rs.getInt("quantity"));
+                    m.put("unitPrice", getBigDecimalOrZero(rs, "unit_price"));
+                    m.put("itemSource", rs.getString("item_source"));
+                    m.put("servingTimeNote", rs.getNString("serving_time_note"));
+                    m.put("prepStatus", rs.getString("prep_status"));
+                    m.put("itemName", rs.getNString("item_name"));
+                    m.put("category", rs.getNString("category"));
+                    m.put("itemStatus", rs.getNString("item_status"));
+                    m.put("allergenIngredients", rs.getNString("allergen_ingredients"));
+                    items.add(m);
+                }
+            }
+        }
+        return items;
+    }
+
+    // ---------- Direct Active Booking Menu Cart & Confirmation (R219, R220, R221, R222, R223) ----------
+
+    public List<Map<String, Object>> findEditableCustomerBookingsWithMenu(int userId) throws SQLException {
+        String sql = """
+                SELECT b.[booking_id], b.[booking_code], b.[booking_date], b.[booking_status],
+                       b.[restaurant_id], r.[restaurant_name], ts.[slot_name], t.[table_number],
+                       l.[menu_order_id], o.[combo_id], c.[combo_name], o.[serving_schedule_note], o.[total_menu_price],
+                       dr.[food_allergies], dr.[is_vegetarian], dr.[excluded_ingredients], dr.[seasoning_request],
+                       ISNULL(bs.[menu_cost], 0) AS bill_menu_cost,
+                       ISNULL(bs.[total_amount], 0) AS bill_total_amount,
+                       ISNULL(bs.[remaining_amount], 0) AS bill_remaining_amount
+                FROM [bookings] b
+                INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
+                INNER JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
+                INNER JOIN [tables] t ON b.[table_id] = t.[table_id]
+                LEFT JOIN [booking_service_links] l ON b.[booking_id] = l.[booking_id]
+                LEFT JOIN [booking_menu_orders] o ON l.[menu_order_id] = o.[menu_order_id]
+                LEFT JOIN [couple_combos] c ON o.[combo_id] = c.[combo_id]
+                LEFT JOIN [booking_dietary_requirements] dr ON o.[menu_order_id] = dr.[menu_order_id]
+                LEFT JOIN [booking_bill_summaries] bs ON b.[booking_id] = bs.[booking_id]
+                WHERE b.[user_id] = ? AND b.[booking_status] IN ('PENDING', 'CONFIRMED')
+                ORDER BY b.[booking_date] ASC, b.[booking_id] DESC
+                """;
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    Integer menuOrderId = getNullableInt(rs, "menu_order_id");
+                    row.put("bookingId", rs.getInt("booking_id"));
+                    row.put("bookingCode", rs.getString("booking_code"));
+                    row.put("bookingDate", getLocalDate(rs, "booking_date"));
+                    row.put("bookingStatus", rs.getNString("booking_status"));
+                    row.put("restaurantId", rs.getInt("restaurant_id"));
+                    row.put("restaurantName", rs.getNString("restaurant_name"));
+                    row.put("slotName", rs.getNString("slot_name"));
+                    row.put("tableNumber", rs.getString("table_number"));
+                    row.put("menuOrderId", menuOrderId);
+                    row.put("comboId", getNullableInt(rs, "combo_id"));
+                    row.put("comboName", rs.getNString("combo_name"));
+                    row.put("servingScheduleNote", rs.getNString("serving_schedule_note"));
+                    row.put("totalMenuPrice", getBigDecimalOrZero(rs, "total_menu_price"));
+                    row.put("foodAllergies", rs.getNString("food_allergies"));
+                    row.put("vegetarian", rs.getBoolean("is_vegetarian"));
+                    row.put("excludedIngredients", rs.getNString("excluded_ingredients"));
+                    row.put("seasoningRequest", rs.getNString("seasoning_request"));
+                    row.put("billMenuCost", getBigDecimalOrZero(rs, "bill_menu_cost"));
+                    row.put("billTotalAmount", getBigDecimalOrZero(rs, "bill_total_amount"));
+                    row.put("billRemainingAmount", getBigDecimalOrZero(rs, "bill_remaining_amount"));
+                    row.put("items", menuOrderId != null ? findOrderItemDetails(conn, menuOrderId) : List.of());
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
+     * R222 & R223: Atomically attaches/replaces the customer's BookingDraft menu onto an existing
+     * PENDING/CONFIRMED booking and recalculates [booking_bill_summaries].
+     */
+    public BigDecimal attachOrConfirmMenuOnBooking(int userId, int bookingId, BookingDraft draft) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            verifyEditableBookingOwner(conn, userId, bookingId);
+
+            // Check existing menu_order_id
+            Integer existingMenuOrderId = null;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [menu_order_id] FROM [booking_service_links] WHERE [booking_id] = ?")) {
+                ps.setInt(1, bookingId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) existingMenuOrderId = getNullableInt(rs, "menu_order_id");
+                }
+            }
+
+            // Create fresh menu order from draft & point booking_service_links to it
+            PersistedMenu persisted = insertMenuOrderForBooking(conn, draft);
+
+            if (hasServiceLink(conn, bookingId)) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE [booking_service_links] SET [menu_order_id] = ? WHERE [booking_id] = ?")) {
+                    ps.setInt(1, persisted.menuOrderId());
+                    ps.setInt(2, bookingId);
+                    ps.executeUpdate();
+                }
+            } else {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "INSERT INTO [booking_service_links] ([booking_id], [menu_order_id]) VALUES (?, ?)")) {
+                    ps.setInt(1, bookingId);
+                    ps.setInt(2, persisted.menuOrderId());
+                    ps.executeUpdate();
+                }
+            }
+
+            // Clean up unreferenced previous menu order if any
+            if (existingMenuOrderId != null) {
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [booking_dietary_requirements] WHERE [menu_order_id] = ?")) {
+                    ps.setInt(1, existingMenuOrderId);
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [booking_menu_item_details] WHERE [menu_order_id] = ?")) {
+                    ps.setInt(1, existingMenuOrderId);
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [booking_menu_orders] WHERE [menu_order_id] = ?")) {
+                    ps.setInt(1, existingMenuOrderId);
+                    ps.executeUpdate();
+                }
+            }
+
+            syncBookingBillMenuCost(conn, bookingId, persisted.totalMenuPrice());
+            insertProgressLog(conn, bookingId, "MENU_CONFIRMED",
+                    "Khách hàng đã gắn & xác nhận thực đơn vào đơn đặt bàn (Chi phí thực đơn: " + persisted.totalMenuPrice() + "đ).");
+            return persisted.totalMenuPrice();
+        });
+    }
+
+    /**
+     * R219: Swaps a single dish directly inside an existing booking's [booking_menu_item_details].
+     */
+    public void swapItemInBookingMenu(int userId, int detailId, int replacementItemId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            String checkSql = """
+                    SELECT b.[booking_id], b.[booking_status], d.[menu_order_id], d.[prep_status]
+                    FROM [booking_menu_item_details] d
+                    INNER JOIN [booking_service_links] l ON d.[menu_order_id] = l.[menu_order_id]
+                    INNER JOIN [bookings] b ON l.[booking_id] = b.[booking_id]
+                    WHERE d.[menu_item_detail_id] = ? AND b.[user_id] = ?
+                    """;
+            int bookingId;
+            String bookingStatus;
+            String prepStatus;
+            try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
+                ps.setInt(1, detailId);
+                ps.setInt(2, userId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy món ăn trong đơn đặt bàn của bạn.");
+                    bookingId = rs.getInt("booking_id");
+                    bookingStatus = rs.getNString("booking_status");
+                    prepStatus = rs.getString("prep_status");
+                }
+            }
+            if (!"PENDING".equalsIgnoreCase(bookingStatus) && !"CONFIRMED".equalsIgnoreCase(bookingStatus)) {
+                throw new IllegalArgumentException("Chỉ có thể đổi món cho đơn đặt bàn đang PENDING hoặc CONFIRMED.");
+            }
+            if (!"PENDING".equalsIgnoreCase(prepStatus)) {
+                throw new IllegalArgumentException("Món này bếp đã bắt đầu chế biến nên không thể đổi.");
+            }
+            // Verify replacement item exists & AVAILABLE
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [item_name] FROM [menu_items] WHERE [item_id] = ? AND [status] = 'AVAILABLE'")) {
+                ps.setInt(1, replacementItemId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("Món thay thế hiện không có sẵn (OUT_OF_STOCK).");
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE [booking_menu_item_details] SET [item_id] = ?, [item_source] = 'COMBO_SWAPPED' WHERE [menu_item_detail_id] = ?")) {
+                ps.setInt(1, replacementItemId);
+                ps.setInt(2, detailId);
+                ps.executeUpdate();
+            }
+            insertProgressLog(conn, bookingId, "MENU_SWAPPED",
+                    "Khách hàng đổi món chi tiết #" + detailId + " sang món #" + replacementItemId + " (COMBO_SWAPPED).");
+        });
+    }
+
+    /**
+     * R220 & R223: Adds an EXTRA_ITEM directly to an active booking and recalculates order + bill summary.
+     */
+    public BigDecimal addExtraItemToBookingMenu(int userId, int bookingId, int itemId, int quantity) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            verifyEditableBookingOwner(conn, userId, bookingId);
+            BigDecimal unitPrice;
+            String itemName;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [item_name], [unit_price] FROM [menu_items] WHERE [item_id] = ? AND [status] = 'AVAILABLE'")) {
+                ps.setInt(1, itemId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("Món ăn không tồn tại hoặc đang hết hàng.");
+                    itemName = rs.getNString("item_name");
+                    unitPrice = getBigDecimalOrZero(rs, "unit_price");
+                }
+            }
+
+            int menuOrderId = ensureBookingHasMenuOrder(conn, bookingId);
+
+            String insDetail = """
+                    INSERT INTO [booking_menu_item_details]
+                        ([menu_order_id], [item_id], [quantity], [unit_price], [item_source], [prep_status])
+                    VALUES (?, ?, ?, ?, 'EXTRA_ITEM', 'PENDING')
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(insDetail)) {
+                ps.setInt(1, menuOrderId);
+                ps.setInt(2, itemId);
+                ps.setInt(3, quantity);
+                ps.setBigDecimal(4, unitPrice);
+                ps.executeUpdate();
+            }
+
+            BigDecimal newMenuTotal = recalculateMenuOrderAndSyncBill(conn, bookingId, menuOrderId);
+            insertProgressLog(conn, bookingId, "MENU_EXTRA_ADDED",
+                    "Khách hàng gọi thêm " + quantity + "x " + itemName + " (EXTRA_ITEM). Tổng thực đơn mới: " + newMenuTotal + "đ.");
+            return newMenuTotal;
+        });
+    }
+
+    /**
+     * R222 & R223: Removes an EXTRA_ITEM (while still PENDING in kitchen) from an active booking and syncs bill.
+     */
+    public BigDecimal removeItemFromBookingMenu(int userId, int detailId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            String sql = """
+                    SELECT b.[booking_id], b.[booking_status], d.[menu_order_id], d.[item_source], d.[prep_status]
+                    FROM [booking_menu_item_details] d
+                    INNER JOIN [booking_service_links] l ON d.[menu_order_id] = l.[menu_order_id]
+                    INNER JOIN [bookings] b ON l.[booking_id] = b.[booking_id]
+                    WHERE d.[menu_item_detail_id] = ? AND b.[user_id] = ?
+                    """;
+            int bookingId;
+            int menuOrderId;
+            String bookingStatus;
+            String itemSource;
+            String prepStatus;
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, detailId);
+                ps.setInt(2, userId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy món ăn cần xóa.");
+                    bookingId = rs.getInt("booking_id");
+                    menuOrderId = rs.getInt("menu_order_id");
+                    bookingStatus = rs.getNString("booking_status");
+                    itemSource = rs.getString("item_source");
+                    prepStatus = rs.getString("prep_status");
+                }
+            }
+            if (!"PENDING".equalsIgnoreCase(bookingStatus) && !"CONFIRMED".equalsIgnoreCase(bookingStatus)) {
+                throw new IllegalArgumentException("Chỉ có thể xóa món trên đơn đang PENDING hoặc CONFIRMED.");
+            }
+            if (!"EXTRA_ITEM".equalsIgnoreCase(itemSource)) {
+                throw new IllegalArgumentException("Không thể xóa món mặc định thuộc Combo (hãy dùng chức năng Đổi món nếu món cho phép đổi).");
+            }
+            if (!"PENDING".equalsIgnoreCase(prepStatus)) {
+                throw new IllegalArgumentException("Bếp đã bắt đầu chế biến món này, không thể xóa.");
+            }
+
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [booking_menu_item_details] WHERE [menu_item_detail_id] = ?")) {
+                ps.setInt(1, detailId);
+                ps.executeUpdate();
+            }
+
+            return recalculateMenuOrderAndSyncBill(conn, bookingId, menuOrderId);
+        });
+    }
+
+    /**
+     * R221: Updates serving_schedule_note and upserts [booking_dietary_requirements] on an existing booking.
+     */
+    public void updateDietaryAndScheduleOnBooking(int userId, int bookingId, String servingScheduleNote,
+                                                  String foodAllergies, boolean vegetarian,
+                                                  String excludedIngredients, String seasoningRequest) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            verifyEditableBookingOwner(conn, userId, bookingId);
+            int menuOrderId = ensureBookingHasMenuOrder(conn, bookingId);
+
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE [booking_menu_orders] SET [serving_schedule_note] = ? WHERE [menu_order_id] = ?")) {
+                setNullableNString(ps, 1, servingScheduleNote);
+                ps.setInt(2, menuOrderId);
+                ps.executeUpdate();
+            }
+
+            Integer dietaryId = null;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [dietary_id] FROM [booking_dietary_requirements] WHERE [menu_order_id] = ?")) {
+                ps.setInt(1, menuOrderId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) dietaryId = rs.getInt(1);
+                }
+            }
+            if (dietaryId != null) {
+                String upd = """
+                        UPDATE [booking_dietary_requirements]
+                        SET [food_allergies] = ?, [is_vegetarian] = ?, [excluded_ingredients] = ?, [seasoning_request] = ?
+                        WHERE [dietary_id] = ?
+                        """;
+                try (PreparedStatement ps = conn.prepareStatement(upd)) {
+                    setNullableNString(ps, 1, foodAllergies);
+                    ps.setBoolean(2, vegetarian);
+                    setNullableNString(ps, 3, excludedIngredients);
+                    setNullableNString(ps, 4, seasoningRequest);
+                    ps.setInt(5, dietaryId);
+                    ps.executeUpdate();
+                }
+            } else {
+                String ins = """
+                        INSERT INTO [booking_dietary_requirements]
+                            ([menu_order_id], [food_allergies], [is_vegetarian], [excluded_ingredients], [seasoning_request])
+                        VALUES (?, ?, ?, ?, ?)
+                        """;
+                try (PreparedStatement ps = conn.prepareStatement(ins)) {
+                    ps.setInt(1, menuOrderId);
+                    setNullableNString(ps, 2, foodAllergies);
+                    ps.setBoolean(3, vegetarian);
+                    setNullableNString(ps, 4, excludedIngredients);
+                    setNullableNString(ps, 5, seasoningRequest);
+                    ps.executeUpdate();
+                }
+            }
+
+            insertProgressLog(conn, bookingId, "DIETARY_UPDATED",
+                    "Khách hàng cập nhật yêu cầu phục vụ/dị ứng cho bếp.");
+        });
+    }
+
+    /**
+     * R223: Confirms the booking's ordered menu list and atomically recalculates [booking_bill_summaries].
+     */
+    public BigDecimal confirmBookingMenuAndSyncBill(int userId, int bookingId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            verifyEditableBookingOwner(conn, userId, bookingId);
+            Integer menuOrderId = null;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [menu_order_id] FROM [booking_service_links] WHERE [booking_id] = ?")) {
+                ps.setInt(1, bookingId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) menuOrderId = getNullableInt(rs, "menu_order_id");
+                }
+            }
+            if (menuOrderId == null) {
+                throw new IllegalArgumentException("Đơn đặt bàn này chưa có thực đơn để xác nhận.");
+            }
+            BigDecimal total = recalculateMenuOrderAndSyncBill(conn, bookingId, menuOrderId);
+            insertProgressLog(conn, bookingId, "MENU_CONFIRMED",
+                    "Khách hàng xác nhận danh sách món ăn & đồng bộ hóa đơn (Chi phí thực đơn: " + total + "đ).");
+            return total;
+        });
+    }
+
+    private void verifyEditableBookingOwner(Connection conn, int userId, int bookingId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT [booking_status] FROM [bookings] WHERE [booking_id] = ? AND [user_id] = ?")) {
+            ps.setInt(1, bookingId);
+            ps.setInt(2, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy đơn đặt bàn thuộc tài khoản của bạn.");
+                String st = rs.getNString("booking_status");
+                if (!"PENDING".equalsIgnoreCase(st) && !"CONFIRMED".equalsIgnoreCase(st)) {
+                    throw new IllegalArgumentException("Chỉ có thể chỉnh sửa thực đơn khi đơn ở trạng thái PENDING hoặc CONFIRMED.");
+                }
+            }
+        }
+    }
+
+    private boolean hasServiceLink(Connection conn, int bookingId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT 1 FROM [booking_service_links] WHERE [booking_id] = ?")) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next(); }
+        }
+    }
+
+    private int ensureBookingHasMenuOrder(Connection conn, int bookingId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT [menu_order_id] FROM [booking_service_links] WHERE [booking_id] = ?")) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    Integer id = getNullableInt(rs, "menu_order_id");
+                    if (id != null) return id;
+                }
+            }
+        }
+        int newOrderId;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "INSERT INTO [booking_menu_orders] ([combo_id], [serving_schedule_note], [total_menu_price]) VALUES (NULL, NULL, 0)",
+                Statement.RETURN_GENERATED_KEYS)) {
+            ps.executeUpdate();
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (!keys.next()) throw new SQLException("Failed creating empty booking_menu_orders.");
+                newOrderId = keys.getInt(1);
+            }
+        }
+        if (hasServiceLink(conn, bookingId)) {
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE [booking_service_links] SET [menu_order_id] = ? WHERE [booking_id] = ?")) {
+                ps.setInt(1, newOrderId);
+                ps.setInt(2, bookingId);
+                ps.executeUpdate();
+            }
+        } else {
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "INSERT INTO [booking_service_links] ([booking_id], [menu_order_id]) VALUES (?, ?)")) {
+                ps.setInt(1, bookingId);
+                ps.setInt(2, newOrderId);
+                ps.executeUpdate();
+            }
+        }
+        return newOrderId;
+    }
+
+    private BigDecimal recalculateMenuOrderAndSyncBill(Connection conn, int bookingId, int menuOrderId) throws SQLException {
+        BigDecimal comboCost = BigDecimal.ZERO;
+        Integer comboId = null;
+        try (PreparedStatement ps = conn.prepareStatement("SELECT [combo_id] FROM [booking_menu_orders] WHERE [menu_order_id] = ?")) {
+            ps.setInt(1, menuOrderId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) comboId = getNullableInt(rs, "combo_id");
+            }
+        }
+        if (comboId != null) {
+            try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM [couple_combos] WHERE [combo_id] = ?")) {
+                ps.setInt(1, comboId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        CoupleCombo cc = new CoupleCombo();
+                        cc.setComboPrice(getBigDecimalOrZero(rs, "combo_price"));
+                        cc.setPromotionalPrice(rs.getBigDecimal("promotional_price"));
+                        cc.setPromoStartDate(getLocalDate(rs, "promo_start_date"));
+                        cc.setPromoEndDate(getLocalDate(rs, "promo_end_date"));
+                        comboCost = cc.getEffectivePrice();
+                    }
+                }
+            }
+        }
+
+        BigDecimal extrasCost = BigDecimal.ZERO;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT ISNULL(SUM([quantity] * [unit_price]), 0) FROM [booking_menu_item_details] WHERE [menu_order_id] = ? AND [item_source] = 'EXTRA_ITEM'")) {
+            ps.setInt(1, menuOrderId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) extrasCost = rs.getBigDecimal(1) != null ? rs.getBigDecimal(1) : BigDecimal.ZERO;
+            }
+        }
+
+        BigDecimal totalMenu = comboCost.add(extrasCost);
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE [booking_menu_orders] SET [total_menu_price] = ? WHERE [menu_order_id] = ?")) {
+            ps.setBigDecimal(1, totalMenu);
+            ps.setInt(2, menuOrderId);
+            ps.executeUpdate();
+        }
+        syncBookingBillMenuCost(conn, bookingId, totalMenu);
+        return totalMenu;
+    }
+
+    private void syncBookingBillMenuCost(Connection conn, int bookingId, BigDecimal menuCost) throws SQLException {
+        BigDecimal depositPercent = new BigDecimal("30.00");
+        try (PreparedStatement ps = conn.prepareStatement("""
+                SELECT ISNULL(rp.[deposit_requirement_percent], 30.00) AS deposit_pct
+                FROM [bookings] b
+                LEFT JOIN [restaurant_policies] rp ON b.[restaurant_id] = rp.[restaurant_id]
+                WHERE b.[booking_id] = ?
+                """)) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) depositPercent = getBigDecimalOrZero(rs, "deposit_pct");
+            }
+        }
+
+        BigDecimal paidTotal = BigDecimal.ZERO;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT ISNULL(SUM([amount]), 0) FROM [booking_payments] WHERE [booking_id] = ? AND [payment_status] = 'PAID'")) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next() && rs.getBigDecimal(1) != null) paidTotal = rs.getBigDecimal(1);
+            }
+        }
+
+        String updTotal = """
+                UPDATE [booking_bill_summaries]
+                SET [menu_cost] = ?,
+                    [total_amount] = CASE WHEN ([table_surcharge] + [decor_cost] + [cake_cost] + [gift_cost] + ? + [photography_cost] - [discount_amount]) > 0
+                                          THEN ([table_surcharge] + [decor_cost] + [cake_cost] + [gift_cost] + ? + [photography_cost] - [discount_amount])
+                                          ELSE 0 END
+                WHERE [booking_id] = ?
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(updTotal)) {
+            ps.setBigDecimal(1, menuCost);
+            ps.setBigDecimal(2, menuCost);
+            ps.setBigDecimal(3, menuCost);
+            ps.setInt(4, bookingId);
+            ps.executeUpdate();
+        }
+
+        BigDecimal newTotal = BigDecimal.ZERO;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT [total_amount] FROM [booking_bill_summaries] WHERE [booking_id] = ?")) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) newTotal = getBigDecimalOrZero(rs, "total_amount");
+            }
+        }
+        BigDecimal newDeposit = newTotal.multiply(depositPercent).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP);
+        BigDecimal newRemaining = newTotal.subtract(paidTotal).max(BigDecimal.ZERO);
+
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE [booking_bill_summaries] SET [deposit_amount] = ?, [remaining_amount] = ? WHERE [booking_id] = ?")) {
+            ps.setBigDecimal(1, newDeposit);
+            ps.setBigDecimal(2, newRemaining);
+            ps.setInt(3, bookingId);
+            ps.executeUpdate();
+        }
+    }
+
+    private void insertProgressLog(Connection conn, int bookingId, String step, String note) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "INSERT INTO [event_progress_logs] ([booking_id], [status_step], [note]) VALUES (?, ?, ?)")) {
+            ps.setInt(1, bookingId);
+            ps.setNString(2, step);
+            ps.setNString(3, note);
+            ps.executeUpdate();
+        }
+    }
+
+    // ---------- Kitchen Queue (R209) ----------
+
+    public List<Map<String, Object>> findKitchenQueue(String prepStatusFilter) throws SQLException {
+        return findKitchenQueue(prepStatusFilter, null);
+    }
+
+    public List<Map<String, Object>> findKitchenQueue(String prepStatusFilter, String keyword) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT d.[menu_item_detail_id], d.[quantity], d.[unit_price], d.[item_source],
+                       d.[serving_time_note], d.[prep_status],
+                       m.[item_name], m.[allergen_ingredients],
+                       b.[booking_code], b.[booking_date], b.[booker_name], r.[restaurant_name],
+                       o.[serving_schedule_note],
+                       dr.[food_allergies], dr.[is_vegetarian], dr.[excluded_ingredients], dr.[seasoning_request]
+                FROM [booking_menu_item_details] d
+                INNER JOIN [booking_menu_orders] o ON d.[menu_order_id] = o.[menu_order_id]
+                INNER JOIN [menu_items] m ON d.[item_id] = m.[item_id]
+                LEFT JOIN [booking_service_links] l ON o.[menu_order_id] = l.[menu_order_id]
+                LEFT JOIN [bookings] b ON l.[booking_id] = b.[booking_id]
+                LEFT JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
+                LEFT JOIN [booking_dietary_requirements] dr ON o.[menu_order_id] = dr.[menu_order_id]
+                WHERE 1=1
+                """);
+        List<Object> params = new ArrayList<>();
+        if (prepStatusFilter != null && !prepStatusFilter.isBlank()) {
+            sql.append(" AND d.[prep_status] = ? ");
+            params.add(prepStatusFilter.trim().toUpperCase());
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            sql.append(" AND (b.[booking_code] LIKE ? OR b.[booker_name] LIKE ? OR m.[item_name] LIKE ? OR r.[restaurant_name] LIKE ?) ");
+            String kw = "%" + keyword.trim() + "%";
+            params.add(kw); params.add(kw); params.add(kw); params.add(kw);
+        }
+        sql.append(" ORDER BY CASE d.[prep_status] WHEN 'PENDING' THEN 1 WHEN 'PREPARING' THEN 2 ELSE 3 END, d.[menu_item_detail_id] DESC");
+
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindDynamic(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("detailId", rs.getInt("menu_item_detail_id"));
+                    row.put("quantity", rs.getInt("quantity"));
+                    row.put("itemSource", rs.getString("item_source"));
+                    String note = rs.getNString("serving_time_note");
+                    if (note == null || note.isBlank()) note = rs.getNString("serving_schedule_note");
+                    row.put("servingTimeNote", note);
+                    row.put("prepStatus", rs.getString("prep_status"));
+                    row.put("itemName", rs.getNString("item_name"));
+                    row.put("itemAllergens", rs.getNString("allergen_ingredients"));
+                    row.put("bookingCode", rs.getString("booking_code"));
+                    row.put("bookingDate", getLocalDate(rs, "booking_date"));
+                    row.put("bookerName", rs.getNString("booker_name"));
+                    row.put("restaurantName", rs.getNString("restaurant_name"));
+                    row.put("foodAllergies", rs.getNString("food_allergies"));
+                    row.put("vegetarian", rs.getBoolean("is_vegetarian"));
+                    row.put("excludedIngredients", rs.getNString("excluded_ingredients"));
+                    row.put("seasoningRequest", rs.getNString("seasoning_request"));
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+
+    public void updateKitchenPrepStatus(int detailId, String prepStatus, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE [booking_menu_item_details] SET [prep_status] = ? WHERE [menu_item_detail_id] = ?")) {
+                ps.setString(1, prepStatus);
+                ps.setInt(2, detailId);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "UPDATE", "booking_menu_item_details", detailId,
+                    "Cập nhật tiến độ bếp món #" + detailId + " -> " + prepStatus);
+        });
+    }
+
+    // ---------- Master Booking Transaction Helper ----------
+
+    public record PersistedMenu(int menuOrderId, BigDecimal totalMenuPrice) {}
+
+    public PersistedMenu insertMenuOrderForBooking(Connection conn, BookingDraft draft) throws SQLException {
+        BigDecimal totalMenuCost = BigDecimal.ZERO;
+        CoupleCombo combo = null;
+
+        if (draft.getComboId() != null) {
+            String comboSql = "SELECT * FROM [couple_combos] WHERE [combo_id] = ?";
+            try (PreparedStatement ps = conn.prepareStatement(comboSql)) {
+                ps.setInt(1, draft.getComboId());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        combo = new CoupleCombo();
+                        combo.setComboId(rs.getInt("combo_id"));
+                        combo.setComboPrice(getBigDecimalOrZero(rs, "combo_price"));
+                        combo.setPromotionalPrice(rs.getBigDecimal("promotional_price"));
+                        combo.setPromoStartDate(getLocalDate(rs, "promo_start_date"));
+                        combo.setPromoEndDate(getLocalDate(rs, "promo_end_date"));
+                        totalMenuCost = totalMenuCost.add(combo.getEffectivePrice());
+                    }
+                }
+            }
+        }
+
+        Map<Integer, BigDecimal> extraItemPrices = new LinkedHashMap<>();
+        if (draft.getExtraMenuItemQuantities() != null) {
+            for (Map.Entry<Integer, Integer> entry : draft.getExtraMenuItemQuantities().entrySet()) {
+                int qty = entry.getValue() != null ? entry.getValue() : 0;
+                if (qty <= 0) continue;
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT [unit_price] FROM [menu_items] WHERE [item_id] = ? AND [status] = 'AVAILABLE'")) {
+                    ps.setInt(1, entry.getKey());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            BigDecimal price = getBigDecimalOrZero(rs, "unit_price");
+                            extraItemPrices.put(entry.getKey(), price);
+                            totalMenuCost = totalMenuCost.add(price.multiply(BigDecimal.valueOf(qty)));
+                        }
+                    }
+                }
+            }
+        }
+
+        int menuOrderId;
+        String insOrder = """
+                INSERT INTO [booking_menu_orders] ([combo_id], [serving_schedule_note], [total_menu_price])
+                VALUES (?, ?, ?)
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(insOrder, Statement.RETURN_GENERATED_KEYS)) {
+            setNullableInt(ps, 1, draft.getComboId());
+            setNullableNString(ps, 2, draft.getServingScheduleNote());
+            ps.setBigDecimal(3, totalMenuCost);
+            ps.executeUpdate();
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (!keys.next()) throw new SQLException("Failed creating booking_menu_orders.");
+                menuOrderId = keys.getInt(1);
+            }
+        }
+
+        String insDetail = """
+                INSERT INTO [booking_menu_item_details]
+                    ([menu_order_id], [item_id], [quantity], [unit_price], [item_source], [serving_time_note], [prep_status])
+                VALUES (?, ?, ?, ?, ?, ?, 'PENDING')
+                """;
+        if (combo != null) {
+            String cdSql = """
+                    SELECT cd.[item_id], cd.[quantity], cd.[is_optional_swap], m.[unit_price]
+                    FROM [combo_details] cd
+                    INNER JOIN [menu_items] m ON cd.[item_id] = m.[item_id]
+                    WHERE cd.[combo_id] = ?
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(cdSql)) {
+                ps.setInt(1, combo.getComboId());
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        int origItemId = rs.getInt("item_id");
+                        int qty = rs.getInt("quantity");
+                        boolean canSwap = rs.getBoolean("is_optional_swap");
+                        BigDecimal unitPrice = getBigDecimalOrZero(rs, "unit_price");
+
+                        int finalItemId = origItemId;
+                        String source = "COMBO_DEFAULT";
+                        if (canSwap && draft.getSwappedComboItems() != null
+                                && draft.getSwappedComboItems().containsKey(origItemId)) {
+                            Integer swappedId = draft.getSwappedComboItems().get(origItemId);
+                            if (swappedId != null && swappedId > 0 && swappedId != origItemId) {
+                                finalItemId = swappedId;
+                                source = "COMBO_SWAPPED";
+                            }
+                        }
+
+                        try (PreparedStatement insPs = conn.prepareStatement(insDetail)) {
+                            insPs.setInt(1, menuOrderId);
+                            insPs.setInt(2, finalItemId);
+                            insPs.setInt(3, qty);
+                            insPs.setBigDecimal(4, unitPrice);
+                            insPs.setString(5, source);
+                            setNullableNString(insPs, 6, draft.getServingScheduleNote());
+                            insPs.executeUpdate();
+                        }
+                    }
+                }
+            }
+        }
+
+        if (draft.getExtraMenuItemQuantities() != null) {
+            for (Map.Entry<Integer, BigDecimal> entry : extraItemPrices.entrySet()) {
+                int itemId = entry.getKey();
+                int qty = draft.getExtraMenuItemQuantities().getOrDefault(itemId, 0);
+                if (qty <= 0) continue;
+                try (PreparedStatement insPs = conn.prepareStatement(insDetail)) {
+                    insPs.setInt(1, menuOrderId);
+                    insPs.setInt(2, itemId);
+                    insPs.setInt(3, qty);
+                    insPs.setBigDecimal(4, entry.getValue());
+                    insPs.setString(5, "EXTRA_ITEM");
+                    setNullableNString(insPs, 6, draft.getServingScheduleNote());
+                    insPs.executeUpdate();
+                }
+            }
+        }
+
+        boolean hasDietary = draft.isVegetarian()
+                || (draft.getFoodAllergies() != null && !draft.getFoodAllergies().isBlank())
+                || (draft.getExcludedIngredients() != null && !draft.getExcludedIngredients().isBlank())
+                || (draft.getSeasoningRequest() != null && !draft.getSeasoningRequest().isBlank());
+        if (hasDietary) {
+            String dietSql = """
+                    INSERT INTO [booking_dietary_requirements]
+                        ([menu_order_id], [food_allergies], [is_vegetarian], [excluded_ingredients], [seasoning_request])
+                    VALUES (?, ?, ?, ?, ?)
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(dietSql)) {
+                ps.setInt(1, menuOrderId);
+                setNullableNString(ps, 2, draft.getFoodAllergies());
+                ps.setBoolean(3, draft.isVegetarian());
+                setNullableNString(ps, 4, draft.getExcludedIngredients());
+                setNullableNString(ps, 5, draft.getSeasoningRequest());
+                ps.executeUpdate();
+            }
+        }
+
+        return new PersistedMenu(menuOrderId, totalMenuCost);
+    }
+
+    private void attachComboDetails(Connection conn, List<CoupleCombo> combos) throws SQLException {
+        if (combos == null || combos.isEmpty()) return;
+        Map<Integer, CoupleCombo> byId = new LinkedHashMap<>();
+        StringBuilder in = new StringBuilder();
+        for (int i = 0; i < combos.size(); i++) {
+            byId.put(combos.get(i).getComboId(), combos.get(i));
+            if (i > 0) in.append(",");
+            in.append("?");
+        }
+        String sql = """
+                SELECT cd.*, m.[item_name], m.[category], m.[unit_price], m.[status] AS item_status, m.[allergen_ingredients]
+                FROM [combo_details] cd
+                INNER JOIN [menu_items] m ON cd.[item_id] = m.[item_id]
+                WHERE cd.[combo_id] IN (""" + in + ") ORDER BY cd.[combo_detail_id] ASC";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            int idx = 1;
+            for (Integer id : byId.keySet()) ps.setInt(idx++, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ComboDetail d = new ComboDetail();
+                    d.setComboDetailId(rs.getInt("combo_detail_id"));
+                    d.setComboId(rs.getInt("combo_id"));
+                    d.setItemId(rs.getInt("item_id"));
+                    d.setQuantity(rs.getInt("quantity"));
+                    d.setOptionalSwap(rs.getBoolean("is_optional_swap"));
+                    d.setItemName(rs.getNString("item_name"));
+                    d.setItemCategory(rs.getNString("category"));
+                    d.setItemUnitPrice(getBigDecimalOrZero(rs, "unit_price"));
+                    d.setItemStatus(rs.getNString("item_status"));
+                    d.setAllergenIngredients(rs.getNString("allergen_ingredients"));
+                    CoupleCombo owner = byId.get(d.getComboId());
+                    if (owner != null) owner.getDetails().add(d);
+                }
+            }
+        }
+    }
+
+    private void bindDynamic(PreparedStatement ps, List<Object> params) throws SQLException {
+        for (int i = 0; i < params.size(); i++) {
+            Object p = params.get(i);
+            if (p instanceof Integer iv) ps.setInt(i + 1, iv);
+            else if (p instanceof BigDecimal bd) ps.setBigDecimal(i + 1, bd);
+            else ps.setNString(i + 1, String.valueOf(p));
+        }
+    }
+
+    private static MenuItem mapMenuItem(ResultSet rs) throws SQLException {
+        MenuItem m = new MenuItem();
+        m.setItemId(rs.getInt("item_id"));
+        m.setRestaurantId(rs.getInt("restaurant_id"));
+        m.setItemName(rs.getNString("item_name"));
+        m.setCategory(rs.getNString("category"));
+        m.setUnitPrice(getBigDecimalOrZero(rs, "unit_price"));
+        m.setImageUrl(rs.getNString("image_url"));
+        m.setVegetarian(rs.getBoolean("is_vegetarian"));
+        m.setStatus(rs.getNString("status"));
+        m.setAllergenIngredients(rs.getNString("allergen_ingredients"));
+        m.setRestaurantName(rs.getNString("restaurant_name"));
+        m.setFavorited(rs.getInt("is_favorited") == 1);
+        return m;
+    }
+
+    private static CoupleCombo mapCombo(ResultSet rs) throws SQLException {
+        CoupleCombo c = new CoupleCombo();
+        c.setComboId(rs.getInt("combo_id"));
+        c.setRestaurantId(rs.getInt("restaurant_id"));
+        c.setComboName(rs.getNString("combo_name"));
+        c.setComboType(rs.getNString("combo_type"));
+        c.setTotalItemsCount(rs.getInt("total_items_count"));
+        c.setComboPrice(getBigDecimalOrZero(rs, "combo_price"));
+        c.setDescription(rs.getNString("description"));
+        c.setPromotionalPrice(rs.getBigDecimal("promotional_price"));
+        c.setOccasionTag(rs.getNString("occasion_tag"));
+        c.setApplicableSlotId(getNullableInt(rs, "applicable_slot_id"));
+        c.setPromoStartDate(getLocalDate(rs, "promo_start_date"));
+        c.setPromoEndDate(getLocalDate(rs, "promo_end_date"));
+        c.setImageUrl(rs.getNString("image_url"));
+        c.setStatus(rs.getNString("status"));
+        c.setRestaurantName(rs.getNString("restaurant_name"));
+        c.setCuisineType(rs.getNString("cuisine_type"));
+        c.setApplicableSlotName(rs.getNString("applicable_slot_name"));
+        c.setHasOutOfStockItem(rs.getInt("has_out_of_stock") == 1);
+        c.setFavorited(rs.getInt("is_favorited") == 1);
+        return c;
+    }
+}

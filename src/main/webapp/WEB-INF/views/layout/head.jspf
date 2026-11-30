@@ -1,0 +1,22 @@
+<%@ page pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<c:set var="ctx" value="${pageContext.request.contextPath}" scope="request"/>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="context-path" content="${ctx}">
+    <title><c:choose><c:when test="${not empty pageTitle}"><c:out value="${pageTitle}"/></c:when><c:otherwise>L'Amour Dining — Đặt bàn Nhà hàng Hẹn hò &amp; Kỷ niệm</c:otherwise></c:choose></title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="${ctx}/assets/css/main.css">
+    <link rel="stylesheet" href="${ctx}/assets/css/svg-floorplan.css">
+    <c:if test="${isDashboardLayout}">
+        <link rel="stylesheet" href="${ctx}/assets/css/dashboard.css">
+    </c:if>
+</head>

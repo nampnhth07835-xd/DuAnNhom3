@@ -1,0 +1,783 @@
+package com.romanticdining.dao;
+
+import com.romanticdining.config.DBContext;
+import com.romanticdining.entity.DailyRestaurantAnalytics;
+import com.romanticdining.entity.ThemeComboTrendAnalytics;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.Connection;
+import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * DAO for Subsystem 11 (Business Intelligence, Trend Analytics & Automated Reporting — R274 to R283):
+ *   - R274: Booking status ratios by restaurant
+ *   - R275: Daily revenue breakdown & average spending per couple (+ live actual bill reconciliation)
+ *   - R276: Popular themes/combos trends & coupon/promotion effectiveness
+ *   - R277: Customer satisfaction ratings across 5 dimensions by restaurant
+ *   - R278: Export-ready multi-table datasets (including payment tx count)
+ *   - R279: Live transactional MERGE/UPSERT engine (safe for both manual staff trigger & background scheduler)
+ *   - R280: Active ADMIN email recipient directory for scheduled revenue digest
+ *   - R281: Top 10 best-selling combos & menu items ranking by restaurant
+ *   - R282: Top 10 most popular Extra Items (EXTRA_ITEM) ranking
+ *   - R283: Period-over-period Year/Month revenue & booking growth comparison
+ */
+public class AnalyticsDAO extends BaseDAO {
+
+    public List<DailyRestaurantAnalytics> findDailyAnalytics(Integer restaurantId, LocalDate fromDate, LocalDate toDate)
+            throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT a.*, r.[restaurant_name]
+                FROM [daily_restaurant_analytics] a
+                INNER JOIN [restaurants] r ON a.[restaurant_id] = r.[restaurant_id]
+                WHERE 1=1
+                """);
+        List<Object> params = new ArrayList<>();
+        if (restaurantId != null && restaurantId > 0) {
+            sql.append(" AND a.[restaurant_id] = ? ");
+            params.add(restaurantId);
+        }
+        if (fromDate != null) {
+            sql.append(" AND a.[stat_date] >= ? ");
+            params.add(Date.valueOf(fromDate));
+        }
+        if (toDate != null) {
+            sql.append(" AND a.[stat_date] <= ? ");
+            params.add(Date.valueOf(toDate));
+        }
+        sql.append(" ORDER BY a.[stat_date] DESC, a.[restaurant_id] ASC");
+
+        List<DailyRestaurantAnalytics> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    DailyRestaurantAnalytics d = new DailyRestaurantAnalytics();
+                    d.setStatId(rs.getInt("stat_id"));
+                    d.setRestaurantId(rs.getInt("restaurant_id"));
+                    d.setStatDate(getLocalDate(rs, "stat_date"));
+                    d.setTotalBookings(rs.getInt("total_bookings"));
+                    d.setCompletedBookings(rs.getInt("completed_bookings"));
+                    d.setCancelledBookings(rs.getInt("cancelled_bookings"));
+                    d.setNoShowBookings(rs.getInt("no_show_bookings"));
+                    d.setPrivateRoomBookings(rs.getInt("private_room_bookings"));
+                    d.setTotalDecorRevenue(getBigDecimalOrZero(rs, "total_decor_revenue"));
+                    d.setTotalCakeGiftRevenue(getBigDecimalOrZero(rs, "total_cake_gift_revenue"));
+                    d.setTotalComboRevenue(getBigDecimalOrZero(rs, "total_combo_revenue"));
+                    d.setTotalGrossRevenue(getBigDecimalOrZero(rs, "total_gross_revenue"));
+                    d.setAvgSpendingPerCouple(getBigDecimalOrZero(rs, "avg_spending_per_couple"));
+                    d.setRestaurantName(rs.getNString("restaurant_name"));
+                    list.add(d);
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
+     * R274: Booking counts and status ratio breakdown per restaurant (PENDING / CONFIRMED / ARRIVED / COMPLETED / CANCELLED).
+     */
+    public List<Map<String, Object>> findBookingStatusByRestaurant(Integer restaurantId, LocalDate fromDate, LocalDate toDate)
+            throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT r.[restaurant_id], r.[restaurant_name],
+                       COUNT(b.[booking_id]) AS total_bookings,
+                       SUM(CASE WHEN b.[booking_status] = 'PENDING' THEN 1 ELSE 0 END) AS pending_count,
+                       SUM(CASE WHEN b.[booking_status] = 'CONFIRMED' THEN 1 ELSE 0 END) AS confirmed_count,
+                       SUM(CASE WHEN b.[booking_status] = 'ARRIVED' THEN 1 ELSE 0 END) AS arrived_count,
+                       SUM(CASE WHEN b.[booking_status] = 'COMPLETED' THEN 1 ELSE 0 END) AS completed_count,
+                       SUM(CASE WHEN b.[booking_status] = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled_count
+                FROM [restaurants] r
+                LEFT JOIN [bookings] b ON r.[restaurant_id] = b.[restaurant_id]
+                """);
+        List<Object> params = new ArrayList<>();
+        if (fromDate != null) {
+            sql.append(" AND b.[booking_date] >= ? ");
+            params.add(Date.valueOf(fromDate));
+        }
+        if (toDate != null) {
+            sql.append(" AND b.[booking_date] <= ? ");
+            params.add(Date.valueOf(toDate));
+        }
+        sql.append(" WHERE 1=1 ");
+        if (restaurantId != null && restaurantId > 0) {
+            sql.append(" AND r.[restaurant_id] = ? ");
+            params.add(restaurantId);
+        }
+        sql.append(" GROUP BY r.[restaurant_id], r.[restaurant_name] ORDER BY total_bookings DESC, r.[restaurant_id] ASC");
+
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int total = rs.getInt("total_bookings");
+                    int completed = rs.getInt("completed_count");
+                    int cancelled = rs.getInt("cancelled_count");
+                    double completeRate = total > 0 ? Math.round((completed * 1000.0) / total) / 10.0 : 0.0;
+                    double cancelRate = total > 0 ? Math.round((cancelled * 1000.0) / total) / 10.0 : 0.0;
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("restaurantId", rs.getInt("restaurant_id"));
+                    row.put("restaurantName", rs.getNString("restaurant_name"));
+                    row.put("totalBookings", total);
+                    row.put("pendingCount", rs.getInt("pending_count"));
+                    row.put("confirmedCount", rs.getInt("confirmed_count"));
+                    row.put("arrivedCount", rs.getInt("arrived_count"));
+                    row.put("completedCount", completed);
+                    row.put("cancelledCount", cancelled);
+                    row.put("completionRate", completeRate);
+                    row.put("cancellationRate", cancelRate);
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
+     * R276: Promotion & Coupon effectiveness metrics from [coupons], [booking_bill_summaries], and [couple_combos].
+     */
+    public Map<String, Object> findPromotionEffectiveness() throws SQLException {
+        Map<String, Object> result = new LinkedHashMap<>();
+        List<Map<String, Object>> coupons = new ArrayList<>();
+
+        String couponSql = """
+                SELECT [coupon_id], [code], [discount_type], [discount_value], [min_order_value],
+                       [start_date], [end_date], [usage_limit],
+                       CASE
+                           WHEN [usage_limit] <= 0 THEN 'EXHAUSTED'
+                           WHEN [end_date] < GETDATE() THEN 'EXPIRED'
+                           WHEN [start_date] > GETDATE() THEN 'UPCOMING'
+                           ELSE 'ACTIVE'
+                       END AS promo_state
+                FROM [coupons]
+                ORDER BY [coupon_id] DESC
+                """;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(couponSql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("couponId", rs.getInt("coupon_id"));
+                row.put("code", rs.getString("code"));
+                row.put("discountType", rs.getString("discount_type"));
+                row.put("discountValue", getBigDecimalOrZero(rs, "discount_value"));
+                row.put("minOrderValue", getBigDecimalOrZero(rs, "min_order_value"));
+                row.put("startDate", getLocalDateTime(rs, "start_date"));
+                row.put("endDate", getLocalDateTime(rs, "end_date"));
+                row.put("usageLimit", rs.getInt("usage_limit"));
+                row.put("promoState", rs.getString("promo_state"));
+                coupons.add(row);
+            }
+        }
+
+        String summarySql = """
+                SELECT
+                    (SELECT COUNT(*) FROM [booking_bill_summaries] WHERE [discount_amount] > 0) AS discounted_bookings,
+                    (SELECT ISNULL(SUM([discount_amount]), 0) FROM [booking_bill_summaries]) AS total_discount_granted,
+                    (SELECT COUNT(*) FROM [coupons] WHERE [usage_limit] > 0 AND [start_date] <= GETDATE() AND [end_date] >= GETDATE()) AS active_coupons_count,
+                    (SELECT COUNT(*) FROM [couple_combos] WHERE [status] = 'ACTIVE' AND [promotional_price] IS NOT NULL
+                        AND ([promo_start_date] IS NULL OR [promo_start_date] <= CAST(GETDATE() AS DATE))
+                        AND ([promo_end_date] IS NULL OR [promo_end_date] >= CAST(GETDATE() AS DATE))) AS active_promo_combos
+                """;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(summarySql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                result.put("discountedBookings", rs.getInt("discounted_bookings"));
+                result.put("totalDiscountGranted", getBigDecimalOrZero(rs, "total_discount_granted"));
+                result.put("activeCouponsCount", rs.getInt("active_coupons_count"));
+                result.put("activePromoCombos", rs.getInt("active_promo_combos"));
+            }
+        }
+        result.put("coupons", coupons);
+        return result;
+    }
+
+    /**
+     * R277: Customer satisfaction rating breakdown per restaurant from [booking_reviews].
+     */
+    public List<Map<String, Object>> findSatisfactionByRestaurant(Integer restaurantId) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT r.[restaurant_id], r.[restaurant_name],
+                       COUNT(br.[review_id]) AS review_count,
+                       ISNULL(AVG(CAST(br.[overall_rating] AS FLOAT)), 0) AS avg_overall,
+                       ISNULL(AVG(CAST(br.[food_rating] AS FLOAT)), 0) AS avg_food,
+                       ISNULL(AVG(CAST(br.[service_rating] AS FLOAT)), 0) AS avg_service,
+                       ISNULL(AVG(CAST(br.[decor_rating] AS FLOAT)), 0) AS avg_decor,
+                       ISNULL(AVG(CAST(br.[privacy_rating] AS FLOAT)), 0) AS avg_privacy
+                FROM [restaurants] r
+                LEFT JOIN [bookings] b ON r.[restaurant_id] = b.[restaurant_id]
+                LEFT JOIN [booking_reviews] br ON b.[booking_id] = br.[booking_id]
+                WHERE 1=1
+                """);
+        List<Object> params = new ArrayList<>();
+        if (restaurantId != null && restaurantId > 0) {
+            sql.append(" AND r.[restaurant_id] = ? ");
+            params.add(restaurantId);
+        }
+        sql.append(" GROUP BY r.[restaurant_id], r.[restaurant_name] ORDER BY avg_overall DESC, review_count DESC");
+
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("restaurantId", rs.getInt("restaurant_id"));
+                    row.put("restaurantName", rs.getNString("restaurant_name"));
+                    row.put("reviewCount", rs.getInt("review_count"));
+                    row.put("avgOverall", round2(rs.getDouble("avg_overall")));
+                    row.put("avgFood", round2(rs.getDouble("avg_food")));
+                    row.put("avgService", round2(rs.getDouble("avg_service")));
+                    row.put("avgDecor", round2(rs.getDouble("avg_decor")));
+                    row.put("avgPrivacy", round2(rs.getDouble("avg_privacy")));
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
+     * R281: Top 10 best-selling combos & items by restaurant (so_luot_dat, tong_doanh_thu).
+     */
+    public List<Map<String, Object>> findTopCombosAndItemsByRestaurant(Integer restaurantId, int limit) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT TOP (?)
+                       r.[restaurant_name], c.[combo_name], m.[item_name],
+                       COUNT(o.[menu_order_id]) AS so_luot_dat,
+                       ISNULL(SUM(o.[total_menu_price]), 0) AS tong_doanh_thu
+                FROM [booking_menu_orders] o
+                INNER JOIN [couple_combos] c ON o.[combo_id] = c.[combo_id]
+                INNER JOIN [restaurants] r ON c.[restaurant_id] = r.[restaurant_id]
+                INNER JOIN [booking_menu_item_details] d ON o.[menu_order_id] = d.[menu_order_id]
+                INNER JOIN [menu_items] m ON d.[item_id] = m.[item_id]
+                WHERE 1=1
+                """);
+        List<Object> params = new ArrayList<>();
+        params.add(limit);
+        if (restaurantId != null && restaurantId > 0) {
+            sql.append(" AND c.[restaurant_id] = ? ");
+            params.add(restaurantId);
+        }
+        sql.append(" GROUP BY r.[restaurant_name], c.[combo_name], m.[item_name] ORDER BY so_luot_dat DESC, tong_doanh_thu DESC");
+
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("restaurantName", rs.getNString("restaurant_name"));
+                    row.put("comboName", rs.getNString("combo_name"));
+                    row.put("itemName", rs.getNString("item_name"));
+                    row.put("orderCount", rs.getInt("so_luot_dat"));
+                    row.put("totalRevenue", getBigDecimalOrZero(rs, "tong_doanh_thu"));
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
+     * R282: Top 10 most popular à la carte Extra Items (booking_menu_item_details WHERE item_source = 'EXTRA_ITEM').
+     */
+    public List<Map<String, Object>> findTopExtraItems(Integer restaurantId, int limit) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT TOP (?)
+                       m.[item_id], m.[item_name], m.[category], r.[restaurant_name],
+                       SUM(d.[quantity]) AS so_luong_goi_them,
+                       ISNULL(SUM(d.[quantity] * d.[unit_price]), 0) AS doanh_thu_goi_them,
+                       COUNT(DISTINCT d.[menu_order_id]) AS so_don
+                FROM [booking_menu_item_details] d
+                INNER JOIN [menu_items] m ON d.[item_id] = m.[item_id]
+                INNER JOIN [restaurants] r ON m.[restaurant_id] = r.[restaurant_id]
+                INNER JOIN [booking_menu_orders] o ON d.[menu_order_id] = o.[menu_order_id]
+                WHERE d.[item_source] = 'EXTRA_ITEM'
+                """);
+        List<Object> params = new ArrayList<>();
+        params.add(limit);
+        if (restaurantId != null && restaurantId > 0) {
+            sql.append(" AND m.[restaurant_id] = ? ");
+            params.add(restaurantId);
+        }
+        sql.append(" GROUP BY m.[item_id], m.[item_name], m.[category], r.[restaurant_name] ORDER BY so_luong_goi_them DESC, doanh_thu_goi_them DESC");
+
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("itemId", rs.getInt("item_id"));
+                    row.put("itemName", rs.getNString("item_name"));
+                    row.put("category", rs.getNString("category"));
+                    row.put("restaurantName", rs.getNString("restaurant_name"));
+                    row.put("extraQuantity", rs.getInt("so_luong_goi_them"));
+                    row.put("extraRevenue", getBigDecimalOrZero(rs, "doanh_thu_goi_them"));
+                    row.put("orderCount", rs.getInt("so_don"));
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
+     * R283: Period-over-period Year/Month revenue & booking growth comparison with MoM growth %.
+     */
+    public List<Map<String, Object>> findPeriodGrowthComparison(Integer restaurantId) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT r.[restaurant_id], r.[restaurant_name],
+                       YEAR(a.[stat_date]) AS nam,
+                       MONTH(a.[stat_date]) AS thang,
+                       SUM(a.[total_bookings]) AS tong_luot_dat,
+                       SUM(a.[completed_bookings]) AS tong_hoan_tat,
+                       SUM(a.[cancelled_bookings]) AS tong_huy,
+                       ISNULL(SUM(a.[total_gross_revenue]), 0) AS tong_doanh_thu,
+                       ISNULL(AVG(NULLIF(a.[avg_spending_per_couple], 0)), 0) AS trung_binh_hoa_don
+                FROM [daily_restaurant_analytics] a
+                INNER JOIN [restaurants] r ON a.[restaurant_id] = r.[restaurant_id]
+                WHERE 1=1
+                """);
+        List<Object> params = new ArrayList<>();
+        if (restaurantId != null && restaurantId > 0) {
+            sql.append(" AND a.[restaurant_id] = ? ");
+            params.add(restaurantId);
+        }
+        sql.append(" GROUP BY r.[restaurant_id], r.[restaurant_name], YEAR(a.[stat_date]), MONTH(a.[stat_date]) ");
+        sql.append(" ORDER BY r.[restaurant_id] ASC, nam ASC, thang ASC");
+
+        List<Map<String, Object>> list = new ArrayList<>();
+        Map<Integer, BigDecimal> prevRevByRest = new LinkedHashMap<>();
+        Map<Integer, Integer> prevBookByRest = new LinkedHashMap<>();
+
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int restId = rs.getInt("restaurant_id");
+                    int year = rs.getInt("nam");
+                    int month = rs.getInt("thang");
+                    int bookings = rs.getInt("tong_luot_dat");
+                    BigDecimal revenue = getBigDecimalOrZero(rs, "tong_doanh_thu");
+                    BigDecimal avgBill = getBigDecimalOrZero(rs, "trung_binh_hoa_don").setScale(0, RoundingMode.HALF_UP);
+
+                    Double revGrowthPct = null;
+                    BigDecimal prevRev = prevRevByRest.get(restId);
+                    if (prevRev != null && prevRev.compareTo(BigDecimal.ZERO) > 0) {
+                        revGrowthPct = revenue.subtract(prevRev)
+                                .multiply(BigDecimal.valueOf(100))
+                                .divide(prevRev, 1, RoundingMode.HALF_UP)
+                                .doubleValue();
+                    }
+                    prevRevByRest.put(restId, revenue);
+
+                    Double bookGrowthPct = null;
+                    Integer prevBook = prevBookByRest.get(restId);
+                    if (prevBook != null && prevBook > 0) {
+                        bookGrowthPct = Math.round(((bookings - prevBook) * 1000.0) / prevBook) / 10.0;
+                    }
+                    prevBookByRest.put(restId, bookings);
+
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("restaurantId", restId);
+                    row.put("restaurantName", rs.getNString("restaurant_name"));
+                    row.put("year", year);
+                    row.put("month", month);
+                    row.put("periodLabel", String.format("%04d-%02d", year, month));
+                    row.put("totalBookings", bookings);
+                    row.put("completedBookings", rs.getInt("tong_hoan_tat"));
+                    row.put("cancelledBookings", rs.getInt("tong_huy"));
+                    row.put("totalRevenue", revenue);
+                    row.put("avgBill", avgBill);
+                    row.put("revenueGrowthPct", revGrowthPct);
+                    row.put("bookingGrowthPct", bookGrowthPct);
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
+     * R280: Active ADMIN user recipients for periodic automated email reports.
+     */
+    public List<Map<String, Object>> findAdminEmailRecipients() throws SQLException {
+        String sql = """
+                SELECT DISTINCT u.[user_id], u.[full_name], u.[email], ro.[role_name], ro.[role_code]
+                FROM [users] u
+                INNER JOIN [user_roles] ur ON u.[user_id] = ur.[user_id]
+                INNER JOIN [roles] ro ON ur.[role_id] = ro.[role_id]
+                WHERE ro.[role_code] = 'ADMIN' AND u.[is_active] = 1
+                ORDER BY u.[full_name] ASC
+                """;
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("userId", rs.getInt("user_id"));
+                row.put("fullName", rs.getNString("full_name"));
+                row.put("email", rs.getString("email"));
+                row.put("roleName", rs.getNString("role_name"));
+                row.put("roleCode", rs.getString("role_code"));
+                list.add(row);
+            }
+        }
+        return list;
+    }
+
+    public List<ThemeComboTrendAnalytics> findMonthlyTrends() throws SQLException {
+        String sql = """
+                SELECT tr.*, rt.[theme_name] AS top_theme_name, cc.[combo_name] AS top_combo_name
+                FROM [theme_combo_trend_analytics] tr
+                LEFT JOIN [romantic_themes] rt ON tr.[top_theme_id] = rt.[theme_id]
+                LEFT JOIN [couple_combos] cc ON tr.[top_combo_id] = cc.[combo_id]
+                ORDER BY tr.[stat_month] DESC
+                """;
+        List<ThemeComboTrendAnalytics> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                ThemeComboTrendAnalytics t = new ThemeComboTrendAnalytics();
+                t.setTrendId(rs.getInt("trend_id"));
+                t.setStatMonth(rs.getString("stat_month"));
+                t.setTopThemeId(getNullableInt(rs, "top_theme_id"));
+                t.setTopComboId(getNullableInt(rs, "top_combo_id"));
+                t.setTotalProposalsOrganized(rs.getInt("total_proposals_organized"));
+                t.setTotalAnniversariesOrganized(rs.getInt("total_anniversaries_organized"));
+                t.setTopThemeName(rs.getNString("top_theme_name"));
+                t.setTopComboName(rs.getNString("top_combo_name"));
+                list.add(t);
+            }
+        }
+        return list;
+    }
+
+    public List<Map<String, Object>> findTopThemesLive(int limit) throws SQLException {
+        String sql = """
+                SELECT TOP (?) rt.[theme_name], rt.[theme_code], COUNT(bdr.[decor_request_id]) AS usage_count,
+                       ISNULL(SUM(bs.[decor_cost]), 0) AS revenue
+                FROM [romantic_themes] rt
+                LEFT JOIN [booking_decor_requests] bdr ON rt.[theme_id] = bdr.[theme_id]
+                LEFT JOIN [booking_service_links] bsl ON bdr.[decor_request_id] = bsl.[decor_request_id]
+                LEFT JOIN [booking_bill_summaries] bs ON bsl.[booking_id] = bs.[booking_id]
+                GROUP BY rt.[theme_id], rt.[theme_name], rt.[theme_code]
+                ORDER BY usage_count DESC, revenue DESC
+                """;
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("themeName", rs.getNString("theme_name"));
+                    row.put("themeCode", rs.getString("theme_code"));
+                    row.put("usageCount", rs.getInt("usage_count"));
+                    row.put("revenue", getBigDecimalOrZero(rs, "revenue"));
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+
+    public List<Map<String, Object>> findTopCombosLive(int limit) throws SQLException {
+        String sql = """
+                SELECT TOP (?) cc.[combo_name], cc.[combo_type], r.[restaurant_name],
+                       COUNT(bmo.[menu_order_id]) AS usage_count,
+                       ISNULL(SUM(bmo.[total_menu_price]), 0) AS revenue
+                FROM [couple_combos] cc
+                INNER JOIN [restaurants] r ON cc.[restaurant_id] = r.[restaurant_id]
+                LEFT JOIN [booking_menu_orders] bmo ON cc.[combo_id] = bmo.[combo_id]
+                GROUP BY cc.[combo_id], cc.[combo_name], cc.[combo_type], r.[restaurant_name]
+                ORDER BY usage_count DESC, revenue DESC
+                """;
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("comboName", rs.getNString("combo_name"));
+                    row.put("comboType", rs.getNString("combo_type"));
+                    row.put("restaurantName", rs.getNString("restaurant_name"));
+                    row.put("usageCount", rs.getInt("usage_count"));
+                    row.put("revenue", getBigDecimalOrZero(rs, "revenue"));
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+
+    public Map<String, Object> findLiveExecutiveKpis() throws SQLException {
+        String sql = """
+                SELECT
+                    (SELECT COUNT(*) FROM [bookings]) AS total_bookings,
+                    (SELECT COUNT(*) FROM [bookings] WHERE [booking_status] = 'COMPLETED') AS completed_bookings,
+                    (SELECT COUNT(*) FROM [bookings] WHERE [booking_status] = 'CANCELLED') AS cancelled_bookings,
+                    (SELECT ISNULL(SUM([total_amount]), 0) FROM [booking_bill_summaries] bs
+                     INNER JOIN [bookings] b ON bs.[booking_id] = b.[booking_id]
+                     WHERE b.[booking_status] <> 'CANCELLED') AS gross_booked_revenue,
+                    (SELECT ISNULL(AVG(bs.[total_amount]), 0) FROM [booking_bill_summaries] bs
+                     INNER JOIN [bookings] b ON bs.[booking_id] = b.[booking_id]
+                     WHERE b.[booking_status] <> 'CANCELLED') AS avg_spending_per_couple,
+                    (SELECT ISNULL(SUM([amount]), 0) FROM [booking_payments] WHERE [payment_status] = 'PAID') AS collected_revenue,
+                    (SELECT COUNT(*) FROM [booking_payments] WHERE [payment_status] = 'PAID') AS paid_tx_count,
+                    (SELECT ISNULL(AVG(CAST([overall_rating] AS DECIMAL(10,2))), 0) FROM [booking_reviews]) AS avg_rating,
+                    (SELECT COUNT(*) FROM [booking_reviews]) AS total_reviews,
+                    (SELECT COUNT(*) FROM [customer_complaints] WHERE [status] IN ('OPEN', 'INVESTIGATING')) AS open_complaints
+                """;
+        Map<String, Object> kpis = new LinkedHashMap<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                int total = rs.getInt("total_bookings");
+                int cancelled = rs.getInt("cancelled_bookings");
+                int completed = rs.getInt("completed_bookings");
+                double cancelRate = total > 0 ? Math.round((cancelled * 1000.0) / total) / 10.0 : 0.0;
+                kpis.put("totalBookings", total);
+                kpis.put("completedBookings", completed);
+                kpis.put("cancelledBookings", cancelled);
+                kpis.put("cancellationRate", cancelRate);
+                kpis.put("grossBookedRevenue", getBigDecimalOrZero(rs, "gross_booked_revenue"));
+                kpis.put("avgSpendingPerCouple", getBigDecimalOrZero(rs, "avg_spending_per_couple").setScale(0, RoundingMode.HALF_UP));
+                kpis.put("collectedRevenue", getBigDecimalOrZero(rs, "collected_revenue"));
+                kpis.put("paidTxCount", rs.getInt("paid_tx_count"));
+                kpis.put("avgRating", getBigDecimalOrZero(rs, "avg_rating"));
+                kpis.put("totalReviews", rs.getInt("total_reviews"));
+                kpis.put("openComplaints", rs.getInt("open_complaints"));
+            }
+        }
+        return kpis;
+    }
+
+    /**
+     * R279: Atomically aggregates real transactional [bookings] + [booking_bill_summaries] + [booking_service_links]
+     * into [daily_restaurant_analytics] and [theme_combo_trend_analytics].
+     * Accepts nullable actorStaffId so background ScheduledExecutorService jobs can run cleanly.
+     */
+    public int syncAnalyticsFromLiveBookings(Integer actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            String mergeDaily = """
+                    MERGE INTO [daily_restaurant_analytics] AS tgt
+                    USING (
+                        SELECT
+                            b.[restaurant_id],
+                            b.[booking_date] AS stat_date,
+                            COUNT(*) AS total_bookings,
+                            SUM(CASE WHEN b.[booking_status] = 'COMPLETED' THEN 1 ELSE 0 END) AS completed_bookings,
+                            SUM(CASE WHEN b.[booking_status] = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled_bookings,
+                            0 AS no_show_bookings,
+                            SUM(CASE WHEN ra.[privacy_level] = 'EXCLUSIVE_PRIVATE' THEN 1 ELSE 0 END) AS private_room_bookings,
+                            ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN bs.[decor_cost] ELSE 0 END), 0) AS total_decor_revenue,
+                            ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN (bs.[cake_cost] + bs.[gift_cost]) ELSE 0 END), 0) AS total_cake_gift_revenue,
+                            ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN bs.[menu_cost] ELSE 0 END), 0) AS total_combo_revenue,
+                            ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN bs.[total_amount] ELSE 0 END), 0) AS total_gross_revenue,
+                            CASE
+                                WHEN SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN 1 ELSE 0 END) > 0
+                                THEN ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN bs.[total_amount] ELSE 0 END), 0)
+                                     / SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN 1 ELSE 0 END)
+                                ELSE 0
+                            END AS avg_spending_per_couple
+                        FROM [bookings] b
+                        INNER JOIN [tables] t ON b.[table_id] = t.[table_id]
+                        INNER JOIN [restaurant_areas] ra ON t.[area_id] = ra.[area_id]
+                        LEFT JOIN [booking_bill_summaries] bs ON b.[booking_id] = bs.[booking_id]
+                        GROUP BY b.[restaurant_id], b.[booking_date]
+                    ) AS src
+                    ON tgt.[restaurant_id] = src.[restaurant_id] AND tgt.[stat_date] = src.[stat_date]
+                    WHEN MATCHED THEN UPDATE SET
+                        tgt.[total_bookings] = src.[total_bookings],
+                        tgt.[completed_bookings] = src.[completed_bookings],
+                        tgt.[cancelled_bookings] = src.[cancelled_bookings],
+                        tgt.[private_room_bookings] = src.[private_room_bookings],
+                        tgt.[total_decor_revenue] = src.[total_decor_revenue],
+                        tgt.[total_cake_gift_revenue] = src.[total_cake_gift_revenue],
+                        tgt.[total_combo_revenue] = src.[total_combo_revenue],
+                        tgt.[total_gross_revenue] = src.[total_gross_revenue],
+                        tgt.[avg_spending_per_couple] = src.[avg_spending_per_couple]
+                    WHEN NOT MATCHED THEN INSERT (
+                        [restaurant_id], [stat_date], [total_bookings], [completed_bookings], [cancelled_bookings],
+                        [no_show_bookings], [private_room_bookings], [total_decor_revenue], [total_cake_gift_revenue],
+                        [total_combo_revenue], [total_gross_revenue], [avg_spending_per_couple]
+                    ) VALUES (
+                        src.[restaurant_id], src.[stat_date], src.[total_bookings], src.[completed_bookings], src.[cancelled_bookings],
+                        src.[no_show_bookings], src.[private_room_bookings], src.[total_decor_revenue], src.[total_cake_gift_revenue],
+                        src.[total_combo_revenue], src.[total_gross_revenue], src.[avg_spending_per_couple]
+                    );
+                    """;
+            int affectedDaily;
+            try (PreparedStatement ps = conn.prepareStatement(mergeDaily)) {
+                affectedDaily = ps.executeUpdate();
+            }
+
+            String monthsSql = "SELECT DISTINCT FORMAT([booking_date], 'yyyy-MM') AS ym FROM [bookings]";
+            List<String> months = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(monthsSql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String ym = rs.getString("ym");
+                    if (ym != null) months.add(ym);
+                }
+            }
+
+            for (String ym : months) {
+                Integer topThemeId = findTopThemeForMonth(conn, ym);
+                Integer topComboId = findTopComboForMonth(conn, ym);
+                int proposals = countScriptTypeForMonth(conn, ym, "PROPOSAL");
+                int anniversaries = countAnniversariesForMonth(conn, ym);
+
+                Integer trendId = null;
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT [trend_id] FROM [theme_combo_trend_analytics] WHERE [stat_month] = ?")) {
+                    ps.setString(1, ym);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) trendId = rs.getInt(1);
+                    }
+                }
+                if (trendId != null) {
+                    String upd = """
+                            UPDATE [theme_combo_trend_analytics]
+                            SET [top_theme_id] = ?, [top_combo_id] = ?,
+                                [total_proposals_organized] = ?, [total_anniversaries_organized] = ?
+                            WHERE [trend_id] = ?
+                            """;
+                    try (PreparedStatement ps = conn.prepareStatement(upd)) {
+                        setNullableInt(ps, 1, topThemeId);
+                        setNullableInt(ps, 2, topComboId);
+                        ps.setInt(3, proposals);
+                        ps.setInt(4, anniversaries);
+                        ps.setInt(5, trendId);
+                        ps.executeUpdate();
+                    }
+                } else {
+                    String ins = """
+                            INSERT INTO [theme_combo_trend_analytics]
+                                ([stat_month], [top_theme_id], [top_combo_id], [total_proposals_organized], [total_anniversaries_organized])
+                            VALUES (?, ?, ?, ?, ?)
+                            """;
+                    try (PreparedStatement ps = conn.prepareStatement(ins)) {
+                        ps.setString(1, ym);
+                        setNullableInt(ps, 2, topThemeId);
+                        setNullableInt(ps, 3, topComboId);
+                        ps.setInt(4, proposals);
+                        ps.setInt(5, anniversaries);
+                        ps.executeUpdate();
+                    }
+                }
+            }
+
+            if (actorStaffId != null) {
+                logStaffAudit(conn, actorStaffId, "SYNC_ANALYTICS", "daily_restaurant_analytics", null,
+                        "Đồng bộ số liệu thống kê thực tế từ bookings (" + affectedDaily + " dòng ngày, " + months.size() + " tháng)");
+            }
+            return affectedDaily;
+        });
+    }
+
+    public void logEmailReportAudit(int actorStaffId, String summary) throws SQLException {
+        DBContext.executeInTransactionVoid(conn ->
+                logStaffAudit(conn, actorStaffId, "SEND_EMAIL_REPORT", "daily_restaurant_analytics", null, summary));
+    }
+
+    private void bindParams(PreparedStatement ps, List<Object> params) throws SQLException {
+        for (int i = 0; i < params.size(); i++) {
+            Object p = params.get(i);
+            if (p instanceof Integer iv) ps.setInt(i + 1, iv);
+            else if (p instanceof Date d) ps.setDate(i + 1, d);
+            else ps.setNString(i + 1, String.valueOf(p));
+        }
+    }
+
+    private double round2(double v) {
+        return Math.round(v * 100.0) / 100.0;
+    }
+
+    private Integer findTopThemeForMonth(Connection conn, String ym) throws SQLException {
+        String sql = """
+                SELECT TOP 1 bdr.[theme_id]
+                FROM [bookings] b
+                INNER JOIN [booking_service_links] bsl ON b.[booking_id] = bsl.[booking_id]
+                INNER JOIN [booking_decor_requests] bdr ON bsl.[decor_request_id] = bdr.[decor_request_id]
+                WHERE FORMAT(b.[booking_date], 'yyyy-MM') = ? AND bdr.[theme_id] IS NOT NULL
+                GROUP BY bdr.[theme_id]
+                ORDER BY COUNT(*) DESC
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, ym);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getInt(1) : null; }
+        }
+    }
+
+    private Integer findTopComboForMonth(Connection conn, String ym) throws SQLException {
+        String sql = """
+                SELECT TOP 1 bmo.[combo_id]
+                FROM [bookings] b
+                INNER JOIN [booking_service_links] bsl ON b.[booking_id] = bsl.[booking_id]
+                INNER JOIN [booking_menu_orders] bmo ON bsl.[menu_order_id] = bmo.[menu_order_id]
+                WHERE FORMAT(b.[booking_date], 'yyyy-MM') = ? AND bmo.[combo_id] IS NOT NULL
+                GROUP BY bmo.[combo_id]
+                ORDER BY COUNT(*) DESC
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, ym);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getInt(1) : null; }
+        }
+    }
+
+    private int countScriptTypeForMonth(Connection conn, String ym, String scriptType) throws SQLException {
+        String sql = """
+                SELECT COUNT(*)
+                FROM [bookings] b
+                INNER JOIN [booking_service_links] bsl ON b.[booking_id] = bsl.[booking_id]
+                INNER JOIN [booking_surprise_executions] bse ON bsl.[surprise_execution_id] = bse.[execution_id]
+                INNER JOIN [surprise_scripts] sc ON bse.[script_id] = sc.[script_id]
+                WHERE FORMAT(b.[booking_date], 'yyyy-MM') = ? AND sc.[script_type] = ?
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, ym);
+            ps.setNString(2, scriptType);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getInt(1) : 0; }
+        }
+    }
+
+    private int countAnniversariesForMonth(Connection conn, String ym) throws SQLException {
+        String sql = """
+                SELECT COUNT(*)
+                FROM [bookings] b
+                LEFT JOIN [booking_service_links] bsl ON b.[booking_id] = bsl.[booking_id]
+                LEFT JOIN [booking_decor_requests] bdr ON bsl.[decor_request_id] = bdr.[decor_request_id]
+                LEFT JOIN [romantic_themes] rt ON bdr.[theme_id] = rt.[theme_id]
+                WHERE FORMAT(b.[booking_date], 'yyyy-MM') = ?
+                  AND (rt.[theme_code] LIKE '%ANNIVERSARY%' OR b.[booking_status] <> 'CANCELLED')
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, ym);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getInt(1) : 0; }
+        }
+    }
+}

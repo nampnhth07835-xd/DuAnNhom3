@@ -1,0 +1,32 @@
+<%@ page pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<c:set var="currentUser" value="${sessionScope.currentUser}"/>
+
+<header class="admin-topbar">
+    <div class="topbar-left">
+        <button type="button" id="sidebarToggleBtn" class="sidebar-toggle-btn" aria-label="Thu gọn/mở thanh điều hướng">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+        <div>
+            <h1 class="admin-page-title"><c:out value="${not empty pageHeading ? pageHeading : 'Quản trị hệ thống'}"/></h1>
+            <c:if test="${not empty pageSubtitle}">
+                <div class="text-muted" style="font-size: 0.8rem;"><c:out value="${pageSubtitle}"/></div>
+            </c:if>
+        </div>
+    </div>
+
+    <div class="flex-center gap-md">
+        <a href="${ctx}/home" class="btn btn-ghost btn-sm"><i class="fa-solid fa-globe"></i> Xem Website</a>
+        <c:if test="${not empty currentUser}">
+            <div class="flex-center gap-sm">
+                <span class="avatar-circle"><c:out value="${currentUser.initials}"/></span>
+                <div style="line-height: 1.25;">
+                    <div style="font-size: 0.85rem; font-weight: 600;"><c:out value="${currentUser.fullName}"/></div>
+                    <div class="text-muted" style="font-size: 0.72rem;"><c:out value="${currentUser.primaryRoleName}"/></div>
+                </div>
+            </div>
+        </c:if>
+    </div>
+</header>
+
+<%@ include file="/WEB-INF/views/layout/toast.jspf" %>

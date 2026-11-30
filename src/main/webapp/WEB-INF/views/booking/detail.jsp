@@ -1,0 +1,449 @@
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ include file="/WEB-INF/views/layout/head.jspf" %>
+<body>
+<%@ include file="/WEB-INF/views/layout/header.jspf" %>
+
+<main class="section-sm">
+    <div class="container">
+        <div class="flex-between flex-wrap gap-sm mb-3">
+            <div>
+                <a href="${ctx}/booking/my-bookings" class="btn btn-ghost btn-sm mb-1">
+                    <i class="fa-solid fa-arrow-left"></i> Danh sách đơn của tôi
+                </a>
+                <h1 class="mb-0" style="font-size: 1.9rem;">
+                    Đơn đặt bàn <span style="color: var(--color-primary);"><c:out value="${booking.bookingCode}"/></span>
+                </h1>
+                <div class="text-muted" style="font-size: 0.9rem;">
+                    <c:out value="${booking.restaurantName}"/> · Bàn <c:out value="${booking.tableNumber}"/> (<c:out value="${booking.areaName}"/>)
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-sm">
+                <a href="${ctx}/booking/invoice?id=${booking.bookingId}" target="_blank" class="btn btn-outline btn-sm">
+                    <i class="fa-solid fa-print"></i> In Hóa đơn
+                </a>
+                <c:if test="${booking.modifiable}">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="App.openModal('rescheduleModal')">
+                        <i class="fa-regular fa-calendar-days"></i> Đổi lịch / Đổi bàn
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" onclick="App.openModal('cancelModal')">
+                        <i class="fa-solid fa-ban"></i> Hủy đặt bàn
+                    </button>
+                </c:if>
+                <c:if test="${booking.reviewable}">
+                    <a href="${ctx}/reviews/create?bookingId=${booking.bookingId}" class="btn btn-primary btn-sm">
+                        <i class="fa-solid fa-star"></i> Viết đánh giá
+                    </a>
+                </c:if>
+                <a href="${ctx}/complaints/create?bookingId=${booking.bookingId}" class="btn btn-ghost btn-sm">
+                    <i class="fa-solid fa-headset"></i> Khiếu nại / Hỗ trợ
+                </a>
+            </div>
+        </div>
+
+        <!-- Status Stepper -->
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="flex-between flex-wrap gap-sm">
+                    <div>
+                        <span class="text-muted" style="font-size: 0.82rem;">Trạng thái hiện tại:</span>
+                        <c:choose>
+                            <c:when test="${booking.bookingStatus == 'CONFIRMED'}"><span class="badge badge-info">CONFIRMED · ĐÃ XÁC NHẬN GIỮ BÀN</span></c:when>
+                            <c:when test="${booking.bookingStatus == 'ARRIVED'}"><span class="badge badge-gold">ARRIVED · ĐÃ CHECK-IN</span></c:when>
+                            <c:when test="${booking.bookingStatus == 'COMPLETED'}"><span class="badge badge-success">COMPLETED · HOÀN TẤT</span></c:when>
+                            <c:when test="${booking.bookingStatus == 'CANCELLED'}"><span class="badge badge-danger">CANCELLED · ĐÃ HỦY</span></c:when>
+                            <c:otherwise><span class="badge badge-warning">PENDING · CHỜ XÁC NHẬN / CHỜ CỌC</span></c:otherwise>
+                        </c:choose>
+                    </div>
+                    <div class="flex flex-wrap gap-sm" style="font-size: 0.85rem;">
+                        <span><i class="fa-regular fa-calendar"></i> <strong><c:out value="${booking.bookingDate}"/></strong></span>
+                        <span><i class="fa-regular fa-clock"></i> <strong><c:out value="${booking.slotName}"/></strong> (<c:out value="${booking.slotStartTime}"/> - <c:out value="${booking.slotEndTime}"/>)</span>
+                        <span><i class="fa-solid fa-users"></i> <strong>${booking.guestCount} khách</strong></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1.3fr 0.9fr; gap: 22px; align-items: start;" class="hero-grid">
+            <!-- LEFT: BOOKING DETAILS, 5 LINKED SERVICES, PROOF PHOTOS & TIMELINE -->
+            <div style="display: grid; gap: 18px;">
+                <!-- Booking & Couple Contact -->
+                <div class="card">
+                    <div class="card-header"><h3 class="mb-0">Thông tin đặt bàn &amp; Liên hệ</h3></div>
+                    <div class="card-body grid grid-2" style="gap: 12px; font-size: 0.92rem;">
+                        <div><span class="text-muted">Người đặt:</span> <strong><c:out value="${booking.bookerName}"/></strong></div>
+                        <div><span class="text-muted">Điện thoại:</span> <strong><c:out value="${booking.bookerPhone}"/></strong></div>
+                        <div><span class="text-muted">Người thương:</span> <strong><c:out value="${not empty booking.partnerName ? booking.partnerName : '—'}"/></strong></div>
+                        <div><span class="text-muted">Thời lượng:</span> <strong><c:out value="${booking.durationHours}"/> giờ</strong></div>
+                        <div style="grid-column: 1 / -1;">
+                            <span class="text-muted">Địa chỉ nhà hàng:</span> <c:out value="${booking.restaurantAddress}"/>
+                        </div>
+                        <c:if test="${not empty booking.specialNotes}">
+                            <div style="grid-column: 1 / -1; padding: 10px 12px; background: var(--color-bg); border-radius: 8px;">
+                                <span class="text-muted">Ghi chú đặc biệt:</span> <c:out value="${booking.specialNotes}"/>
+                            </div>
+                        </c:if>
+                    </div>
+                </div>
+
+                <!-- 5 Linked Services Summary -->
+                <div class="card">
+                    <div class="card-header"><h3 class="mb-0">Dịch vụ Hẹn hò đã liên kết (booking_service_links)</h3></div>
+                    <div class="card-body" style="display: grid; gap: 12px; font-size: 0.9rem;">
+                        <!-- Decor -->
+                        <c:if test="${not empty linkedServices.decor}">
+                            <c:set var="dc" value="${linkedServices.decor}"/>
+                            <div style="padding: 12px; border: 1px solid var(--color-border); border-radius: 10px;">
+                                <div class="flex-between mb-1">
+                                    <strong><i class="fa-solid fa-palette" style="color: var(--color-primary);"></i> Trang trí: <c:out value="${dc.themeName}"/></strong>
+                                    <span class="badge ${dc.status == 'APPROVED' ? 'badge-success' : (dc.status == 'REJECTED' ? 'badge-danger' : 'badge-warning')}"><c:out value="${dc.status}"/></span>
+                                </div>
+                                <div class="text-muted">
+                                    <c:if test="${not empty dc.colorTone}">Tông màu: <c:out value="${dc.colorTone}"/> · </c:if>
+                                    <c:if test="${not empty dc.tableStyle}">Phong cách: <c:out value="${dc.tableStyle}"/> · </c:if>
+                                    <c:if test="${dc.keepSecret}"><span class="badge badge-warning">Giữ bí mật tuyệt đối</span></c:if>
+                                </div>
+                                <c:if test="${not empty dc.customText}">
+                                    <div class="mt-1">Lời chúc: &ldquo;<c:out value="${dc.customText}"/>&rdquo;</div>
+                                </c:if>
+                            </div>
+                        </c:if>
+
+                        <!-- Cake -->
+                        <c:if test="${not empty linkedServices.cake}">
+                            <c:set var="ck" value="${linkedServices.cake}"/>
+                            <div style="padding: 12px; border: 1px solid var(--color-border); border-radius: 10px;">
+                                <div class="flex-between mb-1">
+                                    <strong><i class="fa-solid fa-cake-candles" style="color: var(--color-primary);"></i> Bánh: <c:out value="${ck.cakeName}"/></strong>
+                                    <strong><fmt:formatNumber value="${ck.price}" type="number" groupingUsed="true"/> đ</strong>
+                                </div>
+                                <div class="text-muted">
+                                    Hương vị: <c:out value="${ck.flavor}"/> · Kích cỡ: <c:out value="${ck.size}"/>
+                                    <c:if test="${not empty ck.candleType}"> · Nến: <c:out value="${ck.candleType}"/></c:if>
+                                    <c:if test="${not empty ck.servingTime}"> · Mang ra lúc: <c:out value="${ck.servingTime}"/></c:if>
+                                </div>
+                                <c:if test="${not empty ck.writtenText}">
+                                    <div class="mt-1">Chữ trên bánh: &ldquo;<c:out value="${ck.writtenText}"/>&rdquo;</div>
+                                </c:if>
+                            </div>
+                        </c:if>
+
+                        <!-- Gift -->
+                        <c:if test="${not empty linkedServices.gift}">
+                            <c:set var="gf" value="${linkedServices.gift}"/>
+                            <div style="padding: 12px; border: 1px solid var(--color-border); border-radius: 10px;">
+                                <div class="flex-between mb-1">
+                                    <strong><i class="fa-solid fa-gift" style="color: var(--color-primary);"></i> Quà tặng: <c:out value="${gf.giftName}"/></strong>
+                                    <strong><fmt:formatNumber value="${gf.price}" type="number" groupingUsed="true"/> đ</strong>
+                                </div>
+                                <div class="text-muted">
+                                    Danh mục: <c:out value="${gf.category}"/>
+                                    <c:if test="${not empty gf.deliveryTime}"> · Trao lúc: <c:out value="${gf.deliveryTime}"/></c:if>
+                                </div>
+                                <c:if test="${not empty gf.cardMessage}">
+                                    <div class="mt-1">Nội dung thiệp: &ldquo;<c:out value="${gf.cardMessage}"/>&rdquo;</div>
+                                </c:if>
+                            </div>
+                        </c:if>
+
+                        <!-- Menu & Dietary -->
+                        <c:if test="${not empty linkedServices.menu}">
+                            <c:set var="mn" value="${linkedServices.menu}"/>
+                            <div style="padding: 12px; border: 1px solid var(--color-border); border-radius: 10px;">
+                                <div class="flex-between mb-1">
+                                    <strong><i class="fa-solid fa-wine-glass" style="color: var(--color-primary);"></i> Thực đơn: <c:out value="${not empty mn.comboName ? mn.comboName : 'Món lẻ đặt trước'}"/></strong>
+                                    <strong><fmt:formatNumber value="${mn.totalMenuPrice}" type="number" groupingUsed="true"/> đ</strong>
+                                </div>
+                                <c:if test="${not empty mn.servingNote}"><div class="text-muted">Lịch lên món: <c:out value="${mn.servingNote}"/></div></c:if>
+                                <c:if test="${not empty mn.foodAllergies}">
+                                    <div class="mt-1" style="color: var(--color-danger);"><i class="fa-solid fa-triangle-exclamation"></i> Dị ứng thực phẩm: <c:out value="${mn.foodAllergies}"/></div>
+                                </c:if>
+                                <c:if test="${mn.vegetarian}"><span class="badge badge-success mt-1">Chế độ Chay</span></c:if>
+                                <c:if test="${not empty mn.seasoningRequest}"><div class="text-muted">Khẩu vị: <c:out value="${mn.seasoningRequest}"/></div></c:if>
+                            </div>
+                        </c:if>
+
+                        <!-- Surprise Execution -->
+                        <c:if test="${not empty linkedServices.surprise}">
+                            <c:set var="sp" value="${linkedServices.surprise}"/>
+                            <div style="padding: 12px; border: 1px solid var(--color-border); border-radius: 10px;">
+                                <div class="flex-between mb-1">
+                                    <strong><i class="fa-solid fa-heart" style="color: var(--color-primary);"></i> Kịch bản Bất ngờ: <c:out value="${not empty sp.scriptTitle ? sp.scriptTitle : 'Tự thiết kế'}"/></strong>
+                                    <span class="badge ${sp.approved ? 'badge-success' : 'badge-warning'}">${sp.approved ? 'NHÀ HÀNG ĐÃ DUYỆT' : 'CHỜ DUYỆT'}</span>
+                                </div>
+                                <c:if test="${not empty sp.secretPasscode}">
+                                    <div class="mb-1">Mật mã bí mật cho nhân viên: <span class="badge badge-primary"><code><c:out value="${sp.secretPasscode}"/></code></span></div>
+                                </c:if>
+                                <c:if test="${not empty sp.songTitle}">
+                                    <div class="text-muted"><i class="fa-solid fa-music"></i> <c:out value="${sp.songTitle}"/> (<c:out value="${sp.artistName}"/>) · Giờ phát: <c:out value="${sp.playTimeSpot}"/></div>
+                                </c:if>
+                                <c:if test="${not empty sp.photoServiceType}">
+                                    <div class="text-muted"><i class="fa-solid fa-camera"></i> Dịch vụ ảnh/phim: <strong><c:out value="${sp.photoServiceType}"/></strong> (${sp.photoDuration} phút) · <fmt:formatNumber value="${sp.photoFee}" type="number" groupingUsed="true"/> đ</div>
+                                </c:if>
+                            </div>
+                        </c:if>
+
+                        <c:if test="${empty linkedServices.decor and empty linkedServices.cake and empty linkedServices.gift and empty linkedServices.menu and empty linkedServices.surprise}">
+                            <p class="text-muted mb-0">Đơn đặt bàn tiêu chuẩn (không kèm gói dịch vụ bổ trợ đặt trước).</p>
+                        </c:if>
+                    </div>
+                </div>
+
+                <!-- Setup Proof Photos (when uploaded by staff) -->
+                <c:if test="${not empty linkedServices.proofPhotos}">
+                    <div class="card">
+                        <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-camera-retro"></i> Ảnh nghiệm thu chuẩn bị bàn</h3></div>
+                        <div class="card-body grid grid-3" style="gap: 10px;">
+                            <c:forEach var="photo" items="${linkedServices.proofPhotos}">
+                                <img src="${ctx}${photo}" alt="Ảnh nghiệm thu bàn" style="width: 100%; height: 150px; object-fit: cover; border-radius: 10px; border: 1px solid var(--color-border);">
+                            </c:forEach>
+                        </div>
+                    </div>
+                </c:if>
+
+                <!-- Live Event Progress Timeline -->
+                <c:if test="${not empty linkedServices.timeline}">
+                    <div class="card">
+                        <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-timeline"></i> Tiến trình xử lý đơn trực tiếp</h3></div>
+                        <div class="card-body" style="display: grid; gap: 10px;">
+                            <c:forEach var="ev" items="${linkedServices.timeline}">
+                                <div style="display: flex; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--color-border);">
+                                    <span class="badge badge-neutral" style="height: fit-content;"><c:out value="${ev.statusStep}"/></span>
+                                    <div>
+                                        <div style="font-size: 0.9rem;"><c:out value="${ev.note}"/></div>
+                                        <div class="text-muted" style="font-size: 0.78rem;"><c:out value="${ev.loggedAt}"/></div>
+                                    </div>
+                                </div>
+                            </c:forEach>
+                        </div>
+                    </div>
+                </c:if>
+            </div>
+
+            <!-- RIGHT: BILL SUMMARY, ONLINE PAYMENT FORM, PAYMENTS & REFUNDS LOG -->
+            <div style="display: grid; gap: 18px;">
+                <div class="card">
+                    <div class="card-header" style="background: linear-gradient(135deg, #3A0D1D, #7B1E3B); color: #FFF;">
+                        <h3 class="mb-0" style="color: #FFF;"><i class="fa-solid fa-receipt"></i> Chi tiết Hóa đơn</h3>
+                    </div>
+                    <div class="card-body" style="display: grid; gap: 8px; font-size: 0.92rem;">
+                        <c:if test="${not empty bill}">
+                            <div class="flex-between"><span class="text-muted">Phụ thu bàn &amp; khung giờ</span><strong><fmt:formatNumber value="${bill.tableSurcharge}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between"><span class="text-muted">Trang trí &amp; Chủ đề</span><strong><fmt:formatNumber value="${bill.decorCost}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between"><span class="text-muted">Bánh sự kiện</span><strong><fmt:formatNumber value="${bill.cakeCost}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between"><span class="text-muted">Hoa &amp; Quà tặng</span><strong><fmt:formatNumber value="${bill.giftCost}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between"><span class="text-muted">Thực đơn &amp; Combo</span><strong><fmt:formatNumber value="${bill.menuCost}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between"><span class="text-muted">Chụp ảnh / Quay phim</span><strong><fmt:formatNumber value="${bill.photographyCost}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between" style="color: var(--color-success);"><span>Giảm giá Coupon</span><strong>-<fmt:formatNumber value="${bill.discountAmount}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <hr style="border: 0; border-top: 1px dashed var(--color-border); margin: 6px 0;">
+                            <div class="flex-between" style="font-size: 1.15rem;"><strong>Tổng cộng</strong><strong style="color: var(--color-primary);"><fmt:formatNumber value="${bill.totalAmount}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between"><span class="text-muted">Tiền cọc quy định</span><strong><fmt:formatNumber value="${bill.depositAmount}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between" style="color: var(--color-success);"><span>Đã thanh toán</span><strong><fmt:formatNumber value="${booking.totalPaid}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between" style="font-size: 1.05rem;"><strong>Còn lại cần thanh toán</strong><strong style="color: #8A5A00;"><fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ</strong></div>
+                        </c:if>
+                    </div>
+                </div>
+
+                <!-- Online Payment Action Box (if modifiable & remaining > 0) -->
+                <c:if test="${booking.modifiable and not empty bill and bill.remainingAmount > 0}">
+                    <div class="card">
+                        <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-wallet" style="color: var(--color-primary);"></i> Thanh toán Trực tuyến</h3></div>
+                        <div class="card-body">
+                            <form method="post" action="${ctx}/payments/process">
+                                <input type="hidden" name="bookingId" value="${booking.bookingId}">
+                                <div class="form-group">
+                                    <label class="form-label">Khoản thanh toán</label>
+                                    <select name="paymentType" class="form-select">
+                                        <c:if test="${booking.totalPaid < bill.depositAmount}">
+                                            <option value="DEPOSIT">Thanh toán Tiền cọc giữ bàn (<fmt:formatNumber value="${bill.depositAmount}" type="number" groupingUsed="true"/> đ)</option>
+                                        </c:if>
+                                        <option value="FULL_PREPAY">Thanh toán toàn bộ phần còn lại (<fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Phương thức thanh toán</label>
+                                    <select name="paymentMethod" class="form-select">
+                                        <option value="VNPAY">VNPAY QR</option>
+                                        <option value="MOMO">Ví MoMo</option>
+                                        <option value="ZALOPAY">Ví ZaloPay</option>
+                                        <option value="CREDIT_CARD">Thẻ Visa / Mastercard</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-primary w-full">
+                                    <i class="fa-solid fa-lock"></i> Xác nhận Thanh toán ngay
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </c:if>
+
+                <!-- Payment History -->
+                <div class="card">
+                    <div class="card-header"><h3 class="mb-0">Lịch sử Thanh toán (${payments.size()})</h3></div>
+                    <div class="card-body" style="display: grid; gap: 10px;">
+                        <c:choose>
+                            <c:when test="${empty payments}">
+                                <p class="text-muted mb-0" style="font-size: 0.88rem;">Chưa có giao dịch thanh toán nào.</p>
+                            </c:when>
+                            <c:otherwise>
+                                <c:forEach var="p" items="${payments}">
+                                    <div style="padding: 10px; border: 1px solid var(--color-border); border-radius: 8px; font-size: 0.85rem;">
+                                        <div class="flex-between">
+                                            <strong><c:out value="${p.paymentMethod}"/> · <c:out value="${p.paymentType}"/></strong>
+                                            <span class="badge ${p.paymentStatus == 'PAID' ? 'badge-success' : (p.paymentStatus == 'FAILED' ? 'badge-danger' : 'badge-warning')}"><c:out value="${p.paymentStatus}"/></span>
+                                        </div>
+                                        <div class="flex-between mt-1">
+                                            <code class="text-muted"><c:out value="${p.transactionCode}"/></code>
+                                            <strong style="color: var(--color-primary);"><fmt:formatNumber value="${p.amount}" type="number" groupingUsed="true"/> đ</strong>
+                                        </div>
+                                    </div>
+                                </c:forEach>
+                            </c:otherwise>
+                        </c:choose>
+                    </div>
+                </div>
+
+                <!-- Refunds (if cancelled) -->
+                <c:if test="${not empty refunds}">
+                    <div class="card">
+                        <div class="card-header"><h3 class="mb-0">Thông tin Hủy &amp; Hoàn cọc</h3></div>
+                        <div class="card-body" style="display: grid; gap: 10px; font-size: 0.88rem;">
+                            <c:forEach var="rf" items="${refunds}">
+                                <div style="padding: 10px; background: #FFF5F5; border: 1px solid #F5C2C7; border-radius: 8px;">
+                                    <div class="flex-between mb-1">
+                                        <strong>Phiếu hoàn #${rf.refundId}</strong>
+                                        <span class="badge ${rf.refundStatus == 'PROCESSED' ? 'badge-success' : (rf.refundStatus == 'REJECTED' ? 'badge-danger' : 'badge-warning')}"><c:out value="${rf.refundStatus}"/></span>
+                                    </div>
+                                    <div>Lý do hủy: <c:out value="${rf.cancellationReason}"/></div>
+                                    <div>Phí hủy: <strong><fmt:formatNumber value="${rf.cancellationFee}" type="number" groupingUsed="true"/> đ</strong></div>
+                                    <div>Số tiền hoàn lại: <strong style="color: var(--color-success);"><fmt:formatNumber value="${rf.refundAmount}" type="number" groupingUsed="true"/> đ</strong></div>
+                                </div>
+                            </c:forEach>
+                        </div>
+                    </div>
+                </c:if>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- Reschedule Modal -->
+<c:if test="${booking.modifiable}">
+<div id="rescheduleModal" class="modal-backdrop">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3 class="mb-0">Đổi lịch hẹn / Vị trí bàn</h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+        </div>
+        <form method="post" action="${ctx}/booking/reschedule">
+            <input type="hidden" name="bookingId" value="${booking.bookingId}">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label" for="rsDate">Ngày hẹn mới</label>
+                    <input id="rsDate" name="newDate" type="date" class="form-control" required
+                           min="<c:out value='${todayDate}'/>" value="<c:out value='${booking.bookingDate}'/>"
+                           onchange="reloadRescheduleTables()">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="rsSlot">Khung giờ mới</label>
+                    <select id="rsSlot" name="newSlotId" class="form-select" required onchange="reloadRescheduleTables()">
+                        <c:forEach var="ts" items="${restaurantSlots}">
+                            <option value="${ts.slotId}" ${booking.slotId == ts.slotId ? 'selected' : ''}>
+                                <c:out value="${ts.slotName}"/> (<c:out value="${ts.timeRangeLabel}"/>)
+                            </option>
+                        </c:forEach>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="rsTable">Bàn mới</label>
+                    <select id="rsTable" name="newTableId" class="form-select" required>
+                        <c:forEach var="t" items="${restaurantTables}">
+                            <c:set var="locked" value="${(t.currentSlotStatus == 'BOOKED' or t.currentSlotStatus == 'BLOCKED') and t.tableId != booking.tableId}"/>
+                            <option value="${t.tableId}" ${booking.tableId == t.tableId ? 'selected' : ''} ${locked ? 'disabled' : ''}>
+                                Bàn <c:out value="${t.tableNumber}"/> - <c:out value="${t.areaName}"/> (${t.capacity} khách)
+                                <c:if test="${t.tableId == booking.tableId}"> [Bàn hiện tại]</c:if>
+                                <c:if test="${locked}"> [Đã kín]</c:if>
+                            </option>
+                        </c:forEach>
+                    </select>
+                </div>
+                <div class="form-group mb-0">
+                    <label class="form-label" for="rsGuests">Số lượng khách</label>
+                    <input id="rsGuests" name="newGuestCount" type="number" min="1" max="20" class="form-control" value="${booking.guestCount}">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-modal-close>Đóng</button>
+                <button type="submit" class="btn btn-primary">Xác nhận đổi lịch</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Cancel & Refund Modal -->
+<div id="cancelModal" class="modal-backdrop">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3 class="mb-0" style="color: var(--color-danger);">Hủy đơn đặt bàn &amp; Tính hoàn cọc</h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+        </div>
+        <form method="post" action="${ctx}/booking/cancel">
+            <input type="hidden" name="bookingId" value="${booking.bookingId}">
+            <div class="modal-body">
+                <c:if test="${not empty restaurantPolicy}">
+                    <div class="alert alert-info mb-2" style="font-size: 0.86rem;">
+                        <strong>Chính sách hoàn cọc của nhà hàng:</strong><br>
+                        Hủy trước ít nhất <strong>${restaurantPolicy.cancellationLeadHours} giờ</strong> so với giờ hẹn sẽ được hoàn <strong><fmt:formatNumber value="${restaurantPolicy.refundPercentage}" maxFractionDigits="0"/>%</strong> số tiền đã thanh toán. Hủy sát giờ sẽ áp dụng phí hủy theo quy định.
+                    </div>
+                </c:if>
+                <div class="form-group mb-0">
+                    <label class="form-label" for="cancelReason">Lý do hủy bàn <span class="required">*</span></label>
+                    <textarea id="cancelReason" name="cancellationReason" rows="3" class="form-textarea" required
+                              placeholder="Vui lòng cho nhà hàng biết lý do hủy để hỗ trợ hoàn cọc nhanh nhất..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-modal-close>Quay lại</button>
+                <button type="submit" class="btn btn-danger">Xác nhận Hủy đặt bàn</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+const CTX = '${ctx}';
+const BOOKING_REST_ID = '${booking.restaurantId}';
+const CURRENT_TABLE_ID = '${booking.tableId}';
+
+async function reloadRescheduleTables() {
+    const dateVal = document.getElementById('rsDate').value;
+    const slotId = document.getElementById('rsSlot').value;
+    const sel = document.getElementById('rsTable');
+    if (!dateVal || !slotId) return;
+
+    try {
+        const res = await fetch(CTX + '/api/tables/availability?restaurantId=' + encodeURIComponent(BOOKING_REST_ID)
+            + '&bookingDate=' + encodeURIComponent(dateVal)
+            + '&slotId=' + encodeURIComponent(slotId));
+        const json = await res.json();
+        if (!json.success || !json.data) return;
+
+        sel.innerHTML = '';
+        (json.data.tables || []).forEach(function(t) {
+            const opt = document.createElement('option');
+            opt.value = t.tableId;
+            const locked = (t.currentSlotStatus === 'BOOKED' || t.currentSlotStatus === 'BLOCKED') && String(t.tableId) !== String(CURRENT_TABLE_ID);
+            opt.disabled = locked;
+            let text = 'Bàn ' + t.tableNumber + ' - ' + (t.areaName || '') + ' (' + t.capacity + ' khách)';
+            if (locked) text += ' [Đã kín]';
+            opt.textContent = text;
+            if (!locked && String(t.tableId) === String(CURRENT_TABLE_ID)) opt.selected = true;
+            sel.appendChild(opt);
+        });
+    } catch (e) {}
+}
+</script>
+</c:if>
+
+<%@ include file="/WEB-INF/views/layout/footer.jspf" %>

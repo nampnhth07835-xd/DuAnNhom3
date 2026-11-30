@@ -1,0 +1,203 @@
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <c:set var="ctx" value="${pageContext.request.contextPath}"/>
+    <title><c:out value="${pageTitle}"/></title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; color: #222; background: #F7F4F2; margin: 0; padding: 24px; }
+        .invoice-sheet { max-width: 820px; margin: 0 auto; background: #FFF; padding: 36px 40px; border-radius: 14px; box-shadow: 0 12px 32px rgba(58,13,29,0.08); }
+        .inv-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #7B1E3B; padding-bottom: 18px; margin-bottom: 22px; }
+        .inv-brand { font-size: 1.6rem; font-weight: 800; color: #7B1E3B; letter-spacing: 0.5px; }
+        .inv-meta { text-align: right; font-size: 0.9rem; line-height: 1.5; }
+        .inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 22px; font-size: 0.92rem; }
+        .inv-box { background: #FAF7F5; padding: 14px 16px; border-radius: 10px; border: 1px solid #ECE2DD; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 0.92rem; }
+        th, td { padding: 10px 12px; border-bottom: 1px solid #EAE2DE; text-align: left; }
+        th { background: #FAF3F5; color: #5C162C; font-weight: 700; }
+        .num { text-align: right; white-space: nowrap; }
+        .totals { max-width: 360px; margin-left: auto; font-size: 0.95rem; }
+        .totals-row { display: flex; justify-content: space-between; padding: 6px 0; }
+        .totals-grand { border-top: 2px solid #7B1E3B; margin-top: 6px; padding-top: 10px; font-size: 1.2rem; font-weight: 800; color: #7B1E3B; }
+        .print-bar { max-width: 820px; margin: 0 auto 14px; display: flex; justify-content: space-between; }
+        .btn-p { padding: 9px 16px; border-radius: 8px; border: 1px solid #7B1E3B; background: #7B1E3B; color: #FFF; font-weight: 600; cursor: pointer; text-decoration: none; font-size: 0.9rem; }
+        .btn-p.outline { background: #FFF; color: #7B1E3B; }
+        @media print {
+            body { background: #FFF; padding: 0; }
+            .print-bar { display: none; }
+            .invoice-sheet { box-shadow: none; padding: 12px; border-radius: 0; }
+        }
+    </style>
+</head>
+<body>
+<div class="print-bar">
+    <a href="${ctx}/booking/detail?id=${booking.bookingId}" class="btn-p outline">
+        <i class="fa-solid fa-arrow-left"></i> Quay lại chi tiết đơn
+    </a>
+    <button type="button" class="btn-p" onclick="window.print()">
+        <i class="fa-solid fa-print"></i> In / Lưu PDF Hóa đơn
+    </button>
+</div>
+
+<div class="invoice-sheet">
+    <div class="inv-header">
+        <div>
+            <div class="inv-brand">L'AMOUR DINING</div>
+            <div style="color: #666; font-size: 0.88rem; margin-top: 4px;">Hệ thống Nhà hàng Hẹn hò &amp; Kỷ niệm Cặp đôi</div>
+            <div style="font-size: 0.85rem; margin-top: 6px;"><strong><c:out value="${booking.restaurantName}"/></strong></div>
+            <div style="font-size: 0.82rem; color: #666;"><c:out value="${booking.restaurantAddress}"/></div>
+        </div>
+        <div class="inv-meta">
+            <div style="font-size: 1.2rem; font-weight: 800; color: #3A0D1D;">HÓA ĐƠN ĐẶT BÀN</div>
+            <div>Mã đơn: <strong><c:out value="${booking.bookingCode}"/></strong></div>
+            <div>Trạng thái: <strong><c:out value="${booking.bookingStatus}"/></strong></div>
+            <div>Ngày hẹn: <strong><c:out value="${booking.bookingDate}"/></strong></div>
+        </div>
+    </div>
+
+    <div class="inv-grid">
+        <div class="inv-box">
+            <div style="font-weight: 700; color: #7B1E3B; margin-bottom: 6px;">Thông tin Khách hàng</div>
+            <div>Người đặt: <strong><c:out value="${booking.bookerName}"/></strong></div>
+            <div>Điện thoại: <c:out value="${booking.bookerPhone}"/></div>
+            <div>Email: <c:out value="${booking.customerEmail}"/></div>
+            <c:if test="${not empty booking.partnerName}">
+                <div>Người thương: <c:out value="${booking.partnerName}"/></div>
+            </c:if>
+        </div>
+        <div class="inv-box">
+            <div style="font-weight: 700; color: #7B1E3B; margin-bottom: 6px;">Chi tiết Không gian &amp; Giờ</div>
+            <div>Khu vực: <strong><c:out value="${booking.areaName}"/></strong></div>
+            <div>Bàn số: <strong><c:out value="${booking.tableNumber}"/></strong> (${booking.guestCount} khách)</div>
+            <div>Khung giờ: <strong><c:out value="${booking.slotName}"/></strong> (<c:out value="${booking.slotStartTime}"/> - <c:out value="${booking.slotEndTime}"/>)</div>
+            <div>Thời lượng: <c:out value="${booking.durationHours}"/> giờ</div>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Hạng mục Dịch vụ</th>
+                <th>Mô tả chi tiết</th>
+                <th class="num">Thành tiền (VNĐ)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>Phụ thu bàn &amp; khung giờ</strong></td>
+                <td>Bàn <c:out value="${booking.tableNumber}"/> · Ca <c:out value="${booking.slotName}"/></td>
+                <td class="num"><fmt:formatNumber value="${bill.tableSurcharge}" type="number" groupingUsed="true"/></td>
+            </tr>
+            <tr>
+                <td><strong>Chủ đề &amp; Trang trí</strong></td>
+                <td>
+                    <c:choose>
+                        <c:when test="${not empty linkedServices.decor}"><c:out value="${linkedServices.decor.themeName}"/></c:when>
+                        <c:otherwise>Không sử dụng</c:otherwise>
+                    </c:choose>
+                </td>
+                <td class="num"><fmt:formatNumber value="${bill.decorCost}" type="number" groupingUsed="true"/></td>
+            </tr>
+            <tr>
+                <td><strong>Bánh sự kiện</strong></td>
+                <td>
+                    <c:choose>
+                        <c:when test="${not empty linkedServices.cake}"><c:out value="${linkedServices.cake.cakeName}"/></c:when>
+                        <c:otherwise>Không sử dụng</c:otherwise>
+                    </c:choose>
+                </td>
+                <td class="num"><fmt:formatNumber value="${bill.cakeCost}" type="number" groupingUsed="true"/></td>
+            </tr>
+            <tr>
+                <td><strong>Hoa tươi &amp; Quà tặng</strong></td>
+                <td>
+                    <c:choose>
+                        <c:when test="${not empty linkedServices.gift}"><c:out value="${linkedServices.gift.giftName}"/></c:when>
+                        <c:otherwise>Không sử dụng</c:otherwise>
+                    </c:choose>
+                </td>
+                <td class="num"><fmt:formatNumber value="${bill.giftCost}" type="number" groupingUsed="true"/></td>
+            </tr>
+            <tr>
+                <td><strong>Thực đơn &amp; Combo Cặp đôi</strong></td>
+                <td>
+                    <c:choose>
+                        <c:when test="${not empty linkedServices.menu}"><c:out value="${not empty linkedServices.menu.comboName ? linkedServices.menu.comboName : 'Món lẻ đặt trước'}"/></c:when>
+                        <c:otherwise>Gọi món tại nhà hàng</c:otherwise>
+                    </c:choose>
+                </td>
+                <td class="num"><fmt:formatNumber value="${bill.menuCost}" type="number" groupingUsed="true"/></td>
+            </tr>
+            <tr>
+                <td><strong>Kịch bản &amp; Nhiếp ảnh</strong></td>
+                <td>
+                    <c:choose>
+                        <c:when test="${not empty linkedServices.surprise}"><c:out value="${not empty linkedServices.surprise.photoServiceType ? linkedServices.surprise.photoServiceType : linkedServices.surprise.scriptTitle}"/></c:when>
+                        <c:otherwise>Không sử dụng</c:otherwise>
+                    </c:choose>
+                </td>
+                <td class="num"><fmt:formatNumber value="${bill.photographyCost}" type="number" groupingUsed="true"/></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="totals">
+        <div class="totals-row">
+            <span>Tạm tính:</span>
+            <strong><fmt:formatNumber value="${bill.subtotalBeforeDiscount}" type="number" groupingUsed="true"/> đ</strong>
+        </div>
+        <div class="totals-row" style="color: #1A7F37;">
+            <span>Giảm giá Coupon:</span>
+            <strong>-<fmt:formatNumber value="${bill.discountAmount}" type="number" groupingUsed="true"/> đ</strong>
+        </div>
+        <div class="totals-row totals-grand">
+            <span>TỔNG THANH TOÁN:</span>
+            <span><fmt:formatNumber value="${bill.totalAmount}" type="number" groupingUsed="true"/> đ</span>
+        </div>
+        <div class="totals-row">
+            <span>Đã thanh toán (PAID):</span>
+            <strong style="color: #1A7F37;"><fmt:formatNumber value="${booking.totalPaid}" type="number" groupingUsed="true"/> đ</strong>
+        </div>
+        <div class="totals-row">
+            <span>Còn lại cần thanh toán:</span>
+            <strong><fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ</strong>
+        </div>
+    </div>
+
+    <c:if test="${not empty payments}">
+        <h4 style="margin-top: 26px; margin-bottom: 8px; color: #5C162C;">Lịch sử Giao dịch Thanh toán</h4>
+        <table>
+            <thead>
+                <tr>
+                    <th>Mã giao dịch</th>
+                    <th>Loại</th>
+                    <th>Phương thức</th>
+                    <th>Trạng thái</th>
+                    <th class="num">Số tiền (VNĐ)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <c:forEach var="p" items="${payments}">
+                    <tr>
+                        <td><code><c:out value="${p.transactionCode}"/></code></td>
+                        <td><c:out value="${p.paymentType}"/></td>
+                        <td><c:out value="${p.paymentMethod}"/></td>
+                        <td><c:out value="${p.paymentStatus}"/></td>
+                        <td class="num"><fmt:formatNumber value="${p.amount}" type="number" groupingUsed="true"/></td>
+                    </tr>
+                </c:forEach>
+            </tbody>
+        </table>
+    </c:if>
+
+    <div style="margin-top: 28px; text-align: center; color: #777; font-size: 0.82rem; border-top: 1px solid #EEE; padding-top: 14px;">
+        Cảm ơn quý khách đã chọn <strong>L'Amour Dining</strong> cho khoảnh khắc lãng mạn của hai bạn!
+    </div>
+</div>
+</body>
+</html>

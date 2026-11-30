@@ -1,0 +1,478 @@
+package com.romanticdining.dao;
+
+import com.romanticdining.config.DBContext;
+import com.romanticdining.constant.BookingStatus;
+import com.romanticdining.constant.RoleConstants;
+import com.romanticdining.entity.CustomerHistoryDTO;
+import com.romanticdining.entity.Role;
+import com.romanticdining.entity.User;
+
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * DAO for [users] + cross-table customer/staff queries, transactional account creation,
+ * status lock/unlock with [staff_audit_logs], and customer booking/payment history.
+ */
+public class UserDAO extends BaseDAO {
+
+    private final RoleDAO roleDAO = new RoleDAO();
+
+    public User findById(int userId) throws SQLException {
+        String sql = "SELECT * FROM [users] WHERE [user_id] = ?";
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    User user = mapUser(rs);
+                    user.setRoles(roleDAO.findRolesByUserId(conn, user.getUserId()));
+                    return user;
+                }
+            }
+        }
+        return null;
+    }
+
+    public User findByEmail(String email) throws SQLException {
+        String sql = "SELECT * FROM [users] WHERE [email] = ?";
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setNString(1, email);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    User user = mapUser(rs);
+                    user.setRoles(roleDAO.findRolesByUserId(conn, user.getUserId()));
+                    return user;
+                }
+            }
+        }
+        return null;
+    }
+
+    public boolean existsByEmail(String email, Integer excludeUserId) throws SQLException {
+        String sql = excludeUserId == null
+                ? "SELECT 1 FROM [users] WHERE [email] = ?"
+                : "SELECT 1 FROM [users] WHERE [email] = ? AND [user_id] <> ?";
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setNString(1, email);
+            if (excludeUserId != null) {
+                ps.setInt(2, excludeUserId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    public boolean existsByPhone(String phone, Integer excludeUserId) throws SQLException {
+        if (phone == null || phone.isBlank()) {
+            return false;
+        }
+        String sql = excludeUserId == null
+                ? "SELECT 1 FROM [users] WHERE [phone_number] = ?"
+                : "SELECT 1 FROM [users] WHERE [phone_number] = ? AND [user_id] <> ?";
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, phone);
+            if (excludeUserId != null) {
+                ps.setInt(2, excludeUserId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    /**
+     * Atomically registers a new CUSTOMER account:
+     * 1. INSERT [users]
+     * 2. Ensure CUSTOMER role exists & INSERT [user_roles]
+     * 3. INSERT initial EMAIL OTP in [user_verifications]
+     */
+    public int registerCustomer(User user, String otpCode, LocalDateTime otpExpiresAt) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            String insertUserSql = """
+                    INSERT INTO [users] ([email], [phone_number], [password_hash], [full_name], [dob], [status])
+                    VALUES (?, ?, ?, ?, ?, 'ACTIVE')
+                    """;
+            int newUserId;
+            try (PreparedStatement ps = conn.prepareStatement(insertUserSql, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setNString(1, user.getEmail());
+                setNullableNString(ps, 2, user.getPhoneNumber());
+                ps.setNString(3, user.getPasswordHash());
+                ps.setNString(4, user.getFullName());
+                setNullableDate(ps, 5, user.getDob());
+                ps.executeUpdate();
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (!keys.next()) {
+                        throw new SQLException("Failed to retrieve generated user_id.");
+                    }
+                    newUserId = keys.getInt(1);
+                }
+            }
+
+            int customerRoleId = roleDAO.ensureRoleExists(
+                    conn,
+                    RoleConstants.CUSTOMER,
+                    "Khách hàng",
+                    "Khách hàng đặt bàn và sử dụng dịch vụ hẹn hò"
+            );
+
+            String insertRoleSql = "INSERT INTO [user_roles] ([user_id], [role_id]) VALUES (?, ?)";
+            try (PreparedStatement ps = conn.prepareStatement(insertRoleSql)) {
+                ps.setInt(1, newUserId);
+                ps.setInt(2, customerRoleId);
+                ps.executeUpdate();
+            }
+
+            String insertOtpSql = """
+                    INSERT INTO [user_verifications] ([user_id], [type], [code], [expires_at], [is_verified])
+                    VALUES (?, 'EMAIL', ?, ?, 0)
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(insertOtpSql)) {
+                ps.setInt(1, newUserId);
+                ps.setString(2, otpCode);
+                setNullableTimestamp(ps, 3, otpExpiresAt);
+                ps.executeUpdate();
+            }
+
+            return newUserId;
+        });
+    }
+
+    /**
+     * Atomically creates a new staff account with assigned role(s) and logs to [staff_audit_logs].
+     */
+    public int createStaffAccount(User staff, List<Integer> roleIds, int actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            String insertUserSql = """
+                    INSERT INTO [users] ([email], [phone_number], [password_hash], [full_name], [dob], [status])
+                    VALUES (?, ?, ?, ?, ?, 'ACTIVE')
+                    """;
+            int newStaffId;
+            try (PreparedStatement ps = conn.prepareStatement(insertUserSql, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setNString(1, staff.getEmail());
+                setNullableNString(ps, 2, staff.getPhoneNumber());
+                ps.setNString(3, staff.getPasswordHash());
+                ps.setNString(4, staff.getFullName());
+                setNullableDate(ps, 5, staff.getDob());
+                ps.executeUpdate();
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (!keys.next()) {
+                        throw new SQLException("Failed to retrieve generated staff user_id.");
+                    }
+                    newStaffId = keys.getInt(1);
+                }
+            }
+
+            String insertRoleSql = "INSERT INTO [user_roles] ([user_id], [role_id]) VALUES (?, ?)";
+            try (PreparedStatement ps = conn.prepareStatement(insertRoleSql)) {
+                for (Integer roleId : roleIds) {
+                    ps.setInt(1, newStaffId);
+                    ps.setInt(2, roleId);
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
+
+            logStaffAudit(conn, actorStaffId, "CREATE", "users", newStaffId,
+                    "Tạo tài khoản nhân sự: " + staff.getFullName() + " (" + staff.getEmail() + ")");
+            return newStaffId;
+        });
+    }
+
+    public void updateProfile(int userId, String fullName, String phoneNumber, LocalDate dob) throws SQLException {
+        String sql = """
+                UPDATE [users]
+                SET [full_name] = ?, [phone_number] = ?, [dob] = ?, [updated_at] = GETDATE()
+                WHERE [user_id] = ?
+                """;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setNString(1, fullName);
+            setNullableNString(ps, 2, phoneNumber);
+            setNullableDate(ps, 3, dob);
+            ps.setInt(4, userId);
+            ps.executeUpdate();
+        }
+    }
+
+    public void updateStaffInfo(int targetUserId, String fullName, String email, String phoneNumber,
+                                LocalDate dob, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            String sql = """
+                    UPDATE [users]
+                    SET [full_name] = ?, [email] = ?, [phone_number] = ?, [dob] = ?, [updated_at] = GETDATE()
+                    WHERE [user_id] = ?
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setNString(1, fullName);
+                ps.setNString(2, email);
+                setNullableNString(ps, 3, phoneNumber);
+                setNullableDate(ps, 4, dob);
+                ps.setInt(5, targetUserId);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "UPDATE", "users", targetUserId,
+                    "Cập nhật thông tin nhân sự #" + targetUserId + " (" + fullName + ")");
+        });
+    }
+
+    public void updateAvatar(int userId, String avatarUrl) throws SQLException {
+        String sql = "UPDATE [users] SET [avatar_url] = ?, [updated_at] = GETDATE() WHERE [user_id] = ?";
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setNString(1, avatarUrl);
+            ps.setInt(2, userId);
+            ps.executeUpdate();
+        }
+    }
+
+    public void updatePassword(int userId, String newPasswordHash) throws SQLException {
+        String sql = "UPDATE [users] SET [password_hash] = ?, [updated_at] = GETDATE() WHERE [user_id] = ?";
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setNString(1, newPasswordHash);
+            ps.setInt(2, userId);
+            ps.executeUpdate();
+        }
+    }
+
+    /**
+     * Atomically locks or unlocks a user account and logs the action into [staff_audit_logs].
+     */
+    public void updateAccountStatus(int targetUserId, String newStatus, int actorStaffId, String reason) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            String sql = "UPDATE [users] SET [status] = ?, [updated_at] = GETDATE() WHERE [user_id] = ?";
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setNString(1, newStatus);
+                ps.setInt(2, targetUserId);
+                ps.executeUpdate();
+            }
+            String action = BookingStatus.USER_LOCKED.equals(newStatus) ? "LOCK_ACCOUNT" : "UNLOCK_ACCOUNT";
+            logStaffAudit(conn, actorStaffId, action, "users", targetUserId, reason);
+        });
+    }
+
+    /**
+     * Searches customers (users holding CUSTOMER role, or all users with bookings if customerOnly is false).
+     */
+    public List<User> searchCustomers(String keyword, String statusFilter) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT DISTINCT u.*
+                FROM [users] u
+                INNER JOIN [user_roles] ur ON u.[user_id] = ur.[user_id]
+                INNER JOIN [roles] r ON ur.[role_id] = r.[role_id]
+                WHERE r.[role_code] = 'CUSTOMER'
+                """);
+        List<Object> params = new ArrayList<>();
+        if (keyword != null && !keyword.isBlank()) {
+            sql.append(" AND (u.[full_name] LIKE ? OR u.[email] LIKE ? OR u.[phone_number] LIKE ?) ");
+            String pattern = "%" + keyword.trim() + "%";
+            params.add(pattern);
+            params.add(pattern);
+            params.add(pattern);
+        }
+        if (statusFilter != null && !statusFilter.isBlank()) {
+            sql.append(" AND u.[status] = ? ");
+            params.add(statusFilter.trim());
+        }
+        sql.append(" ORDER BY u.[created_at] DESC");
+
+        return executeUserListQuery(sql.toString(), params);
+    }
+
+    /**
+     * Searches internal staff accounts (any role other than CUSTOMER).
+     */
+    public List<User> searchStaff(String keyword, String roleCodeFilter, String statusFilter) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT DISTINCT u.*
+                FROM [users] u
+                INNER JOIN [user_roles] ur ON u.[user_id] = ur.[user_id]
+                INNER JOIN [roles] r ON ur.[role_id] = r.[role_id]
+                WHERE r.[role_code] <> 'CUSTOMER'
+                """);
+        List<Object> params = new ArrayList<>();
+        if (keyword != null && !keyword.isBlank()) {
+            sql.append(" AND (u.[full_name] LIKE ? OR u.[email] LIKE ? OR u.[phone_number] LIKE ?) ");
+            String pattern = "%" + keyword.trim() + "%";
+            params.add(pattern);
+            params.add(pattern);
+            params.add(pattern);
+        }
+        if (roleCodeFilter != null && !roleCodeFilter.isBlank()) {
+            sql.append(" AND r.[role_code] = ? ");
+            params.add(roleCodeFilter.trim());
+        }
+        if (statusFilter != null && !statusFilter.isBlank()) {
+            sql.append(" AND u.[status] = ? ");
+            params.add(statusFilter.trim());
+        }
+        sql.append(" ORDER BY u.[user_id] ASC");
+
+        return executeUserListQuery(sql.toString(), params);
+    }
+
+    public List<User> findAllUsersWithRoles(String keyword) throws SQLException {
+        StringBuilder sql = new StringBuilder("SELECT u.* FROM [users] u WHERE 1=1 ");
+        List<Object> params = new ArrayList<>();
+        if (keyword != null && !keyword.isBlank()) {
+            sql.append(" AND (u.[full_name] LIKE ? OR u.[email] LIKE ? OR u.[phone_number] LIKE ?) ");
+            String pattern = "%" + keyword.trim() + "%";
+            params.add(pattern);
+            params.add(pattern);
+            params.add(pattern);
+        }
+        sql.append(" ORDER BY u.[user_id] ASC");
+        return executeUserListQuery(sql.toString(), params);
+    }
+
+    public List<CustomerHistoryDTO.BookingSummary> findBookingHistoryByUserId(int userId) throws SQLException {
+        String sql = """
+                SELECT b.[booking_id], b.[booking_code], b.[booking_date], b.[guest_count], b.[booking_status],
+                       r.[restaurant_name], t.[table_number], ts.[slot_name],
+                       ISNULL(bs.[total_amount], 0) AS total_amount
+                FROM [bookings] b
+                INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
+                INNER JOIN [tables] t ON b.[table_id] = t.[table_id]
+                INNER JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
+                LEFT JOIN [booking_bill_summaries] bs ON b.[booking_id] = bs.[booking_id]
+                WHERE b.[user_id] = ?
+                ORDER BY b.[created_at] DESC
+                """;
+        List<CustomerHistoryDTO.BookingSummary> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    CustomerHistoryDTO.BookingSummary item = new CustomerHistoryDTO.BookingSummary();
+                    item.setBookingId(rs.getInt("booking_id"));
+                    item.setBookingCode(rs.getString("booking_code"));
+                    item.setBookingDate(getLocalDate(rs, "booking_date"));
+                    item.setGuestCount(rs.getInt("guest_count"));
+                    item.setBookingStatus(rs.getNString("booking_status"));
+                    item.setRestaurantName(rs.getNString("restaurant_name"));
+                    item.setTableNumber(rs.getString("table_number"));
+                    item.setSlotName(rs.getNString("slot_name"));
+                    item.setTotalAmount(getBigDecimalOrZero(rs, "total_amount"));
+                    list.add(item);
+                }
+            }
+        }
+        return list;
+    }
+
+    public List<CustomerHistoryDTO.PaymentSummary> findPaymentHistoryByUserId(int userId) throws SQLException {
+        String sql = """
+                SELECT bp.[payment_id], bp.[booking_id], b.[booking_code],
+                       bp.[payment_type], bp.[payment_method], bp.[transaction_code],
+                       bp.[amount], bp.[payment_status], bp.[paid_at]
+                FROM [booking_payments] bp
+                INNER JOIN [bookings] b ON bp.[booking_id] = b.[booking_id]
+                WHERE b.[user_id] = ?
+                ORDER BY bp.[payment_id] DESC
+                """;
+        List<CustomerHistoryDTO.PaymentSummary> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    CustomerHistoryDTO.PaymentSummary item = new CustomerHistoryDTO.PaymentSummary();
+                    item.setPaymentId(rs.getInt("payment_id"));
+                    item.setBookingId(rs.getInt("booking_id"));
+                    item.setBookingCode(rs.getString("booking_code"));
+                    item.setPaymentType(rs.getString("payment_type"));
+                    item.setPaymentMethod(rs.getString("payment_method"));
+                    item.setTransactionCode(rs.getString("transaction_code"));
+                    item.setAmount(getBigDecimalOrZero(rs, "amount"));
+                    item.setPaymentStatus(rs.getString("payment_status"));
+                    item.setPaidAt(getLocalDateTime(rs, "paid_at"));
+                    list.add(item);
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
+     * Live KPI metrics for Admin Dashboard sourced directly from RomanticDiningStore.
+     */
+    public Map<String, Object> getDashboardOverviewCounts() throws SQLException {
+        String sql = """
+                SELECT
+                    (SELECT COUNT(DISTINCT ur.[user_id]) FROM [user_roles] ur JOIN [roles] r ON ur.[role_id] = r.[role_id] WHERE r.[role_code] = 'CUSTOMER') AS total_customers,
+                    (SELECT COUNT(DISTINCT ur.[user_id]) FROM [user_roles] ur JOIN [roles] r ON ur.[role_id] = r.[role_id] WHERE r.[role_code] <> 'CUSTOMER') AS total_staff,
+                    (SELECT COUNT(*) FROM [bookings]) AS total_bookings,
+                    (SELECT COUNT(*) FROM [bookings] WHERE [booking_status] = 'PENDING') AS pending_bookings,
+                    (SELECT COUNT(*) FROM [restaurants] WHERE [status] = 'ACTIVE') AS active_restaurants,
+                    (SELECT ISNULL(SUM([amount]), 0) FROM [booking_payments] WHERE [payment_status] = 'PAID') AS paid_revenue,
+                    (SELECT COUNT(*) FROM [customer_complaints] WHERE [status] IN ('OPEN', 'INVESTIGATING')) AS open_complaints
+                """;
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                metrics.put("totalCustomers", rs.getInt("total_customers"));
+                metrics.put("totalStaff", rs.getInt("total_staff"));
+                metrics.put("totalBookings", rs.getInt("total_bookings"));
+                metrics.put("pendingBookings", rs.getInt("pending_bookings"));
+                metrics.put("activeRestaurants", rs.getInt("active_restaurants"));
+                metrics.put("paidRevenue", rs.getBigDecimal("paid_revenue") != null ? rs.getBigDecimal("paid_revenue") : BigDecimal.ZERO);
+                metrics.put("openComplaints", rs.getInt("open_complaints"));
+            }
+        }
+        return metrics;
+    }
+
+    private List<User> executeUserListQuery(String sql, List<Object> params) throws SQLException {
+        List<User> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int i = 0; i < params.size(); i++) {
+                ps.setNString(i + 1, String.valueOf(params.get(i)));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    User u = mapUser(rs);
+                    list.add(u);
+                }
+            }
+            for (User u : list) {
+                List<Role> roles = roleDAO.findRolesByUserId(conn, u.getUserId());
+                u.setRoles(roles);
+            }
+        }
+        return list;
+    }
+
+    public static User mapUser(ResultSet rs) throws SQLException {
+        User u = new User();
+        u.setUserId(rs.getInt("user_id"));
+        u.setEmail(rs.getNString("email"));
+        u.setPhoneNumber(rs.getString("phone_number"));
+        u.setPasswordHash(rs.getNString("password_hash"));
+        u.setFullName(rs.getNString("full_name"));
+        u.setAvatarUrl(rs.getNString("avatar_url"));
+        u.setDob(getLocalDate(rs, "dob"));
+        u.setStatus(rs.getNString("status"));
+        u.setCreatedAt(getLocalDateTime(rs, "created_at"));
+        u.setUpdatedAt(getLocalDateTime(rs, "updated_at"));
+        return u;
+    }
+}

@@ -1,0 +1,125 @@
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ include file="/WEB-INF/views/layout/head.jspf" %>
+<body class="dashboard-body">
+<%@ include file="/WEB-INF/views/layout/sidebar-admin.jspf" %>
+
+<div class="admin-main">
+    <%@ include file="/WEB-INF/views/layout/topbar-admin.jspf" %>
+
+    <main class="admin-content">
+        <!-- Filters -->
+        <div class="card mb-3">
+            <div class="card-body">
+                <form method="get" action="${ctx}/admin/events" class="grid grid-4" style="gap: 12px; align-items: end;">
+                    <div>
+                        <label class="form-label" for="evKw">Tìm mã đơn / Khách / Nhà hàng</label>
+                        <input id="evKw" name="keyword" type="text" class="form-control"
+                               value="<c:out value='${keyword}'/>" placeholder="BK..., Tên khách...">
+                    </div>
+                    <div>
+                        <label class="form-label" for="evDate">Ngày tổ chức</label>
+                        <input id="evDate" name="bookingDate" type="date" class="form-control" value="<c:out value='${bookingDateFilter}'/>">
+                    </div>
+                    <div>
+                        <label class="form-label" for="evStatus">Trạng thái đơn</label>
+                        <select id="evStatus" name="status" class="form-select">
+                            <option value="">Đang hoạt động (Trừ Hủy)</option>
+                            <option value="PENDING" ${statusFilter == 'PENDING' ? 'selected' : ''}>PENDING</option>
+                            <option value="CONFIRMED" ${statusFilter == 'CONFIRMED' ? 'selected' : ''}>CONFIRMED</option>
+                            <option value="ARRIVED" ${statusFilter == 'ARRIVED' ? 'selected' : ''}>ARRIVED</option>
+                            <option value="COMPLETED" ${statusFilter == 'COMPLETED' ? 'selected' : ''}>COMPLETED</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i> Lọc</button>
+                        <a href="${ctx}/admin/events" class="btn btn-ghost">Đặt lại</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Event Preparation Board -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="mb-0">Bảng Điều phối Chuẩn bị Sự kiện (${eventBoard.size()})</h3>
+                <a href="${ctx}/staff/assignments" class="btn btn-outline btn-sm">
+                    <i class="fa-solid fa-list-check"></i> Việc được phân công của tôi
+                </a>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Sự kiện &amp; Thời gian</th>
+                            <th>Cặp đôi &amp; Bàn</th>
+                            <th>Nhân sự</th>
+                            <th>Tiến độ Checklist</th>
+                            <th>Ảnh nghiệm thu &amp; Bước gần nhất</th>
+                            <th style="text-align: right;">Điều phối</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <c:choose>
+                            <c:when test="${empty eventBoard}">
+                                <tr><td colspan="6" class="text-center text-muted" style="padding: 28px;">Không có sự kiện nào cần chuẩn bị theo bộ lọc.</td></tr>
+                            </c:when>
+                            <c:otherwise>
+                                <c:forEach var="ev" items="${eventBoard}">
+                                    <tr>
+                                        <td>
+                                            <a href="${ctx}/admin/events/detail?id=${ev.bookingId}" style="font-weight: 700; color: var(--color-primary);">
+                                                <c:out value="${ev.bookingCode}"/>
+                                            </a>
+                                            <div class="text-muted" style="font-size: 0.78rem;">
+                                                <c:out value="${ev.bookingDate}"/> · <c:out value="${ev.slotName}"/> (<c:out value="${ev.slotStartTime}"/>)
+                                            </div>
+                                            <span class="badge ${ev.bookingStatus == 'CONFIRMED' ? 'badge-info' : (ev.bookingStatus == 'ARRIVED' ? 'badge-gold' : (ev.bookingStatus == 'COMPLETED' ? 'badge-success' : 'badge-warning'))}">
+                                                <c:out value="${ev.bookingStatus}"/>
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <strong><c:out value="${ev.bookerName}"/></strong>
+                                            <c:if test="${not empty ev.partnerName}"> &amp; <c:out value="${ev.partnerName}"/></c:if>
+                                            <div class="text-muted" style="font-size: 0.78rem;">
+                                                <c:out value="${ev.restaurantName}"/> · Bàn <c:out value="${ev.tableNumber}"/> (<c:out value="${ev.areaName}"/>)
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="badge ${ev.staffCount > 0 ? 'badge-primary' : 'badge-warning'}">
+                                                <i class="fa-solid fa-user-check"></i> ${ev.staffCount} nhân sự
+                                            </span>
+                                        </td>
+                                        <td style="min-width: 160px;">
+                                            <div class="flex-between" style="font-size: 0.8rem; margin-bottom: 4px;">
+                                                <span>${ev.checklistDone} / ${ev.checklistTotal} mục</span>
+                                                <strong>${ev.checklistPercent}%</strong>
+                                            </div>
+                                            <div style="height: 8px; background: #EFE6E8; border-radius: 99px; overflow: hidden;">
+                                                <div style="height: 100%; width: ${ev.checklistPercent}%; background: ${ev.checklistPercent == 100 ? 'var(--color-success)' : 'var(--color-primary)'};"></div>
+                                            </div>
+                                        </td>
+                                        <td style="font-size: 0.82rem;">
+                                            <div><i class="fa-solid fa-camera"></i> ${ev.photoCount} ảnh nghiệm thu</div>
+                                            <c:if test="${not empty ev.latestStep}">
+                                                <span class="badge badge-neutral mt-1"><c:out value="${ev.latestStep}"/></span>
+                                            </c:if>
+                                        </td>
+                                        <td style="text-align: right;">
+                                            <a href="${ctx}/admin/events/detail?id=${ev.bookingId}" class="btn btn-primary btn-sm">
+                                                <i class="fa-solid fa-sliders"></i> Vận hành
+                                            </a>
+                                        </td>
+                                    </tr>
+                                </c:forEach>
+                            </c:otherwise>
+                        </c:choose>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+
+<%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>
