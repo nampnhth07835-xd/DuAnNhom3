@@ -13,14 +13,9 @@
         <div class="card mb-3">
             <div class="card-body flex-between flex-wrap gap-md">
                 <form method="get" action="${ctx}/admin/slots" class="flex flex-wrap gap-sm" style="align-items: center;">
-                    <select name="restaurantId" class="form-select" style="width: 240px;" onchange="this.form.submit()">
-                        <c:forEach var="r" items="${restaurants}">
-                            <option value="${r.restaurantId}" ${selectedRestaurantId == r.restaurantId ? 'selected' : ''}>
-                                <c:out value="${r.restaurantName}"/>
-                            </option>
-                        </c:forEach>
-                    </select>
-                    <input type="date" name="bookingDate" class="form-control" style="width: 170px;" value="<c:out value='${bookingDate}'/>">
+                    <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
+                    <span class="badge badge-primary"><i class="fa-solid fa-store"></i> <c:choose><c:when test="${not empty restaurants}"><c:out value="${restaurants[0].restaurantName}"/></c:when><c:otherwise>L'Amour Dining</c:otherwise></c:choose></span>
+                    <input type="date" name="bookingDate" min="${today}" class="form-control" style="width: 160px;" value="<c:out value='${bookingDate}'/>">
                     <select name="slotId" class="form-select" style="width: 220px;">
                         <c:forEach var="s" items="${timeSlots}">
                             <option value="${s.slotId}" ${selectedSlotId == s.slotId ? 'selected' : ''}>
@@ -46,6 +41,60 @@
                     </button>
                 </div>
             </div>
+        </div>
+
+        <!-- 7-Day Session Schedule (Mặc định mở Sáng · Chiều · Tối, bỏ tích nếu bận) -->
+        <div class="card mb-3">
+            <form method="post" action="${ctx}/admin/slots">
+                <input type="hidden" name="action" value="saveDateSchedule">
+                <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
+                <input type="hidden" name="bookingDate" value="<c:out value='${bookingDate}'/>">
+                <input type="hidden" name="slotId" value="${selectedSlotId}">
+                <input type="hidden" name="fromDate" value="<c:out value='${bookingDate}'/>">
+                <input type="hidden" name="toDate" value="<c:out value='${scheduleEndDate}'/>">
+                <div class="card-header flex-between flex-wrap gap-sm">
+                    <div>
+                        <h3 class="mb-0"><i class="fa-regular fa-calendar-check" style="color: var(--color-primary);"></i> Sơ đồ Ngày phục vụ (${bookingDate} &rarr; ${scheduleEndDate})</h3>
+                        <div class="text-muted" style="font-size: 0.8rem;">Mặc định mỗi ngày mở đủ <strong>Sáng · Chiều · Tối</strong>. Bỏ tích những ca bận / tạm nghỉ trong tương lai rồi bấm Lưu.</div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i> Lưu Lịch Ngày</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Ngày</th>
+                                <c:forEach var="s" items="${timeSlots}">
+                                    <th class="text-center">
+                                        <div><c:out value="${s.slotName}"/></div>
+                                        <div class="text-muted" style="font-size: 0.74rem; font-weight: 500;"><c:out value="${s.timeRangeLabel}"/></div>
+                                    </th>
+                                </c:forEach>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <c:forEach var="d" items="${scheduleDates}">
+                                <tr>
+                                    <td>
+                                        <strong><c:out value="${d}"/></strong>
+                                        <c:if test="${d == today}"><span class="badge badge-gold" style="margin-left: 6px;">Hôm nay</span></c:if>
+                                    </td>
+                                    <c:forEach var="s" items="${timeSlots}">
+                                        <c:set var="slotKey" value="${d}|${s.slotId}"/>
+                                        <c:set var="isClosed" value="${disabledSlotKeys != null and disabledSlotKeys.contains(slotKey)}"/>
+                                        <td class="text-center">
+                                            <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 4px 10px; border-radius: 999px; background: ${isClosed ? '#FEF2F2' : '#ECFDF5'}; border: 1px solid ${isClosed ? '#FECACA' : '#A7F3D0'};">
+                                                <input type="checkbox" name="openSlotKey" value="${slotKey}" ${not isClosed ? 'checked' : ''} style="accent-color: var(--color-primary); width: 16px; height: 16px;">
+                                                <span style="font-size: 0.8rem; font-weight: 600; color: ${isClosed ? '#991B1B' : '#065F46'};">${isClosed ? 'Bận / Nghỉ' : 'Mở'}</span>
+                                            </label>
+                                        </td>
+                                    </c:forEach>
+                                </tr>
+                            </c:forEach>
+                        </tbody>
+                    </table>
+                </div>
+            </form>
         </div>
 
         <div class="grid grid-2" style="grid-template-columns: 0.9fr 1.1fr; align-items: start;">

@@ -98,7 +98,7 @@
             <h3 id="couponModalTitle" class="mb-0">Tạo Mã giảm giá mới</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
-        <form method="post" action="${ctx}/admin/coupons" data-validate="true" novalidate>
+        <form id="couponForm" method="post" action="${ctx}/admin/coupons" data-validate="true" novalidate onsubmit="return validateCouponForm()">
             <input type="hidden" id="mCouponId" name="couponId" value="0">
             <div class="modal-body">
                 <div class="grid grid-2" style="gap: 10px;">
@@ -109,14 +109,15 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">Loại giảm giá</label>
-                        <select id="mDiscountType" name="discountType" class="form-select">
+                        <select id="mDiscountType" name="discountType" class="form-select" onchange="updateCouponValueConstraints()">
                             <option value="PERCENT">Phần trăm (%)</option>
                             <option value="FIXED">Số tiền cố định (VNĐ)</option>
                         </select>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Giá trị giảm <span class="required">*</span></label>
-                        <input id="mDiscountValue" name="discountValue" type="number" step="0.01" min="1" class="form-control" data-rules="required" placeholder="VD: 15 hoặc 200000">
+                        <input id="mDiscountValue" name="discountValue" type="number" step="1" min="1" max="100" class="form-control" data-rules="required" placeholder="VD: 15 (tối đa 100%)">
+                        <small id="mDiscountValueHint" class="text-muted" style="font-size: 0.76rem;">Nhập % giảm từ 1 đến 100%.</small>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Đơn hàng tối thiểu (VNĐ)</label>
@@ -145,6 +146,45 @@
 </div>
 
 <script>
+function updateCouponValueConstraints() {
+    const typeEl = document.getElementById('mDiscountType');
+    const valEl = document.getElementById('mDiscountValue');
+    const hintEl = document.getElementById('mDiscountValueHint');
+    if (!typeEl || !valEl) return;
+    if (typeEl.value === 'PERCENT') {
+        valEl.min = '1';
+        valEl.max = '100';
+        valEl.step = '1';
+        valEl.placeholder = 'VD: 15 (tối đa 100%)';
+        if (hintEl) hintEl.textContent = 'Nhập % giảm từ 1 đến 100%.';
+        if (parseFloat(valEl.value) > 100) valEl.value = '100';
+    } else {
+        valEl.min = '1000';
+        valEl.removeAttribute('max');
+        valEl.step = '1000';
+        valEl.placeholder = 'VD: 200000';
+        if (hintEl) hintEl.textContent = 'Nhập số tiền giảm (tối thiểu 1.000đ).';
+    }
+}
+function validateCouponForm() {
+    const type = document.getElementById('mDiscountType').value;
+    const val = parseFloat(document.getElementById('mDiscountValue').value);
+    const start = document.getElementById('mStartDate').value;
+    const end = document.getElementById('mEndDate').value;
+    if (isNaN(val) || (type === 'PERCENT' && (val < 1 || val > 100))) {
+        alert('Giá trị giảm theo % phải nằm trong khoảng từ 1 đến 100%.');
+        return false;
+    }
+    if (type === 'FIXED' && val < 1000) {
+        alert('Số tiền giảm cố định phải tối thiểu 1.000đ.');
+        return false;
+    }
+    if (start && end && end < start) {
+        alert('Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.');
+        return false;
+    }
+    return true;
+}
 function openCouponModal() {
     document.getElementById('couponModalTitle').textContent = 'Tạo Mã giảm giá mới';
     document.getElementById('mCouponId').value = '0';
@@ -155,6 +195,7 @@ function openCouponModal() {
     document.getElementById('mStartDate').value = '';
     document.getElementById('mEndDate').value = '';
     document.getElementById('mUsageLimit').value = '100';
+    updateCouponValueConstraints();
     App.openModal('couponModal');
 }
 function editCouponFromBtn(btn) {
@@ -168,6 +209,7 @@ function editCouponFromBtn(btn) {
     document.getElementById('mStartDate').value = (d.start || '').substring(0, 10);
     document.getElementById('mEndDate').value = (d.end || '').substring(0, 10);
     document.getElementById('mUsageLimit').value = d.limit || '0';
+    updateCouponValueConstraints();
     App.openModal('couponModal');
 }
 </script>

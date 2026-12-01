@@ -93,9 +93,19 @@
                             </div>
 
                             <div class="form-group">
-                                <label class="form-label">Email đăng nhập</label>
+                                <label class="form-label">
+                                    Email đăng nhập
+                                    <span class="badge ${emailVerified ? 'badge-success' : 'badge-warning'}" style="margin-left: 6px;">
+                                        ${emailVerified ? 'Đã xác thực' : 'Chưa xác thực'}
+                                    </span>
+                                </label>
                                 <input type="email" class="form-control" value="<c:out value='${profileUser.email}'/>" disabled>
-                                <span class="form-hint">Email là định danh đăng nhập cố định.</span>
+                                <span class="form-hint">
+                                    <c:choose>
+                                        <c:when test="${emailVerified}">Email đã xác thực. Chỉ cần xác thực lại nếu đổi sang email mới.</c:when>
+                                        <c:otherwise>Vui lòng <a href="${ctx}/account/profile?tab=security">xác thực Email</a> trước khi đặt bàn.</c:otherwise>
+                                    </c:choose>
+                                </span>
                             </div>
                         </div>
 
@@ -103,6 +113,7 @@
                             <div class="form-group">
                                 <label class="form-label" for="profPhone">Số điện thoại liên hệ</label>
                                 <input id="profPhone" name="phoneNumber" type="tel" class="form-control"
+                                       data-orig-phone="<c:out value='${profileUser.phoneNumber}'/>"
                                        value="<c:out value='${profileUser.phoneNumber}'/>" data-rules="phone"
                                        placeholder="0901234567">
                             </div>
@@ -110,7 +121,25 @@
                             <div class="form-group">
                                 <label class="form-label" for="profDob">Ngày sinh</label>
                                 <input id="profDob" name="dob" type="date" class="form-control"
+                                       min="<%= java.time.LocalDate.now().minusYears(120) %>"
+                                       max="<%= java.time.LocalDate.now().minusYears(18) %>"
                                        value="<c:out value='${profileUser.dob}'/>">
+                            </div>
+                        </div>
+
+                        <div id="phoneOtpBox" style="display: none; padding: 14px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-bg); margin-bottom: 16px;">
+                            <div class="flex-between flex-wrap gap-sm mb-2">
+                                <div style="font-weight: 600; font-size: 0.88rem; color: var(--color-primary);">
+                                    <i class="fa-solid fa-shield-halved"></i> Xác thực OTP qua Email để đổi SĐT
+                                </div>
+                                <button type="button" id="btnSendPhoneOtp" class="btn btn-outline btn-sm"
+                                        onclick="sendProfileOtp('EMAIL', 'btnSendPhoneOtp')">
+                                    <i class="fa-solid fa-paper-plane"></i> Gửi mã OTP về Email
+                                </button>
+                            </div>
+                            <div class="form-group mb-0">
+                                <label class="form-label" for="phoneOtpInput">Nhập mã OTP xác nhận đổi SĐT <span class="required">*</span></label>
+                                <input id="phoneOtpInput" name="phoneOtp" type="text" maxlength="10" class="form-control" placeholder="Nhập 6 chữ số OTP gửi về Email">
                             </div>
                         </div>
 
@@ -344,7 +373,16 @@
 
         <!-- TAB 4: BOOKING & PAYMENT HISTORY -->
         <c:if test="${activeTab == 'history'}">
-            <div class="card mb-3">
+            <div class="flex flex-wrap gap-sm mb-3">
+                <button type="button" id="btnHistBooking" class="btn btn-sm btn-primary" onclick="switchHistoryPanel('booking')">
+                    <i class="fa-solid fa-calendar-check"></i> Lịch sử Đặt bàn (${bookingHistory.size()})
+                </button>
+                <button type="button" id="btnHistPayment" class="btn btn-sm btn-outline" onclick="switchHistoryPanel('payment')">
+                    <i class="fa-solid fa-credit-card"></i> Lịch sử Thanh toán (${paymentHistory.size()})
+                </button>
+            </div>
+
+            <div id="histBookingPanel" class="card mb-3">
                 <div class="card-header">
                     <h3 class="mb-0">Lịch sử Đặt bàn của bạn</h3>
                 </div>
@@ -383,7 +421,7 @@
                 </div>
             </div>
 
-            <div class="card">
+            <div id="histPaymentPanel" class="card" style="display: none;">
                 <div class="card-header">
                     <h3 class="mb-0">Lịch sử Thanh toán</h3>
                 </div>
@@ -464,7 +502,7 @@
 
                 <div class="card">
                     <div class="card-header">
-                        <h3 class="mb-0">Xác thực OTP Email &amp; SĐT</h3>
+                        <h3 class="mb-0">Xác thực OTP Email</h3>
                     </div>
                     <div class="card-body" style="display: grid; gap: 16px;">
                         <div class="flex-between" style="padding: 14px; border: 1px solid var(--color-border); border-radius: 10px;">
@@ -481,29 +519,6 @@
                                         <input type="hidden" name="action" value="requestOtp">
                                         <input type="hidden" name="otpType" value="EMAIL">
                                         <button type="submit" class="btn btn-outline btn-sm">Gửi mã OTP</button>
-                                    </form>
-                                </c:otherwise>
-                            </c:choose>
-                        </div>
-
-                        <div class="flex-between" style="padding: 14px; border: 1px solid var(--color-border); border-radius: 10px;">
-                            <div>
-                                <strong>Xác thực Số điện thoại</strong>
-                                <div class="text-muted" style="font-size: 0.84rem;">
-                                    <c:out value="${not empty profileUser.phoneNumber ? profileUser.phoneNumber : 'Chưa cập nhật SĐT'}"/>
-                                </div>
-                            </div>
-                            <c:choose>
-                                <c:when test="${phoneVerified}">
-                                    <span class="badge badge-success">Đã xác thực</span>
-                                </c:when>
-                                <c:otherwise>
-                                    <form method="post" action="${ctx}/account/profile">
-                                        <input type="hidden" name="action" value="requestOtp">
-                                        <input type="hidden" name="otpType" value="PHONE">
-                                        <button type="submit" class="btn btn-outline btn-sm" ${empty profileUser.phoneNumber ? 'disabled' : ''}>
-                                            Gửi mã OTP
-                                        </button>
                                     </form>
                                 </c:otherwise>
                             </c:choose>
@@ -555,6 +570,73 @@ function resetPreferenceForm() {
     document.getElementById('prefCuisine').value = '';
     document.getElementById('prefAllergies').value = '';
 }
+
+function switchHistoryPanel(which) {
+    const bPanel = document.getElementById('histBookingPanel');
+    const pPanel = document.getElementById('histPaymentPanel');
+    const bBtn = document.getElementById('btnHistBooking');
+    const pBtn = document.getElementById('btnHistPayment');
+    if (!bPanel || !pPanel || !bBtn || !pBtn) return;
+    const isBooking = which === 'booking';
+    bPanel.style.display = isBooking ? 'block' : 'none';
+    pPanel.style.display = isBooking ? 'none' : 'block';
+    bBtn.className = 'btn btn-sm ' + (isBooking ? 'btn-primary' : 'btn-outline');
+    pBtn.className = 'btn btn-sm ' + (!isBooking ? 'btn-primary' : 'btn-outline');
+}
+
+function startOtpCooldown(btn, seconds) {
+    if (!btn) return;
+    let rem = seconds;
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    const t = setInterval(() => {
+        rem -= 1;
+        if (rem <= 0) {
+            clearInterval(t);
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        } else {
+            btn.textContent = 'Gửi lại (' + rem + 's)';
+        }
+    }, 1000);
+}
+
+function sendProfileOtp(otpType, btnId) {
+    const btn = document.getElementById(btnId);
+    const body = new URLSearchParams({ action: 'sendProfileOtp', otpType: otpType }).toString();
+    fetch('${ctx}/account/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        body: body
+    }).then(r => r.json().then(data => ({ ok: r.ok, data })))
+      .then(({ ok, data }) => {
+          if (ok && data.success) {
+              App.toast(data.message || 'Đã gửi mã OTP.', 'success');
+              startOtpCooldown(btn, (data.data && data.data.cooldownSec) ? data.data.cooldownSec : 60);
+          } else {
+              App.toast((data && data.message) || 'Không thể gửi mã OTP.', 'warning');
+          }
+      }).catch(() => App.toast('Lỗi kết nối khi gửi OTP.', 'error'));
+}
+
+function sendProfileOtpFromSelect(selectId, btnId) {
+    const sel = document.getElementById(selectId);
+    sendProfileOtp(sel ? sel.value : 'EMAIL', btnId);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const phoneInp = document.getElementById('profPhone');
+    const otpBox = document.getElementById('phoneOtpBox');
+    if (phoneInp && otpBox) {
+        const orig = (phoneInp.dataset.origPhone || '').trim();
+        const toggleBox = () => {
+            const changed = phoneInp.value.trim() !== orig;
+            otpBox.style.display = changed ? 'block' : 'none';
+        };
+        phoneInp.addEventListener('input', toggleBox);
+        phoneInp.addEventListener('change', toggleBox);
+    }
+});
 </script>
 
 <%@ include file="/WEB-INF/views/layout/footer.jspf" %>

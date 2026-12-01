@@ -8,77 +8,47 @@
 <main class="section-sm">
     <div class="container">
         <div class="mb-2">
-            <a href="${ctx}/restaurants" class="btn btn-ghost btn-sm">
-                <i class="fa-solid fa-arrow-left"></i> Danh sách nhà hàng
+            <a href="${ctx}/home" class="btn btn-ghost btn-sm">
+                <i class="fa-solid fa-arrow-left"></i> Trang chủ
             </a>
         </div>
 
-        <!-- Restaurant Hero Overview Card -->
-        <div class="card mb-3">
-            <div style="display: grid; grid-template-columns: 1.1fr 0.9fr;" class="hero-grid">
-                <!-- Gallery Showcase -->
-                <div style="background: linear-gradient(135deg, #3A0D1D, #7B1E3B 60%, #C8A26A); min-height: 300px; position: relative; display: flex; align-items: center; justify-content: center;">
-                    <c:choose>
-                        <c:when test="${not empty restaurant.featuredImageUrl}">
-                            <img src="${ctx}${restaurant.featuredImageUrl}" alt="<c:out value='${restaurant.restaurantName}'/>"
-                                 style="width: 100%; height: 100%; max-height: 360px; object-fit: cover;"
-                                 onerror="this.style.display='none';">
-                        </c:when>
-                        <c:otherwise>
-                            <div class="text-center" style="color: #F0CFA0; padding: 32px;">
-                                <i class="fa-solid fa-champagne-glasses" style="font-size: 3rem;"></i>
-                                <div class="mt-2 font-display" style="font-size: 1.4rem; color: #FFF;"><c:out value="${restaurant.restaurantName}"/></div>
-                            </div>
-                        </c:otherwise>
-                    </c:choose>
+        <!-- Live Table Status Summary -->
+        <c:set var="availCnt" value="0"/>
+        <c:set var="holdCnt" value="0"/>
+        <c:set var="bookedCnt" value="0"/>
+        <c:set var="blockedCnt" value="0"/>
+        <c:forEach var="tb" items="${tables}">
+            <c:choose>
+                <c:when test="${tb.currentAvailabilityStatus == 'AVAILABLE'}"><c:set var="availCnt" value="${availCnt + 1}"/></c:when>
+                <c:when test="${tb.currentAvailabilityStatus == 'HOLD_TEMPORARY'}"><c:set var="holdCnt" value="${holdCnt + 1}"/></c:when>
+                <c:when test="${tb.currentAvailabilityStatus == 'BOOKED'}"><c:set var="bookedCnt" value="${bookedCnt + 1}"/></c:when>
+                <c:otherwise><c:set var="blockedCnt" value="${blockedCnt + 1}"/></c:otherwise>
+            </c:choose>
+        </c:forEach>
+        <div class="grid grid-4 mb-3" style="gap: 14px;">
+            <div class="card">
+                <div class="card-body" style="padding: 16px 18px;">
+                    <div class="text-muted" style="font-size: 0.78rem; font-weight: 600;">Bàn còn trống</div>
+                    <strong id="availableCountLabel" style="font-size: 1.45rem; color: var(--color-success);">${availCnt} bàn</strong>
                 </div>
-
-                <!-- Summary Info -->
-                <div class="card-body" style="padding: 28px;">
-                    <div class="flex-between flex-wrap gap-sm mb-1">
-                        <span class="badge badge-gold"><i class="fa-solid fa-star"></i> <c:out value="${restaurant.romanticRating}"/> · <c:out value="${restaurant.cuisineType}"/></span>
-                        <button type="button" id="detailFavBtn" data-restaurant-id="${restaurant.restaurantId}"
-                                class="btn btn-sm ${restaurant.favorited ? 'btn-primary' : 'btn-outline'}">
-                            <i class="${restaurant.favorited ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
-                            <span>${restaurant.favorited ? 'Đã yêu thích' : 'Yêu thích'}</span>
-                        </button>
-                    </div>
-
-                    <h1 style="font-size: 2rem; margin-bottom: 10px;"><c:out value="${restaurant.restaurantName}"/></h1>
-                    <div class="text-muted" style="display: grid; gap: 6px; font-size: 0.9rem; margin-bottom: 18px;">
-                        <div><i class="fa-solid fa-location-dot" style="color: var(--color-primary); width: 18px;"></i> <c:out value="${restaurant.address}"/>, <c:out value="${restaurant.district}"/>, <c:out value="${restaurant.city}"/></div>
-                        <div><i class="fa-solid fa-phone" style="color: var(--color-primary); width: 18px;"></i> <c:out value="${restaurant.phone}"/></div>
-                        <c:if test="${not empty restaurant.email}">
-                            <div><i class="fa-regular fa-envelope" style="color: var(--color-primary); width: 18px;"></i> <c:out value="${restaurant.email}"/></div>
-                        </c:if>
-                    </div>
-
-                    <div class="grid grid-2" style="gap: 12px; padding: 14px; background: var(--color-bg); border-radius: 12px; border: 1px solid var(--color-border);">
-                        <div>
-                            <div class="text-muted" style="font-size: 0.78rem;">Ngân sách cặp đôi</div>
-                            <strong style="font-size: 1.15rem; color: var(--color-primary);">
-                                <fmt:formatNumber value="${restaurant.avgPricePerCouple}" type="number" groupingUsed="true"/> đ
-                            </strong>
-                        </div>
-                        <div>
-                            <div class="text-muted" style="font-size: 0.78rem;">Bàn trống khung giờ chọn</div>
-                            <strong id="availableCountLabel" style="font-size: 1.15rem; color: var(--color-success);">
-                                ${availableTableCount} bàn sẵn sàng
-                            </strong>
-                        </div>
-                    </div>
-
-                    <!-- Media thumbnails if multiple -->
-                    <c:if test="${mediaList.size() > 1}">
-                        <div class="flex flex-wrap gap-sm mt-2">
-                            <c:forEach var="m" items="${mediaList}">
-                                <span class="badge badge-neutral">
-                                    <i class="fa-solid ${m.mediaType == 'VIDEO' ? 'fa-video' : 'fa-image'}"></i>
-                                    <c:out value="${not empty m.caption ? m.caption : m.mediaType}"/>
-                                </span>
-                            </c:forEach>
-                        </div>
-                    </c:if>
+            </div>
+            <div class="card">
+                <div class="card-body" style="padding: 16px 18px;">
+                    <div class="text-muted" style="font-size: 0.78rem; font-weight: 600;">Đang giữ chỗ tạm</div>
+                    <strong style="font-size: 1.45rem; color: var(--color-warning);">${holdCnt} bàn</strong>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-body" style="padding: 16px 18px;">
+                    <div class="text-muted" style="font-size: 0.78rem; font-weight: 600;">Bàn đã đặt</div>
+                    <strong style="font-size: 1.45rem; color: var(--color-danger);">${bookedCnt} bàn</strong>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-body" style="padding: 16px 18px;">
+                    <div class="text-muted" style="font-size: 0.78rem; font-weight: 600;">Tổng số bàn · Khóa</div>
+                    <strong style="font-size: 1.45rem; color: var(--color-text);">${tables.size()} bàn <span class="text-muted" style="font-size: 0.85rem; font-weight: 500;">(${blockedCnt} khóa)</span></strong>
                 </div>
             </div>
         </div>
@@ -138,21 +108,6 @@
                             <i class="fa-solid fa-rotate"></i> Kiểm tra bàn trống
                         </button>
                     </div>
-
-                    <div style="grid-column: 1 / -1;" class="flex flex-wrap gap-sm">
-                        <label class="badge ${windowOnly ? 'badge-primary' : 'badge-neutral'}" style="cursor: pointer; padding: 6px 12px;">
-                            <input type="checkbox" name="windowSide" value="1" ${windowOnly ? 'checked' : ''}> Cạnh cửa sổ
-                        </label>
-                        <label class="badge ${cityViewOnly ? 'badge-primary' : 'badge-neutral'}" style="cursor: pointer; padding: 6px 12px;">
-                            <input type="checkbox" name="cityView" value="1" ${cityViewOnly ? 'checked' : ''}> View thành phố
-                        </label>
-                        <label class="badge ${curtainOnly ? 'badge-primary' : 'badge-neutral'}" style="cursor: pointer; padding: 6px 12px;">
-                            <input type="checkbox" name="curtain" value="1" ${curtainOnly ? 'checked' : ''}> Có rèm riêng tư
-                        </label>
-                        <label class="badge ${quietOnly ? 'badge-primary' : 'badge-neutral'}" style="cursor: pointer; padding: 6px 12px;">
-                            <input type="checkbox" name="quiet" value="1" ${quietOnly ? 'checked' : ''}> Khu yên tĩnh
-                        </label>
-                    </div>
                 </form>
 
                 <!-- View Mode Toggle (2D SVG Map vs Card Grid) -->
@@ -203,7 +158,7 @@
                                     <g transform="rotate(${w.rotation} ${wCx} ${wCy})">
                                         <rect x="${w.posX}" y="${w.posY}" width="${w.width}" height="${w.height}"
                                               rx="${w.wallType == 'STAGE' ? 10 : 3}" fill="<c:out value='${w.color}'/>"/>
-                                        <text class="svg-wall-label" x="${wCx}" y="${w.posY - 5}" text-anchor="middle"><c:out value="${w.label}"/></text>
+                                        <text class="svg-wall-label" x="${wCx < 65 ? 65 : (wCx > 1135 ? 1135 : wCx)}" y="${w.height >= 24 ? (wCy + 4) : (w.posY < 60 ? (w.posY + w.height + 14) : (w.posY - 6))}" text-anchor="middle"><c:out value="${w.label}"/></text>
                                     </g>
                                 </c:forEach>
 
@@ -351,13 +306,19 @@
             </div>
         </section>
 
-        <!-- Spaces, Policies & Service Fees -->
-        <div class="grid grid-2 mb-3" style="align-items: start;">
-            <div class="card">
-                <div class="card-header"><h3 class="mb-0">Các Khu vực Không gian (${areas.size()})</h3></div>
-                <div class="card-body" style="display: grid; gap: 12px;">
+        <!-- Area Table Filter -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="mb-0">Lọc bàn theo Khu vực Không gian (${areas.size()})</h3>
+                <c:if test="${not empty areaIdFilter}">
+                    <a href="${ctx}/restaurants?bookingDate=${selectedDate}&amp;slotId=${selectedSlotId}#floorPlanSection" class="btn btn-ghost btn-sm">Xem tất cả khu vực</a>
+                </c:if>
+            </div>
+            <div class="card-body">
+                <div class="grid grid-3" style="gap: 12px;">
                     <c:forEach var="a" items="${areas}">
-                        <div style="padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-bg);">
+                        <a href="${ctx}/restaurants?bookingDate=${selectedDate}&amp;slotId=${selectedSlotId}&amp;areaId=${a.areaId}#floorPlanSection"
+                           style="display: block; padding: 14px; border: 1.5px solid ${areaIdFilter == a.areaId ? 'var(--color-primary)' : 'var(--color-border)'}; border-radius: 12px; background: var(--color-bg); color: inherit;">
                             <div class="flex-between mb-1">
                                 <strong><c:out value="${a.areaName}"/></strong>
                                 <span class="badge ${a.privacyLevel == 'EXCLUSIVE_PRIVATE' ? 'badge-primary' : (a.privacyLevel == 'HIGH' ? 'badge-gold' : 'badge-neutral')}">
@@ -366,147 +327,8 @@
                             </div>
                             <div class="text-muted" style="font-size: 0.86rem;"><c:out value="${a.description}"/></div>
                             <div class="mt-1" style="font-size: 0.8rem;">Số lượng bàn: <strong>${a.tableCount}</strong></div>
-                        </div>
+                        </a>
                     </c:forEach>
-                </div>
-            </div>
-
-            <div style="display: grid; gap: 20px;">
-                <div class="card">
-                    <div class="card-header"><h3 class="mb-0">Chính sách Đặt cọc, Hủy &amp; Hoàn tiền</h3></div>
-                    <div class="card-body">
-                        <c:choose>
-                            <c:when test="${not empty policy}">
-                                <div class="grid grid-2 mb-2" style="gap: 10px; font-size: 0.88rem;">
-                                    <div style="padding: 10px; background: var(--color-bg); border-radius: 8px;">
-                                        Yêu cầu đặt cọc: <strong>${policy.depositRequirementPercent}%</strong>
-                                    </div>
-                                    <div style="padding: 10px; background: var(--color-bg); border-radius: 8px;">
-                                        Giữ bàn tạm thời: <strong>${policy.maxHoldTimeMinutes} phút</strong>
-                                    </div>
-                                    <div style="padding: 10px; background: var(--color-bg); border-radius: 8px;">
-                                        Báo hủy trước: <strong>${policy.cancellationLeadHours} giờ</strong>
-                                    </div>
-                                    <div style="padding: 10px; background: var(--color-bg); border-radius: 8px;">
-                                        Hoàn cọc tối đa: <strong>${policy.refundPercentage}%</strong>
-                                    </div>
-                                </div>
-                                <p class="text-muted mb-0" style="font-size: 0.88rem;"><c:out value="${policy.policyTerms}"/></p>
-                            </c:when>
-                            <c:otherwise>
-                                <p class="text-muted mb-0">Áp dụng chính sách chuẩn của hệ thống (cọc 30%, hoàn cọc khi báo trước 24h).</p>
-                            </c:otherwise>
-                        </c:choose>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="card-header"><h3 class="mb-0">Bảng giá Phụ phí Dịch vụ</h3></div>
-                    <div class="card-body">
-                        <c:choose>
-                            <c:when test="${empty serviceFees}">
-                                <p class="text-muted mb-0">Không có phụ phí dịch vụ bổ sung.</p>
-                            </c:when>
-                            <c:otherwise>
-                                <div style="display: grid; gap: 8px;">
-                                    <c:forEach var="fee" items="${serviceFees}">
-                                        <div class="flex-between" style="padding: 8px 0; border-bottom: 1px solid var(--color-border); font-size: 0.9rem;">
-                                            <span><c:out value="${fee.feeName}"/></span>
-                                            <strong>
-                                                <c:choose>
-                                                    <c:when test="${fee.percentage}">${fee.amount}% hóa đơn</c:when>
-                                                    <c:otherwise><fmt:formatNumber value="${fee.amount}" type="number" groupingUsed="true"/> đ</c:otherwise>
-                                                </c:choose>
-                                            </strong>
-                                        </div>
-                                    </c:forEach>
-                                </div>
-                            </c:otherwise>
-                        </c:choose>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Menu & Combos Preview + Customer Reviews -->
-        <div class="grid grid-2" style="align-items: start;">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="mb-0">Thực đơn &amp; Combo Cặp đôi</h3>
-                    <a href="${ctx}/menu?restaurantId=${restaurant.restaurantId}" class="btn btn-outline btn-sm">Xem đầy đủ &rarr;</a>
-                </div>
-                <div class="card-body">
-                    <c:if test="${not empty comboPreview}">
-                        <h4 style="font-size: 0.96rem; margin-bottom: 10px;">Combo nổi bật</h4>
-                        <c:forEach var="cb" items="${comboPreview}">
-                            <div class="flex-between" style="padding: 10px 12px; border-radius: 10px; background: var(--color-accent-soft); margin-bottom: 10px;">
-                                <div>
-                                    <strong><c:out value="${cb.comboName}"/></strong>
-                                    <div class="text-muted" style="font-size: 0.8rem;"><c:out value="${cb.description}"/></div>
-                                </div>
-                                <div style="text-align: right; white-space: nowrap;">
-                                    <c:choose>
-                                        <c:when test="${not empty cb.promotionalPrice}">
-                                            <div class="text-muted" style="text-decoration: line-through; font-size: 0.78rem;">
-                                                <fmt:formatNumber value="${cb.comboPrice}" type="number" groupingUsed="true"/> đ
-                                            </div>
-                                            <strong style="color: var(--color-primary);">
-                                                <fmt:formatNumber value="${cb.promotionalPrice}" type="number" groupingUsed="true"/> đ
-                                            </strong>
-                                        </c:when>
-                                        <c:otherwise>
-                                            <strong style="color: var(--color-primary);">
-                                                <fmt:formatNumber value="${cb.comboPrice}" type="number" groupingUsed="true"/> đ
-                                            </strong>
-                                        </c:otherwise>
-                                    </c:choose>
-                                </div>
-                            </div>
-                        </c:forEach>
-                    </c:if>
-
-                    <c:if test="${not empty menuPreview}">
-                        <h4 style="font-size: 0.96rem; margin: 14px 0 10px;">Món ăn phục vụ</h4>
-                        <c:forEach var="mi" items="${menuPreview}">
-                            <div class="flex-between" style="padding: 8px 0; border-bottom: 1px solid var(--color-border); font-size: 0.9rem;">
-                                <div>
-                                    <c:out value="${mi.itemName}"/>
-                                    <c:if test="${mi.vegetarian}"><span class="badge badge-success" style="margin-left: 4px;">Chay</span></c:if>
-                                </div>
-                                <strong><fmt:formatNumber value="${mi.unitPrice}" type="number" groupingUsed="true"/> đ</strong>
-                            </div>
-                        </c:forEach>
-                    </c:if>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-header"><h3 class="mb-0">Đánh giá từ Khách hàng (${reviews.size()})</h3></div>
-                <div class="card-body">
-                    <c:choose>
-                        <c:when test="${empty reviews}">
-                            <p class="text-muted mb-0">Chưa có đánh giá nào cho nhà hàng này.</p>
-                        </c:when>
-                        <c:otherwise>
-                            <div style="display: grid; gap: 14px;">
-                                <c:forEach var="rv" items="${reviews}">
-                                    <div style="padding: 14px; border: 1px solid var(--color-border); border-radius: 12px;">
-                                        <div class="flex-between mb-1">
-                                            <strong><c:out value="${rv.fullName}"/></strong>
-                                            <span class="badge badge-gold"><i class="fa-solid fa-star"></i> ${rv.overallRating}/5</span>
-                                        </div>
-                                        <div class="flex flex-wrap gap-sm mb-1" style="font-size: 0.76rem; color: var(--color-text-muted);">
-                                            <span>Riêng tư: ${rv.privacyRating}★</span>
-                                            <span>Món ăn: ${rv.foodRating}★</span>
-                                            <span>Trang trí: ${rv.decorRating}★</span>
-                                            <span>Phục vụ: ${rv.serviceRating}★</span>
-                                        </div>
-                                        <p class="mb-0" style="font-size: 0.88rem;"><c:out value="${rv.comment}"/></p>
-                                    </div>
-                                </c:forEach>
-                            </div>
-                        </c:otherwise>
-                    </c:choose>
                 </div>
             </div>
         </div>
@@ -544,7 +366,7 @@
     </div>
 </div>
 
-<script src="${ctx}/assets/js/svg-floorplan.js"></script>
+<script src="${ctx}/assets/js/svg-floorplan.js?v=20261201b"></script>
 <script>
 const DETAIL_CTX = '${ctx}';
 const DETAIL_REST_ID = '${restaurant.restaurantId}';

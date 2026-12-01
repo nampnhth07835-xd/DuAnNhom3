@@ -20,7 +20,11 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Admin Time Slots & Daily Table Availability Matrix Controller (/admin/slots).
@@ -35,8 +39,11 @@ public class AdminSlotServlet extends HttpServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         FlashMessageUtil.consumeToRequest(req);
         Integer restaurantId = ValidationUtil.parseIntOrNull(req.getParameter("restaurantId"));
+        LocalDate today = LocalDate.now();
         LocalDate bookingDate = ValidationUtil.parseDateOrNull(req.getParameter("bookingDate"));
-        if (bookingDate == null) bookingDate = LocalDate.now();
+        if (bookingDate == null || bookingDate.isBefore(today)) {
+            bookingDate = today;
+        }
         Integer selectedSlotId = ValidationUtil.parseIntOrNull(req.getParameter("slotId"));
 
         try {
@@ -45,13 +52,23 @@ public class AdminSlotServlet extends HttpServlet {
                 restaurantId = restaurants.get(0).getRestaurantId();
             }
 
+            List<LocalDate> scheduleDates = new ArrayList<>();
+            for (int i = 0; i < 7; i++) {
+                scheduleDates.add(bookingDate.plusDays(i));
+            }
+
             req.setAttribute("restaurants", restaurants);
             req.setAttribute("selectedRestaurantId", restaurantId);
+            req.setAttribute("today", today);
             req.setAttribute("bookingDate", bookingDate);
+            req.setAttribute("scheduleDates", scheduleDates);
+            req.setAttribute("scheduleEndDate", bookingDate.plusDays(6));
 
             if (restaurantId != null) {
                 List<TimeSlot> slots = spaceService.getTimeSlotsByRestaurant(restaurantId);
                 req.setAttribute("timeSlots", slots);
+                req.setAttribute("disabledSlotKeys",
+                        spaceService.getDisabledSlotKeys(restaurantId, bookingDate, bookingDate.plusDays(6)));
 
                 if (selectedSlotId == null && !slots.isEmpty()) {
                     selectedSlotId = slots.get(0).getSlotId();
@@ -112,6 +129,17 @@ public class AdminSlotServlet extends HttpServlet {
                 }
                 spaceService.updateSlotAvailability(tableId, slotId, bookingDate, status, actor.getUserId());
                 FlashMessageUtil.setSuccess(req, "Đã cập nhật trạng thái bàn #" + tableId + " thành " + status + ".");
+
+            } else if ("saveDateSchedule".equals(action)) {
+                LocalDate fromDate = ValidationUtil.parseDateOrNull(req.getParameter("fromDate"));
+                LocalDate toDate = ValidationUtil.parseDateOrNull(req.getParameter("toDate"));
+                if (restaurantId == null || fromDate == null || toDate == null) {
+                    throw new BusinessException("Thiếu thông tin khoảng ngày cần lưu.");
+                }
+                String[] checked = req.getParameterValues("openSlotKey");
+                Set<String> enabledKeys = checked != null ? new HashSet<>(Arrays.asList(checked)) : new HashSet<>();
+                spaceService.saveDateScheduleRange(restaurantId, fromDate, toDate, enabledKeys, actor.getUserId());
+                FlashMessageUtil.setSuccess(req, "Đã lưu sơ đồ lịch phục vụ Sáng / Chiều / Tối từ " + fromDate + " đến " + toDate + ".");
 
             } else if ("releaseExpired".equals(action)) {
                 int released = spaceService.releaseExpiredHolds(actor.getUserId());

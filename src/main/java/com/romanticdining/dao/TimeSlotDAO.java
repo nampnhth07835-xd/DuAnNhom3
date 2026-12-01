@@ -15,7 +15,9 @@ import java.sql.Time;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * DAO for [time_slots] and [table_availability_slots].
@@ -353,6 +355,95 @@ public class TimeSlotDAO extends BaseDAO {
                         "Giải phóng " + count + " lượt giữ bàn tạm thời đã quá hạn.");
             }
             return count;
+        });
+    }
+
+    public Set<String> findDisabledSlotKeys(int restaurantId, LocalDate fromDate, LocalDate toDate) throws SQLException {
+        Set<String> disabled = new HashSet<>();
+        String sql = """
+                SELECT [schedule_date], [slot_id]
+                FROM [slot_date_schedules]
+                WHERE [restaurant_id] = ? AND [is_open] = 0 AND [schedule_date] BETWEEN ? AND ?
+                """;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, restaurantId);
+            ps.setDate(2, Date.valueOf(fromDate));
+            ps.setDate(3, Date.valueOf(toDate));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    disabled.add(rs.getDate("schedule_date").toLocalDate() + "|" + rs.getInt("slot_id"));
+                }
+            }
+        } catch (SQLException ex) {
+            if (!ex.getMessage().contains("Invalid object name")) throw ex;
+        }
+        return disabled;
+    }
+
+    public List<TimeSlot> findOpenByRestaurantAndDate(int restaurantId, LocalDate bookingDate) throws SQLException {
+        List<TimeSlot> all = findByRestaurantId(restaurantId);
+        if (bookingDate == null || all.isEmpty()) return all;
+        Set<String> disabled = findDisabledSlotKeys(restaurantId, bookingDate, bookingDate);
+        if (disabled.isEmpty()) return all;
+        List<TimeSlot> open = new ArrayList<>();
+        for (TimeSlot s : all) {
+            if (!disabled.contains(bookingDate + "|" + s.getSlotId())) {
+                open.add(s);
+            }
+        }
+        return open;
+    }
+
+    public boolean isSlotOpenOnDate(int restaurantId, int slotId, LocalDate bookingDate) throws SQLException {
+        if (bookingDate == null) return true;
+        String sql = """
+                SELECT [is_open] FROM [slot_date_schedules]
+                WHERE [restaurant_id] = ? AND [slot_id] = ? AND [schedule_date] = ?
+                """;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, restaurantId);
+            ps.setInt(2, slotId);
+            ps.setDate(3, Date.valueOf(bookingDate));
+            try (ResultSet rs = ps.executeQuery()) {
+                return !rs.next() || rs.getBoolean("is_open");
+            }
+        } catch (SQLException ex) {
+            if (ex.getMessage().contains("Invalid object name")) return true;
+            throw ex;
+        }
+    }
+
+    public void saveDateScheduleRange(int restaurantId, LocalDate fromDate, LocalDate toDate,
+                                      Set<String> enabledKeys, List<TimeSlot> slots, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            String delSql = "DELETE FROM [slot_date_schedules] WHERE [restaurant_id] = ? AND [schedule_date] BETWEEN ? AND ?";
+            try (PreparedStatement ps = conn.prepareStatement(delSql)) {
+                ps.setInt(1, restaurantId);
+                ps.setDate(2, Date.valueOf(fromDate));
+                ps.setDate(3, Date.valueOf(toDate));
+                ps.executeUpdate();
+            }
+            String insSql = "INSERT INTO [slot_date_schedules] ([restaurant_id], [slot_id], [schedule_date], [is_open]) VALUES (?, ?, ?, 0)";
+            int closedCount = 0;
+            try (PreparedStatement ps = conn.prepareStatement(insSql)) {
+                for (LocalDate d = fromDate; !d.isAfter(toDate); d = d.plusDays(1)) {
+                    for (TimeSlot s : slots) {
+                        String key = d + "|" + s.getSlotId();
+                        if (!enabledKeys.contains(key)) {
+                            ps.setInt(1, restaurantId);
+                            ps.setInt(2, s.getSlotId());
+                            ps.setDate(3, Date.valueOf(d));
+                            ps.addBatch();
+                            closedCount++;
+                        }
+                    }
+                }
+                if (closedCount > 0) ps.executeBatch();
+            }
+            logStaffAudit(conn, actorStaffId, "UPDATE", "slot_date_schedules", restaurantId,
+                    "Cập nhật lịch phục vụ Sáng/Chiều/Tối từ " + fromDate + " đến " + toDate + " (tạm nghỉ " + closedCount + " ca).");
         });
     }
 

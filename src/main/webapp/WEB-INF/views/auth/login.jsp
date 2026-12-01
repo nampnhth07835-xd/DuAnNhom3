@@ -19,17 +19,11 @@
                     </p>
                 </div>
 
-                <div style="margin-top: 28px; padding: 16px; border-radius: 12px; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.16); font-size: 0.82rem;">
-                    <div style="font-weight: 700; color: #F0CFA0; margin-bottom: 8px;">
-                        <i class="fa-solid fa-key"></i> Tài khoản mẫu (từ sqlduaan1.sql)
+                <div style="margin-top: 28px; padding: 16px; border-radius: 12px; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.16); font-size: 0.84rem; color: rgba(255,245,240,0.9);">
+                    <div style="font-weight: 700; color: #F0CFA0; margin-bottom: 6px;">
+                        <i class="fa-solid fa-champagne-glasses"></i> Đặc quyền thành viên L'Amour
                     </div>
-                    <div style="display: grid; gap: 5px; color: rgba(255,245,240,0.9);">
-                        <div><strong>ADMIN:</strong> lan.nguyen@example.com / <code>hash_demo_01</code></div>
-                        <div><strong>Lễ tân:</strong> minh.tran@example.com / <code>hash_demo_02</code></div>
-                        <div><strong>Trang trí:</strong> nam.pham@example.com / <code>hash_demo_04</code></div>
-                        <div><strong>Đầu bếp:</strong> vy.do@example.com / <code>hash_demo_05</code></div>
-                        <div><strong>Khách hàng:</strong> customer@romantic.example / <code>hash_demo_customer</code></div>
-                    </div>
+                    <div>Lưu giữ ngày kỷ niệm, ghi nhớ sở thích &amp; dị ứng món ăn và theo dõi tiến độ chuẩn bị bàn tiệc trực tiếp.</div>
                 </div>
             </div>
 
@@ -49,11 +43,11 @@
                     <input type="hidden" name="returnUrl" value="<c:out value='${returnUrl}'/>">
 
                     <div class="form-group">
-                        <label class="form-label" for="loginEmail">Email <span class="required">*</span></label>
-                        <input id="loginEmail" name="email" type="email" class="form-control"
+                        <label class="form-label" for="loginEmail">Email / Tài khoản <span class="required">*</span></label>
+                        <input id="loginEmail" name="email" type="text" class="form-control"
                                value="<c:out value='${emailValue}'/>"
                                placeholder="ban@example.com"
-                               data-rules="required|email" autocomplete="email">
+                               data-rules="required" autocomplete="username">
                     </div>
 
                     <div class="form-group">

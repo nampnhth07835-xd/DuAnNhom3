@@ -118,7 +118,8 @@ public class MenuComboService {
             throws SQLException {
         List<PartnerPreference> prefs = preferenceDAO.findByUserId(userId);
         List<CoupleCombo> all = findCustomerCombos(
-                null, null, null, null, null, null, null, budget, "price_asc", userId, extraAllergyText);
+                com.romanticdining.config.AppConfig.getPrimaryRestaurantId(),
+                null, null, null, null, null, null, budget, "price_asc", userId, extraAllergyText);
 
         String preferredCuisine = prefs.stream()
                 .map(PartnerPreference::getFavoriteCuisine)

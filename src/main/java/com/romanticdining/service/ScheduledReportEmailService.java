@@ -163,6 +163,45 @@ public class ScheduledReportEmailService {
         return new DispatchResult(okOverall, sentEmails.size(), deliveryMode, subject, statusNote);
     }
 
+    public boolean sendOtpEmail(String toEmail, String fullName, String otpCode, String purpose) {
+        if (toEmail == null || toEmail.isBlank() || otpCode == null || otpCode.isBlank()) {
+            return false;
+        }
+        String host = AppConfig.getMail("mail.smtp.host", "MAIL_SMTP_HOST", "");
+        int port = AppConfig.getMailInt("mail.smtp.port", "MAIL_SMTP_PORT", 587);
+        String security = AppConfig.getMail("mail.smtp.security", "MAIL_SMTP_SECURITY", "STARTTLS");
+        String user = AppConfig.getMail("mail.smtp.username", "MAIL_SMTP_USER", "");
+        String pass = AppConfig.getMail("mail.smtp.password", "MAIL_SMTP_PASSWORD", "").replaceAll("\\s+", "");
+        String fromEmail = AppConfig.getMail("mail.from", "MAIL_FROM", user);
+        String fromName = AppConfig.getMail("mail.from.name", "MAIL_FROM_NAME", "L'Amour Dining");
+        if (host.isBlank() || user.isBlank() || pass.isBlank()) {
+            return false;
+        }
+        String safeName = (fullName != null && !fullName.isBlank()) ? escapeHtml(fullName) : "Quý khách";
+        String safePurpose = (purpose != null && !purpose.isBlank()) ? escapeHtml(purpose) : "Xác thực tài khoản";
+        String html = "<div style=\"font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e8ddd6;border-radius:12px;\">"
+                + "<h2 style=\"color:#7B1E3B;margin-top:0;\">L'Amour Dining — " + safePurpose + "</h2>"
+                + "<p>Xin chào <strong>" + safeName + "</strong>,</p>"
+                + "<p>Mã xác thực OTP của bạn (có hiệu lực trong 15 phút) là:</p>"
+                + "<div style=\"font-size:28px;font-weight:700;letter-spacing:6px;color:#7B1E3B;background:#FBF4E8;padding:14px 20px;border-radius:8px;text-align:center;margin:16px 0;\">"
+                + escapeHtml(otpCode) + "</div>"
+                + "<p style=\"color:#665B60;font-size:13px;\">Vui lòng không chia sẻ mã này cho bất kỳ ai.</p>"
+                + "</div>";
+        try {
+            sendSmtpHtmlEmail(host, port, security, user, pass, fromEmail, fromName,
+                    toEmail.trim(), "[L'Amour Dining] Mã xác thực OTP: " + otpCode, html);
+            return true;
+        } catch (Exception ex) {
+            LOGGER.warn("Could not send OTP email to {}: {}", toEmail, ex.getMessage());
+            return false;
+        }
+    }
+
+    private static String escapeHtml(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
     public static List<Map<String, Object>> getDispatchHistory() {
         return Collections.unmodifiableList(new ArrayList<>(DISPATCH_HISTORY));
     }

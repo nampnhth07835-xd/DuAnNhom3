@@ -24,6 +24,7 @@ public class AuthService {
 
     private final UserDAO userDAO = new UserDAO();
     private final UserVerificationDAO verificationDAO = new UserVerificationDAO();
+    private final ScheduledReportEmailService emailService = new ScheduledReportEmailService();
     private final StaffAuditLogDAO auditLogDAO = new StaffAuditLogDAO();
 
     public record RegistrationResult(User user, String otpCode) {}
@@ -34,8 +35,8 @@ public class AuthService {
      * Authenticates a user by email & password. Upgrades legacy seeded hashes to BCrypt on login.
      */
     public User login(String email, String rawPassword) throws SQLException {
-        if (!ValidationUtil.isValidEmail(email)) {
-            throw new BusinessException("Địa chỉ email không hợp lệ.");
+        if (ValidationUtil.isBlank(email) || (!"admin@".equalsIgnoreCase(email.trim()) && !ValidationUtil.isValidEmail(email))) {
+            throw new BusinessException("Địa chỉ email không hợp lệ (VD: ten@gmail.com).");
         }
         if (ValidationUtil.isBlank(rawPassword)) {
             throw new BusinessException("Vui lòng nhập mật khẩu.");
@@ -91,7 +92,10 @@ public class AuthService {
             throw new BusinessException("Vui lòng nhập họ tên hợp lệ (tối thiểu 2 ký tự).");
         }
         if (!ValidationUtil.isValidEmail(email)) {
-            throw new BusinessException("Địa chỉ email không đúng định dạng.");
+            throw new BusinessException("Địa chỉ email không đúng định dạng (VD: ten@gmail.com).");
+        }
+        if (dob != null && (dob.isAfter(LocalDate.now().minusYears(18)) || dob.isBefore(LocalDate.now().minusYears(120)))) {
+            throw new BusinessException("Ngày sinh không hợp lệ (người đặt phải từ 18 đến 120 tuổi).");
         }
         String normalizedEmail = email.trim().toLowerCase();
         String normalizedPhone = ValidationUtil.trimOrNull(phoneNumber);
@@ -123,13 +127,20 @@ public class AuthService {
 
         int userId = userDAO.registerCustomer(newUser, otpCode, expiresAt);
         User created = userDAO.findById(userId);
+        emailService.sendOtpEmail(created.getEmail(), created.getFullName(), otpCode, "Xác thực đăng ký tài khoản");
         return new RegistrationResult(created, otpCode);
     }
 
     public String resendOtp(int userId, String type) throws SQLException {
         String normalizedType = normalizeOtpType(type);
+        User u = userDAO.findById(userId);
+        if (u == null) {
+            throw new BusinessException("Không tìm thấy tài khoản.");
+        }
         String otpCode = generateSixDigitOtp();
         verificationDAO.createOtp(userId, normalizedType, otpCode, LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES));
+        emailService.sendOtpEmail(u.getEmail(), u.getFullName(), otpCode,
+                "RECOVERY".equals(normalizedType) ? "Khôi phục mật khẩu" : "Xác thực tài khoản");
         return otpCode;
     }
 
@@ -159,6 +170,7 @@ public class AuthService {
         String otpCode = generateSixDigitOtp();
         verificationDAO.createOtp(user.getUserId(), "RECOVERY", otpCode,
                 LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES));
+        emailService.sendOtpEmail(user.getEmail(), user.getFullName(), otpCode, "Khôi phục mật khẩu");
         return new RecoveryOtpResult(user.getUserId(), user.getEmail(), otpCode);
     }
 

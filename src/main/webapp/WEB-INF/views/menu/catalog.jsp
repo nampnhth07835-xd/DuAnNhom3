@@ -15,8 +15,12 @@
                 <p class="section-subtitle">Khám phá Combo ưu đãi theo khung giờ, xem giá từng món, đổi món linh hoạt, gọi thêm món lẻ, nhận cảnh báo dị ứng tự động &amp; gắn thẳng vào đơn đặt bàn.</p>
             </div>
             <div class="flex flex-wrap gap-sm" style="align-items: center;">
-                <a href="#combos-section" class="btn btn-ghost btn-sm">Combo (${combos.size()})</a>
-                <a href="#items-section" class="btn btn-ghost btn-sm">Món lẻ (${menuItems.size()})</a>
+                <button type="button" id="btnMenuTabCombo" class="btn btn-primary btn-sm" onclick="switchMenuTab('combo')">
+                    <i class="fa-solid fa-utensils"></i> Combo (${combos.size()})
+                </button>
+                <button type="button" id="btnMenuTabItems" class="btn btn-outline btn-sm" onclick="switchMenuTab('items')">
+                    <i class="fa-solid fa-wine-glass"></i> Món lẻ (${menuItems.size()})
+                </button>
                 <c:if test="${not empty editableBookings}">
                     <a href="#active-bookings-section" class="btn btn-outline btn-sm">
                         <i class="fa-solid fa-receipt"></i> Đơn đang mở (${editableBookings.size()})
@@ -146,17 +150,7 @@
         <div class="card mb-3">
             <div class="card-body">
                 <form method="get" action="${ctx}/menu" class="grid grid-4" style="gap: 12px; align-items: end;">
-                    <div>
-                        <label class="form-label">Nhà hàng</label>
-                        <select name="restaurantId" class="form-select">
-                            <option value="">Tất cả nhà hàng</option>
-                            <c:forEach var="r" items="${restaurants}">
-                                <option value="${r.restaurantId}" ${restaurantId == r.restaurantId ? 'selected' : ''}>
-                                    <c:out value="${r.restaurantName}"/>
-                                </option>
-                            </c:forEach>
-                        </select>
-                    </div>
+                    <input type="hidden" name="restaurantId" value="<c:out value='${restaurantId}'/>">
                     <div>
                         <label class="form-label">Từ khóa món / Combo</label>
                         <input name="keyword" type="text" class="form-control" value="<c:out value='${keyword}'/>" placeholder="Súp, Bò bít tết, Valentine...">
@@ -229,6 +223,7 @@
         <!-- Master Menu Selection Form (R217, R219, R220, R221, R222) -->
         <form id="masterMenuForm" method="post" action="${ctx}/menu">
             <!-- 1. Couple Combos -->
+            <div id="combosPanel">
             <div id="combos-section" class="flex-between mb-2">
                 <h2 class="mb-0" style="font-size: 1.45rem;">1. Combo Cặp đôi (${combos.size()})</h2>
                 <span class="text-muted" style="font-size: 0.84rem;">Bấm <strong>Chi tiết &amp; Giá từng món</strong> để xem cấu thành món và tiết kiệm</span>
@@ -350,8 +345,10 @@
                     </div>
                 </c:forEach>
             </div>
+            </div>
 
             <!-- 2. Extra Menu Items & 3. Interactive Cart + Dietary Form -->
+            <div id="itemsPanel" style="display: none;">
             <div id="items-section" class="grid grid-2 mb-4" style="grid-template-columns: 1.25fr 0.75fr; align-items: start; gap: 20px;">
                 <div class="card">
                     <div class="card-header flex-between">
@@ -491,6 +488,7 @@
                         </c:if>
                     </div>
                 </div>
+            </div>
             </div>
         </form>
 
@@ -883,6 +881,19 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 });
+
+function switchMenuTab(tab) {
+    const cPanel = document.getElementById('combosPanel');
+    const iPanel = document.getElementById('itemsPanel');
+    const cBtn = document.getElementById('btnMenuTabCombo');
+    const iBtn = document.getElementById('btnMenuTabItems');
+    if (!cPanel || !iPanel || !cBtn || !iBtn) return;
+    const isCombo = tab === 'combo';
+    cPanel.style.display = isCombo ? 'block' : 'none';
+    iPanel.style.display = isCombo ? 'none' : 'block';
+    cBtn.className = 'btn btn-sm ' + (isCombo ? 'btn-primary' : 'btn-outline');
+    iBtn.className = 'btn btn-sm ' + (!isCombo ? 'btn-primary' : 'btn-outline');
+}
 </script>
 
 <%@ include file="/WEB-INF/views/layout/footer.jspf" %>

@@ -157,6 +157,23 @@ public class RestaurantSpaceService {
         return timeSlotDAO.findByRestaurantId(restaurantId);
     }
 
+    public List<TimeSlot> getOpenTimeSlotsByRestaurantAndDate(int restaurantId, LocalDate bookingDate) throws SQLException {
+        return timeSlotDAO.findOpenByRestaurantAndDate(restaurantId, bookingDate);
+    }
+
+    public java.util.Set<String> getDisabledSlotKeys(int restaurantId, LocalDate fromDate, LocalDate toDate) throws SQLException {
+        return timeSlotDAO.findDisabledSlotKeys(restaurantId, fromDate, toDate);
+    }
+
+    public void saveDateScheduleRange(int restaurantId, LocalDate fromDate, LocalDate toDate,
+                                      java.util.Set<String> enabledKeys, int actorStaffId) throws SQLException {
+        if (fromDate == null || toDate == null || fromDate.isBefore(LocalDate.now())) {
+            throw new BusinessException("Không thể chỉnh sửa lịch phục vụ của ngày trong quá khứ.");
+        }
+        List<TimeSlot> slots = timeSlotDAO.findByRestaurantId(restaurantId);
+        timeSlotDAO.saveDateScheduleRange(restaurantId, fromDate, toDate, enabledKeys, slots, actorStaffId);
+    }
+
     public List<DiningTable> getLiveTableMap(int restaurantId,
                                              LocalDate bookingDate,
                                              Integer slotId,
@@ -189,6 +206,10 @@ public class RestaurantSpaceService {
         if (bookingDate == null || bookingDate.isBefore(LocalDate.now())) {
             throw new BusinessException("Ngày đặt bàn phải từ hôm nay trở đi.");
         }
+        TimeSlot slot = timeSlotDAO.findById(slotId);
+        if (slot != null && !timeSlotDAO.isSlotOpenOnDate(slot.getRestaurantId(), slotId, bookingDate)) {
+            throw new BusinessException("Khung giờ '" + slot.getSlotName() + "' tạm ngưng phục vụ vào ngày " + bookingDate + ".");
+        }
         LocalDateTime expiresAt = timeSlotDAO.holdTableTemporarily(tableId, slotId, bookingDate);
         if (expiresAt == null) {
             throw new BusinessException("Bàn này hiện đã có người đặt, đang được giữ chỗ hoặc tạm khóa trong khung giờ đã chọn.");
@@ -209,7 +230,8 @@ public class RestaurantSpaceService {
     // ---------- Admin Restaurant Management ----------
 
     public List<Restaurant> findAllAdminRestaurants(String keyword) throws SQLException {
-        return restaurantDAO.findAllAdmin(keyword);
+        Restaurant primary = restaurantDAO.findById(com.romanticdining.config.AppConfig.getPrimaryRestaurantId(), null);
+        return primary != null ? List.of(primary) : List.of();
     }
 
     public int createRestaurant(Restaurant r, int actorStaffId) throws SQLException {
@@ -217,9 +239,30 @@ public class RestaurantSpaceService {
         return restaurantDAO.createRestaurant(r, actorStaffId);
     }
 
+    private static volatile Boolean cachedPrimaryActive;
+    private static volatile long cachedPrimaryActiveAt;
+
+    public static boolean isPrimaryRestaurantActive() {
+        long now = System.currentTimeMillis();
+        Boolean cached = cachedPrimaryActive;
+        if (cached != null && (now - cachedPrimaryActiveAt) < 5_000L) {
+            return cached;
+        }
+        try {
+            Restaurant r = new RestaurantDAO().findById(com.romanticdining.config.AppConfig.getPrimaryRestaurantId(), null);
+            boolean active = r != null && "ACTIVE".equalsIgnoreCase(r.getStatus());
+            cachedPrimaryActive = active;
+            cachedPrimaryActiveAt = now;
+            return active;
+        } catch (SQLException e) {
+            return true;
+        }
+    }
+
     public void updateRestaurant(Restaurant r, int actorStaffId) throws SQLException {
         validateRestaurant(r);
         restaurantDAO.updateRestaurant(r, actorStaffId);
+        cachedPrimaryActive = null;
     }
 
     public void addMedia(int restaurantId, String mediaType, String mediaUrl, String caption, boolean featured, int actorStaffId)
@@ -385,8 +428,8 @@ public class RestaurantSpaceService {
 
     public void updateSlotAvailability(int tableId, int slotId, LocalDate bookingDate, String status, int actorStaffId)
             throws SQLException {
-        if (bookingDate == null) {
-            throw new BusinessException("Ngày áp dụng không hợp lệ.");
+        if (bookingDate == null || bookingDate.isBefore(LocalDate.now())) {
+            throw new BusinessException("Không thể cập nhật trạng thái bàn cho ngày trong quá khứ.");
         }
         if (status == null || !VALID_SLOT_STATUS.contains(status.toUpperCase())) {
             throw new BusinessException("Trạng thái lịch bàn không hợp lệ.");

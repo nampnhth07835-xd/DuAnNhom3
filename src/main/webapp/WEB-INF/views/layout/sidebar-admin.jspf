@@ -3,6 +3,11 @@
 <c:set var="currentUser" value="${sessionScope.currentUser}"/>
 
 <div id="sidebarOverlay" class="sidebar-overlay"></div>
+<script>
+if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed') === '1') {
+    document.body.classList.add('sidebar-collapsed');
+}
+</script>
 
 <aside id="adminSidebar" class="admin-sidebar" aria-label="Menu quản trị">
     <div class="sidebar-brand">
@@ -20,98 +25,135 @@
         <a href="${ctx}/admin/dashboard" class="sidebar-link ${activeSidebar == 'dashboard' ? 'active' : ''}">
             <i class="fa-solid fa-chart-pie"></i> Bảng điều khiển
         </a>
-        <a href="${ctx}/staff/assignments" class="sidebar-link ${activeSidebar == 'staff-tasks' ? 'active' : ''}">
-            <i class="fa-solid fa-list-check"></i> Việc được phân công
-        </a>
-
-        <c:if test="${currentUser.admin or currentUser.hasRole('RECEPTIONIST') or currentUser.hasRole('EVENT_COORDINATOR') or currentUser.hasRole('CASHIER')}">
-            <div class="sidebar-section-label">Tài khoản &amp; Nhân sự</div>
-            <a href="${ctx}/admin/customers" class="sidebar-link ${activeSidebar == 'customers' ? 'active' : ''}">
-                <i class="fa-solid fa-users"></i> Khách hàng
-            </a>
-        </c:if>
-        <c:if test="${currentUser.admin}">
-            <a href="${ctx}/admin/staff" class="sidebar-link ${activeSidebar == 'staff' ? 'active' : ''}">
-                <i class="fa-solid fa-user-tie"></i> Nhân sự nhà hàng
-            </a>
-            <a href="${ctx}/admin/roles" class="sidebar-link ${activeSidebar == 'roles' ? 'active' : ''}">
-                <i class="fa-solid fa-shield-halved"></i> Phân quyền (RBAC)
-            </a>
-            <a href="${ctx}/admin/audit-logs" class="sidebar-link ${activeSidebar == 'audit' ? 'active' : ''}">
-                <i class="fa-solid fa-clock-rotate-left"></i> Nhật ký thao tác
-            </a>
-        </c:if>
-
-        <c:if test="${currentUser.admin or currentUser.hasRole('RECEPTIONIST') or currentUser.hasRole('EVENT_COORDINATOR')}">
-            <div class="sidebar-section-label">Không gian &amp; Bàn</div>
-            <a href="${ctx}/admin/restaurants" class="sidebar-link ${activeSidebar == 'restaurants' ? 'active' : ''}">
-                <i class="fa-solid fa-store"></i> Nhà hàng &amp; Chính sách
-            </a>
-            <a href="${ctx}/admin/areas" class="sidebar-link ${activeSidebar == 'areas' ? 'active' : ''}">
-                <i class="fa-solid fa-door-closed"></i> Khu vực &amp; Sơ đồ bàn
-            </a>
-            <a href="${ctx}/admin/slots" class="sidebar-link ${activeSidebar == 'slots' ? 'active' : ''}">
-                <i class="fa-regular fa-clock"></i> Khung giờ &amp; Lịch trống
-            </a>
-        </c:if>
-
-        <div class="sidebar-section-label">Dịch vụ Hẹn hò</div>
-        <c:if test="${currentUser.admin or currentUser.hasRole('DECOR_STAFF') or currentUser.hasRole('EVENT_COORDINATOR')}">
-            <a href="${ctx}/admin/themes" class="sidebar-link ${activeSidebar == 'themes' ? 'active' : ''}">
-                <i class="fa-solid fa-palette"></i> Chủ đề &amp; Trang trí
-            </a>
-            <a href="${ctx}/admin/decor/requests" class="sidebar-link ${activeSidebar == 'decor-requests' ? 'active' : ''}">
-                <i class="fa-solid fa-wand-sparkles"></i> Duyệt mẫu trang trí
-            </a>
-        </c:if>
-        <c:if test="${currentUser.admin or currentUser.hasRole('DECOR_STAFF') or currentUser.hasRole('RECEPTIONIST') or currentUser.hasRole('EVENT_COORDINATOR')}">
-            <a href="${ctx}/admin/cakes" class="sidebar-link ${activeSidebar == 'cakes' ? 'active' : ''}">
-                <i class="fa-solid fa-cake-candles"></i> Bánh, Hoa &amp; Quà tặng
-            </a>
-        </c:if>
-        <c:if test="${currentUser.admin or currentUser.hasRole('CHEF') or currentUser.hasRole('EVENT_COORDINATOR')}">
-            <a href="${ctx}/admin/menu" class="sidebar-link ${activeSidebar == 'menu' ? 'active' : ''}">
-                <i class="fa-solid fa-utensils"></i> Thực đơn &amp; Combo
-            </a>
-        </c:if>
-        <c:if test="${currentUser.admin or currentUser.hasRole('DECOR_STAFF') or currentUser.hasRole('EVENT_COORDINATOR')}">
-            <a href="${ctx}/admin/surprises" class="sidebar-link ${activeSidebar == 'surprises' ? 'active' : ''}">
-                <i class="fa-solid fa-gift"></i> Kịch bản Bất ngờ
+        <c:if test="${not currentUser.admin}">
+            <a href="${ctx}/staff/assignments" class="sidebar-link ${activeSidebar == 'staff-tasks' ? 'active' : ''}">
+                <i class="fa-solid fa-list-check"></i> Việc được phân công
             </a>
         </c:if>
 
         <c:if test="${currentUser.admin or currentUser.hasRole('RECEPTIONIST') or currentUser.hasRole('EVENT_COORDINATOR') or currentUser.hasRole('CASHIER')}">
-            <div class="sidebar-section-label">Đặt bàn &amp; Tài chính</div>
-            <a href="${ctx}/admin/bookings" class="sidebar-link ${activeSidebar == 'bookings' ? 'active' : ''}">
-                <i class="fa-solid fa-calendar-check"></i> Quản lý Đặt bàn
-            </a>
-            <a href="${ctx}/admin/coupons" class="sidebar-link ${activeSidebar == 'coupons' ? 'active' : ''}">
-                <i class="fa-solid fa-ticket"></i> Mã giảm giá (Coupon)
-            </a>
-        </c:if>
-        <c:if test="${currentUser.admin or currentUser.hasRole('CASHIER') or currentUser.hasRole('RECEPTIONIST')}">
-            <a href="${ctx}/admin/payments" class="sidebar-link ${activeSidebar == 'payments' ? 'active' : ''}">
-                <i class="fa-solid fa-credit-card"></i> Thanh toán &amp; Hóa đơn
-            </a>
-            <a href="${ctx}/admin/refunds" class="sidebar-link ${activeSidebar == 'refunds' ? 'active' : ''}">
-                <i class="fa-solid fa-rotate-left"></i> Hủy bàn &amp; Hoàn cọc
-            </a>
+            <div class="sidebar-group" data-group="accounts">
+                <button type="button" class="sidebar-group-toggle" onclick="toggleSidebarGroup('accounts')">
+                    <span><i class="fa-solid fa-users-gear" style="margin-right: 6px;"></i>Tài khoản &amp; Nhân sự</span>
+                    <i class="fa-solid fa-chevron-down group-chevron"></i>
+                </button>
+                <div class="sidebar-group-items">
+                    <a href="${ctx}/admin/customers" class="sidebar-link ${activeSidebar == 'customers' ? 'active' : ''}">
+                        <i class="fa-solid fa-users"></i> Khách hàng
+                    </a>
+                    <c:if test="${currentUser.admin}">
+                        <a href="${ctx}/admin/staff" class="sidebar-link ${activeSidebar == 'staff' ? 'active' : ''}">
+                            <i class="fa-solid fa-user-tie"></i> Nhân sự nhà hàng
+                        </a>
+                        <a href="${ctx}/admin/roles" class="sidebar-link ${activeSidebar == 'roles' ? 'active' : ''}">
+                            <i class="fa-solid fa-shield-halved"></i> Phân quyền (RBAC)
+                        </a>
+                        <a href="${ctx}/admin/audit-logs" class="sidebar-link ${activeSidebar == 'audit' ? 'active' : ''}">
+                            <i class="fa-solid fa-clock-rotate-left"></i> Nhật ký thao tác
+                        </a>
+                    </c:if>
+                </div>
+            </div>
         </c:if>
 
-        <div class="sidebar-section-label">Vận hành &amp; Báo cáo</div>
-        <a href="${ctx}/admin/events" class="sidebar-link ${activeSidebar == 'events' ? 'active' : ''}">
-            <i class="fa-solid fa-champagne-glasses"></i> Chuẩn bị Sự kiện
-        </a>
         <c:if test="${currentUser.admin or currentUser.hasRole('RECEPTIONIST') or currentUser.hasRole('EVENT_COORDINATOR')}">
-            <a href="${ctx}/admin/reviews" class="sidebar-link ${activeSidebar == 'reviews' ? 'active' : ''}">
-                <i class="fa-solid fa-star"></i> Đánh giá &amp; Khiếu nại
-            </a>
+            <div class="sidebar-group" data-group="space">
+                <button type="button" class="sidebar-group-toggle" onclick="toggleSidebarGroup('space')">
+                    <span><i class="fa-solid fa-compass-drafting" style="margin-right: 6px;"></i>Không gian &amp; Bàn</span>
+                    <i class="fa-solid fa-chevron-down group-chevron"></i>
+                </button>
+                <div class="sidebar-group-items">
+                    <a href="${ctx}/admin/restaurants" class="sidebar-link ${activeSidebar == 'restaurants' ? 'active' : ''}">
+                        <i class="fa-solid fa-store"></i> Nhà hàng &amp; Chính sách
+                    </a>
+                    <a href="${ctx}/admin/areas" class="sidebar-link ${activeSidebar == 'areas' ? 'active' : ''}">
+                        <i class="fa-solid fa-door-closed"></i> Khu vực &amp; Sơ đồ bàn
+                    </a>
+                    <a href="${ctx}/admin/slots" class="sidebar-link ${activeSidebar == 'slots' ? 'active' : ''}">
+                        <i class="fa-regular fa-clock"></i> Khung giờ &amp; Lịch trống
+                    </a>
+                </div>
+            </div>
         </c:if>
-        <c:if test="${currentUser.admin or currentUser.hasRole('EVENT_COORDINATOR') or currentUser.hasRole('CASHIER')}">
-            <a href="${ctx}/admin/analytics" class="sidebar-link ${activeSidebar == 'analytics' ? 'active' : ''}">
-                <i class="fa-solid fa-chart-line"></i> Thống kê &amp; Xuất Excel
-            </a>
+
+        <div class="sidebar-group" data-group="services">
+            <button type="button" class="sidebar-group-toggle" onclick="toggleSidebarGroup('services')">
+                <span><i class="fa-solid fa-heart" style="margin-right: 6px;"></i>Dịch vụ Hẹn hò</span>
+                <i class="fa-solid fa-chevron-down group-chevron"></i>
+            </button>
+            <div class="sidebar-group-items">
+                <c:if test="${currentUser.admin or currentUser.hasRole('DECOR_STAFF') or currentUser.hasRole('EVENT_COORDINATOR')}">
+                    <a href="${ctx}/admin/themes" class="sidebar-link ${activeSidebar == 'themes' ? 'active' : ''}">
+                        <i class="fa-solid fa-palette"></i> Chủ đề &amp; Trang trí
+                    </a>
+                    <a href="${ctx}/admin/decor/requests" class="sidebar-link ${activeSidebar == 'decor-requests' ? 'active' : ''}">
+                        <i class="fa-solid fa-wand-sparkles"></i> Duyệt mẫu trang trí
+                    </a>
+                </c:if>
+                <c:if test="${currentUser.admin or currentUser.hasRole('DECOR_STAFF') or currentUser.hasRole('RECEPTIONIST') or currentUser.hasRole('EVENT_COORDINATOR')}">
+                    <a href="${ctx}/admin/cakes" class="sidebar-link ${activeSidebar == 'cakes' ? 'active' : ''}">
+                        <i class="fa-solid fa-cake-candles"></i> Bánh, Hoa &amp; Quà tặng
+                    </a>
+                </c:if>
+                <c:if test="${currentUser.admin or currentUser.hasRole('CHEF') or currentUser.hasRole('EVENT_COORDINATOR')}">
+                    <a href="${ctx}/admin/menu" class="sidebar-link ${activeSidebar == 'menu' ? 'active' : ''}">
+                        <i class="fa-solid fa-utensils"></i> Thực đơn &amp; Combo
+                    </a>
+                </c:if>
+                <c:if test="${currentUser.admin or currentUser.hasRole('DECOR_STAFF') or currentUser.hasRole('EVENT_COORDINATOR')}">
+                    <a href="${ctx}/admin/surprises" class="sidebar-link ${activeSidebar == 'surprises' ? 'active' : ''}">
+                        <i class="fa-solid fa-gift"></i> Kịch bản Bất ngờ
+                    </a>
+                </c:if>
+            </div>
+        </div>
+
+        <c:if test="${currentUser.admin or currentUser.hasRole('RECEPTIONIST') or currentUser.hasRole('EVENT_COORDINATOR') or currentUser.hasRole('CASHIER')}">
+            <div class="sidebar-group" data-group="finance">
+                <button type="button" class="sidebar-group-toggle" onclick="toggleSidebarGroup('finance')">
+                    <span><i class="fa-solid fa-receipt" style="margin-right: 6px;"></i>Đặt bàn &amp; Tài chính</span>
+                    <i class="fa-solid fa-chevron-down group-chevron"></i>
+                </button>
+                <div class="sidebar-group-items">
+                    <a href="${ctx}/admin/bookings" class="sidebar-link ${activeSidebar == 'bookings' ? 'active' : ''}">
+                        <i class="fa-solid fa-calendar-check"></i> Quản lý Đặt bàn
+                    </a>
+                    <a href="${ctx}/admin/coupons" class="sidebar-link ${activeSidebar == 'coupons' ? 'active' : ''}">
+                        <i class="fa-solid fa-ticket"></i> Mã giảm giá (Coupon)
+                    </a>
+                    <c:if test="${currentUser.admin or currentUser.hasRole('CASHIER') or currentUser.hasRole('RECEPTIONIST')}">
+                        <a href="${ctx}/admin/payments" class="sidebar-link ${activeSidebar == 'payments' ? 'active' : ''}">
+                            <i class="fa-solid fa-credit-card"></i> Thanh toán &amp; Hóa đơn
+                        </a>
+                        <a href="${ctx}/admin/refunds" class="sidebar-link ${activeSidebar == 'refunds' ? 'active' : ''}">
+                            <i class="fa-solid fa-rotate-left"></i> Hủy bàn &amp; Hoàn cọc
+                        </a>
+                    </c:if>
+                </div>
+            </div>
         </c:if>
+
+        <div class="sidebar-group" data-group="ops">
+            <button type="button" class="sidebar-group-toggle" onclick="toggleSidebarGroup('ops')">
+                <span><i class="fa-solid fa-clipboard-check" style="margin-right: 6px;"></i>Vận hành &amp; Báo cáo</span>
+                <i class="fa-solid fa-chevron-down group-chevron"></i>
+            </button>
+            <div class="sidebar-group-items">
+                <a href="${ctx}/admin/events" class="sidebar-link ${activeSidebar == 'events' ? 'active' : ''}">
+                    <i class="fa-solid fa-champagne-glasses"></i> Checklist &amp; Chuẩn bị Sự kiện
+                </a>
+                <c:if test="${currentUser.admin or currentUser.hasRole('RECEPTIONIST') or currentUser.hasRole('EVENT_COORDINATOR')}">
+                    <a href="${ctx}/admin/reviews" class="sidebar-link ${activeSidebar == 'reviews' ? 'active' : ''}">
+                        <i class="fa-solid fa-star"></i> Đánh giá &amp; Khiếu nại
+                    </a>
+                </c:if>
+                <c:if test="${currentUser.admin or currentUser.hasRole('EVENT_COORDINATOR') or currentUser.hasRole('CASHIER')}">
+                    <a href="${ctx}/admin/analytics" class="sidebar-link ${activeSidebar == 'analytics' ? 'active' : ''}">
+                        <i class="fa-solid fa-chart-line"></i> Thống kê &amp; Xuất Excel
+                    </a>
+                </c:if>
+            </div>
+        </div>
     </div>
 
     <div class="sidebar-footer">
@@ -123,3 +165,37 @@
         </a>
     </div>
 </aside>
+<script>
+function toggleSidebarGroup(key) {
+    var grp = document.querySelector('#adminSidebar .sidebar-group[data-group="' + key + '"]');
+    if (!grp) return;
+    grp.classList.toggle('open');
+    saveSidebarGroupsState();
+}
+function saveSidebarGroupsState() {
+    var state = {};
+    document.querySelectorAll('#adminSidebar .sidebar-group').forEach(function(g) {
+        state[g.dataset.group] = g.classList.contains('open');
+    });
+    try { localStorage.setItem('lamour_sidebar_groups', JSON.stringify(state)); } catch (e) {}
+}
+(function() {
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem('lamour_sidebar_groups') || '{}') || {}; } catch (e) {}
+    document.querySelectorAll('#adminSidebar .sidebar-group').forEach(function(g) {
+        if (!g.querySelector('.sidebar-link')) {
+            g.style.display = 'none';
+            return;
+        }
+        var hasActive = !!g.querySelector('.sidebar-link.active');
+        if (hasActive || saved[g.dataset.group] === true) {
+            g.classList.add('open');
+        }
+    });
+    var sc = document.querySelector('#adminSidebar .sidebar-scroll');
+    if (sc) {
+        var pos = sessionStorage.getItem('lamour_sidebar_scroll');
+        if (pos) sc.scrollTop = parseInt(pos, 10) || 0;
+    }
+})();
+</script>

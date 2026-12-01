@@ -9,70 +9,57 @@
     <%@ include file="/WEB-INF/views/layout/topbar-admin.jspf" %>
 
     <main class="admin-content">
-        <div class="card mb-3">
-            <div class="card-body">
-                <form method="get" action="${ctx}/admin/restaurants" class="flex flex-wrap gap-md" style="align-items: flex-end;">
-                    <div style="flex: 1; min-width: 240px;">
-                        <label class="form-label" for="restKw">Tìm kiếm nhà hàng</label>
-                        <input id="restKw" name="keyword" type="text" class="form-control"
-                               value="<c:out value='${keyword}'/>" placeholder="Tên nhà hàng, quận, phong cách ẩm thực...">
-                    </div>
-                    <div class="flex gap-sm">
-                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Tìm</button>
-                        <a href="${ctx}/admin/restaurants" class="btn btn-ghost">Đặt lại</a>
-                        <button type="button" class="btn btn-gold" onclick="App.openModal('createRestaurantModal')">
-                            <i class="fa-solid fa-plus"></i> Thêm Nhà hàng
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
         <div class="card">
             <div class="card-header">
-                <h3 class="mb-0">Danh mục Nhà hàng (${restaurants.size()})</h3>
+                <h3 class="mb-0">Thông tin Nhà hàng &amp; Chính sách</h3>
+                <c:if test="${not empty restaurants}">
+                    <c:set var="r" value="${restaurants[0]}"/>
+                    <div class="flex flex-wrap gap-sm">
+                        <a href="${ctx}/admin/restaurants/detail?id=${r.restaurantId}" class="btn btn-primary btn-sm">
+                            <i class="fa-solid fa-gear"></i> Chính sách &amp; Media
+                        </a>
+                        <a href="${ctx}/admin/areas?restaurantId=${r.restaurantId}" class="btn btn-ghost btn-sm">
+                            <i class="fa-solid fa-chair"></i> Sơ đồ bàn
+                        </a>
+                    </div>
+                </c:if>
             </div>
-            <div class="table-responsive">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Nhà hàng &amp; Địa chỉ</th>
-                            <th>Ẩm thực</th>
-                            <th>Ngân sách cặp đôi</th>
-                            <th>Số khu / bàn</th>
-                            <th>Đánh giá</th>
-                            <th>Trạng thái</th>
-                            <th style="text-align: right;">Thao tác</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <c:forEach var="r" items="${restaurants}">
-                            <tr>
-                                <td>#${r.restaurantId}</td>
-                                <td>
-                                    <strong><c:out value="${r.restaurantName}"/></strong>
-                                    <div class="text-muted" style="font-size: 0.8rem;">
-                                        <c:out value="${r.address}"/>, <c:out value="${r.district}"/>, <c:out value="${r.city}"/> · <c:out value="${r.phone}"/>
-                                    </div>
-                                </td>
-                                <td><span class="badge badge-neutral"><c:out value="${r.cuisineType}"/></span></td>
-                                <td><fmt:formatNumber value="${r.avgPricePerCouple}" type="number" groupingUsed="true"/> đ</td>
-                                <td>${r.privateAreaCount} khu · ${r.totalTables} bàn</td>
-                                <td><span class="badge badge-gold"><i class="fa-solid fa-star"></i> ${r.romanticRating}</span></td>
-                                <td><span class="badge ${r.status == 'ACTIVE' ? 'badge-success' : 'badge-danger'}"><c:out value="${r.status}"/></span></td>
-                                <td style="text-align: right; white-space: nowrap;">
-                                    <a href="${ctx}/admin/restaurants/detail?id=${r.restaurantId}" class="btn btn-primary btn-sm">
-                                        <i class="fa-solid fa-gear"></i> Chính sách &amp; Media
-                                    </a>
-                                    <a href="${ctx}/admin/areas?restaurantId=${r.restaurantId}" class="btn btn-ghost btn-sm">
-                                        <i class="fa-solid fa-chair"></i> Sơ đồ bàn
-                                    </a>
-                                </td>
-                            </tr>
-                        </c:forEach>
-                    </tbody>
-                </table>
+            <div class="card-body">
+                <c:choose>
+                    <c:when test="${empty restaurants}">
+                        <p class="text-muted mb-0">Chưa có dữ liệu nhà hàng.</p>
+                    </c:when>
+                    <c:otherwise>
+                        <c:set var="r" value="${restaurants[0]}"/>
+                        <div class="flex-between flex-wrap gap-md mb-3">
+                            <div>
+                                <h2 class="mb-1" style="font-size: 1.5rem;"><c:out value="${r.restaurantName}"/></h2>
+                                <div class="text-muted" style="font-size: 0.9rem;">
+                                    <i class="fa-solid fa-location-dot" style="color: var(--color-primary);"></i>
+                                    <c:out value="${r.address}"/>, <c:out value="${r.district}"/>, <c:out value="${r.city}"/>
+                                    &middot; <i class="fa-solid fa-phone" style="color: var(--color-primary);"></i> <c:out value="${r.phone}"/>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-sm">
+                                <span class="badge ${r.status == 'ACTIVE' ? 'badge-success' : 'badge-danger'}"><c:out value="${r.status}"/></span>
+                            </div>
+                        </div>
+                        <div class="grid grid-2" style="gap: 14px;">
+                            <div class="kpi-card">
+                                <div>
+                                    <div class="kpi-label">Quy mô không gian</div>
+                                    <div class="kpi-value" style="font-size: 1.25rem;">${r.privateAreaCount} khu · ${r.totalTables} bàn</div>
+                                </div>
+                            </div>
+                            <div class="kpi-card">
+                                <div>
+                                    <div class="kpi-label">Đánh giá lãng mạn</div>
+                                    <div class="kpi-value" style="font-size: 1.25rem; color: var(--color-accent-dark);">${r.romanticRating} / 5.0</div>
+                                </div>
+                            </div>
+                        </div>
+                    </c:otherwise>
+                </c:choose>
             </div>
         </div>
     </main>

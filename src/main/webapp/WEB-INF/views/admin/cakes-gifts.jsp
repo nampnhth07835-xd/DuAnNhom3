@@ -9,15 +9,24 @@
     <%@ include file="/WEB-INF/views/layout/topbar-admin.jspf" %>
 
     <main class="admin-content">
-        <div class="flex gap-sm mb-3">
-            <button type="button" class="btn btn-primary btn-sm" onclick="openCakeModal()"><i class="fa-solid fa-plus"></i> Thêm Bánh kem</button>
-            <button type="button" class="btn btn-gold btn-sm" onclick="openGiftModal()"><i class="fa-solid fa-plus"></i> Thêm Hoa / Quà tặng</button>
+        <div class="flex-between mb-3 flex-wrap gap-sm">
+            <div class="flex gap-sm">
+                <button type="button" id="btnTabCakes" class="btn btn-primary btn-sm" style="border-radius: 999px;" onclick="switchCakeGiftTab('cakes')">
+                    <i class="fa-solid fa-cake-candles"></i> Bánh sự kiện (${cakes.size()})
+                </button>
+                <button type="button" id="btnTabGifts" class="btn btn-outline btn-sm" style="border-radius: 999px;" onclick="switchCakeGiftTab('gifts')">
+                    <i class="fa-solid fa-gift"></i> Hoa tươi &amp; Quà tặng (${gifts.size()})
+                </button>
+            </div>
+            <div class="flex gap-sm">
+                <button type="button" class="btn btn-primary btn-sm" onclick="openCakeModal()"><i class="fa-solid fa-plus"></i> Thêm Bánh kem</button>
+                <button type="button" class="btn btn-gold btn-sm" onclick="openGiftModal()"><i class="fa-solid fa-plus"></i> Thêm Hoa / Quà tặng</button>
+            </div>
         </div>
 
-        <!-- Catalogs Row -->
-        <div class="grid grid-2 mb-3" style="align-items: start;">
-            <!-- Cake Catalog -->
-            <div class="card">
+        <!-- Cakes Tab Panel (Catalog + Scheduled Orders) -->
+        <div id="tabPanelCakes">
+            <div class="card mb-3">
                 <div class="card-header"><h3 class="mb-0">Danh mục Bánh sự kiện (${cakes.size()})</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
@@ -51,8 +60,38 @@
                 </div>
             </div>
 
-            <!-- Gift Catalog -->
             <div class="card">
+                <div class="card-header"><h3 class="mb-0">Lịch phục vụ Bánh bất ngờ (${cakeOrders.size()})</h3></div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Booking &amp; Bánh</th><th>Chữ viết &amp; Giờ mang ra</th></tr></thead>
+                        <tbody>
+                            <c:forEach var="co" items="${cakeOrders}">
+                                <tr>
+                                    <td>
+                                        <strong><c:out value="${co.bookingCode}"/></strong> · <c:out value="${co.cakeName}"/>
+                                        <div class="text-muted" style="font-size: 0.78rem;">Nến: <c:out value="${co.candleType}"/> · <c:out value="${co.bookingDate}"/></div>
+                                    </td>
+                                    <td>
+                                        <form method="post" action="${ctx}/admin/cakes" class="flex flex-wrap gap-sm" style="align-items: center;">
+                                            <input type="hidden" name="action" value="updateCakeOrder">
+                                            <input type="hidden" name="cakeOrderId" value="${co.cakeOrderId}">
+                                            <input type="text" name="customWrittenText" class="form-control" style="flex: 1; min-width: 140px; padding: 6px;" value="<c:out value='${co.customWrittenText}'/>">
+                                            <input type="time" name="surpriseServingTime" class="form-control" style="width: 115px; padding: 6px;" value="<c:out value='${co.surpriseServingTime}'/>">
+                                            <button type="submit" class="btn btn-primary btn-sm">Lưu</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            </c:forEach>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gifts Tab Panel (Catalog + Scheduled Orders) -->
+        <div id="tabPanelGifts" style="display: none;">
+            <div class="card mb-3">
                 <div class="card-header"><h3 class="mb-0">Danh mục Hoa &amp; Quà tặng (${gifts.size()})</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
@@ -76,37 +115,6 @@
                                             <input type="hidden" name="action" value="deleteGift">
                                             <input type="hidden" name="giftId" value="${g.giftId}">
                                             <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-trash"></i></button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            </c:forEach>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <!-- Scheduled Cake & Gift Orders -->
-        <div class="grid grid-2" style="align-items: start;">
-            <div class="card">
-                <div class="card-header"><h3 class="mb-0">Lịch phục vụ Bánh bất ngờ (${cakeOrders.size()})</h3></div>
-                <div class="table-responsive">
-                    <table class="data-table">
-                        <thead><tr><th>Booking &amp; Bánh</th><th>Chữ viết &amp; Giờ mang ra</th></tr></thead>
-                        <tbody>
-                            <c:forEach var="co" items="${cakeOrders}">
-                                <tr>
-                                    <td>
-                                        <strong><c:out value="${co.bookingCode}"/></strong> · <c:out value="${co.cakeName}"/>
-                                        <div class="text-muted" style="font-size: 0.78rem;">Nến: <c:out value="${co.candleType}"/> · <c:out value="${co.bookingDate}"/></div>
-                                    </td>
-                                    <td>
-                                        <form method="post" action="${ctx}/admin/cakes" class="flex flex-wrap gap-sm" style="align-items: center;">
-                                            <input type="hidden" name="action" value="updateCakeOrder">
-                                            <input type="hidden" name="cakeOrderId" value="${co.cakeOrderId}">
-                                            <input type="text" name="customWrittenText" class="form-control" style="flex: 1; min-width: 140px; padding: 6px;" value="<c:out value='${co.customWrittenText}'/>">
-                                            <input type="time" name="surpriseServingTime" class="form-control" style="width: 115px; padding: 6px;" value="<c:out value='${co.surpriseServingTime}'/>">
-                                            <button type="submit" class="btn btn-primary btn-sm">Lưu</button>
                                         </form>
                                     </td>
                                 </tr>
@@ -292,6 +300,24 @@ function editGiftFromBtn(btn) {
     document.getElementById('mGiftImg').value = d.img || '';
     App.openModal('giftModal');
 }
+function switchCakeGiftTab(tab) {
+    const isCakes = tab !== 'gifts';
+    const pCakes = document.getElementById('tabPanelCakes');
+    const pGifts = document.getElementById('tabPanelGifts');
+    const bCakes = document.getElementById('btnTabCakes');
+    const bGifts = document.getElementById('btnTabGifts');
+    if (pCakes) pCakes.style.display = isCakes ? '' : 'none';
+    if (pGifts) pGifts.style.display = isCakes ? 'none' : '';
+    if (bCakes) { bCakes.className = 'btn btn-sm ' + (isCakes ? 'btn-primary' : 'btn-outline'); }
+    if (bGifts) { bGifts.className = 'btn btn-sm ' + (isCakes ? 'btn-outline' : 'btn-primary'); }
+    try { sessionStorage.setItem('adminCakesGiftsTab', tab); } catch (e) {}
+}
+(function () {
+    try {
+        const saved = sessionStorage.getItem('adminCakesGiftsTab');
+        if (saved === 'gifts') switchCakeGiftTab('gifts');
+    } catch (e) {}
+})();
 </script>
 
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

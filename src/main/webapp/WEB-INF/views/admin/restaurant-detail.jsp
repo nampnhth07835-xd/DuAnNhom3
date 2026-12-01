@@ -10,7 +10,14 @@
 
     <main class="admin-content">
         <div class="flex-between mb-3 flex-wrap gap-sm">
-            <a href="${ctx}/admin/restaurants" class="btn btn-ghost btn-sm"><i class="fa-solid fa-arrow-left"></i> Danh sách nhà hàng</a>
+            <div class="flex flex-wrap gap-sm">
+                <button type="button" id="btnRestTabInfo" class="btn btn-primary btn-sm" onclick="switchRestDetailTab('info')">
+                    <i class="fa-solid fa-store"></i> Thông tin &amp; Ảnh đại diện
+                </button>
+                <button type="button" id="btnRestTabPolicy" class="btn btn-outline btn-sm" onclick="switchRestDetailTab('policy')">
+                    <i class="fa-solid fa-shield-halved"></i> Chính sách &amp; Phí dịch vụ
+                </button>
+            </div>
             <div class="flex gap-sm">
                 <a href="${ctx}/admin/areas?restaurantId=${restaurant.restaurantId}" class="btn btn-outline btn-sm"><i class="fa-solid fa-chair"></i> Khu vực &amp; Bàn</a>
                 <a href="${ctx}/admin/slots?restaurantId=${restaurant.restaurantId}" class="btn btn-outline btn-sm"><i class="fa-regular fa-clock"></i> Khung giờ &amp; Lịch trống</a>
@@ -18,7 +25,8 @@
             </div>
         </div>
 
-        <div class="grid grid-2 mb-3" style="align-items: start;">
+        <!-- TAB 1: INFO & AVATAR -->
+        <div id="restInfoPanel" class="grid grid-2 mb-3" style="align-items: start;">
             <!-- Basic Restaurant Info -->
             <div class="card">
                 <div class="card-header"><h3 class="mb-0">Thông tin Nhà hàng</h3></div>
@@ -26,6 +34,8 @@
                     <form method="post" action="${ctx}/admin/restaurants/detail" data-validate="true" novalidate>
                         <input type="hidden" name="action" value="updateRestaurant">
                         <input type="hidden" name="restaurantId" value="${restaurant.restaurantId}">
+                        <input type="hidden" name="cuisineType" value="<c:out value='${not empty restaurant.cuisineType ? restaurant.cuisineType : "Fine Dining"}'/>">
+                        <input type="hidden" name="avgPricePerCouple" value="${not empty restaurant.avgPricePerCouple ? restaurant.avgPricePerCouple : 1500000}">
 
                         <div class="form-group">
                             <label class="form-label">Tên nhà hàng <span class="required">*</span></label>
@@ -47,30 +57,20 @@
                         </div>
                         <div class="grid grid-2" style="gap: 12px;">
                             <div class="form-group">
-                                <label class="form-label">Quận / Huyện</label>
-                                <input name="district" type="text" class="form-control" value="<c:out value='${restaurant.district}'/>" data-rules="required">
+                                <label class="form-label" for="restCitySelect">Thành phố / Tỉnh</label>
+                                <select id="restCitySelect" name="city" class="form-select" data-current="<c:out value='${restaurant.city}'/>" data-rules="required"></select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Thành phố</label>
-                                <input name="city" type="text" class="form-control" value="<c:out value='${restaurant.city}'/>" data-rules="required">
+                                <label class="form-label" for="restDistrictSelect">Quận / Huyện</label>
+                                <select id="restDistrictSelect" name="district" class="form-select" data-current="<c:out value='${restaurant.district}'/>" data-rules="required"></select>
                             </div>
                         </div>
-                        <div class="grid grid-3" style="gap: 12px;">
-                            <div class="form-group">
-                                <label class="form-label">Ẩm thực</label>
-                                <input name="cuisineType" type="text" class="form-control" value="<c:out value='${restaurant.cuisineType}'/>" data-rules="required">
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">Giá TB / cặp đôi</label>
-                                <input name="avgPricePerCouple" type="number" step="50000" class="form-control" value="${restaurant.avgPricePerCouple}" data-rules="required|positive">
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">Trạng thái</label>
-                                <select name="status" class="form-select">
-                                    <option value="ACTIVE" ${restaurant.status == 'ACTIVE' ? 'selected' : ''}>ACTIVE</option>
-                                    <option value="INACTIVE" ${restaurant.status == 'INACTIVE' ? 'selected' : ''}>INACTIVE</option>
-                                </select>
-                            </div>
+                        <div class="form-group">
+                            <label class="form-label">Trạng thái hoạt động</label>
+                            <select name="status" class="form-select">
+                                <option value="ACTIVE" ${restaurant.status == 'ACTIVE' ? 'selected' : ''}>ACTIVE (Đang mở nhận đặt bàn)</option>
+                                <option value="INACTIVE" ${restaurant.status == 'INACTIVE' ? 'selected' : ''}>INACTIVE (Tạm đóng — Ẩn chức năng khách)</option>
+                            </select>
                         </div>
                         <input type="hidden" name="romanticRating" value="${restaurant.romanticRating}">
                         <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Lưu thông tin</button>
@@ -78,6 +78,54 @@
                 </div>
             </div>
 
+            <!-- Restaurant Avatar / Cover Photo -->
+            <div class="card">
+                <div class="card-header"><h3 class="mb-0">Ảnh đại diện Nhà hàng</h3></div>
+                <div class="card-body">
+                    <c:if test="${not empty restaurant.featuredImageUrl}">
+                        <div class="mb-3" style="border-radius: 12px; overflow: hidden; border: 1px solid var(--color-border); height: 180px;">
+                            <img src="${ctx}${restaurant.featuredImageUrl}" alt="<c:out value='${restaurant.restaurantName}'/>"
+                                 style="width: 100%; height: 100%; object-fit: cover;">
+                        </div>
+                    </c:if>
+                    <form method="post" action="${ctx}/admin/restaurants/detail" enctype="multipart/form-data" class="mb-3" style="display: grid; gap: 10px;">
+                        <input type="hidden" name="action" value="addMedia">
+                        <input type="hidden" name="restaurantId" value="${restaurant.restaurantId}">
+                        <input type="hidden" name="mediaType" value="IMAGE">
+                        <input type="hidden" name="isFeatured" value="1">
+                        <div>
+                            <label class="form-label">Tải ảnh đại diện mới (JPG/PNG/WebP)</label>
+                            <input name="mediaFile" type="file" accept="image/*" class="form-control" style="padding: 7px;">
+                        </div>
+                        <div class="grid grid-2" style="gap: 10px;">
+                            <input name="mediaUrl" type="text" class="form-control" placeholder="Hoặc nhập URL ảnh...">
+                            <input name="caption" type="text" class="form-control" placeholder="Mô tả ảnh (tùy chọn)">
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-upload"></i> Cập nhật Ảnh đại diện</button>
+                    </form>
+
+                    <div style="display: grid; gap: 8px;">
+                        <c:forEach var="m" items="${mediaList}">
+                            <div class="flex-between" style="padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 10px;">
+                                <div style="min-width: 0;">
+                                    <span class="badge ${m.featured ? 'badge-gold' : 'badge-neutral'}">${m.featured ? 'Ảnh chính ★' : m.mediaType}</span>
+                                    <strong style="margin-left: 6px; font-size: 0.85rem;"><c:out value="${not empty m.caption ? m.caption : m.mediaUrl}"/></strong>
+                                </div>
+                                <form method="post" action="${ctx}/admin/restaurants/detail" onsubmit="return confirm('Xóa ảnh này?');">
+                                    <input type="hidden" name="action" value="deleteMedia">
+                                    <input type="hidden" name="restaurantId" value="${restaurant.restaurantId}">
+                                    <input type="hidden" name="mediaId" value="${m.mediaId}">
+                                    <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-trash"></i></button>
+                                </form>
+                            </div>
+                        </c:forEach>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: POLICY & SERVICE FEES -->
+        <div id="restPolicyPanel" class="grid grid-2" style="align-items: start; display: none;">
             <!-- Policy Configuration -->
             <div class="card">
                 <div class="card-header"><h3 class="mb-0">Chính sách Đặt cọc, Hủy &amp; Hoàn tiền</h3></div>
@@ -121,10 +169,7 @@
                     </form>
                 </div>
             </div>
-        </div>
 
-        <!-- Service Fees & Space Media -->
-        <div class="grid grid-2" style="align-items: start;">
             <!-- Service Fees -->
             <div class="card">
                 <div class="card-header"><h3 class="mb-0">Bảng Phụ phí Dịch vụ (${serviceFees.size()})</h3></div>
@@ -174,60 +219,76 @@
                     </div>
                 </div>
             </div>
-
-            <!-- Space Media Gallery -->
-            <div class="card">
-                <div class="card-header"><h3 class="mb-0">Hình ảnh &amp; Video Không gian (${mediaList.size()})</h3></div>
-                <div class="card-body">
-                    <form method="post" action="${ctx}/admin/restaurants/detail" enctype="multipart/form-data" class="mb-3" style="display: grid; gap: 10px;">
-                        <input type="hidden" name="action" value="addMedia">
-                        <input type="hidden" name="restaurantId" value="${restaurant.restaurantId}">
-                        <div class="grid grid-2" style="gap: 10px;">
-                            <div>
-                                <label class="form-label">Loại Media</label>
-                                <select name="mediaType" class="form-select">
-                                    <option value="IMAGE">Hình ảnh (IMAGE)</option>
-                                    <option value="VIDEO">Video giới thiệu (VIDEO)</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="form-label">Tải tệp lên</label>
-                                <input name="mediaFile" type="file" accept="image/*,video/*" class="form-control" style="padding: 7px;">
-                            </div>
-                        </div>
-                        <div class="grid grid-2" style="gap: 10px;">
-                            <input name="mediaUrl" type="text" class="form-control" placeholder="Hoặc nhập đường dẫn /media/...">
-                            <input name="caption" type="text" class="form-control" placeholder="Mô tả góc chụp...">
-                        </div>
-                        <div class="flex-between">
-                            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.86rem;">
-                                <input type="checkbox" name="isFeatured" value="1"> Đặt làm ảnh đại diện chính
-                            </label>
-                            <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-upload"></i> Thêm Media</button>
-                        </div>
-                    </form>
-
-                    <div style="display: grid; gap: 10px;">
-                        <c:forEach var="m" items="${mediaList}">
-                            <div class="flex-between" style="padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 10px;">
-                                <div>
-                                    <span class="badge ${m.featured ? 'badge-gold' : 'badge-neutral'}">${m.mediaType}${m.featured ? ' ★' : ''}</span>
-                                    <strong style="margin-left: 6px;"><c:out value="${not empty m.caption ? m.caption : m.mediaUrl}"/></strong>
-                                    <div class="text-muted" style="font-size: 0.78rem;"><code><c:out value="${m.mediaUrl}"/></code></div>
-                                </div>
-                                <form method="post" action="${ctx}/admin/restaurants/detail" onsubmit="return confirm('Xóa media này?');">
-                                    <input type="hidden" name="action" value="deleteMedia">
-                                    <input type="hidden" name="restaurantId" value="${restaurant.restaurantId}">
-                                    <input type="hidden" name="mediaId" value="${m.mediaId}">
-                                    <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-trash"></i></button>
-                                </form>
-                            </div>
-                        </c:forEach>
-                    </div>
-                </div>
-            </div>
         </div>
     </main>
 </div>
+
+<script>
+const VN_LOCATIONS = {
+    "Hà Nội": ["Ba Đình", "Hoàn Kiếm", "Tây Hồ", "Long Biên", "Cầu Giấy", "Đống Đa", "Hai Bà Trưng", "Hoàng Mai", "Thanh Xuân", "Hà Đông", "Nam Từ Liêm", "Bắc Từ Liêm"],
+    "TP. Hồ Chí Minh": ["Quận 1", "Quận 3", "Quận 4", "Quận 5", "Quận 7", "Quận 10", "Bình Thạnh", "Phú Nhuận", "Tân Bình", "Gò Vấp", "TP. Thủ Đức"],
+    "Đà Nẵng": ["Hải Châu", "Thanh Khê", "Sơn Trà", "Ngũ Hành Sơn", "Liên Chiểu", "Cẩm Lệ"],
+    "Hải Phòng": ["Hồng Bàng", "Ngô Quyền", "Lê Chân", "Hải An", "Kiến An", "Đồ Sơn"],
+    "Cần Thơ": ["Ninh Kiều", "Bình Thủy", "Cái Răng", "Ô Môn", "Thốt Nốt"],
+    "Khánh Hòa": ["TP. Nha Trang", "TP. Cam Ranh", "Ninh Hòa"],
+    "Lâm Đồng": ["TP. Đà Lạt", "TP. Bảo Lộc", "Đức Trọng"],
+    "Thừa Thiên Huế": ["TP. Huế", "Hương Thủy", "Hương Trà"],
+    "Quảng Ninh": ["TP. Hạ Long", "TP. Cẩm Phả", "TP. Uông Bí", "TP. Móng Cái"],
+    "Bà Rịa - Vũng Tàu": ["TP. Vũng Tàu", "TP. Bà Rịa", "Phú Mỹ"]
+};
+
+function switchRestDetailTab(tab) {
+    const infoP = document.getElementById('restInfoPanel');
+    const polP = document.getElementById('restPolicyPanel');
+    const bInfo = document.getElementById('btnRestTabInfo');
+    const bPol = document.getElementById('btnRestTabPolicy');
+    if (!infoP || !polP || !bInfo || !bPol) return;
+    const isInfo = tab === 'info';
+    infoP.style.display = isInfo ? 'grid' : 'none';
+    polP.style.display = isInfo ? 'none' : 'grid';
+    bInfo.className = 'btn btn-sm ' + (isInfo ? 'btn-primary' : 'btn-outline');
+    bPol.className = 'btn btn-sm ' + (!isInfo ? 'btn-primary' : 'btn-outline');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const citySel = document.getElementById('restCitySelect');
+    const distSel = document.getElementById('restDistrictSelect');
+    if (!citySel || !distSel) return;
+
+    const curCity = (citySel.dataset.current || '').trim();
+    const curDist = (distSel.dataset.current || '').trim();
+
+    if (curCity && !VN_LOCATIONS[curCity]) {
+        VN_LOCATIONS[curCity] = curDist ? [curDist] : [curCity];
+    }
+
+    Object.keys(VN_LOCATIONS).forEach(city => {
+        const opt = document.createElement('option');
+        opt.value = city;
+        opt.textContent = city;
+        if (city === curCity) opt.selected = true;
+        citySel.appendChild(opt);
+    });
+
+    function populateDistricts(selectedDist) {
+        const city = citySel.value;
+        const list = VN_LOCATIONS[city] || [];
+        distSel.innerHTML = '';
+        if (selectedDist && !list.includes(selectedDist)) {
+            list.unshift(selectedDist);
+        }
+        list.forEach(d => {
+            const opt = document.createElement('option');
+            opt.value = d;
+            opt.textContent = d;
+            if (d === selectedDist) opt.selected = true;
+            distSel.appendChild(opt);
+        });
+    }
+
+    citySel.addEventListener('change', () => populateDistricts(''));
+    populateDistricts(curDist);
+});
+</script>
 
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

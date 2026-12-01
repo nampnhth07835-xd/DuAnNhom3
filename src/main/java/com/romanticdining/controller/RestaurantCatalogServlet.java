@@ -94,7 +94,7 @@ public class RestaurantCatalogServlet extends HttpServlet {
 
         try {
             Restaurant restaurant = spaceService.getRestaurantById(restaurantId, currentUserId);
-            List<TimeSlot> timeSlots = spaceService.getTimeSlotsByRestaurant(restaurantId);
+            List<TimeSlot> timeSlots = spaceService.getOpenTimeSlotsByRestaurantAndDate(restaurantId, selectedDate);
             if (selectedSlotId == null && !timeSlots.isEmpty()) {
                 selectedSlotId = timeSlots.get(0).getSlotId();
             }

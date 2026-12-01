@@ -9,20 +9,12 @@
     <%@ include file="/WEB-INF/views/layout/topbar-admin.jspf" %>
 
     <main class="admin-content">
-        <!-- Restaurant Selector & Mode Switcher -->
+        <!-- Restaurant Header & Mode Switcher -->
         <div class="card mb-3">
             <div class="card-body flex-between flex-wrap gap-md">
-                <form method="get" action="${ctx}/admin/areas" class="flex flex-wrap gap-sm" style="align-items: center;">
-                    <input type="hidden" name="tab" value="<c:out value='${activeTab}'/>">
-                    <label class="form-label mb-0" for="selRest">Chọn nhà hàng:</label>
-                    <select id="selRest" name="restaurantId" class="form-select" style="width: 280px;" onchange="this.form.submit()">
-                        <c:forEach var="r" items="${restaurants}">
-                            <option value="${r.restaurantId}" ${selectedRestaurantId == r.restaurantId ? 'selected' : ''}>
-                                <c:out value="${r.restaurantName}"/> (<c:out value="${r.district}"/>)
-                            </option>
-                        </c:forEach>
-                    </select>
-                </form>
+                <div class="flex flex-wrap gap-sm" style="align-items: center;">
+                    <span class="badge badge-primary"><i class="fa-solid fa-store"></i> <c:choose><c:when test="${not empty restaurants}"><c:out value="${restaurants[0].restaurantName}"/></c:when><c:otherwise>L'Amour Dining</c:otherwise></c:choose></span>
+                </div>
 
                 <div class="flex flex-wrap gap-sm">
                     <a href="${ctx}/admin/areas?restaurantId=${selectedRestaurantId}&amp;tab=svg"
@@ -61,6 +53,10 @@
                             <button type="button" class="btn btn-outline btn-sm svg-preset-btn" data-preset="OVAL" onclick="SvgFloorPlan.applyPreset('OVAL')">Hình Oval</button>
                             <button type="button" id="btn-toggle-polygon-edit" class="btn btn-outline btn-sm svg-preset-btn" data-preset="CUSTOM_POLYGON" onclick="SvgFloorPlan.togglePolygonMode()">✎ Tự vẽ đa giác</button>
                             <button type="button" class="btn btn-ghost btn-sm" onclick="SvgFloorPlan.addPolygonVertex()">+ Thêm đỉnh</button>
+                            <span style="margin-left: auto; display: inline-flex; gap: 6px;">
+                                <button type="button" id="btn-svg-undo" class="btn btn-outline btn-sm" onclick="SvgFloorPlan.undo()" title="Hoàn tác (Ctrl+Z)" disabled><i class="fa-solid fa-rotate-left"></i> Hoàn tác</button>
+                                <button type="button" id="btn-svg-redo" class="btn btn-outline btn-sm" onclick="SvgFloorPlan.redo()" title="Làm lại (Ctrl+Y)" disabled><i class="fa-solid fa-rotate-right"></i> Làm lại</button>
+                            </span>
                         </div>
 
                         <!-- Quick Add Objects Toolbar -->
@@ -71,7 +67,6 @@
                             <button type="button" class="btn btn-outline btn-sm" onclick="SvgFloorPlan.quickAdd('wall_v')">+ Tường dọc</button>
                             <button type="button" class="btn btn-outline btn-sm" onclick="SvgFloorPlan.quickAdd('door')">+ Cửa đi</button>
                             <button type="button" class="btn btn-outline btn-sm" onclick="SvgFloorPlan.quickAdd('window')">+ Cửa kính View</button>
-                            <button type="button" class="btn btn-outline btn-sm" onclick="SvgFloorPlan.quickAdd('stage')">+ Sân khấu</button>
                             <button type="button" class="btn btn-primary btn-sm" onclick="SvgFloorPlan.quickAdd('ROUND')">+ Bàn tròn</button>
                             <button type="button" class="btn btn-primary btn-sm" onclick="SvgFloorPlan.quickAdd('SQUARE')">+ Bàn vuông</button>
                             <button type="button" class="btn btn-primary btn-sm" onclick="SvgFloorPlan.quickAdd('RECT')">+ Bàn CN</button>
@@ -149,6 +144,8 @@
                                                           fill="none" stroke="#7B1E3B" stroke-dasharray="5 3" stroke-width="2" style="display: none;"/>
                                                     <circle class="svg-rs-handle" cx="${w.posX + w.width + 4}" cy="${w.posY + w.height + 4}"
                                                             r="7" fill="#FFFFFF" stroke="#7B1E3B" stroke-width="2.5" style="cursor: nwse-resize; display: none;"/>
+                                                    <circle class="svg-rs-handle-x" cx="${w.posX + w.width + 4}" cy="${w.posY + w.height / 2}"
+                                                            r="6" fill="#FFF8E7" stroke="#C8A26A" stroke-width="2.5" style="cursor: ew-resize; display: none;"/>
                                                 </g>
                                             </c:forEach>
 
@@ -220,6 +217,9 @@
                                 </div>
 
                                 <div class="svg-inspector-card">
+                                    <div id="svg-unsaved-badge" class="badge badge-warning mb-2" style="display: none; width: 100%; justify-content: center; padding: 6px 10px;">
+                                        <i class="fa-solid fa-circle-exclamation"></i>&nbsp; Có thay đổi chưa lưu
+                                    </div>
                                     <form id="svgFloorPlanSaveForm" method="post" action="${ctx}/admin/areas">
                                         <input type="hidden" name="action" value="saveFloorPlanSvg">
                                         <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
@@ -552,7 +552,7 @@
     </div>
 </div>
 
-<script src="${ctx}/assets/js/svg-floorplan.js"></script>
+<script src="${ctx}/assets/js/svg-floorplan.js?v=20261201b"></script>
 <script>
 function openAreaModal() {
     document.getElementById('areaModalTitle').textContent = 'Thêm Khu vực Không gian';

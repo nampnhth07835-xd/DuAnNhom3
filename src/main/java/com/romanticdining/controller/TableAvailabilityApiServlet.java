@@ -1,6 +1,9 @@
 package com.romanticdining.controller;
 
+import com.romanticdining.constant.SessionKeys;
 import com.romanticdining.entity.DiningTable;
+import com.romanticdining.entity.User;
+import com.romanticdining.service.AuthService;
 import com.romanticdining.service.BusinessException;
 import com.romanticdining.service.RestaurantSpaceService;
 import com.romanticdining.util.JsonResponseUtil;
@@ -30,6 +33,7 @@ public class TableAvailabilityApiServlet extends HttpServlet {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TableAvailabilityApiServlet.class);
     private final RestaurantSpaceService spaceService = new RestaurantSpaceService();
+    private final AuthService authService = new AuthService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
@@ -86,6 +90,13 @@ public class TableAvailabilityApiServlet extends HttpServlet {
         }
 
         try {
+            jakarta.servlet.http.HttpSession session = req.getSession(false);
+            User current = (session != null) ? (User) session.getAttribute(SessionKeys.CURRENT_USER) : null;
+            if (current != null && !authService.isEmailVerified(current.getUserId())) {
+                JsonResponseUtil.sendError(resp, HttpServletResponse.SC_FORBIDDEN,
+                        "Vui lòng xác thực Email trước khi giữ chỗ đặt bàn.");
+                return;
+            }
             LocalDateTime holdExpiresAt = spaceService.holdTableTemporarily(tableId, slotId, bookingDate);
             Map<String, Object> data = new LinkedHashMap<>();
             data.put("tableId", tableId);

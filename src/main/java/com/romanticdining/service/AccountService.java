@@ -39,6 +39,10 @@ public class AccountService {
             throw new BusinessException("Số điện thoại này đã thuộc về tài khoản khác.");
         }
 
+        if (dob != null && (dob.isAfter(LocalDate.now().minusYears(18)) || dob.isBefore(LocalDate.now().minusYears(120)))) {
+            throw new BusinessException("Ngày sinh không hợp lệ (người dùng phải từ 18 đến 120 tuổi).");
+        }
+
         userDAO.updateProfile(userId, fullName.trim(), normalizedPhone, dob);
         return userDAO.findById(userId);
     }

@@ -13,7 +13,13 @@
                 <h1 class="section-title mb-0">Bánh Sự kiện, Hoa tươi &amp; Quà tặng</h1>
                 <p class="section-subtitle">Chọn bánh kèm lời viết tay, loại nến, hẹn giờ mang bánh bất ngờ và đặt bó hoa tươi cùng thiệp chúc mừng.</p>
             </div>
-            <div class="flex flex-wrap gap-sm">
+            <div class="flex flex-wrap gap-sm" style="align-items: center;">
+                <button type="button" id="btnTabCake" class="btn btn-primary btn-sm" onclick="switchCakeGiftTab('cake')">
+                    <i class="fa-solid fa-cake-candles"></i> Bánh sự kiện (${cakes.size()})
+                </button>
+                <button type="button" id="btnTabGift" class="btn btn-outline btn-sm" onclick="switchCakeGiftTab('gift')">
+                    <i class="fa-solid fa-gift"></i> Hoa tươi &amp; Quà tặng (${gifts.size()})
+                </button>
                 <c:if test="${draft.hasCakeSelection()}">
                     <span class="badge badge-success">Bánh: <fmt:formatNumber value="${draft.cakePrice}" type="number" groupingUsed="true"/> đ</span>
                 </c:if>
@@ -63,7 +69,7 @@
         </div>
 
         <!-- SECTION 1: CAKES -->
-        <div class="grid grid-2 mb-3" style="grid-template-columns: 1.25fr 0.75fr; align-items: start;">
+        <div id="cakesTabPanel" class="grid grid-2 mb-3" style="grid-template-columns: 1.25fr 0.75fr; align-items: start;">
             <div>
                 <h2 class="mb-2" style="font-size: 1.45rem;">1. Danh mục Bánh sự kiện (${cakes.size()})</h2>
                 <div class="grid grid-2" style="gap: 16px;">
@@ -158,7 +164,7 @@
         </div>
 
         <!-- SECTION 2: FLOWERS & GIFTS -->
-        <div class="grid grid-2" style="grid-template-columns: 1.25fr 0.75fr; align-items: start;">
+        <div id="giftsTabPanel" class="grid grid-2" style="grid-template-columns: 1.25fr 0.75fr; align-items: start; display: none;">
             <div>
                 <h2 class="mb-2" style="font-size: 1.45rem;">2. Hoa tươi &amp; Quà tặng đi kèm (${gifts.size()})</h2>
                 <div class="grid grid-2" style="gap: 16px;">
@@ -240,6 +246,18 @@ function selectCake(btn) {
 function selectGift(btn) {
     const sel = document.getElementById('selGiftId');
     if (sel) { sel.value = btn.dataset.id; sel.focus(); }
+}
+function switchCakeGiftTab(tab) {
+    const cPanel = document.getElementById('cakesTabPanel');
+    const gPanel = document.getElementById('giftsTabPanel');
+    const cBtn = document.getElementById('btnTabCake');
+    const gBtn = document.getElementById('btnTabGift');
+    if (!cPanel || !gPanel || !cBtn || !gBtn) return;
+    const isCake = tab === 'cake';
+    cPanel.style.display = isCake ? 'grid' : 'none';
+    gPanel.style.display = isCake ? 'none' : 'grid';
+    cBtn.className = 'btn btn-sm ' + (isCake ? 'btn-primary' : 'btn-outline');
+    gBtn.className = 'btn btn-sm ' + (!isCake ? 'btn-primary' : 'btn-outline');
 }
 </script>
 

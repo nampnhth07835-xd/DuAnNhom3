@@ -85,7 +85,9 @@ public class ThemeDecorServlet extends HttpServlet {
                 LocalTime setupDeadline = ValidationUtil.parseTimeOrNull(req.getParameter("setupDeadlineTime"));
 
                 String uploadedUrl = null;
-                if (req.getContentType() != null && req.getContentType().toLowerCase().startsWith("multipart/")) {
+                if (!"autoSaveDraft".equals(action)
+                        && req.getContentType() != null
+                        && req.getContentType().toLowerCase().startsWith("multipart/")) {
                     Part part = req.getPart("referencePhoto");
                     uploadedUrl = FileUploadUtil.saveImage(part, getServletContext(), "decor");
                 }
@@ -105,11 +107,28 @@ public class ThemeDecorServlet extends HttpServlet {
 
                 service.applyDecorToDraft(draft, themeId, colorTone, tableStyle, customText,
                         uploadedUrl, keepSecret, setupDeadline, serviceQuantities);
+                if ("autoSaveDraft".equals(action)) {
+                    resp.setContentType("application/json; charset=UTF-8");
+                    resp.getWriter().write("{\"success\":true}");
+                    return;
+                }
                 FlashMessageUtil.setSuccess(req, "Đã lưu chủ đề & dịch vụ trang trí vào đơn đặt bàn của bạn!");
             }
         } catch (BusinessException | IllegalArgumentException ex) {
+            if ("autoSaveDraft".equals(action)) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.setContentType("application/json; charset=UTF-8");
+                resp.getWriter().write("{\"success\":false}");
+                return;
+            }
             FlashMessageUtil.setError(req, ex.getMessage());
         } catch (SQLException ex) {
+            if ("autoSaveDraft".equals(action)) {
+                resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+                resp.setContentType("application/json; charset=UTF-8");
+                resp.getWriter().write("{\"success\":false}");
+                return;
+            }
             LOGGER.error("Error applying decor to draft", ex);
             FlashMessageUtil.setError(req, "Không thể lưu cấu hình trang trí lúc này.");
         }

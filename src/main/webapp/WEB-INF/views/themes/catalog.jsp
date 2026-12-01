@@ -60,10 +60,20 @@
         </div>
 
         <!-- Unified Customer Decor Configurator Form -->
-        <form method="post" action="${ctx}/themes" enctype="multipart/form-data">
+        <form id="decorConfigForm" method="post" action="${ctx}/themes" enctype="multipart/form-data">
             <input type="hidden" name="action" value="saveDecor">
 
+            <div class="flex flex-wrap gap-sm mb-3">
+                <button type="button" id="btnTabTheme" class="btn btn-primary btn-sm" onclick="switchThemeDecorTab('theme')">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> 1. Chủ đề Hẹn hò (${themes.size() + 1})
+                </button>
+                <button type="button" id="btnTabDecor" class="btn btn-outline btn-sm" onclick="switchThemeDecorTab('decor')">
+                    <i class="fa-solid fa-palette"></i> 2. Hạng mục Trang trí (${decorServices.size()})
+                </button>
+            </div>
+
             <!-- Step 1: Choose Romantic Theme -->
+            <div id="themesTabPanel">
             <h2 class="mb-2" style="font-size: 1.45rem;">1. Chọn Chủ đề Hẹn hò (hoặc Thiết kế riêng)</h2>
             <div class="grid grid-3 mb-3">
                 <label class="card card-hover" style="cursor: pointer; border-width: 2px; border-color: ${empty draft.themeId ? 'var(--color-primary)' : 'var(--color-border)'};">
@@ -109,11 +119,12 @@
                     </label>
                 </c:forEach>
             </div>
+            </div>
 
             <!-- Step 2: Add-on Decor Services + Personalization -->
             <div class="grid grid-2" style="grid-template-columns: 1.2fr 0.8fr; align-items: start;">
                 <!-- Decor Services List -->
-                <div class="card">
+                <div id="decorTabPanel" class="card" style="display: none;">
                     <div class="card-header">
                         <h3 class="mb-0">2. Hạng mục Trang trí chọn kèm (${decorServices.size()})</h3>
                     </div>
@@ -203,6 +214,7 @@
                         </div>
 
                         <div style="display: grid; gap: 10px;">
+                            <div id="decorAutoSaveHint" class="text-muted" style="font-size: 0.78rem; text-align: center; min-height: 1.1em;"></div>
                             <button type="submit" class="btn btn-primary w-full">
                                 <i class="fa-solid fa-cart-plus"></i> Lưu trang trí vào Đơn đặt bàn
                             </button>
@@ -245,7 +257,76 @@ document.addEventListener('DOMContentLoaded', () => {
         el.addEventListener('input', recalcDecor);
     });
     recalcDecor();
+
+    const decorForm = document.getElementById('decorConfigForm');
+    const autoSaveHint = document.getElementById('decorAutoSaveHint');
+    if (decorForm) {
+        let saveTimer = null;
+        let isSubmitting = false;
+
+        function buildDraftBody() {
+            const params = new URLSearchParams();
+            params.set('action', 'autoSaveDraft');
+            const fd = new FormData(decorForm);
+            for (const [k, v] of fd.entries()) {
+                if (typeof v === 'string') params.append(k, v);
+            }
+            return params.toString();
+        }
+
+        function saveDraftNow(useBeacon) {
+            if (isSubmitting) return;
+            const body = buildDraftBody();
+            if (useBeacon && navigator.sendBeacon) {
+                navigator.sendBeacon('${ctx}/themes', new Blob([body], { type: 'application/x-www-form-urlencoded;charset=UTF-8' }));
+                return;
+            }
+            fetch('${ctx}/themes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                body: body,
+                keepalive: true
+            }).then(res => {
+                if (res.ok && autoSaveHint) {
+                    autoSaveHint.textContent = '✓ Đã tự động lưu tạm vào phiên';
+                }
+            }).catch(() => {});
+        }
+
+        decorForm.addEventListener('submit', () => {
+            isSubmitting = true;
+            if (saveTimer) clearTimeout(saveTimer);
+        });
+
+        decorForm.querySelectorAll('input, select, textarea').forEach(el => {
+            if (el.type === 'file') return;
+            const scheduleSave = () => {
+                if (autoSaveHint) autoSaveHint.textContent = 'Đang lưu tạm...';
+                if (saveTimer) clearTimeout(saveTimer);
+                saveTimer = setTimeout(() => saveDraftNow(false), 350);
+            };
+            el.addEventListener('change', scheduleSave);
+            if (el.type === 'text' || el.type === 'number' || el.tagName === 'TEXTAREA') {
+                el.addEventListener('input', scheduleSave);
+            }
+        });
+
+        window.addEventListener('pagehide', () => saveDraftNow(true));
+    }
 });
+
+function switchThemeDecorTab(tab) {
+    const tPanel = document.getElementById('themesTabPanel');
+    const dPanel = document.getElementById('decorTabPanel');
+    const tBtn = document.getElementById('btnTabTheme');
+    const dBtn = document.getElementById('btnTabDecor');
+    if (!tPanel || !dPanel || !tBtn || !dBtn) return;
+    const isTheme = tab === 'theme';
+    tPanel.style.display = isTheme ? 'block' : 'none';
+    dPanel.style.display = isTheme ? 'none' : 'block';
+    tBtn.className = 'btn btn-sm ' + (isTheme ? 'btn-primary' : 'btn-outline');
+    dBtn.className = 'btn btn-sm ' + (!isTheme ? 'btn-primary' : 'btn-outline');
+}
 </script>
 
 <%@ include file="/WEB-INF/views/layout/footer.jspf" %>

@@ -256,7 +256,7 @@
                                 <div class="form-group">
                                     <label class="form-label" for="bookerPhone">Số điện thoại liên hệ <span class="required">*</span></label>
                                     <input id="bookerPhone" name="bookerPhone" type="tel" class="form-control" data-rules="required|phone"
-                                           value="<c:out value='${currentUser.phone}'/>" placeholder="090xxxxxxx">
+                                           value="<c:out value='${currentUser.phoneNumber}'/>" placeholder="090xxxxxxx">
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label" for="partnerName">Tên người thương (tùy chọn)</label>

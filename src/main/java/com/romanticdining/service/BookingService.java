@@ -69,6 +69,16 @@ public class BookingService {
             draft.setDurationHours(new BigDecimal("2.0"));
         }
 
+        List<Booking> existing = bookingDAO.findBookings(userId, null, null, null);
+        for (Booking b : existing) {
+            String st = b.getBookingStatus();
+            if (BookingStatus.PENDING.equalsIgnoreCase(st)
+                    || BookingStatus.CONFIRMED.equalsIgnoreCase(st)
+                    || BookingStatus.ARRIVED.equalsIgnoreCase(st)) {
+                throw new BusinessException("Mỗi tài khoản khách hàng chỉ được đặt 1 bàn đang hoạt động tại một thời điểm (đơn hiện tại: " + b.getBookingCode() + ").");
+            }
+        }
+
         try {
             return bookingDAO.createMasterBooking(
                     userId,

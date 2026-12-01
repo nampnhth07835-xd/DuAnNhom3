@@ -21,64 +21,70 @@
                     đặt bánh kem &amp; hoa tươi, thiết kế thực đơn chuẩn khẩu vị và lên kịch bản bất ngờ trọn gói trong một lần đặt bàn.
                 </p>
                 <div class="flex flex-wrap gap-md">
-                    <a href="${ctx}/booking/create" class="btn btn-gold btn-lg"><i class="fa-regular fa-calendar-check"></i> Bắt đầu Đặt bàn</a>
-                    <a href="${ctx}/restaurants" class="btn btn-lg" style="background: rgba(255,255,255,0.12); color: #FFF; border-color: rgba(255,255,255,0.28);">
-                        <i class="fa-solid fa-magnifying-glass"></i> Khám phá Không gian
-                    </a>
-                </div>
-            </div>
-
-            <!-- Single-Restaurant Quick Booking Card -->
-            <div class="hero-card">
-                <div class="flex-between mb-2">
-                    <span style="font-family: var(--font-display); font-size: 1.25rem; font-weight: 700;">
-                        <c:choose>
-                            <c:when test="${not empty primaryRestaurant}"><c:out value="${primaryRestaurant.restaurantName}"/></c:when>
-                            <c:otherwise>Đặt bàn Lãng mạn nhanh</c:otherwise>
-                        </c:choose>
-                    </span>
                     <c:choose>
-                        <c:when test="${dbConnected}">
-                            <span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> SQL Server Online</span>
+                        <c:when test="${restaurantInactive}">
+                            <span class="badge badge-warning" style="padding: 10px 18px; font-size: 0.92rem;">
+                                <i class="fa-solid fa-circle-pause"></i> Nhà hàng hiện đang tạm ngừng nhận đặt bàn
+                            </span>
                         </c:when>
                         <c:otherwise>
-                            <span class="badge badge-warning"><i class="fa-solid fa-database"></i> Chờ cấu hình DB</span>
+                            <a href="${ctx}/booking/create" class="btn btn-gold btn-lg"><i class="fa-regular fa-calendar-check"></i> Bắt đầu Đặt bàn</a>
+                            <a href="${ctx}/restaurants" class="btn btn-lg" style="background: rgba(255,255,255,0.12); color: #FFF; border-color: rgba(255,255,255,0.28);">
+                                <i class="fa-solid fa-magnifying-glass"></i> Khám phá Không gian
+                            </a>
                         </c:otherwise>
                     </c:choose>
                 </div>
+            </div>
 
-                <form method="get" action="${ctx}/restaurants" style="display: grid; gap: 12px;">
-                    <div class="grid grid-2" style="gap: 10px;">
-                        <input name="bookingDate" type="date" class="form-control" style="background: rgba(255,255,255,0.96);">
-                        <select name="privacy" class="form-select" style="background: rgba(255,255,255,0.96);">
-                            <option value="">Tất cả không gian</option>
-                            <option value="EXCLUSIVE_PRIVATE">Phòng riêng VIP</option>
-                            <option value="HIGH">Riêng tư cao</option>
-                            <option value="STANDARD">Tiêu chuẩn</option>
-                        </select>
-                    </div>
-                    <div class="flex flex-wrap gap-sm" style="font-size: 0.82rem; color: #FFF;">
-                        <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
-                            <input type="checkbox" name="windowSide" value="1"> Cạnh cửa sổ
-                        </label>
-                        <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
-                            <input type="checkbox" name="cityView" value="1"> View thành phố
-                        </label>
-                        <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
-                            <input type="checkbox" name="curtain" value="1"> Rèm riêng tư
-                        </label>
-                    </div>
-                    <button type="submit" class="btn btn-gold w-full">
-                        <i class="fa-solid fa-chair"></i> Xem Sơ đồ bàn &amp; Chọn chỗ
-                    </button>
-                </form>
-
-                <div class="mt-2">
-                    <button type="button" id="btnCheckHealth" class="btn btn-sm w-full"
-                            style="background: rgba(255,255,255,0.1); color: #F0CFA0; border-color: rgba(240,207,160,0.3);">
-                        <i class="fa-solid fa-heart-pulse"></i> Kiểm tra kết nối RomanticDiningStore
-                    </button>
+            <!-- Restaurant Highlights & Concierge Info Card -->
+            <div class="hero-card">
+                <div class="flex-between mb-2">
+                    <span style="font-family: var(--font-display); font-size: 1.3rem; font-weight: 700;">
+                        <c:choose>
+                            <c:when test="${not empty primaryRestaurant}"><c:out value="${primaryRestaurant.restaurantName}"/></c:when>
+                            <c:otherwise>L'Amour Dining</c:otherwise>
+                        </c:choose>
+                    </span>
+                    <c:if test="${not empty primaryRestaurant}">
+                        <span class="badge badge-gold"><i class="fa-solid fa-star"></i> <c:out value="${primaryRestaurant.romanticRating}"/> / 5.0</span>
+                    </c:if>
                 </div>
+
+                <div style="display: grid; gap: 10px; font-size: 0.9rem; color: rgba(255, 245, 240, 0.9); margin-bottom: 18px;">
+                    <c:if test="${not empty primaryRestaurant}">
+                        <div>
+                            <i class="fa-solid fa-location-dot" style="color: #F0CFA0; width: 18px;"></i>
+                            <c:out value="${primaryRestaurant.address}"/>, <c:out value="${primaryRestaurant.district}"/>
+                        </div>
+                        <div>
+                            <i class="fa-solid fa-phone" style="color: #F0CFA0; width: 18px;"></i>
+                            Hotline: <c:out value="${primaryRestaurant.phone}"/>
+                        </div>
+                        <div>
+                            <i class="fa-solid fa-utensils" style="color: #F0CFA0; width: 18px;"></i>
+                            <c:out value="${primaryRestaurant.cuisineType}"/> &middot;
+                            <strong style="color: #F0CFA0;">
+                                <fmt:formatNumber value="${primaryRestaurant.avgPricePerCouple}" type="number" groupingUsed="true"/> đ
+                            </strong> / cặp đôi
+                        </div>
+                    </c:if>
+                    <div>
+                        <i class="fa-regular fa-clock" style="color: #F0CFA0; width: 18px;"></i>
+                        Mở cửa: 10:00 – 23:00 mỗi ngày
+                    </div>
+                </div>
+
+                <c:if test="${not restaurantInactive}">
+                <div class="grid grid-2" style="gap: 10px;">
+                    <a href="${ctx}/themes" class="btn btn-sm" style="background: rgba(255,255,255,0.12); color: #FFF; border-color: rgba(255,255,255,0.24);">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Chọn Chủ đề
+                    </a>
+                    <a href="${ctx}/menu" class="btn btn-sm" style="background: rgba(255,255,255,0.12); color: #FFF; border-color: rgba(255,255,255,0.24);">
+                        <i class="fa-solid fa-wine-glass"></i> Xem Thực đơn
+                    </a>
+                </div>
+                </c:if>
             </div>
         </div>
     </section>
@@ -98,7 +104,9 @@
                             &middot; <fmt:formatNumber value="${primaryRestaurant.avgPricePerCouple}" type="number" groupingUsed="true"/> đ / cặp đôi
                         </p>
                     </div>
-                    <a href="${ctx}/restaurants" class="btn btn-primary">Xem sơ đồ bàn &rarr;</a>
+                    <c:if test="${not restaurantInactive}">
+                        <a href="${ctx}/restaurants" class="btn btn-primary">Xem sơ đồ bàn &rarr;</a>
+                    </c:if>
                 </div>
             </div>
         </section>
@@ -125,24 +133,5 @@
         </div>
     </section>
 </main>
-
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const btn = document.getElementById('btnCheckHealth');
-    if (!btn) return;
-    btn.addEventListener('click', async () => {
-        btn.disabled = true;
-        try {
-            const res = await App.fetchJson('/api/health');
-            const count = res.data ? res.data.tableCount : 0;
-            App.toast('SQL Server sẵn sàng! Đã tìm thấy ' + count + '/54 bảng trong RomanticDiningStore.', 'success');
-        } catch (err) {
-            App.toast(err.message || 'Chưa kết nối được SQL Server.', 'error');
-        } finally {
-            btn.disabled = false;
-        }
-    });
-});
-</script>
 
 <%@ include file="/WEB-INF/views/layout/footer.jspf" %>

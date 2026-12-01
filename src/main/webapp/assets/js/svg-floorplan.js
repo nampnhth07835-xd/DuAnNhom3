@@ -29,6 +29,75 @@
     var isPolygonEditMode = false;
     var selectedSvgGroup = null;
     var tempIdCounter = -1;
+    var undoStack = [];
+    var redoStack = [];
+    var MAX_HISTORY = 40;
+    var isRestoringHistory = false;
+    var initialSnapshotKey = '';
+    var isDirty = false;
+    var isSubmittingLayout = false;
+
+    function setDirtyState(dirty) {
+        isDirty = !!dirty;
+        var badge = document.getElementById('svg-unsaved-badge');
+        if (badge) {
+            badge.style.display = isDirty ? 'inline-flex' : 'none';
+        }
+    }
+
+    function captureSnapshot() {
+        var layer = document.getElementById('admin-floor-items-layer');
+        if (!layer) return null;
+        var polyStr = JSON.stringify(currentFloorPolygon);
+        return {
+            preset: currentFloorPreset,
+            polygon: polyStr,
+            editMode: isPolygonEditMode,
+            itemsHtml: layer.innerHTML,
+            key: currentFloorPreset + '|' + polyStr + '|' + layer.innerHTML
+        };
+    }
+
+    function updateUndoRedoUI() {
+        var btnUndo = document.getElementById('btn-svg-undo');
+        var btnRedo = document.getElementById('btn-svg-redo');
+        if (btnUndo) btnUndo.disabled = undoStack.length <= 1;
+        if (btnRedo) btnRedo.disabled = redoStack.length === 0;
+        var cur = undoStack.length > 0 ? undoStack[undoStack.length - 1] : null;
+        setDirtyState(cur && initialSnapshotKey && cur.key !== initialSnapshotKey);
+    }
+
+    function pushHistory() {
+        if (isRestoringHistory) return;
+        var snap = captureSnapshot();
+        if (!snap) return;
+        if (undoStack.length > 0 && undoStack[undoStack.length - 1].key === snap.key) return;
+        undoStack.push(snap);
+        if (undoStack.length > MAX_HISTORY) undoStack.shift();
+        redoStack = [];
+        updateUndoRedoUI();
+    }
+
+    function restoreSnapshot(snap) {
+        var layer = document.getElementById('admin-floor-items-layer');
+        if (!snap || !layer) return;
+        isRestoringHistory = true;
+        try {
+            currentFloorPreset = snap.preset;
+            currentFloorPolygon = parseFloorPolygon(snap.polygon);
+            isPolygonEditMode = !!snap.editMode;
+            layer.innerHTML = snap.itemsHtml;
+            selectedSvgGroup = null;
+            hideObjContextMenu();
+            updatePresetButtonsUI();
+            renderFloorPolygonOnStage('admin-floor-stage', true);
+            renderAdminInspector();
+            serializeFloorPlanJson();
+            updateUndoRedoUI();
+        } finally {
+            isRestoringHistory = false;
+        }
+    }
 
     function snap10(v) {
         return Math.round(Number(v || 0) / 10) * 10;
@@ -222,8 +291,15 @@
                 labelEl.setAttribute('y', y + 24);
                 labelEl.textContent = (g.dataset.locked === 'true' ? '🔒 ' : '') + (g.dataset.label || 'Khu vực');
             } else if (type === 'W') {
-                labelEl.setAttribute('x', cx);
-                labelEl.setAttribute('y', y - 5);
+                var labelX = Math.max(65, Math.min(1135, cx));
+                labelEl.setAttribute('x', labelX);
+                if (h >= 24) {
+                    labelEl.setAttribute('y', cy + 4);
+                    labelEl.setAttribute('fill', '#FFFFFF');
+                } else {
+                    labelEl.setAttribute('y', y < 60 ? (y + h + 14) : (y - 6));
+                    labelEl.removeAttribute('fill');
+                }
                 labelEl.textContent = g.dataset.label || '';
             } else if (type === 'T') {
                 labelEl.setAttribute('x', cx);
@@ -245,6 +321,11 @@
         if (rsHandle) {
             rsHandle.setAttribute('cx', x + w + 4);
             rsHandle.setAttribute('cy', y + h + 4);
+        }
+        var rsHandleX = g.querySelector('.svg-rs-handle-x');
+        if (rsHandleX) {
+            rsHandleX.setAttribute('cx', x + w + 4);
+            rsHandleX.setAttribute('cy', y + h / 2);
         }
     }
 
@@ -345,6 +426,18 @@
         rsHandle.style.display = 'none';
         g.appendChild(rsHandle);
 
+        if (item.type === 'W') {
+            var rsHandleX = document.createElementNS(SVG_NS, 'circle');
+            rsHandleX.setAttribute('class', 'svg-rs-handle-x');
+            rsHandleX.setAttribute('r', '6');
+            rsHandleX.setAttribute('fill', '#FFF8E7');
+            rsHandleX.setAttribute('stroke', '#C8A26A');
+            rsHandleX.setAttribute('stroke-width', '2.5');
+            rsHandleX.style.cursor = 'ew-resize';
+            rsHandleX.style.display = 'none';
+            g.appendChild(rsHandleX);
+        }
+
         updateSvgElementGeometry(g);
         return g;
     }
@@ -400,6 +493,7 @@
                 updatePresetButtonsUI();
                 renderFloorPolygonOnStage('admin-floor-stage', true);
                 serializeFloorPlanJson();
+                pushHistory();
             }
             menu.style.display = 'none';
         };
@@ -423,6 +517,7 @@
                 renderFloorPolygonOnStage('admin-floor-stage', true);
                 clampAllTablesInsideBoundary();
                 serializeFloorPlanJson();
+                pushHistory();
                 menu.style.display = 'none';
             };
             menu.appendChild(btnDel);
@@ -497,15 +592,17 @@
     function selectSvgElement(g) {
         var svg = document.getElementById('admin-floor-stage');
         if (!svg) return;
-        svg.querySelectorAll('.svg-sel-box, .svg-rs-handle').forEach(function (el) {
+        svg.querySelectorAll('.svg-sel-box, .svg-rs-handle, .svg-rs-handle-x').forEach(function (el) {
             el.style.display = 'none';
         });
         selectedSvgGroup = g;
         if (g && g.dataset.locked !== 'true') {
             var box = g.querySelector('.svg-sel-box');
             var rs = g.querySelector('.svg-rs-handle');
+            var rsX = g.querySelector('.svg-rs-handle-x');
             if (box) box.style.display = 'block';
             if (rs) rs.style.display = 'block';
+            if (rsX) rsX.style.display = 'block';
         }
         renderAdminInspector();
     }
@@ -564,7 +661,6 @@
                 + '    <option value="SOLID_WALL"' + (d.wallType === 'SOLID_WALL' ? ' selected' : '') + '>Tường ngăn</option>'
                 + '    <option value="DOOR"' + (d.wallType === 'DOOR' ? ' selected' : '') + '>Cửa ra vào</option>'
                 + '    <option value="WINDOW"' + (d.wallType === 'WINDOW' ? ' selected' : '') + '>Cửa kính / View</option>'
-                + '    <option value="STAGE"' + (d.wallType === 'STAGE' ? ' selected' : '') + '>Sân khấu / Nhạc</option>'
                 + '  </select></div>'
                 + '  <div><label class="form-label">Màu sắc</label><input type="color" id="insp_color" class="form-control" style="height: 38px; padding: 3px;" value="' + escapeAttr(d.color || '#6E2B42') + '"></div>'
                 + '</div>';
@@ -613,12 +709,19 @@
     function bindInspectorInput(id, setter, evt) {
         var el = document.getElementById(id);
         if (!el) return;
-        el.addEventListener(evt || 'input', function () {
+        var eventName = evt || 'input';
+        el.addEventListener(eventName, function () {
             if (!selectedSvgGroup) return;
             setter(el.value);
             updateSvgElementGeometry(selectedSvgGroup);
             serializeFloorPlanJson();
+            if (eventName === 'change') pushHistory();
         });
+        if (eventName !== 'change') {
+            el.addEventListener('change', function () {
+                pushHistory();
+            });
+        }
     }
 
     function serializeFloorPlanJson() {
@@ -680,10 +783,19 @@
 
         currentFloorPreset = svg.dataset.preset || 'RECTANGLE';
         currentFloorPolygon = parseFloorPolygon(svg.dataset.boundary || '');
+        svg.querySelectorAll('g[data-item-type="W"]').forEach(function (wEl) {
+            updateSvgElementGeometry(wEl);
+        });
         updatePresetButtonsUI();
         renderFloorPolygonOnStage('admin-floor-stage', true);
         renderAdminInspector();
         serializeFloorPlanJson();
+        undoStack = [];
+        redoStack = [];
+        initialSnapshotKey = '';
+        pushHistory();
+        if (undoStack.length > 0) initialSnapshotKey = undoStack[0].key;
+        setDirtyState(false);
 
         var dragState = null;
 
@@ -698,6 +810,7 @@
                 return;
             }
 
+            var rsHandleX = ev.target.closest('.svg-rs-handle-x');
             var rsHandle = ev.target.closest('.svg-rs-handle');
             var g = ev.target.closest('.draggable-item');
             if (!g) {
@@ -710,7 +823,7 @@
             var p0 = svgPoint(svg, ev.clientX, ev.clientY);
             dragState = {
                 g: g,
-                mode: rsHandle ? 'resize' : 'move',
+                mode: rsHandleX ? 'resize-x' : (rsHandle ? 'resize' : 'move'),
                 startX: p0.x,
                 startY: p0.y,
                 origX: parseInt(g.dataset.posX || '0', 10),
@@ -752,6 +865,9 @@
                 }
                 g.dataset.posX = String(nx);
                 g.dataset.posY = String(ny);
+            } else if (dragState.mode === 'resize-x') {
+                var nwx = Math.max(20, Math.min(1200 - dragState.origX, snap10(dragState.origW + dx)));
+                g.dataset.width = String(nwx);
             } else {
                 var nw = Math.max(12, Math.min(1200 - dragState.origX, snap10(dragState.origW + dx)));
                 var nh = Math.max(12, Math.min(700 - dragState.origY, snap10(dragState.origH + dy)));
@@ -777,6 +893,7 @@
             if (dragState.mode === 'vertex') clampAllTablesInsideBoundary();
             dragState = null;
             serializeFloorPlanJson();
+            pushHistory();
         });
 
         svg.addEventListener('contextmenu', function (ev) {
@@ -788,6 +905,7 @@
                     renderFloorPolygonOnStage('admin-floor-stage', true);
                     clampAllTablesInsideBoundary();
                     serializeFloorPlanJson();
+                    pushHistory();
                 }
                 return;
             }
@@ -806,6 +924,41 @@
         document.addEventListener('pointerdown', function (ev) {
             if (!ev.target.closest('#svg-obj-ctx-menu')) hideObjContextMenu();
         });
+
+        document.addEventListener('keydown', function (ev) {
+            if (!document.getElementById('admin-floor-stage')) return;
+            var tag = ev.target && ev.target.tagName ? ev.target.tagName.toUpperCase() : '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+            if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+            var k = (ev.key || '').toLowerCase();
+            if (k === 'z' && !ev.shiftKey) {
+                ev.preventDefault();
+                window.SvgFloorPlan.undo();
+            } else if (k === 'y' || (k === 'z' && ev.shiftKey)) {
+                ev.preventDefault();
+                window.SvgFloorPlan.redo();
+            }
+        });
+
+        window.addEventListener('beforeunload', function (ev) {
+            if (isDirty && !isSubmittingLayout) {
+                ev.preventDefault();
+                ev.returnValue = '';
+            }
+        });
+
+        document.addEventListener('click', function (ev) {
+            if (!isDirty || isSubmittingLayout) return;
+            var link = ev.target.closest('a[href]');
+            if (!link) return;
+            var href = link.getAttribute('href') || '';
+            if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return;
+            if (!window.confirm('Bạn có thay đổi sơ đồ chưa lưu! Nếu rời trang, các chỉnh sửa sẽ bị mất.\n\nNhấn OK để rời trang, hoặc Hủy để ở lại và bấm "Lưu toàn bộ Sơ đồ SVG".')) {
+                ev.preventDefault();
+            } else {
+                isDirty = false;
+            }
+        }, true);
     }
 
     function initGuestFloorMap() {
@@ -825,6 +978,7 @@
             renderFloorPolygonOnStage('admin-floor-stage', true);
             clampAllTablesInsideBoundary();
             serializeFloorPlanJson();
+            pushHistory();
         },
         togglePolygonMode: function () {
             isPolygonEditMode = !isPolygonEditMode;
@@ -847,6 +1001,7 @@
             updatePresetButtonsUI();
             renderFloorPolygonOnStage('admin-floor-stage', true);
             serializeFloorPlanJson();
+            pushHistory();
         },
         quickAdd: function (kind) {
             var svg = document.getElementById('admin-floor-stage');
@@ -857,7 +1012,6 @@
             else if (kind === 'wall_v') item = { type: 'W', wallType: 'SOLID_WALL', label: 'Vách dọc', x: 420, y: 140, w: 12, h: 220, r: 0, color: '#6E2B42' };
             else if (kind === 'door') item = { type: 'W', wallType: 'DOOR', label: 'Cửa ra vào', x: 540, y: 630, w: 120, h: 14, r: 0, color: '#C8A26A' };
             else if (kind === 'window') item = { type: 'W', wallType: 'WINDOW', label: 'Cửa kính View', x: 320, y: 40, w: 260, h: 10, r: 0, color: '#0284C7' };
-            else if (kind === 'stage') item = { type: 'W', wallType: 'STAGE', label: 'Sân khấu nhạc sống', x: 480, y: 70, w: 220, h: 80, r: 0, color: '#5B21B6' };
             else if (kind === 'area') {
                 var ac = svg.querySelectorAll('g[data-item-type="A"]').length + 1;
                 var palette = ['#FCE4EC', '#FEF3C7', '#E0F2FE', '#EDE9FE', '#DCFCE7'];
@@ -881,6 +1035,7 @@
             }
             selectSvgElement(g);
             serializeFloorPlanJson();
+            pushHistory();
         },
         rotateSelected90: function () {
             if (!selectedSvgGroup || selectedSvgGroup.dataset.locked === 'true') return;
@@ -895,6 +1050,7 @@
             updateSvgElementGeometry(selectedSvgGroup);
             renderAdminInspector();
             serializeFloorPlanJson();
+            pushHistory();
             hideObjContextMenu();
         },
         duplicateSelected: function () {
@@ -937,6 +1093,7 @@
             }
             selectSvgElement(g);
             serializeFloorPlanJson();
+            pushHistory();
             hideObjContextMenu();
         },
         deleteSelected: function () {
@@ -946,8 +1103,23 @@
             hideObjContextMenu();
             renderAdminInspector();
             serializeFloorPlanJson();
+            pushHistory();
+        },
+        undo: function () {
+            if (undoStack.length <= 1) return;
+            var cur = undoStack.pop();
+            redoStack.push(cur);
+            restoreSnapshot(undoStack[undoStack.length - 1]);
+        },
+        redo: function () {
+            if (redoStack.length === 0) return;
+            var next = redoStack.pop();
+            undoStack.push(next);
+            restoreSnapshot(next);
         },
         submitLayoutForm: function () {
+            isSubmittingLayout = true;
+            setDirtyState(false);
             serializeFloorPlanJson();
             var form = document.getElementById('svgFloorPlanSaveForm');
             if (form) form.submit();

@@ -11,20 +11,28 @@
     <main class="admin-content">
         <div class="flex-between mb-3 flex-wrap gap-sm">
             <div class="flex gap-sm">
+                <button type="button" id="btnTabThemes" class="btn btn-primary btn-sm" style="border-radius: 999px;" onclick="switchThemeAdminTab('themes')">
+                    <i class="fa-solid fa-heart"></i> Chủ đề Hẹn hò (${themes.size()})
+                </button>
+                <button type="button" id="btnTabServices" class="btn btn-outline btn-sm" style="border-radius: 999px;" onclick="switchThemeAdminTab('services')">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Dịch vụ Trang trí (${decorServices.size()})
+                </button>
+            </div>
+            <div class="flex gap-sm flex-wrap">
                 <button type="button" class="btn btn-primary btn-sm" onclick="openThemeModal()">
                     <i class="fa-solid fa-plus"></i> Thêm Chủ đề
                 </button>
                 <button type="button" class="btn btn-gold btn-sm" onclick="openServiceModal()">
                     <i class="fa-solid fa-plus"></i> Thêm Dịch vụ Trang trí
                 </button>
+                <a href="${ctx}/admin/decor/requests" class="btn btn-outline btn-sm">
+                    <i class="fa-solid fa-wand-sparkles"></i> Duyệt yêu cầu trang trí khách đặt &rarr;
+                </a>
             </div>
-            <a href="${ctx}/admin/decor/requests" class="btn btn-outline btn-sm">
-                <i class="fa-solid fa-wand-sparkles"></i> Duyệt yêu cầu trang trí khách đặt &rarr;
-            </a>
         </div>
 
         <!-- 1. Romantic Themes & Gallery -->
-        <div class="card mb-3">
+        <div id="tabPanelThemes" class="card mb-3">
             <div class="card-header"><h3 class="mb-0">Danh mục Chủ đề Hẹn hò &amp; Thư viện ảnh mẫu (${themes.size()})</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
@@ -83,7 +91,7 @@
         </div>
 
         <!-- 2. Decor Services -->
-        <div class="card">
+        <div id="tabPanelDecorServices" class="card" style="display: none;">
             <div class="card-header"><h3 class="mb-0">Danh mục Dịch vụ Trang trí chọn kèm (${decorServices.size()})</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
@@ -285,6 +293,24 @@ function editServiceFromBtn(btn) {
     document.getElementById('mSvcPrice').value = d.price || '0';
     App.openModal('serviceModal');
 }
+function switchThemeAdminTab(tab) {
+    const isThemes = tab !== 'services';
+    const pThemes = document.getElementById('tabPanelThemes');
+    const pServices = document.getElementById('tabPanelDecorServices');
+    const bThemes = document.getElementById('btnTabThemes');
+    const bServices = document.getElementById('btnTabServices');
+    if (pThemes) pThemes.style.display = isThemes ? '' : 'none';
+    if (pServices) pServices.style.display = isThemes ? 'none' : '';
+    if (bThemes) { bThemes.className = 'btn btn-sm ' + (isThemes ? 'btn-primary' : 'btn-outline'); }
+    if (bServices) { bServices.className = 'btn btn-sm ' + (isThemes ? 'btn-outline' : 'btn-primary'); }
+    try { sessionStorage.setItem('adminThemesActiveTab', tab); } catch (e) {}
+}
+(function () {
+    try {
+        const saved = sessionStorage.getItem('adminThemesActiveTab');
+        if (saved === 'services') switchThemeAdminTab('services');
+    } catch (e) {}
+})();
 </script>
 
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

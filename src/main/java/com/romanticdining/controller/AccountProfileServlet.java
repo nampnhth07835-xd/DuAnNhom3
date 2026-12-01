@@ -7,6 +7,7 @@ import com.romanticdining.service.AuthService;
 import com.romanticdining.service.BusinessException;
 import com.romanticdining.util.FileUploadUtil;
 import com.romanticdining.util.FlashMessageUtil;
+import com.romanticdining.util.JsonResponseUtil;
 import com.romanticdining.util.ValidationUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
@@ -83,10 +84,35 @@ public class AccountProfileServlet extends HttpServlet {
         String redirectTab = "info";
 
         try {
-            if ("updateProfile".equals(action)) {
+            if ("sendProfileOtp".equals(action)) {
+                Object availObj = session.getAttribute("otpResendAvailableAt");
+                if (availObj instanceof Long availAt && System.currentTimeMillis() < availAt) {
+                    long waitSec = Math.max(1L, (availAt - System.currentTimeMillis() + 999L) / 1000L);
+                    JsonResponseUtil.sendError(resp, HttpServletResponse.SC_BAD_REQUEST,
+                            "Vui lòng chờ " + waitSec + " giây trước khi gửi lại mã OTP.");
+                    return;
+                }
+                String otpType = "RECOVERY".equalsIgnoreCase(req.getParameter("otpType")) ? "RECOVERY" : "EMAIL";
+                authService.resendOtp(currentUser.getUserId(), otpType);
+                session.setAttribute("otpResendAvailableAt", System.currentTimeMillis() + 60_000L);
+                String msg = "RECOVERY".equalsIgnoreCase(otpType)
+                        ? "Đã gửi mã OTP đổi mật khẩu tới email của bạn."
+                        : "Đã gửi mã OTP tới email " + currentUser.getEmail() + ".";
+                JsonResponseUtil.sendSuccess(resp, msg, java.util.Map.of("cooldownSec", 60));
+                return;
+
+            } else if ("updateProfile".equals(action)) {
                 String fullName = req.getParameter("fullName");
-                String phoneNumber = req.getParameter("phoneNumber");
+                String phoneNumber = ValidationUtil.trimOrNull(req.getParameter("phoneNumber"));
                 LocalDate dob = ValidationUtil.parseDateOrNull(req.getParameter("dob"));
+                String oldPhone = ValidationUtil.trimOrNull(currentUser.getPhoneNumber());
+                if (!java.util.Objects.equals(phoneNumber, oldPhone)) {
+                    String phoneOtp = req.getParameter("phoneOtp");
+                    if (ValidationUtil.isBlank(phoneOtp)) {
+                        throw new BusinessException("Vui lòng nhập mã OTP gửi về Email để xác nhận thay đổi số điện thoại.");
+                    }
+                    authService.verifyOtp(currentUser.getUserId(), "EMAIL", phoneOtp);
+                }
                 User updated = accountService.updateProfile(currentUser.getUserId(), fullName, phoneNumber, dob);
                 session.setAttribute(SessionKeys.CURRENT_USER, updated);
                 FlashMessageUtil.setSuccess(req, "Cập nhật thông tin cá nhân thành công.");
@@ -113,10 +139,17 @@ public class AccountProfileServlet extends HttpServlet {
 
             } else if ("requestOtp".equals(action)) {
                 redirectTab = "security";
+                Object availObj = session.getAttribute("otpResendAvailableAt");
+                if (availObj instanceof Long availAt && System.currentTimeMillis() < availAt) {
+                    long waitSec = Math.max(1L, (availAt - System.currentTimeMillis() + 999L) / 1000L);
+                    FlashMessageUtil.setWarning(req, "Vui lòng chờ " + waitSec + " giây trước khi gửi lại mã OTP.");
+                    resp.sendRedirect(req.getContextPath() + "/account/profile?tab=security");
+                    return;
+                }
                 String otpType = ValidationUtil.isBlank(req.getParameter("otpType")) ? "EMAIL" : req.getParameter("otpType");
-                String otp = authService.resendOtp(currentUser.getUserId(), otpType);
-                session.setAttribute("demoOtpHint", otp);
-                FlashMessageUtil.setInfo(req, "Đã tạo mã OTP xác thực " + otpType + ".");
+                authService.resendOtp(currentUser.getUserId(), otpType);
+                session.setAttribute("otpResendAvailableAt", System.currentTimeMillis() + 60_000L);
+                FlashMessageUtil.setInfo(req, "Đã gửi mã OTP xác thực " + otpType + ".");
                 resp.sendRedirect(req.getContextPath() + "/auth/verify-otp?type=" + otpType);
                 return;
 

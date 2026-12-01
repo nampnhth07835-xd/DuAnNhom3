@@ -44,12 +44,12 @@
             </div>
         </div>
         <div class="footer-bottom">
-            <span>&copy; 2026 L'Amour Dining — RomanticDiningStore (54 Tables · Jakarta EE 10).</span>
-            <span>Thiết kế chuẩn kiến trúc MVC 3 lớp · SQL Server</span>
+            <span>&copy; 2026 L'Amour Dining — Không gian ẩm thực lãng mạn dành riêng cho cặp đôi.</span>
+            <span>Hotline: 1900 6868 &middot; concierge@lamour.vn</span>
         </div>
     </div>
 </footer>
-<script src="${ctx}/assets/js/app.js"></script>
-<script src="${ctx}/assets/js/validation.js"></script>
+<script src="${ctx}/assets/js/app.js?v=20261201b"></script>
+<script src="${ctx}/assets/js/validation.js?v=20261201b"></script>
 </body>
 </html>

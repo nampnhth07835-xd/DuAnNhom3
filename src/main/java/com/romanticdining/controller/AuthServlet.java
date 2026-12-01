@@ -27,6 +27,7 @@ import java.time.LocalDate;
 public class AuthServlet extends HttpServlet {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AuthServlet.class);
+    private static final java.util.concurrent.ConcurrentHashMap<String, HttpSession> ACTIVE_CUSTOMER_SESSIONS_BY_IP = new java.util.concurrent.ConcurrentHashMap<>();
     private final AuthService authService = new AuthService();
 
     @Override
@@ -52,6 +53,13 @@ public class AuthServlet extends HttpServlet {
                     resp.sendRedirect(req.getContextPath() + "/auth/login");
                     return;
                 }
+                long cooldownSec = 0L;
+                Object availObj = session.getAttribute("otpResendAvailableAt");
+                if (availObj instanceof Long availAt) {
+                    long diff = (availAt - System.currentTimeMillis() + 999L) / 1000L;
+                    if (diff > 0) cooldownSec = diff;
+                }
+                req.setAttribute("otpCooldownSec", cooldownSec);
                 req.setAttribute("otpType", ValidationUtil.isBlank(req.getParameter("type")) ? "EMAIL" : req.getParameter("type"));
                 req.setAttribute("pageTitle", "Xác thực OTP | L'Amour Dining");
                 req.getRequestDispatcher("/WEB-INF/views/auth/verify-otp.jsp").forward(req, resp);
@@ -86,22 +94,30 @@ public class AuthServlet extends HttpServlet {
 
         try {
             User authenticated = authService.login(email, password);
+            enforceSingleCustomerPerDevice(req, authenticated);
 
             // Prevent session fixation by creating a fresh session
             HttpSession oldSession = req.getSession(false);
             if (oldSession != null) {
+                releaseDeviceSession(req, oldSession);
                 oldSession.invalidate();
             }
             HttpSession newSession = req.getSession(true);
             newSession.setAttribute(SessionKeys.CURRENT_USER, authenticated);
             newSession.setAttribute(SessionKeys.USER_ROLES, authenticated.getRoleCodes());
+            registerDeviceSession(req, newSession, authenticated);
 
             FlashMessageUtil.setSuccess(req, "Chào mừng " + authenticated.getFullName() + " quay trở lại L'Amour Dining!");
 
-            if (isSafeRelativeReturnUrl(returnUrl)) {
+            if (authenticated.isStaff()) {
+                if (isSafeRelativeReturnUrl(returnUrl)
+                        && (returnUrl.startsWith("/admin") || returnUrl.startsWith("/staff"))) {
+                    resp.sendRedirect(req.getContextPath() + returnUrl);
+                } else {
+                    resp.sendRedirect(req.getContextPath() + "/admin/dashboard");
+                }
+            } else if (isSafeRelativeReturnUrl(returnUrl)) {
                 resp.sendRedirect(req.getContextPath() + returnUrl);
-            } else if (authenticated.isStaff()) {
-                resp.sendRedirect(req.getContextPath() + "/admin/dashboard");
             } else {
                 resp.sendRedirect(req.getContextPath() + "/home");
             }
@@ -128,6 +144,7 @@ public class AuthServlet extends HttpServlet {
         String confirmPassword = req.getParameter("confirmPassword");
 
         try {
+            enforceSingleCustomerPerDevice(req, null);
             AuthService.RegistrationResult result = authService.registerCustomer(
                     fullName, email, phone, dob, password, confirmPassword
             );
@@ -135,9 +152,10 @@ public class AuthServlet extends HttpServlet {
             HttpSession session = req.getSession(true);
             session.setAttribute(SessionKeys.CURRENT_USER, result.user());
             session.setAttribute(SessionKeys.USER_ROLES, result.user().getRoleCodes());
-            session.setAttribute("demoOtpHint", result.otpCode());
+            session.setAttribute("otpResendAvailableAt", System.currentTimeMillis() + 60_000L);
+            registerDeviceSession(req, session, result.user());
 
-            FlashMessageUtil.setSuccess(req, "Đăng ký thành công! Vui lòng xác thực mã OTP đã gửi đến email của bạn.");
+            FlashMessageUtil.setSuccess(req, "Đăng ký thành công! Vui lòng kiểm tra email để lấy mã OTP xác thực.");
             resp.sendRedirect(req.getContextPath() + "/auth/verify-otp?type=EMAIL");
         } catch (BusinessException ex) {
             req.setAttribute("errorMessage", ex.getMessage());
@@ -167,16 +185,23 @@ public class AuthServlet extends HttpServlet {
 
         try {
             if ("resend".equalsIgnoreCase(op)) {
-                String newOtp = authService.resendOtp(current.getUserId(), type);
-                session.setAttribute("demoOtpHint", newOtp);
-                FlashMessageUtil.setInfo(req, "Đã gửi lại mã OTP mới (hiệu lực 15 phút).");
+                Object availObj = session.getAttribute("otpResendAvailableAt");
+                if (availObj instanceof Long availAt && System.currentTimeMillis() < availAt) {
+                    long waitSec = Math.max(1L, (availAt - System.currentTimeMillis() + 999L) / 1000L);
+                    FlashMessageUtil.setWarning(req, "Vui lòng chờ " + waitSec + " giây trước khi gửi lại mã OTP.");
+                    resp.sendRedirect(req.getContextPath() + "/auth/verify-otp?type=" + type);
+                    return;
+                }
+                authService.resendOtp(current.getUserId(), type);
+                session.setAttribute("otpResendAvailableAt", System.currentTimeMillis() + 60_000L);
+                FlashMessageUtil.setInfo(req, "Đã gửi lại mã OTP mới tới email của bạn (hiệu lực 15 phút).");
                 resp.sendRedirect(req.getContextPath() + "/auth/verify-otp?type=" + type);
                 return;
             }
 
             String otpCode = req.getParameter("otpCode");
             authService.verifyOtp(current.getUserId(), type, otpCode);
-            session.removeAttribute("demoOtpHint");
+            session.removeAttribute("otpResendAvailableAt");
             FlashMessageUtil.setSuccess(req, "Xác thực tài khoản thành công!");
             resp.sendRedirect(req.getContextPath() + "/account/profile");
         } catch (BusinessException ex) {
@@ -234,10 +259,54 @@ public class AuthServlet extends HttpServlet {
         if (session != null) {
             User user = (User) session.getAttribute(SessionKeys.CURRENT_USER);
             authService.logStaffLogout(user);
+            releaseDeviceSession(req, session);
             session.invalidate();
         }
         FlashMessageUtil.setInfo(req, "Bạn đã đăng xuất khỏi hệ thống.");
         resp.sendRedirect(req.getContextPath() + "/home");
+    }
+
+    private String resolveClientKey(HttpServletRequest req) {
+        String ip = req.getRemoteAddr();
+        if (ip == null || "127.0.0.1".equals(ip) || "0:0:0:0:0:0:0:1".equals(ip) || "::1".equals(ip)) {
+            return "LOCALHOST";
+        }
+        return ip;
+    }
+
+    private void enforceSingleCustomerPerDevice(HttpServletRequest req, User loggingInUser) {
+        if (loggingInUser != null && loggingInUser.isStaff()) {
+            return;
+        }
+        String key = resolveClientKey(req);
+        HttpSession existing = ACTIVE_CUSTOMER_SESSIONS_BY_IP.get(key);
+        if (existing == null) return;
+        HttpSession currentReqSession = req.getSession(false);
+        if (currentReqSession != null && existing.getId().equals(currentReqSession.getId())) {
+            return;
+        }
+        try {
+            User u = (User) existing.getAttribute(SessionKeys.CURRENT_USER);
+            if (u != null && !u.isStaff()) {
+                if (loggingInUser == null || u.getUserId() != loggingInUser.getUserId()) {
+                    throw new BusinessException("Mỗi máy chỉ được đăng nhập 1 tài khoản khách hàng tại một thời điểm. Vui lòng đăng xuất tài khoản cũ trước.");
+                }
+            }
+        } catch (IllegalStateException expired) {
+            ACTIVE_CUSTOMER_SESSIONS_BY_IP.remove(key, existing);
+        }
+    }
+
+    private void registerDeviceSession(HttpServletRequest req, HttpSession session, User user) {
+        if (user != null && !user.isStaff()) {
+            ACTIVE_CUSTOMER_SESSIONS_BY_IP.put(resolveClientKey(req), session);
+        }
+    }
+
+    private void releaseDeviceSession(HttpServletRequest req, HttpSession session) {
+        if (session != null) {
+            ACTIVE_CUSTOMER_SESSIONS_BY_IP.remove(resolveClientKey(req), session);
+        }
     }
 
     private String normalizePath(String pathInfo) {

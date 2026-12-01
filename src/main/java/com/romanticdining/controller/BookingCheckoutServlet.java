@@ -8,6 +8,7 @@ import com.romanticdining.entity.Restaurant;
 import com.romanticdining.entity.RestaurantPolicy;
 import com.romanticdining.entity.TimeSlot;
 import com.romanticdining.entity.User;
+import com.romanticdining.service.AuthService;
 import com.romanticdining.service.BookingService;
 import com.romanticdining.service.BusinessException;
 import com.romanticdining.service.PaymentCouponService;
@@ -40,12 +41,22 @@ public class BookingCheckoutServlet extends HttpServlet {
     private static final Logger LOGGER = LoggerFactory.getLogger(BookingCheckoutServlet.class);
     private final RestaurantSpaceService spaceService = new RestaurantSpaceService();
     private final BookingService bookingService = new BookingService();
+    private final AuthService authService = new AuthService();
     private final PaymentCouponService paymentCouponService = new PaymentCouponService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         FlashMessageUtil.consumeToRequest(req);
         User currentUser = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        try {
+            if (currentUser != null && !authService.isEmailVerified(currentUser.getUserId())) {
+                FlashMessageUtil.setWarning(req, "Vui lòng xác thực Email trước khi đặt bàn.");
+                resp.sendRedirect(req.getContextPath() + "/auth/verify-otp?type=EMAIL");
+                return;
+            }
+        } catch (SQLException ex) {
+            LOGGER.warn("Could not check email verification status", ex);
+        }
         BookingDraft draft = getOrCreateDraft(req);
 
         // Pre-populate draft from query params when arriving from /restaurants/detail floor plan
@@ -69,7 +80,7 @@ public class BookingCheckoutServlet extends HttpServlet {
             req.setAttribute("restaurants", List.of(primary));
 
             if (draft.getRestaurantId() != null) {
-                List<TimeSlot> slots = spaceService.getTimeSlotsByRestaurant(draft.getRestaurantId());
+                List<TimeSlot> slots = spaceService.getOpenTimeSlotsByRestaurantAndDate(draft.getRestaurantId(), draft.getBookingDate());
                 if ((draft.getSlotId() == null || slots.stream().noneMatch(s -> s.getSlotId() == draft.getSlotId()))
                         && !slots.isEmpty()) {
                     draft.setSlotId(slots.get(0).getSlotId());
@@ -100,6 +111,15 @@ public class BookingCheckoutServlet extends HttpServlet {
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         HttpSession session = req.getSession();
         User currentUser = (User) session.getAttribute(SessionKeys.CURRENT_USER);
+        try {
+            if (currentUser != null && !authService.isEmailVerified(currentUser.getUserId())) {
+                FlashMessageUtil.setWarning(req, "Vui lòng xác thực Email trước khi đặt bàn.");
+                resp.sendRedirect(req.getContextPath() + "/auth/verify-otp?type=EMAIL");
+                return;
+            }
+        } catch (SQLException ex) {
+            LOGGER.warn("Could not check email verification status", ex);
+        }
         BookingDraft draft = getOrCreateDraft(req);
 
         // Bind latest form values into draft

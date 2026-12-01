@@ -78,6 +78,19 @@ public class AuthFilter implements Filter {
         HttpSession session = req.getSession(false);
         User currentUser = (session != null) ? (User) session.getAttribute(SessionKeys.CURRENT_USER) : null;
 
+        boolean restaurantActive = com.romanticdining.service.RestaurantSpaceService.isPrimaryRestaurantActive();
+        req.setAttribute("restaurantInactive", !restaurantActive);
+        if (!restaurantActive && (currentUser == null || !currentUser.isStaff()) && isCustomerFeaturePath(path)) {
+            if (isAjaxOrApiRequest(req, path)) {
+                JsonResponseUtil.sendError(resp, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
+                        "Nhà hàng hiện đang tạm ngừng hoạt động.");
+            } else {
+                FlashMessageUtil.setWarning(req, "Nhà hàng hiện đang tạm ngừng hoạt động. Các chức năng đặt bàn tạm khóa.");
+                resp.sendRedirect(req.getContextPath() + "/home");
+            }
+            return;
+        }
+
         if (path.equals("/admin") || path.startsWith("/admin/")) {
             if (currentUser == null || !currentUser.isActive()) {
                 handleUnauthenticated(req, resp, path);
@@ -109,6 +122,15 @@ public class AuthFilter implements Filter {
                 handleUnauthenticated(req, resp, path);
                 return;
             }
+            if (isCustomerBookingCreationPath(path) && currentUser.isStaff()) {
+                if (isAjaxOrApiRequest(req, path)) {
+                    handleForbidden(req, resp, "Tài khoản quản trị / nhân viên không sử dụng chức năng đặt bàn của khách hàng.");
+                } else {
+                    FlashMessageUtil.setWarning(req, "Tài khoản quản trị / nhân viên không sử dụng chức năng đặt bàn của khách hàng.");
+                    resp.sendRedirect(req.getContextPath() + "/admin/dashboard");
+                }
+                return;
+            }
             chain.doFilter(request, response);
             return;
         }
@@ -124,6 +146,21 @@ public class AuthFilter implements Filter {
     private boolean isPublicPath(String path) {
         return path.equals("/") || path.equals("/home") || path.equals("/access-denied")
                 || path.equals("/api/health") || path.startsWith("/auth/");
+    }
+
+    private boolean isCustomerFeaturePath(String path) {
+        return path.startsWith("/restaurants") || path.startsWith("/themes")
+                || path.startsWith("/cakes-gifts") || path.startsWith("/menu")
+                || path.startsWith("/surprises") || path.startsWith("/booking")
+                || path.startsWith("/favorites") || path.startsWith("/reviews")
+                || path.startsWith("/complaints") || path.startsWith("/payments")
+                || path.startsWith("/api/booking") || path.startsWith("/api/tables")
+                || path.startsWith("/api/favorites");
+    }
+
+    private boolean isCustomerBookingCreationPath(String path) {
+        return path.startsWith("/booking/create") || path.startsWith("/booking/checkout")
+                || path.startsWith("/api/booking/hold");
     }
 
     private boolean requiresCustomerLogin(String path) {

@@ -15,12 +15,12 @@
         </div>
     </div>
 
-    <div class="flex-center gap-md">
+    <div class="flex-center gap-md" style="flex-shrink: 0;">
         <a href="${ctx}/home" class="btn btn-ghost btn-sm"><i class="fa-solid fa-globe"></i> Xem Website</a>
         <c:if test="${not empty currentUser}">
-            <div class="flex-center gap-sm">
+            <div class="flex-center gap-sm" style="flex-shrink: 0;">
                 <span class="avatar-circle"><c:out value="${currentUser.initials}"/></span>
-                <div style="line-height: 1.25;">
+                <div style="line-height: 1.25; white-space: nowrap;">
                     <div style="font-size: 0.85rem; font-weight: 600;"><c:out value="${currentUser.fullName}"/></div>
                     <div class="text-muted" style="font-size: 0.72rem;"><c:out value="${currentUser.primaryRoleName}"/></div>
                 </div>

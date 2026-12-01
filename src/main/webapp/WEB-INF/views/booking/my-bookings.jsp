@@ -23,9 +23,9 @@
             <div class="card-body">
                 <form method="get" action="${ctx}/booking/my-bookings" class="grid grid-3" style="gap: 12px; align-items: end;">
                     <div>
-                        <label class="form-label" for="myBkKw">Tìm mã đặt bàn / Nhà hàng</label>
+                        <label class="form-label" for="myBkKw">Tìm mã đặt bàn</label>
                         <input id="myBkKw" name="keyword" type="text" class="form-control"
-                               value="<c:out value='${keyword}'/>" placeholder="VD: BK2026..., Tên nhà hàng...">
+                               value="<c:out value='${keyword}'/>" placeholder="VD: BK2026...">
                     </div>
                     <div>
                         <label class="form-label" for="myBkStatus">Trạng thái đơn</label>
@@ -53,7 +53,7 @@
                         <i class="fa-regular fa-calendar-xmark" style="font-size: 3rem; color: var(--color-text-light);"></i>
                         <h3 class="mt-2 mb-1">Chưa tìm thấy đơn đặt bàn nào</h3>
                         <p class="text-muted mb-3">Hãy bắt đầu lên kế hoạch cho buổi hẹn hò hoặc lễ kỷ niệm lãng mạn của hai bạn ngay hôm nay!</p>
-                        <a href="${ctx}/restaurants" class="btn btn-primary"><i class="fa-solid fa-utensils"></i> Khám phá Nhà hàng &amp; Bàn đẹp</a>
+                        <a href="${ctx}/restaurants" class="btn btn-primary"><i class="fa-solid fa-chair"></i> Xem Sơ đồ bàn &amp; Đặt chỗ</a>
                     </div>
                 </div>
             </c:when>

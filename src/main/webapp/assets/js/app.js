@@ -101,14 +101,62 @@ const App = (() => {
         const sidebarBtn = document.getElementById('sidebarToggleBtn');
         const sidebar = document.getElementById('adminSidebar');
         const sidebarOverlay = document.getElementById('sidebarOverlay');
-        if (sidebarBtn && sidebar) {
-            const toggleSidebar = () => {
-                sidebar.classList.toggle('open');
-                if (sidebarOverlay) sidebarOverlay.classList.toggle('open');
-            };
-            sidebarBtn.addEventListener('click', toggleSidebar);
-            if (sidebarOverlay) sidebarOverlay.addEventListener('click', toggleSidebar);
+        if (sidebar) {
+            const isMobileViewport = () => window.innerWidth <= 1024;
+            if (!isMobileViewport() && localStorage.getItem('lamour_sidebar_collapsed') === '1') {
+                document.body.classList.add('sidebar-collapsed');
+            }
+            const sidebarScroll = sidebar.querySelector('.sidebar-scroll');
+            if (sidebarScroll) {
+                const savedScroll = sessionStorage.getItem('lamour_sidebar_scroll');
+                if (savedScroll) sidebarScroll.scrollTop = parseInt(savedScroll, 10) || 0;
+                sidebar.querySelectorAll('.sidebar-link').forEach(link => {
+                    link.addEventListener('click', () => {
+                        sessionStorage.setItem('lamour_sidebar_scroll', String(sidebarScroll.scrollTop));
+                    });
+                });
+            }
+            if (sidebarBtn) {
+                const toggleSidebar = () => {
+                    if (isMobileViewport()) {
+                        sidebar.classList.toggle('open');
+                        if (sidebarOverlay) sidebarOverlay.classList.toggle('open');
+                    } else {
+                        const collapsed = document.body.classList.toggle('sidebar-collapsed');
+                        localStorage.setItem('lamour_sidebar_collapsed', collapsed ? '1' : '0');
+                    }
+                };
+                sidebarBtn.addEventListener('click', toggleSidebar);
+                if (sidebarOverlay) {
+                    sidebarOverlay.addEventListener('click', () => {
+                        sidebar.classList.remove('open');
+                        sidebarOverlay.classList.remove('open');
+                    });
+                }
+            }
         }
+
+        document.querySelectorAll('input[type="password"]').forEach(pwd => {
+            if (pwd.dataset.eyeAttached) return;
+            pwd.dataset.eyeAttached = '1';
+            const wrap = document.createElement('div');
+            wrap.style.position = 'relative';
+            pwd.parentNode.insertBefore(wrap, pwd);
+            wrap.appendChild(pwd);
+            pwd.style.paddingRight = '40px';
+            const eye = document.createElement('button');
+            eye.type = 'button';
+            eye.tabIndex = -1;
+            eye.setAttribute('aria-label', 'Hiện hoặc ẩn mật khẩu');
+            eye.innerHTML = '<i class="fa-regular fa-eye"></i>';
+            eye.style.cssText = 'position:absolute;right:10px;top:50%;transform:translateY(-50%);border:none;background:none;color:var(--color-text-muted);cursor:pointer;padding:4px;';
+            eye.addEventListener('click', () => {
+                const show = pwd.type === 'password';
+                pwd.type = show ? 'text' : 'password';
+                eye.innerHTML = show ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
+            });
+            wrap.appendChild(eye);
+        });
 
         document.querySelectorAll('[data-modal-close]').forEach(btn => {
             btn.addEventListener('click', () => {
