@@ -44,3 +44,4 @@ public class Coupon implements Serializable {
                 && (endDate == null || !now.isAfter(endDate));
     }
 }
+//hj
