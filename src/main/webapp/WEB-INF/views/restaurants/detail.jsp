@@ -20,9 +20,9 @@
         <c:set var="blockedCnt" value="0"/>
         <c:forEach var="tb" items="${tables}">
             <c:choose>
-                <c:when test="${tb.currentAvailabilityStatus == 'AVAILABLE'}"><c:set var="availCnt" value="${availCnt + 1}"/></c:when>
-                <c:when test="${tb.currentAvailabilityStatus == 'HOLD_TEMPORARY'}"><c:set var="holdCnt" value="${holdCnt + 1}"/></c:when>
-                <c:when test="${tb.currentAvailabilityStatus == 'BOOKED'}"><c:set var="bookedCnt" value="${bookedCnt + 1}"/></c:when>
+                <c:when test="${tb.currentSlotStatus == 'AVAILABLE'}"><c:set var="availCnt" value="${availCnt + 1}"/></c:when>
+                <c:when test="${tb.currentSlotStatus == 'HOLD_TEMPORARY'}"><c:set var="holdCnt" value="${holdCnt + 1}"/></c:when>
+                <c:when test="${tb.currentSlotStatus == 'BOOKED'}"><c:set var="bookedCnt" value="${bookedCnt + 1}"/></c:when>
                 <c:otherwise><c:set var="blockedCnt" value="${blockedCnt + 1}"/></c:otherwise>
             </c:choose>
         </c:forEach>
