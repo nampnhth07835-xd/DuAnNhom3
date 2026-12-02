@@ -1,6 +1,11 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%-- ==============================================================================
+     [VŨ - R278] BẢN IN PDF BÁO CÁO THỐNG KÊ KINH DOANH & XU HƯỚNG (tiếng Việt có dấu)
+     Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3) — Được gọi từ AdminAnalyticsServlet (/admin/reports?format=print)
+     Hoạt động: Trình bày KPI tổng quan, doanh thu ngày, trạng thái đơn, hài lòng, top món gọi thêm & tăng trưởng kỳ theo @media print.
+     ============================================================================== --%>
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
 <!DOCTYPE html>
 <html lang="vi">

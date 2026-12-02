@@ -19,15 +19,25 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * DAO for Phân hệ 6 (7 tables): [menu_items], [couple_combos], [combo_details],
- * [user_favorite_menu_items], [booking_menu_orders], [booking_menu_item_details], [booking_dietary_requirements],
- * plus direct synchronization with [booking_service_links] & [booking_bill_summaries].
+ * ==============================================================================
+ * [VŨ - TẦNG DAO THỰC ĐƠN & COMBO] Phục vụ 22 chức năng (R207–R215, R217–R229)
+ * Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3)
+ * Các bảng CSDL SQL Server thao tác trực tiếp:
+ *   1. [menu_items]                  : Danh mục món ăn lẻ, giá, món chay, dị ứng, trạng thái phục vụ (AVAILABLE/OUT_OF_STOCK)
+ *   2. [couple_combos]               : Danh mục Combo cặp đôi, giá gốc, giá KM, thời gian KM, khung giờ áp dụng
+ *   3. [combo_details]               : Chi tiết các món thuộc từng Combo & cờ cho phép đổi món (is_optional_swap)
+ *   4. [user_favorite_menu_items]    : Danh sách Món/Combo khách hàng đã thả tim yêu thích (R224)
+ *   5. [booking_menu_orders]         : Thực đơn đã gắn với đơn đặt bàn + tổng tiền thực đơn + lịch lên món (R222, R223)
+ *   6. [booking_menu_item_details]   : Chi tiết từng món khách đặt (COMBO_DEFAULT / COMBO_SWAPPED / EXTRA_ITEM) & tiến độ bếp (R209, R219, R220)
+ *   7. [booking_dietary_requirements]: Ghi chú dị ứng, ăn chay, nguyên liệu loại trừ, nêm nếm gửi bếp (R221)
+ *   + Đồng bộ hóa đơn sang [booking_service_links], [booking_bill_summaries] & nhật ký [event_progress_logs] (R223).
+ * ==============================================================================
  */
 public class MenuComboDAO extends BaseDAO {
 
     public record ExcelImportResult(int menuInserted, int menuUpdated, int comboInserted, int comboUpdated) {}
 
-    // ---------- Menu Items (R207, R211, R215, R218, R228) ----------
+    // ---------- Món ăn lẻ (Menu Items: [VŨ - R207, R211, R215, R218, R228]) ----------
 
     public List<MenuItem> findMenuItems(Integer restaurantId, String keyword, String category,
                                         Boolean vegetarianOnly, BigDecimal maxPrice, String sortBy,
@@ -35,6 +45,7 @@ public class MenuComboDAO extends BaseDAO {
         return findMenuItems(restaurantId, keyword, category, vegetarianOnly, null, maxPrice, null, sortBy, activeOnly, currentUserId);
     }
 
+    // [VŨ - R207, R218, R228] Truy vấn danh sách món ăn lẻ kèm lọc động (nhà hàng, từ khóa, nhóm món, ăn chay, khoảng giá, trạng thái) & kiểm tra tim yêu thích
     public List<MenuItem> findMenuItems(Integer restaurantId, String keyword, String category,
                                         Boolean vegetarianOnly, BigDecimal minPrice, BigDecimal maxPrice,
                                         String statusFilter, String sortBy,
@@ -118,6 +129,7 @@ public class MenuComboDAO extends BaseDAO {
         }
     }
 
+    // [VŨ - R207] Thêm mới hoặc cập nhật thông tin 1 món ăn vào bảng [menu_items] + ghi log quản trị (staff_audit_logs)
     public void saveMenuItem(MenuItem item, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
             if (item.getItemId() > 0) {
@@ -169,6 +181,7 @@ public class MenuComboDAO extends BaseDAO {
         });
     }
 
+    // [VŨ - R211] Đổi nhanh trạng thái phục vụ 1 món ăn (AVAILABLE <-> OUT_OF_STOCK) trong SQL Transaction
     public void updateMenuItemStatus(int itemId, String status, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
             try (PreparedStatement ps = conn.prepareStatement("UPDATE [menu_items] SET [status] = ? WHERE [item_id] = ?")) {
@@ -182,7 +195,7 @@ public class MenuComboDAO extends BaseDAO {
     }
 
     /**
-     * R211: Restores all OUT_OF_STOCK menu items back to AVAILABLE at start of day.
+     * [VŨ - R211] Khôi phục hàng loạt tất cả món đang tạm ngưng (OUT_OF_STOCK) về đang phục vụ (AVAILABLE) đầu ngày.
      */
     public int restoreAllMenuItemsToAvailable(Integer restaurantId, int actorStaffId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
@@ -200,6 +213,7 @@ public class MenuComboDAO extends BaseDAO {
         });
     }
 
+    // [VŨ - R207] Xóa món ăn nếu chưa nằm trong combo_details hoặc booking_menu_item_details (tránh lỗi FK)
     public boolean deleteMenuItem(int itemId, int actorStaffId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
             String check = """
@@ -228,7 +242,8 @@ public class MenuComboDAO extends BaseDAO {
     }
 
     /**
-     * R215: Bulk upsert Menu Items (Sheet 1) and Couple Combos (Sheet 2) in one atomic SQL transaction.
+     * [VŨ - R215] Upsert hàng loạt Món ăn (Sheet 1) và Combo cặp đôi (Sheet 2) từ file Excel trong 1 SQL Transaction duy nhất
+     * (Nếu trùng tên/ID thì UPDATE giá & thông tin, nếu chưa có thì INSERT mới; lỗi giữa chừng sẽ tự rollback toàn bộ).
      */
     public ExcelImportResult batchUpsertMenuItemsAndCombos(List<MenuItem> items, List<CoupleCombo> combos, int actorStaffId)
             throws SQLException {
@@ -359,12 +374,16 @@ public class MenuComboDAO extends BaseDAO {
 
     // ---------- Couple Combos & Combo Details (R208, R213, R214, R217, R228) ----------
 
+    // [VŨ - R208, R213, R217, R228] Truy vấn Combo cặp đôi kèm tính giá hiệu lực (ưu tiên promotional_price nếu còn hạn),
+    // lọc đa tiêu chí (dịp, loại ẩm thực, số món, khoảng giá, trạng thái KM), kiểm tra món tạm ngưng & nạp kèm combo_details
     public List<CoupleCombo> findCombos(Integer restaurantId, String keyword, String comboType,
                                         String occasionTag, BigDecimal maxPrice, String sortBy,
                                         boolean activeOnly, Integer currentUserId) throws SQLException {
         return findCombos(restaurantId, keyword, comboType, occasionTag, null, null, null, maxPrice, null, sortBy, activeOnly, currentUserId);
     }
 
+    // [VŨ - R208, R213, R217, R228] Truy vấn Combo cặp đôi kèm tính giá hiệu lực (ưu tiên promotional_price nếu còn hạn),
+    // lọc đa tiêu chí (dịp, loại ẩm thực, số món, khoảng giá, trạng thái KM), kiểm tra món tạm ngưng & nạp kèm combo_details
     public List<CoupleCombo> findCombos(Integer restaurantId, String keyword, String comboType,
                                         String occasionTag, String cuisineType, Integer minItemsCount,
                                         BigDecimal minPrice, BigDecimal maxPrice, String promoStatusFilter,
@@ -502,11 +521,15 @@ public class MenuComboDAO extends BaseDAO {
     }
 
     /**
-     * R214: Alerts admin about ACTIVE combos that currently contain OUT_OF_STOCK menu items,
-     * including comboDetailId and restaurantId for immediate 1-click swap/restock/hide actions.
+     * [VŨ - R214] Quét tìm các Combo đang ACTIVE nhưng chứa món ăn ở trạng thái OUT_OF_STOCK (tạm ngưng)
+     * để hiển thị bảng cảnh báo đỏ cho Admin xử lý 1-click (đổi món khác / mở lại món / ẩn Combo).
      */
     public List<Map<String, Object>> findCombosAffectedByOutOfStock() throws SQLException {
-        String sql = """
+        return findCombosAffectedByOutOfStock(null);
+    }
+
+    public List<Map<String, Object>> findCombosAffectedByOutOfStock(Integer restaurantId) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
                 SELECT c.[combo_id], c.[restaurant_id], c.[combo_name], r.[restaurant_name],
                        cd.[combo_detail_id], m.[item_id], m.[item_name], m.[category], m.[status]
                 FROM [couple_combos] c
@@ -514,28 +537,36 @@ public class MenuComboDAO extends BaseDAO {
                 INNER JOIN [combo_details] cd ON c.[combo_id] = cd.[combo_id]
                 INNER JOIN [menu_items] m ON cd.[item_id] = m.[item_id]
                 WHERE m.[status] = 'OUT_OF_STOCK' AND c.[status] = 'ACTIVE'
-                ORDER BY c.[combo_id] ASC, cd.[combo_detail_id] ASC
-                """;
+                """);
+        if (restaurantId != null && restaurantId > 0) {
+            sql.append(" AND c.[restaurant_id] = ? ");
+        }
+        sql.append(" ORDER BY c.[combo_id] ASC, cd.[combo_detail_id] ASC");
         List<Map<String, Object>> list = new ArrayList<>();
         try (Connection conn = DBContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                Map<String, Object> row = new LinkedHashMap<>();
-                row.put("comboId", rs.getInt("combo_id"));
-                row.put("restaurantId", rs.getInt("restaurant_id"));
-                row.put("comboName", rs.getNString("combo_name"));
-                row.put("restaurantName", rs.getNString("restaurant_name"));
-                row.put("comboDetailId", rs.getInt("combo_detail_id"));
-                row.put("itemId", rs.getInt("item_id"));
-                row.put("itemName", rs.getNString("item_name"));
-                row.put("category", rs.getNString("category"));
-                list.add(row);
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            if (restaurantId != null && restaurantId > 0) {
+                ps.setInt(1, restaurantId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("comboId", rs.getInt("combo_id"));
+                    row.put("restaurantId", rs.getInt("restaurant_id"));
+                    row.put("comboName", rs.getNString("combo_name"));
+                    row.put("restaurantName", rs.getNString("restaurant_name"));
+                    row.put("comboDetailId", rs.getInt("combo_detail_id"));
+                    row.put("itemId", rs.getInt("item_id"));
+                    row.put("itemName", rs.getNString("item_name"));
+                    row.put("category", rs.getNString("category"));
+                    list.add(row);
+                }
             }
         }
         return list;
     }
 
+    // [VŨ - R208 & R213] Thêm mới hoặc cập nhật Combo cặp đôi & cấu hình khuyến mãi (giá ưu đãi, dịp, khung giờ, ngày KM)
     public int saveCombo(CoupleCombo combo, int actorStaffId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
             if (combo.getComboId() > 0) {
@@ -655,7 +686,7 @@ public class MenuComboDAO extends BaseDAO {
     }
 
     /**
-     * R208 & R213 Background Job: Automatically clears overdue combo promotions whose promo_end_date < today.
+     * [VŨ - R208 & R213] Job ngầm: Tự động xóa giá khuyến mãi (promotional_price = NULL) cho các Combo có promo_end_date < ngày hôm nay.
      */
     public int expireOverdueComboPromotions(Integer actorStaffId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
@@ -727,7 +758,7 @@ public class MenuComboDAO extends BaseDAO {
     }
 
     /**
-     * R214 Quick Action: Replaces an OUT_OF_STOCK item inside combo_details with an AVAILABLE replacement item.
+     * [VŨ - R214] Xử lý nhanh cảnh báo: Thay thế item_id của món tạm ngưng trong [combo_details] bằng món mới đang AVAILABLE.
      */
     public void replaceComboDetailItem(int comboDetailId, int newItemId, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
@@ -755,8 +786,9 @@ public class MenuComboDAO extends BaseDAO {
         }
     }
 
-    // ---------- Favorite Menu Items & Combos ([user_favorite_menu_items], R224) ----------
+    // ---------- Danh sách yêu thích ([user_favorite_menu_items], [VŨ - R224]) ----------
 
+    // [VŨ - R224] Bật/tắt yêu thích 1 Combo hoặc 1 món lẻ (đã có thì DELETE, chưa có thì INSERT)
     public boolean toggleFavoriteMenu(int userId, Integer comboId, Integer itemId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
             String checkSql = comboId != null
@@ -824,12 +856,13 @@ public class MenuComboDAO extends BaseDAO {
         return list;
     }
 
-    // ---------- Past Customer Menu Orders (R226 & R227) ----------
+    // ---------- Lịch sử đặt món & Đặt lại nhanh ([VŨ - R226 & R227]) ----------
 
     public List<Map<String, Object>> findPastMenuOrdersByUser(int userId) throws SQLException {
         return findPastMenuOrdersByUser(userId, null, null);
     }
 
+    // [VŨ - R226] Truy vấn lịch sử các đơn thực đơn khách hàng từng đặt (JOIN bookings -> booking_service_links -> booking_menu_orders -> dietary + items)
     public List<Map<String, Object>> findPastMenuOrdersByUser(int userId, Integer restaurantId, String keyword)
             throws SQLException {
         StringBuilder sql = new StringBuilder("""
@@ -891,6 +924,7 @@ public class MenuComboDAO extends BaseDAO {
         return list;
     }
 
+    // [VŨ - R227] Đọc bản chụp (snapshot) của 1 đơn thực đơn cũ gồm Combo + danh sách món gọi thêm + dị ứng để nạp lại vào giỏ
     public Map<String, Object> findMenuOrderSnapshotForReorder(int userId, int menuOrderId) throws SQLException {
         String sql = """
                 SELECT b.[restaurant_id], o.[menu_order_id], o.[combo_id], o.[serving_schedule_note],
@@ -1020,8 +1054,11 @@ public class MenuComboDAO extends BaseDAO {
     }
 
     /**
-     * R222 & R223: Atomically attaches/replaces the customer's BookingDraft menu onto an existing
-     * PENDING/CONFIRMED booking and recalculates [booking_bill_summaries].
+     * [VŨ - R222 & R223] Transaction gắn toàn bộ giỏ thực đơn (BookingDraft) vào 1 đơn đặt bàn đang PENDING/CONFIRMED:
+     *   1. Kiểm tra đúng chủ sở hữu đơn đặt bàn (verifyEditableBookingOwner).
+     *   2. Tạo mới bản ghi booking_menu_orders + booking_menu_item_details + booking_dietary_requirements.
+     *   3. Gắn menu_order_id vào booking_service_links (và dọn sạch menu_order cũ nếu có).
+     *   4. Tự động đồng bộ menu_cost, total_amount, deposit_amount, remaining_amount trong [booking_bill_summaries].
      */
     public BigDecimal attachOrConfirmMenuOnBooking(int userId, int bookingId, BookingDraft draft) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
@@ -1080,7 +1117,8 @@ public class MenuComboDAO extends BaseDAO {
     }
 
     /**
-     * R219: Swaps a single dish directly inside an existing booking's [booking_menu_item_details].
+     * [VŨ - R219] Đổi 1 món trực tiếp trong [booking_menu_item_details] sang món thay thế AVAILABLE (item_source -> COMBO_SWAPPED).
+     * Chỉ cho phép đổi khi đơn đang PENDING/CONFIRMED và bếp chưa bắt đầu chế biến (prep_status = PENDING).
      */
     public void swapItemInBookingMenu(int userId, int detailId, int replacementItemId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
@@ -1130,7 +1168,8 @@ public class MenuComboDAO extends BaseDAO {
     }
 
     /**
-     * R220 & R223: Adds an EXTRA_ITEM directly to an active booking and recalculates order + bill summary.
+     * [VŨ - R220 & R223] Gọi thêm món lẻ (item_source = EXTRA_ITEM) trực tiếp vào đơn đặt bàn đang mở
+     * và tính lại tổng tiền thực đơn + đồng bộ bảng hóa đơn [booking_bill_summaries].
      */
     public BigDecimal addExtraItemToBookingMenu(int userId, int bookingId, int itemId, int quantity) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
@@ -1170,7 +1209,7 @@ public class MenuComboDAO extends BaseDAO {
     }
 
     /**
-     * R222 & R223: Removes an EXTRA_ITEM (while still PENDING in kitchen) from an active booking and syncs bill.
+     * [VŨ - R220 & R223] Xóa 1 món gọi thêm (EXTRA_ITEM, khi bếp chưa chế biến) khỏi đơn đặt bàn & cập nhật lại hóa đơn.
      */
     public BigDecimal removeItemFromBookingMenu(int userId, int detailId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
@@ -1218,7 +1257,7 @@ public class MenuComboDAO extends BaseDAO {
     }
 
     /**
-     * R221: Updates serving_schedule_note and upserts [booking_dietary_requirements] on an existing booking.
+     * [VŨ - R221 & R222] Cập nhật lịch lên món (serving_schedule_note) & Upsert ghi chú dị ứng/ăn chay/nêm nếm vào [booking_dietary_requirements].
      */
     public void updateDietaryAndScheduleOnBooking(int userId, int bookingId, String servingScheduleNote,
                                                   String foodAllergies, boolean vegetarian,
@@ -1278,7 +1317,7 @@ public class MenuComboDAO extends BaseDAO {
     }
 
     /**
-     * R223: Confirms the booking's ordered menu list and atomically recalculates [booking_bill_summaries].
+     * [VŨ - R223] Xác nhận chốt thực đơn trên đơn đặt bàn & chạy đồng bộ toàn bộ cột chi phí (menu_cost, total_amount, deposit, remaining) trong [booking_bill_summaries].
      */
     public BigDecimal confirmBookingMenuAndSyncBill(int userId, int bookingId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
@@ -1479,10 +1518,16 @@ public class MenuComboDAO extends BaseDAO {
     // ---------- Kitchen Queue (R209) ----------
 
     public List<Map<String, Object>> findKitchenQueue(String prepStatusFilter) throws SQLException {
-        return findKitchenQueue(prepStatusFilter, null);
+        return findKitchenQueue(null, prepStatusFilter, null);
     }
 
     public List<Map<String, Object>> findKitchenQueue(String prepStatusFilter, String keyword) throws SQLException {
+        return findKitchenQueue(null, prepStatusFilter, keyword);
+    }
+
+    // [VŨ - R209] Truy vấn hàng đợi chế biến cho Bếp (JOIN booking_menu_item_details + bookings + dietary_requirements)
+    // Sắp xếp ưu tiên: PENDING (Chờ làm) -> PREPARING (Đang chế biến) -> SERVED (Đã lên món)
+    public List<Map<String, Object>> findKitchenQueue(Integer restaurantId, String prepStatusFilter, String keyword) throws SQLException {
         StringBuilder sql = new StringBuilder("""
                 SELECT d.[menu_item_detail_id], d.[quantity], d.[unit_price], d.[item_source],
                        d.[serving_time_note], d.[prep_status],
@@ -1500,6 +1545,11 @@ public class MenuComboDAO extends BaseDAO {
                 WHERE 1=1
                 """);
         List<Object> params = new ArrayList<>();
+        if (restaurantId != null && restaurantId > 0) {
+            sql.append(" AND (b.[restaurant_id] = ? OR m.[restaurant_id] = ?) ");
+            params.add(restaurantId);
+            params.add(restaurantId);
+        }
         if (prepStatusFilter != null && !prepStatusFilter.isBlank()) {
             sql.append(" AND d.[prep_status] = ? ");
             params.add(prepStatusFilter.trim().toUpperCase());
@@ -1542,6 +1592,7 @@ public class MenuComboDAO extends BaseDAO {
         return list;
     }
 
+    // [VŨ - R209] Cập nhật trạng thái chế biến của 1 dòng món ăn trong hàng đợi bếp (PENDING -> PREPARING -> SERVED)
     public void updateKitchenPrepStatus(int detailId, String prepStatus, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
             try (PreparedStatement ps = conn.prepareStatement(
@@ -1555,10 +1606,11 @@ public class MenuComboDAO extends BaseDAO {
         });
     }
 
-    // ---------- Master Booking Transaction Helper ----------
+    // ---------- Hàm dùng chung khi tạo đơn đặt bàn mới ([VŨ - R219..R223]) ----------
 
     public record PersistedMenu(int menuOrderId, BigDecimal totalMenuPrice) {}
 
+    // [VŨ - R222 & R223] Lưu toàn bộ giỏ BookingDraft (Combo + món đổi + món gọi thêm + ghi chú dị ứng) vào 3 bảng booking_menu_* trong Transaction
     public PersistedMenu insertMenuOrderForBooking(Connection conn, BookingDraft draft) throws SQLException {
         BigDecimal totalMenuCost = BigDecimal.ZERO;
         CoupleCombo combo = null;

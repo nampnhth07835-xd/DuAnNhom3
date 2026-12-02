@@ -20,8 +20,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * DAO for [time_slots] and [table_availability_slots].
- * Supports concurrency-safe temporary holds (UPDLOCK/HOLDLOCK) and admin availability updates.
+ * DAO cho [time_slots], [table_availability_slots] và [slot_date_schedules].
+ * - [VŨ - R210] Trịnh Nguyên Vũ sử dụng các hàm quản lý khung giờ phục vụ (findAll, findByRestaurantId, createTimeSlot, updateTimeSlot, deleteTimeSlot) tại /admin/menu.
+ * - Các hàm lịch đóng/mở khung giờ theo ngày (slot_date_schedules) là phần mở rộng chung của thành viên trong nhóm.
  */
 public class TimeSlotDAO extends BaseDAO {
 

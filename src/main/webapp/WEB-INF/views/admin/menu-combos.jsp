@@ -1,6 +1,19 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%-- ==============================================================================
+     [VŨ - GIAO DIỆN QUẢN LÝ THỰC ĐƠN, COMBO & BẾP (ADMIN)] URL: /admin/menu (AdminMenuComboServlet)
+     Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3) — Gồm 9 chức năng (R207–R215):
+       - [VŨ - R207] Quản lý danh mục món ăn lẻ (Thêm / Sửa / Xóa / Lọc)
+       - [VŨ - R208] Quản lý Combo cặp đôi, chi tiết món trong Combo, cờ đổi món & Job bảo trì Combo
+       - [VŨ - R209] Hàng đợi tiếp nhận & cập nhật tiến độ chế biến của Bếp (PENDING -> PREPARING -> COMPLETED)
+       - [VŨ - R210] Quản lý Khung giờ phục vụ (Thêm / Sửa / Xóa khung giờ & phụ thu)
+       - [VŨ - R211] Bật/Tắt nhanh trạng thái phục vụ món ăn (Đang phục vụ / Tạm ngưng) & Mở lại đầu ngày
+       - [VŨ - R212] Xuất bảng giá Thực đơn & Combo ra Excel (.xlsx), PDF nhị phân (.pdf) và Bản in PDF
+       - [VŨ - R213] Thiết lập giá khuyến mãi Combo theo Dịp đặc biệt, Khung giờ & ngày hiệu lực / Gỡ KM
+       - [VŨ - R214] Bảng cảnh báo đỏ các Combo đang chứa món tạm ngưng & xử lý 1-click (Thay món / Mở bán / Ẩn Combo)
+       - [VŨ - R215] Tải file mẫu Excel & Import hàng loạt Món ăn + Combo (Modal Import Excel)
+     ============================================================================== --%>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body class="dashboard-body">
 <%@ include file="/WEB-INF/views/layout/sidebar-admin.jspf" %>
@@ -21,7 +34,7 @@
             </div>
             <div class="kpi-card">
                 <div>
-                    <div class="kpi-label">Món tạm hết (OUT_OF_STOCK)</div>
+                    <div class="kpi-label">Món tạm ngưng phục vụ</div>
                     <div class="kpi-value" style="color: ${outOfStockCount > 0 ? 'var(--color-danger)' : 'var(--color-success)'};">${not empty outOfStockCount ? outOfStockCount : 0}</div>
                     <div class="text-muted" style="font-size: 0.76rem;">Combo bị ảnh hưởng: <strong>${affectedCombos.size()}</strong></div>
                 </div>
@@ -45,18 +58,17 @@
             </div>
         </div>
 
-        <!-- R214: Affected Combos Alert & Quick-Resolution Panel -->
+        <%-- [VŨ - R214] Bảng cảnh báo các Combo đang ACTIVE có chứa món tạm ngưng phục vụ + 3 nút xử lý nhanh (Thay món / Mở bán lại / Ẩn Combo) --%>
         <c:if test="${not empty affectedCombos}">
             <div class="card mb-3" style="border: 2px solid var(--color-danger);">
                 <div class="card-header flex-between" style="background: #FDECEC;">
                     <h4 class="mb-0" style="color: var(--color-danger);">
-                        <i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo Combo bị ảnh hưởng do hết món (${affectedCombos.size()}) — Xử lý nhanh tại chỗ
+                        <i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo Combo đang có món tạm ngưng phục vụ (${affectedCombos.size()}) — Xử lý nhanh
                     </h4>
                     <form method="post" action="${ctx}/admin/menu" style="display: inline;">
                         <input type="hidden" name="action" value="restoreAllStock">
                         <input type="hidden" name="restaurantId" value="${restaurantId}">
-                        <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
-                        <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-rotate-left"></i> Bật lại tất cả món sang AVAILABLE</button>
+                        <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-rotate-left"></i> Bật phục vụ lại toàn bộ món</button>
                     </form>
                 </div>
                 <div class="table-responsive">
@@ -64,8 +76,8 @@
                         <thead>
                             <tr>
                                 <th>Combo đang ACTIVE</th>
-                                <th>Món bị hết hàng</th>
-                                <th>Thay nhanh bằng món khác còn hàng</th>
+                                <th>Món đang tạm ngưng</th>
+                                <th>Thay nhanh bằng món khác đang phục vụ</th>
                                 <th style="text-align: right;">Xử lý nhanh</th>
                             </tr>
                         </thead>
@@ -74,19 +86,17 @@
                                 <tr>
                                     <td>
                                         <strong><c:out value="${ac.comboName}"/></strong>
-                                        <div class="text-muted" style="font-size: 0.78rem;"><c:out value="${ac.restaurantName}"/></div>
                                     </td>
                                     <td>
-                                        <span class="badge badge-danger"><c:out value="${ac.itemName}"/> (OUT_OF_STOCK)</span>
+                                        <span class="badge badge-danger"><c:out value="${ac.itemName}"/> (Tạm ngưng)</span>
                                     </td>
                                     <td>
                                         <form method="post" action="${ctx}/admin/menu" class="flex gap-sm">
                                             <input type="hidden" name="action" value="replaceComboItem">
                                             <input type="hidden" name="comboDetailId" value="${ac.comboDetailId}">
-                                            <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
                                             <select name="newItemId" class="form-select" style="width: 210px; padding: 4px 8px; font-size: 0.8rem;">
                                                 <c:forEach var="mi" items="${allMenuItems}">
-                                                    <c:if test="${mi.status == 'AVAILABLE' and mi.restaurantId == ac.restaurantId}">
+                                                    <c:if test="${mi.status == 'AVAILABLE'}">
                                                         <option value="${mi.itemId}"><c:out value="${mi.itemName}"/></option>
                                                     </c:if>
                                                 </c:forEach>
@@ -99,14 +109,12 @@
                                             <input type="hidden" name="action" value="toggleStock">
                                             <input type="hidden" name="itemId" value="${ac.itemId}">
                                             <input type="hidden" name="status" value="AVAILABLE">
-                                            <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
-                                            <button type="submit" class="btn btn-success btn-sm">Có hàng lại</button>
+                                            <button type="submit" class="btn btn-success btn-sm">Mở bán lại</button>
                                         </form>
                                         <form method="post" action="${ctx}/admin/menu" style="display: inline;">
                                             <input type="hidden" name="action" value="toggleComboStatus">
                                             <input type="hidden" name="comboId" value="${ac.comboId}">
                                             <input type="hidden" name="status" value="INACTIVE">
-                                            <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
                                             <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">Ẩn Combo</button>
                                         </form>
                                     </td>
@@ -118,19 +126,14 @@
             </div>
         </c:if>
 
-        <!-- Master Filter & Operations Toolbar (R207, R208, R211, R212, R213, R215) -->
+        <%-- [VŨ - R207, R208, R210, R211, R212, R213, R215] Thanh lọc tổng hợp & các nút thao tác nhanh (Thêm món, Tạo Combo, Thêm khung giờ, Reset đầu ngày, Job Combo, Xuất Excel/PDF, Import Excel) --%>
         <div class="card mb-3">
             <div class="card-body">
                 <form method="get" action="${ctx}/admin/menu" class="flex flex-wrap gap-sm mb-2" style="align-items: center;">
-                    <select name="restaurantId" class="form-select" style="width: 200px;">
-                        <option value="">Tất cả nhà hàng</option>
-                        <c:forEach var="r" items="${restaurants}">
-                            <option value="${r.restaurantId}" ${restaurantId == r.restaurantId ? 'selected' : ''}>
-                                <c:out value="${r.restaurantName}"/>
-                            </option>
-                        </c:forEach>
-                    </select>
-                    <input type="text" name="keyword" class="form-control" style="width: 180px;" value="<c:out value='${keyword}'/>" placeholder="Tìm món / combo...">
+                    <span class="badge badge-primary" style="padding: 8px 12px; font-size: 0.82rem;">
+                        <i class="fa-solid fa-store"></i> <c:out value="${not empty primaryRestaurant ? primaryRestaurant.restaurantName : 'La Vie en Rose'}"/>
+                    </span>
+                    <input type="text" name="keyword" class="form-control" style="width: 190px;" value="<c:out value='${keyword}'/>" placeholder="Tìm món / combo...">
                     <select name="category" class="form-select" style="width: 155px;">
                         <option value="">Mọi nhóm món</option>
                         <option value="APPETIZER" ${categoryFilter == 'APPETIZER' ? 'selected' : ''}>APPETIZER</option>
@@ -139,10 +142,10 @@
                         <option value="DRINK" ${categoryFilter == 'DRINK' ? 'selected' : ''}>DRINK</option>
                         <option value="WINE" ${categoryFilter == 'WINE' ? 'selected' : ''}>WINE</option>
                     </select>
-                    <select name="stockStatus" class="form-select" style="width: 155px;">
-                        <option value="">Mọi trạng thái kho</option>
-                        <option value="AVAILABLE" ${stockFilter == 'AVAILABLE' ? 'selected' : ''}>Còn món (AVAILABLE)</option>
-                        <option value="OUT_OF_STOCK" ${stockFilter == 'OUT_OF_STOCK' ? 'selected' : ''}>Hết món (OUT_OF_STOCK)</option>
+                    <select name="stockStatus" class="form-select" style="width: 175px;">
+                        <option value="">Mọi trạng thái phục vụ</option>
+                        <option value="AVAILABLE" ${stockFilter == 'AVAILABLE' ? 'selected' : ''}>Đang phục vụ</option>
+                        <option value="OUT_OF_STOCK" ${stockFilter == 'OUT_OF_STOCK' ? 'selected' : ''}>Tạm ngưng phục vụ</option>
                     </select>
                     <select name="promoStatus" class="form-select" style="width: 170px;">
                         <option value="">Mọi ưu đãi Combo</option>
@@ -159,29 +162,27 @@
                     <button type="button" class="btn btn-gold btn-sm" onclick="openComboModal()"><i class="fa-solid fa-plus"></i> Tạo Combo &amp; Ưu đãi</button>
                     <button type="button" class="btn btn-outline btn-sm" onclick="openSlotModal()"><i class="fa-regular fa-clock"></i> Thêm Khung giờ</button>
 
-                    <!-- R211: Daily Bulk Stock Reset -->
-                    <form method="post" action="${ctx}/admin/menu" style="display: inline;" onsubmit="return confirm('Khôi phục toàn bộ món hết hàng (OUT_OF_STOCK) về AVAILABLE cho đầu ngày mới?');">
+                    <!-- R211: Daily Bulk Availability Reset -->
+                    <form method="post" action="${ctx}/admin/menu" style="display: inline;" onsubmit="return confirm('Bật phục vụ lại cho toàn bộ món đang tạm ngưng vào đầu ngày mới?');">
                         <input type="hidden" name="action" value="restoreAllStock">
                         <input type="hidden" name="restaurantId" value="${restaurantId}">
-                        <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
-                        <button type="submit" class="btn btn-outline btn-sm"><i class="fa-solid fa-sun"></i> Mở kho đầu ngày</button>
+                        <button type="submit" class="btn btn-outline btn-sm"><i class="fa-solid fa-sun"></i> Bật phục vụ lại đầu ngày</button>
                     </form>
 
                     <!-- R208: Background Combo Maintenance Job Manual Trigger -->
                     <form method="post" action="${ctx}/admin/menu" style="display: inline;">
                         <input type="hidden" name="action" value="runComboJob">
-                        <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
-                        <button type="submit" class="btn btn-outline btn-sm" title="Gỡ ưu đãi quá hạn & quét cảnh báo hết món"><i class="fa-solid fa-robot"></i> Chạy Job Combo</button>
+                        <button type="submit" class="btn btn-outline btn-sm" title="Gỡ ưu đãi quá hạn & kiểm tra trạng thái món trong Combo"><i class="fa-solid fa-robot"></i> Chạy Job Combo</button>
                     </form>
 
                     <!-- R212: Export Excel / PDF / Print -->
-                    <a href="${ctx}/admin/menu?action=exportExcel<c:if test='${not empty restaurantId}'>&amp;restaurantId=${restaurantId}</c:if>" class="btn btn-success btn-sm">
+                    <a href="${ctx}/admin/menu?action=exportExcel" class="btn btn-success btn-sm">
                         <i class="fa-solid fa-file-excel"></i> Xuất Excel
                     </a>
-                    <a href="${ctx}/admin/menu?action=exportPdf<c:if test='${not empty restaurantId}'>&amp;restaurantId=${restaurantId}</c:if>" class="btn btn-outline btn-sm">
+                    <a href="${ctx}/admin/menu?action=exportPdf" class="btn btn-outline btn-sm">
                         <i class="fa-solid fa-file-pdf"></i> Xuất PDF (.pdf)
                     </a>
-                    <a href="${ctx}/admin/menu?action=printMenu<c:if test='${not empty restaurantId}'>&amp;restaurantId=${restaurantId}</c:if>" target="_blank" class="btn btn-ghost btn-sm">
+                    <a href="${ctx}/admin/menu?action=printMenu" target="_blank" class="btn btn-ghost btn-sm">
                         <i class="fa-solid fa-print"></i> Bản in PDF
                     </a>
 
@@ -193,21 +194,20 @@
             </div>
         </div>
 
-        <!-- 1. Menu Items Table (R207 & R211) -->
+        <%-- [VŨ - R207 & R211] Khu vực 1: Bảng danh mục Món ăn lẻ (CRUD món ăn + nút bấm 1-click Đang phục vụ / Tạm ngưng) --%>
         <div class="card mb-3">
             <div class="card-header flex-between">
-                <h3 class="mb-0">1. Danh mục Món ăn lẻ &amp; Trạng thái Hết món theo ngày (${menuItems.size()})</h3>
-                <span class="text-muted" style="font-size: 0.8rem;">Bấm vào nhãn trạng thái để chuyển nhanh AVAILABLE ↔ OUT_OF_STOCK</span>
+                <h3 class="mb-0">1. Danh mục Món ăn lẻ &amp; Bật/Tắt phục vụ theo ngày (${menuItems.size()})</h3>
+                <span class="text-muted" style="font-size: 0.8rem;">Không cần quản lý tồn kho — chỉ bấm trực tiếp vào nhãn trạng thái để bật/tắt món trong ngày</span>
             </div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
                             <th>Món ăn &amp; Dị ứng</th>
-                            <th>Nhà hàng</th>
                             <th>Nhóm</th>
                             <th>Đơn giá</th>
-                            <th>Trạng thái kho</th>
+                            <th>Trạng thái phục vụ</th>
                             <th style="text-align: right;">Thao tác</th>
                         </tr>
                     </thead>
@@ -221,17 +221,15 @@
                                         <div class="text-muted" style="font-size: 0.76rem;">Dị ứng: <c:out value="${m.allergenIngredients}"/></div>
                                     </c:if>
                                 </td>
-                                <td><c:out value="${m.restaurantName}"/></td>
                                 <td><span class="badge badge-neutral"><c:out value="${m.category}"/></span></td>
                                 <td style="white-space: nowrap;"><fmt:formatNumber value="${m.unitPrice}" type="number" groupingUsed="true"/> đ</td>
                                 <td>
                                     <form method="post" action="${ctx}/admin/menu" style="display: inline;">
                                         <input type="hidden" name="action" value="toggleStock">
                                         <input type="hidden" name="itemId" value="${m.itemId}">
-                                        <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
                                         <input type="hidden" name="status" value="${m.status == 'AVAILABLE' ? 'OUT_OF_STOCK' : 'AVAILABLE'}">
-                                        <button type="submit" class="badge ${m.status == 'AVAILABLE' ? 'badge-success' : 'badge-danger'}" style="border: none; cursor: pointer;" title="Bấm để chuyển còn món / hết món">
-                                            <c:out value="${m.status}"/>
+                                        <button type="submit" class="badge ${m.status == 'AVAILABLE' ? 'badge-success' : 'badge-danger'}" style="border: none; cursor: pointer;" title="Bấm để chuyển Đang phục vụ / Tạm ngưng">
+                                            ${m.status == 'AVAILABLE' ? 'Đang phục vụ' : 'Tạm ngưng'}
                                         </button>
                                     </form>
                                 </td>
@@ -256,7 +254,7 @@
             </div>
         </div>
 
-        <!-- 2. Couple Combos, Details & Promo Pricing (R208 & R213) -->
+        <%-- [VŨ - R208 & R213] Khu vực 2: Bảng Combo cặp đôi, thiết lập ưu đãi/khuyến mãi, quản lý món thành phần & bật/tắt quyền đổi món --%>
         <div class="card mb-3">
             <div class="card-header flex-between flex-wrap gap-sm">
                 <h3 class="mb-0">2. Combo Cặp đôi, Món tùy chọn đổi &amp; Ưu đãi theo Dịp / Khung giờ (${combos.size()})</h3>
@@ -294,7 +292,7 @@
                                         <c:if test="${not empty cb.occasionTag}"><span class="badge badge-primary"><c:out value="${cb.occasionTag}"/></span></c:if>
                                     </div>
                                     <c:if test="${cb.hasOutOfStockItem}">
-                                        <span class="badge badge-danger mt-1">Có món đang hết hàng!</span>
+                                        <span class="badge badge-danger mt-1">Có món đang tạm ngưng!</span>
                                     </c:if>
                                 </td>
                                 <td style="white-space: nowrap; font-size: 0.84rem;">
@@ -316,7 +314,7 @@
                                     <c:forEach var="cd" items="${cb.details}">
                                         <div style="font-size: 0.82rem; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                                             <span>• ${cd.quantity}x <c:out value="${cd.itemName}"/></span>
-                                            <c:if test="${cd.itemStatus == 'OUT_OF_STOCK'}"><span class="badge badge-danger" style="font-size: 0.65rem;">Hết</span></c:if>
+                                            <c:if test="${cd.itemStatus == 'OUT_OF_STOCK'}"><span class="badge badge-danger" style="font-size: 0.65rem;">Tạm ngưng</span></c:if>
                                             <form method="post" action="${ctx}/admin/menu" style="display: inline;">
                                                 <input type="hidden" name="action" value="toggleDetailSwap">
                                                 <input type="hidden" name="comboDetailId" value="${cd.comboDetailId}">
@@ -390,7 +388,7 @@
             </div>
         </div>
 
-        <!-- 3. Time Slots Management Inline (R210) -->
+        <%-- [VŨ - R210] Khu vực 3: Bảng quản lý Khung giờ & phụ thu khung giờ phục vụ (Thêm/Sửa/Xóa trực tiếp) --%>
         <div class="card mb-3">
             <div class="card-header flex-between flex-wrap gap-sm">
                 <h3 class="mb-0">3. Quản lý Khung giờ &amp; Thời gian phục vụ (${allTimeSlots.size()})</h3>
@@ -438,7 +436,7 @@
             </div>
         </div>
 
-        <!-- 4. Kitchen Prep Queue with Search & Filter (R209) -->
+        <%-- [VŨ - R209] Khu vực 4: Hàng đợi Tiếp nhận & Chế biến Bếp (lọc theo từ khóa/trạng thái, xem dị ứng khách & cập nhật PENDING/PREPARING/COMPLETED) --%>
         <div class="card">
             <div class="card-header flex-between flex-wrap gap-sm">
                 <h3 class="mb-0">4. Hàng đợi Tiếp nhận &amp; Chế biến Bếp (${kitchenQueue.size()})</h3>
@@ -515,7 +513,7 @@
     </main>
 </div>
 
-<!-- Menu Item Modal (R207) -->
+<%-- [VŨ - R207] Modal Thêm mới / Cập nhật thông tin Món ăn lẻ --%>
 <div id="menuModal" class="modal-backdrop">
     <div class="modal-dialog">
         <div class="modal-header">
@@ -526,16 +524,9 @@
             <input type="hidden" name="action" value="saveMenuItem">
             <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
             <input type="hidden" id="mItemId" name="itemId" value="0">
+            <input type="hidden" id="mItemRest" name="restaurantId" value="${restaurantId}">
             <div class="modal-body">
                 <div class="grid grid-2" style="gap: 10px;">
-                    <div class="form-group">
-                        <label class="form-label">Nhà hàng</label>
-                        <select id="mItemRest" name="restaurantId" class="form-select">
-                            <c:forEach var="r" items="${restaurants}">
-                                <option value="${r.restaurantId}"><c:out value="${r.restaurantName}"/></option>
-                            </c:forEach>
-                        </select>
-                    </div>
                     <div class="form-group">
                         <label class="form-label">Nhóm món</label>
                         <select id="mItemCat" name="category" class="form-select">
@@ -546,23 +537,21 @@
                             <option value="WINE">WINE</option>
                         </select>
                     </div>
+                    <div class="form-group">
+                        <label class="form-label">Trạng thái phục vụ</label>
+                        <select id="mItemStatus" name="status" class="form-select">
+                            <option value="AVAILABLE">Đang phục vụ (AVAILABLE)</option>
+                            <option value="OUT_OF_STOCK">Tạm ngưng (OUT_OF_STOCK)</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Tên món ăn <span class="required">*</span></label>
                     <input id="mItemName" name="itemName" type="text" class="form-control" data-rules="required">
                 </div>
-                <div class="grid grid-2" style="gap: 10px;">
-                    <div class="form-group">
-                        <label class="form-label">Đơn giá (VNĐ) <span class="required">*</span></label>
-                        <input id="mItemPrice" name="unitPrice" type="number" step="10000" class="form-control" data-rules="required|positive">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Trạng thái</label>
-                        <select id="mItemStatus" name="status" class="form-select">
-                            <option value="AVAILABLE">AVAILABLE</option>
-                            <option value="OUT_OF_STOCK">OUT_OF_STOCK</option>
-                        </select>
-                    </div>
+                <div class="form-group">
+                    <label class="form-label">Đơn giá (VNĐ) <span class="required">*</span></label>
+                    <input id="mItemPrice" name="unitPrice" type="number" step="10000" class="form-control" data-rules="required|positive">
                 </div>
                 <div class="form-group">
                     <label class="form-label">Thành phần có thể gây dị ứng</label>
@@ -578,7 +567,7 @@
     </div>
 </div>
 
-<!-- Combo & Promo Modal (Create + Edit, R208 & R213) -->
+<%-- [VŨ - R208 & R213] Modal Tạo mới / Cập nhật Combo cặp đôi & cấu hình Giá khuyến mãi, Dịp, Khung giờ, Ngày KM --%>
 <div id="comboModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 620px;">
         <div class="modal-header">
@@ -589,16 +578,9 @@
             <input type="hidden" name="action" value="saveCombo">
             <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
             <input type="hidden" id="cComboId" name="comboId" value="0">
+            <input type="hidden" id="cRestId" name="restaurantId" value="${restaurantId}">
             <div class="modal-body">
-                <div class="grid grid-3" style="gap: 10px;">
-                    <div class="form-group">
-                        <label class="form-label">Nhà hàng</label>
-                        <select id="cRestId" name="restaurantId" class="form-select">
-                            <c:forEach var="r" items="${restaurants}">
-                                <option value="${r.restaurantId}"><c:out value="${r.restaurantName}"/></option>
-                            </c:forEach>
-                        </select>
-                    </div>
+                <div class="grid grid-2" style="gap: 10px;">
                     <div class="form-group">
                         <label class="form-label">Phân loại Combo</label>
                         <select id="cType" name="comboType" class="form-select">
@@ -675,7 +657,7 @@
     </div>
 </div>
 
-<!-- Time Slot Modal (R210) -->
+<%-- [VŨ - R210] Modal Thêm mới / Cập nhật Khung giờ phục vụ --%>
 <div id="slotModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 480px;">
         <div class="modal-header">
@@ -686,15 +668,8 @@
             <input type="hidden" name="action" value="saveTimeSlot">
             <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
             <input type="hidden" id="tsSlotId" name="slotId" value="0">
+            <input type="hidden" id="tsRestId" name="restaurantId" value="${restaurantId}">
             <div class="modal-body">
-                <div class="form-group">
-                    <label class="form-label">Nhà hàng</label>
-                    <select id="tsRestId" name="restaurantId" class="form-select">
-                        <c:forEach var="r" items="${restaurants}">
-                            <option value="${r.restaurantId}"><c:out value="${r.restaurantName}"/></option>
-                        </c:forEach>
-                    </select>
-                </div>
                 <div class="form-group">
                     <label class="form-label">Tên khung giờ <span class="required">*</span></label>
                     <input id="tsName" name="slotName" type="text" class="form-control" required placeholder="VD: Ca tối Hoàng hôn (18:00 - 20:00)">
@@ -722,7 +697,7 @@
     </div>
 </div>
 
-<!-- Import Excel Modal (Menu + Combo + Template Download, R215) -->
+<%-- [VŨ - R215] Modal tải file Excel mẫu (.xlsx) & tải lên file Excel để Import hàng loạt Món ăn + Combo --%>
 <div id="importExcelModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 540px;">
         <div class="modal-header">
@@ -745,16 +720,9 @@
                         <i class="fa-solid fa-download"></i> Tải file Excel mẫu chuẩn (.xlsx)
                     </a>
                 </div>
-                <div class="form-group">
-                    <label class="form-label">Áp dụng cho Nhà hàng</label>
-                    <select name="importRestaurantId" class="form-select">
-                        <c:forEach var="r" items="${restaurants}">
-                            <option value="${r.restaurantId}"><c:out value="${r.restaurantName}"/></option>
-                        </c:forEach>
-                    </select>
-                </div>
+                <input type="hidden" name="importRestaurantId" value="${restaurantId}">
                 <div class="form-group mb-0">
-                    <label class="form-label">Chọn tệp Excel (.xlsx)</label>
+                    <label class="form-label">Chọn tệp Excel (.xlsx) cho <c:out value="${not empty primaryRestaurant ? primaryRestaurant.restaurantName : 'La Vie en Rose'}"/></label>
                     <input name="excelFile" type="file" accept=".xlsx" class="form-control" style="padding: 7px;" required>
                 </div>
             </div>
@@ -767,6 +735,7 @@
 </div>
 
 <script>
+// [VŨ - R207, R208, R210, R213] Các hàm JS mở Modal và đổ dữ liệu từ data-* vào form khi Admin bấm nút Thêm mới / Sửa
 function openMenuModal() {
     document.getElementById('menuModalTitle').textContent = 'Thêm Món ăn';
     document.getElementById('mItemId').value = '0';

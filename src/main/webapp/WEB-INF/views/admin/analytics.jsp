@@ -1,6 +1,20 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%-- ==============================================================================
+     [VŨ - GIAO DIỆN DASHBOARD THỐNG KÊ KINH DOANH & BÁO CÁO BI] URL: /admin/analytics (AdminAnalyticsServlet)
+     Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3) — Gồm 10 chức năng (R274–R283):
+       - [VŨ - R274] Bảng thống kê số lượng & tỷ lệ Hoàn tất / Hủy đơn đặt bàn theo trạng thái
+       - [VŨ - R275] 4 thẻ KPI tổng quan + Biểu đồ cột xếp chồng Doanh thu ngày + Bảng chi tiết doanh thu từng ngày
+       - [VŨ - R276] Biểu đồ & bảng Xu hướng tháng (Cầu hôn, Kỷ niệm, Chủ đề/Combo Hot) + Hiệu quả Coupon/Khuyến mãi
+       - [VŨ - R277] Bảng đánh giá Mức độ hài lòng khách hàng theo 5 tiêu chí (Tổng thể, Món ăn, Phục vụ, Trang trí, Riêng tư)
+       - [VŨ - R278] Bộ nút xuất báo cáo đa định dạng: Excel 5-Sheet (.xlsx), PDF (.pdf), Bản in PDF & CSV UTF-8
+       - [VŨ - R279] Nút Đồng bộ dữ liệu thực tế (SQL MERGE) & bảng theo dõi trạng thái 3 Job ngầm tự động
+       - [VŨ - R280] Form cấu hình máy chủ SMTP thật (Gmail/Outlook/Mailtrap), gửi thử Email HTML & nhật ký gửi định kỳ
+       - [VŨ - R281] Bảng xếp hạng Top 10 Combo & Món ăn bán chạy nhất
+       - [VŨ - R282] Bảng xếp hạng Top 10 Món ăn lẻ gọi thêm (EXTRA_ITEM) phổ biến nhất
+       - [VŨ - R283] Biểu đồ & Bảng so sánh Tăng trưởng Doanh thu và Lượt đặt theo từng kỳ Năm-Tháng (% MoM)
+     ============================================================================== --%>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body class="dashboard-body">
 <%@ include file="/WEB-INF/views/layout/sidebar-admin.jspf" %>
@@ -9,7 +23,7 @@
     <%@ include file="/WEB-INF/views/layout/topbar-admin.jspf" %>
 
     <main class="admin-content">
-        <!-- Executive Real-Time KPIs (R274, R275, R277) -->
+        <%-- [VŨ - R274, R275, R277] 4 thẻ KPI tổng quan thực tế (Doanh thu đặt bàn & Thực thu, Chi tiêu TB/cặp, Tỷ lệ hủy, Điểm hài lòng TB) --%>
         <div class="grid grid-4 mb-3">
             <div class="kpi-card">
                 <div>
@@ -60,18 +74,17 @@
             </div>
         </div>
 
-        <!-- Filter, Background Jobs & Multi-Format Export Toolbar (R278, R279, R280) -->
+        <%-- [VŨ - R278, R279, R280] Thanh lọc khoảng ngày + Nút chạy Đồng bộ (R279), Gửi Email báo cáo (R280), Chạy Job & Xuất Excel/PDF/In/CSV (R278) --%>
         <div class="card mb-3">
             <div class="card-body">
                 <form method="get" action="${ctx}/admin/analytics" class="flex flex-wrap gap-sm mb-2" style="align-items: end;">
+                    <input type="hidden" name="restaurantId" value="${restaurantIdFilter}">
                     <div>
-                        <label class="form-label">Nhà hàng</label>
-                        <select name="restaurantId" class="form-select">
-                            <option value="">Tất cả nhà hàng</option>
-                            <c:forEach var="r" items="${restaurants}">
-                                <option value="${r.restaurantId}" ${restaurantIdFilter == r.restaurantId ? 'selected' : ''}><c:out value="${r.restaurantName}"/></option>
-                            </c:forEach>
-                        </select>
+                        <label class="form-label">Nhà hàng áp dụng</label>
+                        <div class="form-control" style="background: var(--color-bg); font-weight: 600;">
+                            <i class="fa-solid fa-store" style="color: var(--color-primary);"></i>
+                            <c:out value="${not empty primaryRestaurant ? primaryRestaurant.restaurantName : 'La Vie en Rose'}"/>
+                        </div>
                     </div>
                     <div>
                         <label class="form-label">Từ ngày</label>
@@ -120,7 +133,7 @@
             </div>
         </div>
 
-        <!-- Row 1 Charts: Daily Revenue Breakdown (R275) & Period Growth Comparison (R283) -->
+        <%-- [VŨ - R275 & R283] Hàng biểu đồ Chart.js 1: Doanh thu theo ngày xếp chồng dịch vụ (R275) & Tăng trưởng Doanh thu/Lượt đặt theo kỳ (R283) --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;">
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-column"></i> Biểu đồ Doanh thu theo Dịch vụ (R275)</h3></div>
@@ -132,7 +145,7 @@
             </div>
         </div>
 
-        <!-- Row 2: Booking Status Ratios (R274) & Customer Satisfaction (R277) -->
+        <%-- [VŨ - R274 & R277] Hàng 2: Tỷ lệ Trạng thái đơn đặt bàn (R274) và Điểm hài lòng khách hàng 5 tiêu chí (R277) --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;">
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-pie"></i> Tỷ lệ Trạng thái Đơn đặt bàn theo Nhà hàng (R274)</h3></div>
@@ -200,7 +213,7 @@
             </div>
         </div>
 
-        <!-- Row 3: Top 10 Combos & Best-Selling Items (R281) & Top 10 Extra Items (R282) -->
+        <%-- [VŨ - R281 & R282] Hàng 3: Top 10 Combo & Món bán chạy (R281) và Top 10 Món lẻ gọi thêm EXTRA_ITEM (R282) --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;">
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-trophy" style="color: var(--color-accent-dark);"></i> Top 10 Combo &amp; Món ăn Bán chạy nhất (R281)</h3></div>
@@ -282,7 +295,7 @@
             </div>
         </div>
 
-        <!-- Row 4: Monthly Trends & Promotion / Coupon Effectiveness (R276) -->
+        <%-- [VŨ - R276] Hàng 4: Xu hướng Cầu hôn / Kỷ niệm / Chủ đề Hot theo tháng & Hiệu quả Mã giảm giá Coupon --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;">
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-line"></i> Xu hướng Cầu hôn, Kỷ niệm &amp; Chủ đề Hot (R276)</h3></div>
@@ -351,7 +364,7 @@
             </div>
         </div>
 
-        <!-- Row 5: Period-over-Period Growth Table (R283) -->
+        <%-- [VŨ - R283] Hàng 5: Bảng so sánh Tăng trưởng Doanh thu & Lượt đặt theo từng kỳ Năm-Tháng (% MoM) --%>
         <div class="card mb-3">
             <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-calendar-days"></i> Bảng So sánh Tăng trưởng Doanh thu &amp; Lượt đặt theo Kỳ Năm / Tháng (R283)</h3></div>
             <div class="table-responsive">
@@ -405,7 +418,7 @@
             </div>
         </div>
 
-        <!-- Row 6: Daily Analytics Detail Table (R275) -->
+        <%-- [VŨ - R275] Hàng 6: Bảng báo cáo Doanh thu chi tiết theo Ngày (phân rã Trang trí, Bánh & Quà, Combo, TB/Cặp đôi) --%>
         <div class="card mb-3">
             <div class="card-header"><h3 class="mb-0">Báo cáo Doanh thu Chi tiết theo Ngày &amp; Nhà hàng (${dailyStats.size()})</h3></div>
             <div class="table-responsive">
@@ -451,7 +464,7 @@
             </div>
         </div>
 
-        <!-- Row 7: Automated Background Jobs & Periodic Email Report Log (R208, R279, R280) -->
+        <%-- [VŨ - R208, R279, R280] Hàng 7: Bảng trạng thái 3 Job ngầm tự động (trái) & Form cấu hình SMTP gửi Email thật + Nhật ký gửi (phải) --%>
         <div class="grid grid-2" style="gap: 20px;">
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-gears"></i> Trạng thái Các Job Ngầm Tự động (R208, R279, R280)</h3></div>
@@ -502,14 +515,16 @@
                             </div>
                         </div>
 
+                        <c:set var="smtpHostVal" value="${not empty mailConfig.host ? mailConfig.host : 'smtp.gmail.com'}"/>
+                        <c:set var="smtpPortVal" value="${not empty mailConfig.port and mailConfig.port > 0 ? mailConfig.port : 587}"/>
                         <div class="grid grid-3 mb-2" style="gap: 8px;">
                             <div>
-                                <label class="form-label" style="font-size: 0.76rem;">SMTP Host</label>
-                                <input id="smtpHostInput" name="smtpHost" type="text" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="<c:out value='${mailConfig.host}'/>" placeholder="smtp.gmail.com" required>
+                                <label class="form-label" style="font-size: 0.76rem;">SMTP Host (VD: smtp.gmail.com)</label>
+                                <input id="smtpHostInput" name="smtpHost" type="text" autocomplete="off" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="<c:out value='${smtpHostVal}'/>" placeholder="smtp.gmail.com" required>
                             </div>
                             <div>
-                                <label class="form-label" style="font-size: 0.76rem;">Port</label>
-                                <input id="smtpPortInput" name="smtpPort" type="number" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="${mailConfig.port}" required>
+                                <label class="form-label" style="font-size: 0.76rem;">Port (587 hoặc 465)</label>
+                                <input id="smtpPortInput" name="smtpPort" type="number" min="1" max="65535" autocomplete="off" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="${smtpPortVal}" required>
                             </div>
                             <div>
                                 <label class="form-label" style="font-size: 0.76rem;">Bảo mật (TLS/SSL)</label>
@@ -598,10 +613,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script>
+// [VŨ - R275, R276, R283] Dữ liệu JSON do AdminAnalyticsServlet truyền sang để vẽ 3 biểu đồ Chart.js
 const DAILY_DATA = <c:out value="${not empty dailyChartJson ? dailyChartJson : '[]'}" escapeXml="false"/>;
 const TREND_DATA = <c:out value="${not empty trendChartJson ? trendChartJson : '[]'}" escapeXml="false"/>;
 const GROWTH_DATA = <c:out value="${not empty growthChartJson ? growthChartJson : '[]'}" escapeXml="false"/>;
 
+// [VŨ - R280] Điền nhanh cấu hình mẫu SMTP (Gmail 587 STARTTLS, Gmail 465 SSL, Outlook, Mailtrap)
 function applySmtpPreset(host, port, security) {
     document.getElementById('smtpHostInput').value = host;
     document.getElementById('smtpPortInput').value = port;

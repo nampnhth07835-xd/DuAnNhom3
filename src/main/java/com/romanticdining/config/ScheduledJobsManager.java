@@ -18,10 +18,17 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Background Job Scheduler powering all 3 scheduled automation Use Cases:
- *   1. R279: Automated Daily Revenue & Monthly Trends Aggregation (every 6 hours)
- *   2. R208: Automated Combo Promo Expiry & Out-of-Stock Impact Scanner (every 1 hour)
- *   3. R280: Automated Periodic Revenue Email Report to ADMIN Management (every 24 hours)
+ * ==============================================================================
+ * [VŨ - R208, R279, R280] Bộ lập lịch chạy Job ngầm tự động (ScheduledExecutorService)
+ * Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3)
+ * Cách hoạt động:
+ *   - Được khởi chạy tự động khi Tomcat start tại AppContextListener.contextInitialized()
+ *     và dừng sạch khi tắt server tại contextDestroyed().
+ *   - Chạy 3 tiến trình nền (daemon thread) định kỳ:
+ *     1. [VŨ - R279] Mỗi 6 giờ: tự động MERGE dữ liệu bookings -> daily_restaurant_analytics & theme_combo_trend_analytics.
+ *     2. [VŨ - R208] Mỗi 1 giờ: tự động gỡ khuyến mãi Combo quá hạn & quét các Combo có món đang tạm ngưng.
+ *     3. [VŨ - R280] Mỗi 24 giờ: tự động tổng hợp báo cáo HTML doanh thu & gửi Email SMTP cho Quản trị viên (ADMIN).
+ * ==============================================================================
  */
 public final class ScheduledJobsManager {
 
