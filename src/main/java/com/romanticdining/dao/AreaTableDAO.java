@@ -95,7 +95,7 @@ public class AreaTableDAO extends BaseDAO {
                 FROM [restaurant_areas] ra
                 INNER JOIN [restaurants] r ON ra.[restaurant_id] = r.[restaurant_id]
                 WHERE ra.[restaurant_id] = ?
-                ORDER BY ra.[area_id] ASC
+                ORDER BY (ISNULL(ra.[width], 420) * ISNULL(ra.[height], 260)) DESC, ra.[area_id] ASC
                 """;
         List<RestaurantArea> list = new ArrayList<>();
         try (Connection conn = DBContext.getConnection();

@@ -10,7 +10,7 @@
             <div class="card-body" style="padding: 38px 34px;">
                 <div class="text-center mb-3">
                     <div class="section-eyebrow" style="justify-content: center;">
-                        <i class="fa-solid fa-heart"></i> Thành viên L'Amour Dining
+                        <i class="fa-solid fa-heart"></i> Thành viên <c:choose><c:when test="${not empty brandName}"><c:out value="${brandName}"/></c:when><c:otherwise>L'Amour Dining</c:otherwise></c:choose>
                     </div>
                     <h2 style="margin-bottom: 6px;">Tạo tài khoản Khách hàng</h2>
                     <p class="text-muted mb-0" style="font-size: 0.9rem;">
@@ -82,6 +82,15 @@
                         <i class="fa-solid fa-user-plus"></i> Đăng ký &amp; Nhận mã OTP
                     </button>
                 </form>
+
+                <div style="display: flex; align-items: center; gap: 10px; margin: 16px 0;">
+                    <span style="flex: 1; height: 1px; background: var(--color-border);"></span>
+                    <span class="text-muted" style="font-size: 0.78rem;">hoặc</span>
+                    <span style="flex: 1; height: 1px; background: var(--color-border);"></span>
+                </div>
+                <a href="${ctx}/auth/google" class="btn btn-outline w-full" style="justify-content: center;">
+                    <i class="fa-brands fa-google" style="color: #DB4437;"></i> Đăng ký nhanh bằng Google
+                </a>
 
                 <div class="text-center mt-3" style="font-size: 0.9rem;">
                     Đã có tài khoản?

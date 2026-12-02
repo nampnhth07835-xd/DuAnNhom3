@@ -81,12 +81,19 @@ public class RestaurantCatalogServlet extends HttpServlet {
             throws ServletException, IOException {
         int restaurantId = AppConfig.getPrimaryRestaurantId();
 
+        LocalDate today = LocalDate.now();
+        LocalDate maxDate = today.plusDays(10);
         LocalDate selectedDate = ValidationUtil.parseDateOrNull(req.getParameter("bookingDate"));
-        if (selectedDate == null || selectedDate.isBefore(LocalDate.now())) {
-            selectedDate = LocalDate.now();
+        if (selectedDate == null || selectedDate.isBefore(today)) {
+            selectedDate = today;
+        } else if (selectedDate.isAfter(maxDate)) {
+            selectedDate = maxDate;
         }
+        req.setAttribute("todayDate", today);
+        req.setAttribute("maxDate", maxDate);
         Integer selectedSlotId = ValidationUtil.parseIntOrNull(req.getParameter("slotId"));
         Integer areaIdFilter = ValidationUtil.parseIntOrNull(req.getParameter("areaId"));
+        String searchQuery = ValidationUtil.trimOrNull(req.getParameter("q"));
         Boolean windowOnly = "1".equals(req.getParameter("windowSide")) ? Boolean.TRUE : null;
         Boolean cityViewOnly = "1".equals(req.getParameter("cityView")) ? Boolean.TRUE : null;
         Boolean curtainOnly = "1".equals(req.getParameter("curtain")) ? Boolean.TRUE : null;
@@ -99,9 +106,74 @@ public class RestaurantCatalogServlet extends HttpServlet {
                 selectedSlotId = timeSlots.get(0).getSlotId();
             }
 
+            List<com.romanticdining.entity.RestaurantArea> allAreas = spaceService.getAreasByRestaurant(restaurantId);
+            List<com.romanticdining.entity.RestaurantArea> displayedAreas = new java.util.ArrayList<>();
+            java.util.Set<Integer> allowedAreaIds = new java.util.HashSet<>();
+            if (areaIdFilter != null) {
+                com.romanticdining.entity.RestaurantArea targetArea = null;
+                for (var a : allAreas) {
+                    if (a.getAreaId() == areaIdFilter) {
+                        targetArea = a;
+                        break;
+                    }
+                }
+                for (var a : allAreas) {
+                    boolean isTarget = (a.getAreaId() == areaIdFilter);
+                    boolean isNestedInside = false;
+                    if (targetArea != null && !isTarget) {
+                        int cx = a.getPosX() + a.getWidth() / 2;
+                        int cy = a.getPosY() + a.getHeight() / 2;
+                        isNestedInside = cx >= targetArea.getPosX() && cx <= targetArea.getPosX() + targetArea.getWidth()
+                                && cy >= targetArea.getPosY() && cy <= targetArea.getPosY() + targetArea.getHeight();
+                    }
+                    if (isTarget || isNestedInside) {
+                        displayedAreas.add(a);
+                        allowedAreaIds.add(a.getAreaId());
+                    }
+                }
+            } else {
+                displayedAreas.addAll(allAreas);
+            }
+
             List<DiningTable> tables = spaceService.getLiveTableMap(
-                    restaurantId, selectedDate, selectedSlotId, areaIdFilter,
+                    restaurantId, selectedDate, selectedSlotId, null,
                     windowOnly, cityViewOnly, curtainOnly, quietOnly);
+            if (areaIdFilter != null) {
+                tables.removeIf(t -> !allowedAreaIds.contains(t.getAreaId()));
+            }
+            if (searchQuery != null) {
+                String kw = searchQuery.toLowerCase();
+                List<DiningTable> matchedTables = new java.util.ArrayList<>();
+                for (DiningTable t : tables) {
+                    String num = t.getTableNumber() != null ? t.getTableNumber().toLowerCase() : "";
+                    String desc = t.getViewDescription() != null ? t.getViewDescription().toLowerCase() : "";
+                    if (num.contains(kw) || desc.contains(kw)) {
+                        matchedTables.add(t);
+                    }
+                }
+                if (!matchedTables.isEmpty()) {
+                    tables = matchedTables;
+                    java.util.Set<Integer> areaIds = new java.util.HashSet<>();
+                    for (DiningTable t : matchedTables) areaIds.add(t.getAreaId());
+                    displayedAreas.removeIf(a -> !areaIds.contains(a.getAreaId()));
+                } else {
+                    List<com.romanticdining.entity.RestaurantArea> matchedAreas = new java.util.ArrayList<>();
+                    java.util.Set<Integer> matchedAreaIds = new java.util.HashSet<>();
+                    for (var a : displayedAreas) {
+                        String aName = a.getAreaName() != null ? a.getAreaName().toLowerCase() : "";
+                        if (aName.contains(kw)) {
+                            matchedAreas.add(a);
+                            matchedAreaIds.add(a.getAreaId());
+                        }
+                    }
+                    displayedAreas = matchedAreas;
+                    List<DiningTable> areaTables = new java.util.ArrayList<>();
+                    for (DiningTable t : tables) {
+                        if (matchedAreaIds.contains(t.getAreaId())) areaTables.add(t);
+                    }
+                    tables = areaTables;
+                }
+            }
             int availableCount = (selectedSlotId != null)
                     ? spaceService.countAvailableTables(restaurantId, selectedDate, selectedSlotId)
                     : 0;
@@ -110,7 +182,9 @@ public class RestaurantCatalogServlet extends HttpServlet {
             req.setAttribute("mediaList", spaceService.getRestaurantMedia(restaurantId));
             req.setAttribute("policy", spaceService.getRestaurantPolicy(restaurantId));
             req.setAttribute("serviceFees", spaceService.getRestaurantServiceFees(restaurantId));
-            req.setAttribute("areas", spaceService.getAreasByRestaurant(restaurantId));
+            req.setAttribute("areas", allAreas);
+            req.setAttribute("displayedAreas", displayedAreas);
+            req.setAttribute("searchQuery", searchQuery);
             req.setAttribute("walls", spaceService.getFloorPlanWalls(restaurantId));
             String[] floorShape = spaceService.getRestaurantFloorShape(restaurantId);
             req.setAttribute("floorShapePreset", floorShape[0]);

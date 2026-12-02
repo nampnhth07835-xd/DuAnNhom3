@@ -6,7 +6,7 @@
                 <div class="brand-logo mb-2">
                     <span class="brand-mark"><i class="fa-solid fa-champagne-glasses"></i></span>
                     <span class="brand-text">
-                        <span class="brand-name" style="color: #FFF;">L'Amour Dining</span>
+                        <span class="brand-name" style="color: #FFF;"><c:choose><c:when test="${not empty brandName}"><c:out value="${brandName}"/></c:when><c:otherwise>L'Amour Dining</c:otherwise></c:choose></span>
                         <span class="brand-tagline">Romantic Reservations</span>
                     </span>
                 </div>
@@ -44,7 +44,7 @@
             </div>
         </div>
         <div class="footer-bottom">
-            <span>&copy; 2026 L'Amour Dining — Không gian ẩm thực lãng mạn dành riêng cho cặp đôi.</span>
+            <span>&copy; 2026 <c:choose><c:when test="${not empty brandName}"><c:out value="${brandName}"/></c:when><c:otherwise>L'Amour Dining</c:otherwise></c:choose> — Không gian ẩm thực lãng mạn dành riêng cho cặp đôi.</span>
             <span>Hotline: 1900 6868 &middot; concierge@lamour.vn</span>
         </div>
     </div>

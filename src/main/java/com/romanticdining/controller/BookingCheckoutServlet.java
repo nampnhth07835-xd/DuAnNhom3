@@ -102,7 +102,9 @@ public class BookingCheckoutServlet extends HttpServlet {
 
         req.setAttribute("draft", draft);
         req.setAttribute("currentUser", currentUser);
-        req.setAttribute("todayDate", LocalDate.now());
+        LocalDate today = LocalDate.now();
+        req.setAttribute("todayDate", today);
+        req.setAttribute("maxDate", today.plusDays(10));
         req.setAttribute("pageTitle", "Hoàn tất Đặt bàn Hẹn hò | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/booking/create.jsp").forward(req, resp);
     }
@@ -145,9 +147,15 @@ public class BookingCheckoutServlet extends HttpServlet {
 
             // Optional immediate payment during checkout
             if ("DEPOSIT".equalsIgnoreCase(initialPayType) || "FULL_PREPAY".equalsIgnoreCase(initialPayType)) {
-                paymentCouponService.processPayment(
+                int paymentId = paymentCouponService.processPayment(
                         bookingId, currentUser.getUserId(), initialPayType, initialPayMethod, null, null);
-                FlashMessageUtil.setSuccess(req, "Đặt bàn & Thanh toán thành công! Đơn đặt bàn của bạn đã được ghi nhận.");
+                session.removeAttribute(SessionKeys.BOOKING_DRAFT);
+                if (!"CASH".equalsIgnoreCase(initialPayMethod)) {
+                    FlashMessageUtil.setInfo(req, "Đơn đặt bàn đã được tạo. Quét mã QR bên dưới bằng điện thoại và bấm xác nhận để hoàn tất thanh toán.");
+                    resp.sendRedirect(req.getContextPath() + "/payments/qr?id=" + paymentId);
+                    return;
+                }
+                FlashMessageUtil.setSuccess(req, "Tạo đơn đặt bàn thành công! Vui lòng thanh toán tiền mặt khi đến nhà hàng.");
             } else {
                 FlashMessageUtil.setSuccess(req, "Tạo đơn đặt bàn thành công! Vui lòng thanh toán cọc để xác nhận giữ bàn.");
             }

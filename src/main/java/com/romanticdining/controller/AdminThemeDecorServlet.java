@@ -1,21 +1,14 @@
 package com.romanticdining.controller;
 
-import com.romanticdining.constant.SessionKeys;
 import com.romanticdining.entity.DecorServiceItem;
 import com.romanticdining.entity.RomanticTheme;
-import com.romanticdining.entity.User;
-import com.romanticdining.service.BusinessException;
 import com.romanticdining.service.ThemeDecorService;
-import com.romanticdining.util.FileUploadUtil;
 import com.romanticdining.util.FlashMessageUtil;
-import com.romanticdining.util.ValidationUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.Part;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,18 +22,17 @@ import java.sql.SQLException;
  */
 @WebServlet(name = "AdminThemeDecorServlet", urlPatterns = {"/admin/themes", "/admin/decor/requests"})
 @MultipartConfig(fileSizeThreshold = 1024 * 1024, maxFileSize = 10 * 1024 * 1024, maxRequestSize = 12 * 1024 * 1024)
-public class AdminThemeDecorServlet extends HttpServlet {
+public class AdminThemeDecorServlet extends BaseAdminServlet {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AdminThemeDecorServlet.class);
     private final ThemeDecorService service = new ThemeDecorService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        FlashMessageUtil.consumeToRequest(req);
-        req.setAttribute("isDashboardLayout", true);
+        prepareFlash(req);
 
         if ("/admin/decor/requests".equals(req.getServletPath())) {
-            String statusFilter = ValidationUtil.trimOrNull(req.getParameter("status"));
+            String statusFilter = getStr(req, "status");
             try {
                 req.setAttribute("requests", service.findDecorRequests(statusFilter));
             } catch (SQLException ex) {
@@ -48,15 +40,14 @@ public class AdminThemeDecorServlet extends HttpServlet {
                 FlashMessageUtil.setError(req, "Không thể tải danh sách yêu cầu trang trí.");
             }
             req.setAttribute("statusFilter", statusFilter);
-            req.setAttribute("activeSidebar", "decor-requests");
-            req.setAttribute("pageTitle", "Duyệt mẫu Trang trí | L'Amour Ops");
-            req.setAttribute("pageHeading", "Duyệt Yêu cầu & Mẫu Thiết kế Trang trí");
-            req.setAttribute("pageSubtitle", "Gửi ảnh mẫu thiết kế duyệt cuối và cập nhật trạng thái PENDING → APPROVED / REJECTED");
-            req.getRequestDispatcher("/WEB-INF/views/admin/decor-requests.jsp").forward(req, resp);
+            forwardAdminView(req, resp, "/WEB-INF/views/admin/decor-requests.jsp", "decor-requests",
+                    "Duyệt mẫu Trang trí | L'Amour Ops",
+                    "Duyệt Yêu cầu & Mẫu Thiết kế Trang trí",
+                    "Gửi ảnh mẫu thiết kế duyệt cuối và cập nhật trạng thái PENDING → APPROVED / REJECTED");
             return;
         }
 
-        String keyword = ValidationUtil.trimOrNull(req.getParameter("keyword"));
+        String keyword = getStr(req, "keyword");
         try {
             req.setAttribute("themes", service.findThemes(keyword, "id"));
             req.setAttribute("decorServices", service.findDecorServices(null, null, null, "category"));
@@ -65,87 +56,76 @@ public class AdminThemeDecorServlet extends HttpServlet {
             FlashMessageUtil.setError(req, "Không thể tải chủ đề và dịch vụ trang trí.");
         }
         req.setAttribute("keyword", keyword);
-        req.setAttribute("activeSidebar", "themes");
-        req.setAttribute("pageTitle", "Quản lý Chủ đề & Trang trí | L'Amour Ops");
-        req.setAttribute("pageHeading", "Quản lý Chủ đề Hẹn hò & Dịch vụ Trang trí");
-        req.setAttribute("pageSubtitle", "Thiết lập chủ đề, thư viện hình mẫu và đơn giá hạng mục hoa, nến, bóng bay, đèn LED");
-        req.getRequestDispatcher("/WEB-INF/views/admin/themes.jsp").forward(req, resp);
+        forwardAdminView(req, resp, "/WEB-INF/views/admin/themes.jsp", "themes",
+                "Quản lý Chủ đề & Trang trí | L'Amour Ops",
+                "Quản lý Chủ đề Hẹn hò & Dịch vụ Trang trí",
+                "Thiết lập chủ đề, thư viện hình mẫu và đơn giá hạng mục hoa, nến, bóng bay, đèn LED");
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        User actor = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
-        String action = req.getParameter("action");
+        int actorId = getCurrentUserId(req);
+        String action = getStr(req, "action");
 
         try {
             if ("saveTheme".equals(action)) {
                 RomanticTheme t = new RomanticTheme();
-                t.setThemeId(ValidationUtil.parseIntOrDefault(req.getParameter("themeId"), 0));
+                t.setThemeId(getInt(req, "themeId", 0));
                 t.setThemeCode(req.getParameter("themeCode"));
                 t.setThemeName(req.getParameter("themeName"));
                 t.setDescription(req.getParameter("description"));
-                t.setBasePrice(ValidationUtil.parseBigDecimalOrNull(req.getParameter("basePrice")));
-                service.saveTheme(t, actor.getUserId());
+                t.setBasePrice(getDecimal(req, "basePrice"));
+                service.saveTheme(t, actorId);
                 FlashMessageUtil.setSuccess(req, "Đã lưu chủ đề hẹn hò thành công.");
 
             } else if ("deleteTheme".equals(action)) {
-                service.deleteTheme(ValidationUtil.parseIntOrDefault(req.getParameter("themeId"), 0), actor.getUserId());
+                service.deleteTheme(getInt(req, "themeId", 0), actorId);
                 FlashMessageUtil.setSuccess(req, "Đã xóa chủ đề hẹn hò.");
 
             } else if ("addGallery".equals(action)) {
-                int themeId = ValidationUtil.parseIntOrDefault(req.getParameter("themeId"), 0);
-                String imgUrl = ValidationUtil.trimOrNull(req.getParameter("imageUrl"));
-                if (req.getContentType() != null && req.getContentType().toLowerCase().startsWith("multipart/")) {
-                    Part part = req.getPart("imageFile");
-                    String uploaded = FileUploadUtil.saveImage(part, getServletContext(), "themes");
-                    if (uploaded != null) imgUrl = uploaded;
-                }
-                service.addGalleryImage(themeId, imgUrl, req.getParameter("colorTone"), actor.getUserId());
+                int themeId = getInt(req, "themeId", 0);
+                String imgUrl = uploadImage(req, "imageFile", "themes", "imageUrl");
+                service.addGalleryImage(themeId, imgUrl, req.getParameter("colorTone"), actorId);
                 FlashMessageUtil.setSuccess(req, "Đã thêm hình ảnh mẫu cho chủ đề.");
 
             } else if ("deleteGallery".equals(action)) {
-                service.deleteGalleryImage(ValidationUtil.parseIntOrDefault(req.getParameter("galleryId"), 0), actor.getUserId());
+                service.deleteGalleryImage(getInt(req, "galleryId", 0), actorId);
                 FlashMessageUtil.setSuccess(req, "Đã xóa hình mẫu.");
 
             } else if ("saveService".equals(action)) {
                 DecorServiceItem item = new DecorServiceItem();
-                item.setServiceId(ValidationUtil.parseIntOrDefault(req.getParameter("serviceId"), 0));
+                item.setServiceId(getInt(req, "serviceId", 0));
                 item.setServiceCode(req.getParameter("serviceCode"));
                 item.setServiceName(req.getParameter("serviceName"));
                 item.setCategory(req.getParameter("category"));
-                item.setUnitPrice(ValidationUtil.parseBigDecimalOrNull(req.getParameter("unitPrice")));
-                service.saveDecorService(item, actor.getUserId());
+                item.setUnitPrice(getDecimal(req, "unitPrice"));
+                service.saveDecorService(item, actorId);
                 FlashMessageUtil.setSuccess(req, "Đã lưu dịch vụ trang trí.");
 
             } else if ("deleteService".equals(action)) {
-                service.deleteDecorService(ValidationUtil.parseIntOrDefault(req.getParameter("serviceId"), 0), actor.getUserId());
+                service.deleteDecorService(getInt(req, "serviceId", 0), actorId);
                 FlashMessageUtil.setSuccess(req, "Đã xóa dịch vụ trang trí.");
 
             } else if ("reviewRequest".equals(action)) {
-                int decorReqId = ValidationUtil.parseIntOrDefault(req.getParameter("decorRequestId"), 0);
+                int decorReqId = getInt(req, "decorRequestId", 0);
                 String status = req.getParameter("status");
-                String proofUrl = ValidationUtil.trimOrNull(req.getParameter("proofUrl"));
-                if (req.getContentType() != null && req.getContentType().toLowerCase().startsWith("multipart/")) {
-                    Part part = req.getPart("proofFile");
-                    String uploaded = FileUploadUtil.saveImage(part, getServletContext(), "proofs");
-                    if (uploaded != null) proofUrl = uploaded;
-                }
-                service.reviewDecorRequest(decorReqId, status, proofUrl, actor.getUserId());
-                FlashMessageUtil.setSuccess(req, "Đã cập nhật duyệt yêu cầu trang trí #" + decorReqId + " -> " + status);
-                resp.sendRedirect(req.getContextPath() + "/admin/decor/requests");
+                String proofUrl = uploadImage(req, "proofFile", "proofs", "proofUrl");
+                service.reviewDecorRequest(decorReqId, status, proofUrl, actorId);
+                redirectSuccess(req, resp, "/admin/decor/requests",
+                        "Đã cập nhật duyệt yêu cầu trang trí #" + decorReqId + " -> " + status);
                 return;
             }
-        } catch (BusinessException | IllegalArgumentException ex) {
+        } catch (IllegalArgumentException ex) {
             FlashMessageUtil.setError(req, ex.getMessage());
-        } catch (SQLException ex) {
-            LOGGER.error("Admin theme/decor error", ex);
-            FlashMessageUtil.setError(req, "Lỗi lưu dữ liệu chủ đề/trang trí.");
+        } catch (Exception ex) {
+            handleWriteError(req, LOGGER, "Admin theme/decor error", ex,
+                    "Lỗi lưu dữ liệu chủ đề/trang trí.");
         }
 
         if ("/admin/decor/requests".equals(req.getServletPath())) {
-            resp.sendRedirect(req.getContextPath() + "/admin/decor/requests");
+            redirectTo(req, resp, "/admin/decor/requests");
         } else {
-            resp.sendRedirect(req.getContextPath() + "/admin/themes");
+            redirectTo(req, resp, "/admin/themes");
         }
     }
 }

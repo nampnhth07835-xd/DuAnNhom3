@@ -253,16 +253,62 @@ public class RestaurantSpaceService {
             boolean active = r != null && "ACTIVE".equalsIgnoreCase(r.getStatus());
             cachedPrimaryActive = active;
             cachedPrimaryActiveAt = now;
+            if (r != null && r.getRestaurantName() != null && !r.getRestaurantName().isBlank()) {
+                cachedPrimaryName = r.getRestaurantName();
+                cachedPrimaryNameAt = now;
+            }
             return active;
         } catch (SQLException e) {
             return true;
         }
     }
 
+    private static volatile String cachedPrimaryName;
+    private static volatile long cachedPrimaryNameAt;
+    private static volatile String cachedPrimaryImage;
+    private static volatile long cachedPrimaryImageAt;
+
+    public static String getPrimaryRestaurantName() {
+        long now = System.currentTimeMillis();
+        String cached = cachedPrimaryName;
+        if (cached != null && (now - cachedPrimaryNameAt) < 5_000L) {
+            return cached;
+        }
+        try {
+            Restaurant r = new RestaurantDAO().findById(com.romanticdining.config.AppConfig.getPrimaryRestaurantId(), null);
+            String name = (r != null && r.getRestaurantName() != null && !r.getRestaurantName().isBlank())
+                    ? r.getRestaurantName() : "L'Amour Dining";
+            cachedPrimaryName = name;
+            cachedPrimaryNameAt = now;
+            if (r != null) {
+                cachedPrimaryActive = "ACTIVE".equalsIgnoreCase(r.getStatus());
+                cachedPrimaryActiveAt = now;
+                cachedPrimaryImage = r.getFeaturedImageUrl() != null ? r.getFeaturedImageUrl() : "";
+                cachedPrimaryImageAt = now;
+            }
+            return name;
+        } catch (SQLException e) {
+            return "L'Amour Dining";
+        }
+    }
+
+    public static String getPrimaryRestaurantFeaturedImage() {
+        long now = System.currentTimeMillis();
+        String cached = cachedPrimaryImage;
+        if (cached != null && (now - cachedPrimaryImageAt) < 5_000L) {
+            return cached.isEmpty() ? null : cached;
+        }
+        getPrimaryRestaurantName();
+        String val = cachedPrimaryImage;
+        return (val == null || val.isEmpty()) ? null : val;
+    }
+
     public void updateRestaurant(Restaurant r, int actorStaffId) throws SQLException {
         validateRestaurant(r);
         restaurantDAO.updateRestaurant(r, actorStaffId);
         cachedPrimaryActive = null;
+        cachedPrimaryName = null;
+        cachedPrimaryImage = null;
     }
 
     public void addMedia(int restaurantId, String mediaType, String mediaUrl, String caption, boolean featured, int actorStaffId)
@@ -277,10 +323,12 @@ public class RestaurantSpaceService {
         m.setCaption(ValidationUtil.trimOrNull(caption));
         m.setFeatured(featured);
         restaurantDAO.addMedia(m, actorStaffId);
+        cachedPrimaryImage = null;
     }
 
     public void deleteMedia(int mediaId, int restaurantId, int actorStaffId) throws SQLException {
         restaurantDAO.deleteMedia(mediaId, restaurantId, actorStaffId);
+        cachedPrimaryImage = null;
     }
 
     public void savePolicy(RestaurantPolicy p, int actorStaffId) throws SQLException {
@@ -402,6 +450,15 @@ public class RestaurantSpaceService {
         LocalTime end = slot.getEndTime();
         if (start == null || end == null || !end.isAfter(start)) {
             throw new BusinessException("Giờ kết thúc phải sau giờ bắt đầu.");
+        }
+        List<TimeSlot> existingSlots = timeSlotDAO.findByRestaurantId(slot.getRestaurantId());
+        for (TimeSlot other : existingSlots) {
+            if (other.getSlotId() != slot.getSlotId()
+                    && start.isBefore(other.getEndTime())
+                    && end.isAfter(other.getStartTime())) {
+                throw new BusinessException("Khung giờ (" + start + " - " + end + ") bị trùng với ca '"
+                        + other.getSlotName() + "' (" + other.getTimeRangeLabel() + ").");
+            }
         }
         if (slot.getSlotSurcharge() == null || slot.getSlotSurcharge().compareTo(BigDecimal.ZERO) < 0) {
             slot.setSlotSurcharge(BigDecimal.ZERO);

@@ -163,6 +163,8 @@
                                                    data-status="<c:out value='${t.status}'/>"
                                                    data-slot-status="<c:out value='${t.currentSlotStatus}'/>"
                                                    data-view-desc="<c:out value='${t.viewDescription}'/>"
+                                                   data-photo-count="${not empty t.photos ? t.photos.size() : 0}"
+                                                   <c:if test="${not empty t.photos}">data-first-photo="<c:out value='${t.photos[0].photoUrl}'/>"</c:if>
                                                    data-pos-x="${t.posX}" data-pos-y="${t.posY}"
                                                    data-width="${t.width}" data-height="${t.height}"
                                                    data-rotation="${t.rotation}"
@@ -302,6 +304,7 @@
                                             </button>
                                             <form method="post" action="${ctx}/admin/areas" style="display: inline;" onsubmit="return confirm('Xóa khu vực này?');">
                                                 <input type="hidden" name="action" value="deleteArea">
+                                                <input type="hidden" name="returnTab" value="list">
                                                 <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
                                                 <input type="hidden" name="areaId" value="${a.areaId}">
                                                 <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-trash"></i></button>
@@ -354,6 +357,7 @@
                                                 <c:forEach var="ph" items="${t.photos}">
                                                     <form method="post" action="${ctx}/admin/areas" style="display: inline;" onsubmit="return confirm('Xóa ảnh này?');">
                                                         <input type="hidden" name="action" value="deleteTablePhoto">
+                                                        <input type="hidden" name="returnTab" value="list">
                                                         <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
                                                         <input type="hidden" name="photoId" value="${ph.photoId}">
                                                         <button type="submit" class="badge badge-neutral" style="border: none; cursor: pointer;" title="Bấm để xóa ảnh">
@@ -386,6 +390,7 @@
                                             </button>
                                             <form method="post" action="${ctx}/admin/areas" style="display: inline;" onsubmit="return confirm('Xóa bàn này?');">
                                                 <input type="hidden" name="action" value="deleteTable">
+                                                <input type="hidden" name="returnTab" value="list">
                                                 <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
                                                 <input type="hidden" name="tableId" value="${t.tableId}">
                                                 <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-trash"></i></button>
@@ -411,6 +416,7 @@
         </div>
         <form method="post" action="${ctx}/admin/areas" data-validate="true" novalidate>
             <input type="hidden" name="action" value="saveArea">
+            <input type="hidden" name="returnTab" value="list">
             <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
             <input type="hidden" id="mAreaId" name="areaId" value="0">
             <div class="modal-body">
@@ -454,6 +460,7 @@
         </div>
         <form method="post" action="${ctx}/admin/areas" enctype="multipart/form-data" data-validate="true" novalidate>
             <input type="hidden" name="action" value="saveTable">
+            <input type="hidden" name="returnTab" value="list">
             <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
             <input type="hidden" id="mTableId" name="tableId" value="0">
             <div class="modal-body">
@@ -532,6 +539,7 @@
         </div>
         <form method="post" action="${ctx}/admin/areas" enctype="multipart/form-data">
             <input type="hidden" name="action" value="addTablePhoto">
+            <input type="hidden" id="mPhotoReturnTab" name="returnTab" value="svg">
             <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
             <input type="hidden" id="mPhotoTableId" name="tableId" value="">
             <div class="modal-body">
@@ -552,7 +560,7 @@
     </div>
 </div>
 
-<script src="${ctx}/assets/js/svg-floorplan.js?v=20261201b"></script>
+<script src="${ctx}/assets/js/svg-floorplan.js?v=20261202a"></script>
 <script>
 function openAreaModal() {
     document.getElementById('areaModalTitle').textContent = 'Thêm Khu vực Không gian';
@@ -610,8 +618,14 @@ function editTableFromBtn(btn) {
 }
 
 function openPhotoModal(btn) {
-    document.getElementById('photoModalTitle').textContent = 'Thêm ảnh thực tế cho Bàn ' + btn.dataset.tableNumber;
-    document.getElementById('mPhotoTableId').value = btn.dataset.tableId;
+    openPhotoModalForTable(btn.dataset.tableId, btn.dataset.tableNumber, 'list');
+}
+
+function openPhotoModalForTable(tableId, tableNumber, returnTab) {
+    document.getElementById('photoModalTitle').textContent = 'Thêm ảnh thực tế cho Bàn ' + (tableNumber || '');
+    document.getElementById('mPhotoTableId').value = tableId;
+    var rt = document.getElementById('mPhotoReturnTab');
+    if (rt) rt.value = returnTab || 'svg';
     App.openModal('tablePhotoModal');
 }
 </script>

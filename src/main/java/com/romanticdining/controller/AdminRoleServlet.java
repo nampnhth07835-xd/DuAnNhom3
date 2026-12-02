@@ -1,14 +1,11 @@
 package com.romanticdining.controller;
 
-import com.romanticdining.constant.SessionKeys;
-import com.romanticdining.entity.User;
 import com.romanticdining.service.AdminUserService;
 import com.romanticdining.service.BusinessException;
 import com.romanticdining.util.FlashMessageUtil;
 import com.romanticdining.util.ValidationUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -25,15 +22,15 @@ import java.util.List;
  *   - POST /admin/roles   (atomically updates a user's roles in [user_roles] + logs [staff_audit_logs])
  */
 @WebServlet(name = "AdminRoleServlet", urlPatterns = {"/admin/roles"})
-public class AdminRoleServlet extends HttpServlet {
+public class AdminRoleServlet extends BaseAdminServlet {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AdminRoleServlet.class);
     private final AdminUserService adminUserService = new AdminUserService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        FlashMessageUtil.consumeToRequest(req);
-        String keyword = ValidationUtil.trimOrNull(req.getParameter("keyword"));
+        prepareFlash(req);
+        String keyword = getStr(req, "keyword");
 
         try {
             req.setAttribute("roles", adminUserService.getAllRoles());
@@ -45,20 +42,18 @@ public class AdminRoleServlet extends HttpServlet {
         }
 
         req.setAttribute("keyword", keyword);
-        req.setAttribute("isDashboardLayout", true);
-        req.setAttribute("activeSidebar", "roles");
-        req.setAttribute("pageTitle", "Phân quyền Hệ thống (RBAC) | L'Amour Ops");
-        req.setAttribute("pageHeading", "Quản lý Phân quyền (RBAC)");
-        req.setAttribute("pageSubtitle", "Danh sách vai trò hệ thống và gán / thay đổi quyền truy cập cho từng tài khoản");
-        req.getRequestDispatcher("/WEB-INF/views/admin/roles.jsp").forward(req, resp);
+        forwardAdminView(req, resp, "/WEB-INF/views/admin/roles.jsp", "roles",
+                "Phân quyền Hệ thống (RBAC) | L'Amour Ops",
+                "Quản lý Phân quyền (RBAC)",
+                "Danh sách vai trò hệ thống và gán / thay đổi quyền truy cập cho từng tài khoản");
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        User actor = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
-        Integer targetUserId = ValidationUtil.parseIntOrNull(req.getParameter("userId"));
+        int actorId = getCurrentUserId(req);
+        Integer targetUserId = getIntOrNull(req, "userId");
         String[] roleIdStrings = req.getParameterValues("roleIds");
-        String returnTo = req.getParameter("returnTo");
+        String returnTo = getStr(req, "returnTo");
 
         List<Integer> roleIds = new ArrayList<>();
         if (roleIdStrings != null) {
@@ -72,19 +67,21 @@ public class AdminRoleServlet extends HttpServlet {
             if (targetUserId == null) {
                 throw new BusinessException("Thiếu mã tài khoản cần phân quyền.");
             }
-            adminUserService.updateUserRoles(targetUserId, roleIds, actor.getUserId());
+            adminUserService.updateUserRoles(targetUserId, roleIds, actorId);
             FlashMessageUtil.setSuccess(req, "Đã cập nhật phân quyền cho tài khoản #" + targetUserId + " và ghi nhận Audit Log.");
-        } catch (BusinessException ex) {
-            FlashMessageUtil.setError(req, ex.getMessage());
-        } catch (SQLException ex) {
-            LOGGER.error("RBAC role update error", ex);
-            FlashMessageUtil.setError(req, "Lỗi cập nhật phân quyền trong cơ sở dữ liệu.");
+        } catch (Exception ex) {
+            handleWriteError(req, LOGGER, "RBAC role update error", ex,
+                    "Lỗi cập nhật phân quyền trong cơ sở dữ liệu.");
         }
 
         if ("staffDetail".equals(returnTo) && targetUserId != null) {
-            resp.sendRedirect(req.getContextPath() + "/admin/staff/detail?id=" + targetUserId);
+            redirectTo(req, resp, "/admin/staff/detail?id=" + targetIdParam(targetUserId));
         } else {
-            resp.sendRedirect(req.getContextPath() + "/admin/roles");
+            redirectTo(req, resp, "/admin/roles");
         }
+    }
+
+    private int targetIdParam(Integer id) {
+        return id != null ? id : 0;
     }
 }

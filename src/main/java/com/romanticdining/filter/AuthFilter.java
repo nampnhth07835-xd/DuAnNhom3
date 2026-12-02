@@ -70,6 +70,9 @@ public class AuthFilter implements Filter {
 
         ensureCsrfToken(req);
 
+        req.setAttribute("brandName", com.romanticdining.service.RestaurantSpaceService.getPrimaryRestaurantName());
+        req.setAttribute("brandImageUrl", com.romanticdining.service.RestaurantSpaceService.getPrimaryRestaurantFeaturedImage());
+
         if (isPublicPath(path)) {
             chain.doFilter(request, response);
             return;
@@ -122,7 +125,7 @@ public class AuthFilter implements Filter {
                 handleUnauthenticated(req, resp, path);
                 return;
             }
-            if (isCustomerBookingCreationPath(path) && currentUser.isStaff()) {
+            if (isCustomerBookingCreationPath(path) && currentUser.isStaff() && !currentUser.isAdmin()) {
                 if (isAjaxOrApiRequest(req, path)) {
                     handleForbidden(req, resp, "Tài khoản quản trị / nhân viên không sử dụng chức năng đặt bàn của khách hàng.");
                 } else {
@@ -145,7 +148,8 @@ public class AuthFilter implements Filter {
 
     private boolean isPublicPath(String path) {
         return path.equals("/") || path.equals("/home") || path.equals("/access-denied")
-                || path.equals("/api/health") || path.startsWith("/auth/");
+                || path.equals("/api/health") || path.startsWith("/auth/")
+                || path.equals("/payments/qr-confirm") || path.equals("/api/payments/qr-status");
     }
 
     private boolean isCustomerFeaturePath(String path) {

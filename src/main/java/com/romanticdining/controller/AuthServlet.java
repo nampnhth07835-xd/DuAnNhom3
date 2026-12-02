@@ -94,20 +94,9 @@ public class AuthServlet extends HttpServlet {
 
         try {
             User authenticated = authService.login(email, password);
-            enforceSingleCustomerPerDevice(req, authenticated);
+            establishAuthenticatedSession(req, authenticated);
 
-            // Prevent session fixation by creating a fresh session
-            HttpSession oldSession = req.getSession(false);
-            if (oldSession != null) {
-                releaseDeviceSession(req, oldSession);
-                oldSession.invalidate();
-            }
-            HttpSession newSession = req.getSession(true);
-            newSession.setAttribute(SessionKeys.CURRENT_USER, authenticated);
-            newSession.setAttribute(SessionKeys.USER_ROLES, authenticated.getRoleCodes());
-            registerDeviceSession(req, newSession, authenticated);
-
-            FlashMessageUtil.setSuccess(req, "Chào mừng " + authenticated.getFullName() + " quay trở lại L'Amour Dining!");
+            FlashMessageUtil.setSuccess(req, "Chào mừng " + authenticated.getFullName() + " quay trở lại!");
 
             if (authenticated.isStaff()) {
                 if (isSafeRelativeReturnUrl(returnUrl)
@@ -266,7 +255,21 @@ public class AuthServlet extends HttpServlet {
         resp.sendRedirect(req.getContextPath() + "/home");
     }
 
-    private String resolveClientKey(HttpServletRequest req) {
+    public static HttpSession establishAuthenticatedSession(HttpServletRequest req, User authenticated) {
+        enforceSingleCustomerPerDevice(req, authenticated);
+        HttpSession oldSession = req.getSession(false);
+        if (oldSession != null) {
+            releaseDeviceSession(req, oldSession);
+            oldSession.invalidate();
+        }
+        HttpSession newSession = req.getSession(true);
+        newSession.setAttribute(SessionKeys.CURRENT_USER, authenticated);
+        newSession.setAttribute(SessionKeys.USER_ROLES, authenticated.getRoleCodes());
+        registerDeviceSession(req, newSession, authenticated);
+        return newSession;
+    }
+
+    private static String resolveClientKey(HttpServletRequest req) {
         String ip = req.getRemoteAddr();
         if (ip == null || "127.0.0.1".equals(ip) || "0:0:0:0:0:0:0:1".equals(ip) || "::1".equals(ip)) {
             return "LOCALHOST";
@@ -274,7 +277,7 @@ public class AuthServlet extends HttpServlet {
         return ip;
     }
 
-    private void enforceSingleCustomerPerDevice(HttpServletRequest req, User loggingInUser) {
+    private static void enforceSingleCustomerPerDevice(HttpServletRequest req, User loggingInUser) {
         if (loggingInUser != null && loggingInUser.isStaff()) {
             return;
         }
@@ -297,13 +300,13 @@ public class AuthServlet extends HttpServlet {
         }
     }
 
-    private void registerDeviceSession(HttpServletRequest req, HttpSession session, User user) {
+    private static void registerDeviceSession(HttpServletRequest req, HttpSession session, User user) {
         if (user != null && !user.isStaff()) {
             ACTIVE_CUSTOMER_SESSIONS_BY_IP.put(resolveClientKey(req), session);
         }
     }
 
-    private void releaseDeviceSession(HttpServletRequest req, HttpSession session) {
+    private static void releaseDeviceSession(HttpServletRequest req, HttpSession session) {
         if (session != null) {
             ACTIVE_CUSTOMER_SESSIONS_BY_IP.remove(resolveClientKey(req), session);
         }

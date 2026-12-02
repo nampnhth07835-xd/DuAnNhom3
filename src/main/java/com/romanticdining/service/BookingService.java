@@ -56,6 +56,9 @@ public class BookingService {
         if (draft.getBookingDate().isBefore(LocalDate.now())) {
             throw new BusinessException("Ngày đặt bàn phải từ hôm nay trở đi.");
         }
+        if (draft.getBookingDate().isAfter(LocalDate.now().plusDays(10))) {
+            throw new BusinessException("Chỉ được đặt bàn trước tối đa 10 ngày kể từ hôm nay.");
+        }
         if (draft.getGuestCount() < 1 || draft.getGuestCount() > 20) {
             throw new BusinessException("Số lượng khách tham dự phải từ 1 đến 20 người.");
         }

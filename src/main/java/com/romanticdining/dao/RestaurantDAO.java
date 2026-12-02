@@ -44,6 +44,10 @@ public class RestaurantDAO extends BaseDAO {
                        (SELECT COUNT(*) FROM [booking_reviews] br
                         INNER JOIN [bookings] b ON br.[booking_id] = b.[booking_id]
                         WHERE b.[restaurant_id] = r.[restaurant_id]) AS review_count,
+                       ISNULL((SELECT CAST(ROUND(AVG(CAST(br.[overall_rating] AS DECIMAL(4,2))), 2) AS DECIMAL(4,2))
+                               FROM [booking_reviews] br
+                               INNER JOIN [bookings] b ON br.[booking_id] = b.[booking_id]
+                               WHERE b.[restaurant_id] = r.[restaurant_id]), 0) AS computed_romantic_rating,
                        (SELECT COUNT(*) FROM [bookings] b WHERE b.[restaurant_id] = r.[restaurant_id]) AS booking_count
                 """);
 
@@ -232,6 +236,10 @@ public class RestaurantDAO extends BaseDAO {
                        (SELECT COUNT(*) FROM [booking_reviews] br
                         INNER JOIN [bookings] b ON br.[booking_id] = b.[booking_id]
                         WHERE b.[restaurant_id] = r.[restaurant_id]) AS review_count,
+                       ISNULL((SELECT CAST(ROUND(AVG(CAST(br.[overall_rating] AS DECIMAL(4,2))), 2) AS DECIMAL(4,2))
+                               FROM [booking_reviews] br
+                               INNER JOIN [bookings] b ON br.[booking_id] = b.[booking_id]
+                               WHERE b.[restaurant_id] = r.[restaurant_id]), 0) AS computed_romantic_rating,
                        CASE WHEN ? IS NOT NULL AND EXISTS (
                            SELECT 1 FROM [user_favorite_restaurants] fav
                            WHERE fav.[restaurant_id] = r.[restaurant_id] AND fav.[user_id] = ?
@@ -559,6 +567,10 @@ public class RestaurantDAO extends BaseDAO {
                        (SELECT COUNT(*) FROM [booking_reviews] br
                         INNER JOIN [bookings] b ON br.[booking_id] = b.[booking_id]
                         WHERE b.[restaurant_id] = r.[restaurant_id]) AS review_count,
+                       ISNULL((SELECT CAST(ROUND(AVG(CAST(br.[overall_rating] AS DECIMAL(4,2))), 2) AS DECIMAL(4,2))
+                               FROM [booking_reviews] br
+                               INNER JOIN [bookings] b ON br.[booking_id] = b.[booking_id]
+                               WHERE b.[restaurant_id] = r.[restaurant_id]), 0) AS computed_romantic_rating,
                        1 AS is_favorited
                 FROM [user_favorite_restaurants] fav
                 INNER JOIN [restaurants] r ON fav.[restaurant_id] = r.[restaurant_id]
@@ -732,7 +744,11 @@ public class RestaurantDAO extends BaseDAO {
         r.setLongitude(rs.getBigDecimal("longitude"));
         r.setCuisineType(rs.getNString("cuisine_type"));
         r.setAvgPricePerCouple(getBigDecimalOrZero(rs, "avg_price_per_couple"));
-        r.setRomanticRating(getBigDecimalOrZero(rs, "romantic_rating"));
+        try {
+            r.setRomanticRating(getBigDecimalOrZero(rs, "computed_romantic_rating"));
+        } catch (SQLException ignored) {
+            r.setRomanticRating(getBigDecimalOrZero(rs, "romantic_rating"));
+        }
         r.setStatus(rs.getNString("status"));
         r.setFeaturedImageUrl(rs.getNString("featured_image"));
         r.setTotalTables(rs.getInt("total_tables"));

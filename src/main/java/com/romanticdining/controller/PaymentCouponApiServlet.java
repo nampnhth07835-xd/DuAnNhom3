@@ -62,9 +62,14 @@ public class PaymentCouponApiServlet extends HttpServlet {
         }
 
         try {
-            paymentCouponService.processPayment(
+            int paymentId = paymentCouponService.processPayment(
                     bookingId, currentUser.getUserId(), paymentType, paymentMethod, null, null);
-            FlashMessageUtil.setSuccess(req, "Ghi nhận thanh toán thành công! Hóa đơn và trạng thái đặt bàn đã được cập nhật.");
+            if (!"CASH".equalsIgnoreCase(paymentMethod)) {
+                FlashMessageUtil.setInfo(req, "Quét mã QR bằng điện thoại và bấm xác nhận để hoàn tất thanh toán.");
+                resp.sendRedirect(req.getContextPath() + "/payments/qr?id=" + paymentId);
+                return;
+            }
+            FlashMessageUtil.setSuccess(req, "Đã ghi nhận yêu cầu thanh toán tiền mặt tại nhà hàng.");
         } catch (BusinessException ex) {
             FlashMessageUtil.setError(req, ex.getMessage());
         } catch (SQLException ex) {

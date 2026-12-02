@@ -32,20 +32,18 @@
                         <div class="card-body">
                             <div class="grid grid-2" style="gap: 14px;">
                                 <div class="form-group">
-                                    <label class="form-label" for="bkRestaurant">Nhà hàng hẹn hò <span class="required">*</span></label>
-                                    <select id="bkRestaurant" name="restaurantId" class="form-select" required onchange="reloadBookingContext()">
-                                        <c:forEach var="r" items="${restaurants}">
-                                            <option value="${r.restaurantId}" ${draft.restaurantId == r.restaurantId ? 'selected' : ''}>
-                                                <c:out value="${r.restaurantName}"/> (<c:out value="${r.district}"/>)
-                                            </option>
-                                        </c:forEach>
-                                    </select>
+                                    <label class="form-label">Nhà hàng</label>
+                                    <input type="hidden" id="bkRestaurant" name="restaurantId" value="${restaurants[0].restaurantId}">
+                                    <div class="form-control" style="background: var(--color-bg-soft); display: flex; align-items: center; gap: 8px; font-weight: 600;">
+                                        <i class="fa-solid fa-store" style="color: var(--color-primary);"></i>
+                                        <span><c:out value="${restaurants[0].restaurantName}"/> <c:if test="${not empty restaurants[0].district}">(<c:out value="${restaurants[0].district}"/>)</c:if></span>
+                                    </div>
                                 </div>
 
                                 <div class="form-group">
                                     <label class="form-label" for="bkDate">Ngày hẹn hò <span class="required">*</span></label>
                                     <input id="bkDate" name="bookingDate" type="date" class="form-control" required
-                                           min="<c:out value='${todayDate}'/>" value="<c:out value='${draft.bookingDate}'/>"
+                                           min="<c:out value='${todayDate}'/>" max="<c:out value='${maxDate}'/>" value="<c:out value='${draft.bookingDate}'/>"
                                            onchange="refreshLiveTables()">
                                 </div>
 

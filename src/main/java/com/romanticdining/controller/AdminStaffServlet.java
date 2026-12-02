@@ -1,14 +1,11 @@
 package com.romanticdining.controller;
 
-import com.romanticdining.constant.SessionKeys;
-import com.romanticdining.entity.User;
 import com.romanticdining.service.AdminUserService;
 import com.romanticdining.service.BusinessException;
 import com.romanticdining.util.FlashMessageUtil;
 import com.romanticdining.util.ValidationUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -27,22 +24,19 @@ import java.util.List;
  *   - POST /admin/staff          (create, update, lock, unlock staff + transactional audit log)
  */
 @WebServlet(name = "AdminStaffServlet", urlPatterns = {"/admin/staff", "/admin/staff/detail"})
-public class AdminStaffServlet extends HttpServlet {
+public class AdminStaffServlet extends BaseAdminServlet {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AdminStaffServlet.class);
     private final AdminUserService adminUserService = new AdminUserService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        FlashMessageUtil.consumeToRequest(req);
-        req.setAttribute("isDashboardLayout", true);
-        req.setAttribute("activeSidebar", "staff");
+        prepareFlash(req);
 
         if ("/admin/staff/detail".equals(req.getServletPath())) {
-            Integer staffId = ValidationUtil.parseIntOrNull(req.getParameter("id"));
+            Integer staffId = getIntOrNull(req, "id");
             if (staffId == null) {
-                FlashMessageUtil.setError(req, "Mã nhân sự không hợp lệ.");
-                resp.sendRedirect(req.getContextPath() + "/admin/staff");
+                redirectError(req, resp, "/admin/staff", "Mã nhân sự không hợp lệ.");
                 return;
             }
             try {
@@ -50,24 +44,21 @@ public class AdminStaffServlet extends HttpServlet {
                 req.setAttribute("staff", detail.staff());
                 req.setAttribute("allStaffRoles", detail.allStaffRoles());
                 req.setAttribute("recentLogs", detail.recentLogs());
-                req.setAttribute("pageTitle", "Chi tiết Nhân sự | L'Amour Ops");
-                req.setAttribute("pageHeading", "Hồ sơ Nhân sự #" + staffId);
-                req.setAttribute("pageSubtitle", detail.staff().getFullName() + " · Lịch sử thao tác và phân quyền");
-                req.getRequestDispatcher("/WEB-INF/views/admin/staff-detail.jsp").forward(req, resp);
-            } catch (BusinessException ex) {
-                FlashMessageUtil.setError(req, ex.getMessage());
-                resp.sendRedirect(req.getContextPath() + "/admin/staff");
-            } catch (SQLException ex) {
-                LOGGER.error("Failed loading staff detail", ex);
-                FlashMessageUtil.setError(req, "Không thể tải hồ sơ nhân sự.");
-                resp.sendRedirect(req.getContextPath() + "/admin/staff");
+                forwardAdminView(req, resp, "/WEB-INF/views/admin/staff-detail.jsp", "staff",
+                        "Chi tiết Nhân sự | L'Amour Ops",
+                        "Hồ sơ Nhân sự #" + staffId,
+                        detail.staff().getFullName() + " · Lịch sử thao tác và phân quyền");
+            } catch (Exception ex) {
+                handleWriteError(req, LOGGER, "Failed loading staff detail", ex,
+                        "Không thể tải hồ sơ nhân sự.");
+                redirectTo(req, resp, "/admin/staff");
             }
             return;
         }
 
-        String keyword = ValidationUtil.trimOrNull(req.getParameter("keyword"));
-        String roleCode = ValidationUtil.trimOrNull(req.getParameter("roleCode"));
-        String status = ValidationUtil.trimOrNull(req.getParameter("status"));
+        String keyword = getStr(req, "keyword");
+        String roleCode = getStr(req, "roleCode");
+        String status = getStr(req, "status");
 
         try {
             req.setAttribute("staffList", adminUserService.searchStaff(keyword, roleCode, status));
@@ -80,23 +71,23 @@ public class AdminStaffServlet extends HttpServlet {
         req.setAttribute("keyword", keyword);
         req.setAttribute("roleCodeFilter", roleCode);
         req.setAttribute("statusFilter", status);
-        req.setAttribute("pageTitle", "Quản lý Nhân sự | L'Amour Ops");
-        req.setAttribute("pageHeading", "Quản lý Nhân sự Nhà hàng");
-        req.setAttribute("pageSubtitle", "Tạo tài khoản nhân viên, cập nhật thông tin, khóa/mở khóa và theo dõi hoạt động");
-        req.getRequestDispatcher("/WEB-INF/views/admin/staff.jsp").forward(req, resp);
+        forwardAdminView(req, resp, "/WEB-INF/views/admin/staff.jsp", "staff",
+                "Quản lý Nhân sự | L'Amour Ops",
+                "Quản lý Nhân sự Nhà hàng",
+                "Tạo tài khoản nhân viên, cập nhật thông tin, khóa/mở khóa và theo dõi hoạt động");
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        User actor = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
-        String action = req.getParameter("action");
-        Integer targetId = ValidationUtil.parseIntOrNull(req.getParameter("userId"));
-        String returnTo = req.getParameter("returnTo");
+        int actorId = getCurrentUserId(req);
+        String action = getStr(req, "action");
+        Integer targetId = getIntOrNull(req, "userId");
+        String returnTo = getStr(req, "returnTo");
 
         try {
             if ("create".equals(action)) {
                 List<Integer> roleIds = parseRoleIds(req.getParameterValues("roleIds"));
-                LocalDate dob = ValidationUtil.parseDateOrNull(req.getParameter("dob"));
+                LocalDate dob = getDate(req, "dob");
                 int newId = adminUserService.createStaff(
                         req.getParameter("fullName"),
                         req.getParameter("email"),
@@ -104,47 +95,44 @@ public class AdminStaffServlet extends HttpServlet {
                         dob,
                         req.getParameter("password"),
                         roleIds,
-                        actor.getUserId()
+                        actorId
                 );
                 FlashMessageUtil.setSuccess(req, "Đã tạo tài khoản nhân sự #" + newId + " thành công.");
 
             } else if ("update".equals(action)) {
                 if (targetId == null) throw new BusinessException("Thiếu mã nhân sự.");
-                LocalDate dob = ValidationUtil.parseDateOrNull(req.getParameter("dob"));
                 adminUserService.updateStaff(
                         targetId,
                         req.getParameter("fullName"),
                         req.getParameter("email"),
                         req.getParameter("phoneNumber"),
-                        dob,
-                        actor.getUserId()
+                        getDate(req, "dob"),
+                        actorId
                 );
                 FlashMessageUtil.setSuccess(req, "Cập nhật thông tin nhân sự #" + targetId + " thành công.");
 
             } else if ("lock".equals(action)) {
                 if (targetId == null) throw new BusinessException("Thiếu mã nhân sự.");
-                adminUserService.toggleAccountLock(targetId, true, actor.getUserId());
+                adminUserService.toggleAccountLock(targetId, true, actorId);
                 FlashMessageUtil.setSuccess(req, "Đã khóa tài khoản nhân sự #" + targetId + ".");
 
             } else if ("unlock".equals(action)) {
                 if (targetId == null) throw new BusinessException("Thiếu mã nhân sự.");
-                adminUserService.toggleAccountLock(targetId, false, actor.getUserId());
+                adminUserService.toggleAccountLock(targetId, false, actorId);
                 FlashMessageUtil.setSuccess(req, "Đã mở khóa tài khoản nhân sự #" + targetId + ".");
 
             } else {
                 FlashMessageUtil.setWarning(req, "Thao tác không được hỗ trợ.");
             }
-        } catch (BusinessException ex) {
-            FlashMessageUtil.setError(req, ex.getMessage());
-        } catch (SQLException ex) {
-            LOGGER.error("Staff management write error", ex);
-            FlashMessageUtil.setError(req, "Lỗi lưu dữ liệu nhân sự vào cơ sở dữ liệu.");
+        } catch (Exception ex) {
+            handleWriteError(req, LOGGER, "Staff management write error", ex,
+                    "Lỗi lưu dữ liệu nhân sự vào cơ sở dữ liệu.");
         }
 
         if ("detail".equals(returnTo) && targetId != null) {
-            resp.sendRedirect(req.getContextPath() + "/admin/staff/detail?id=" + targetId);
+            redirectTo(req, resp, "/admin/staff/detail?id=" + targetId);
         } else {
-            resp.sendRedirect(req.getContextPath() + "/admin/staff");
+            redirectTo(req, resp, "/admin/staff");
         }
     }
 

@@ -68,6 +68,36 @@ public class AuthService {
         return user;
     }
 
+    /**
+     * Authenticates or registers a CUSTOMER via Google OAuth 2.0 verified email.
+     */
+    public User loginOrRegisterWithGoogle(String email, String fullName) throws SQLException {
+        if (ValidationUtil.isBlank(email)) {
+            throw new BusinessException("Google không trả về địa chỉ email hợp lệ.");
+        }
+        String normalizedEmail = email.trim().toLowerCase();
+        User existing = userDAO.findByEmail(normalizedEmail);
+        if (existing != null) {
+            if (BookingStatus.USER_LOCKED.equalsIgnoreCase(existing.getStatus())) {
+                throw new BusinessException("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
+            }
+            if (!BookingStatus.USER_ACTIVE.equalsIgnoreCase(existing.getStatus())) {
+                throw new BusinessException("Tài khoản hiện không ở trạng thái hoạt động.");
+            }
+            if (!verificationDAO.isTypeVerified(existing.getUserId(), "EMAIL")) {
+                verificationDAO.markTypeVerifiedInstant(existing.getUserId(), "EMAIL");
+            }
+            return existing;
+        }
+
+        User newUser = new User();
+        newUser.setEmail(normalizedEmail);
+        newUser.setFullName(ValidationUtil.isBlank(fullName) ? normalizedEmail.split("@")[0] : fullName.trim());
+        newUser.setPasswordHash(PasswordUtil.hash(java.util.UUID.randomUUID().toString()));
+        int newId = userDAO.registerGoogleCustomer(newUser);
+        return userDAO.findById(newId);
+    }
+
     public void logStaffLogout(User user) {
         if (user != null && user.isStaff()) {
             try {

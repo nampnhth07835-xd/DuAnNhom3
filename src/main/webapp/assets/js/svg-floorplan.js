@@ -128,6 +128,58 @@
         return inside;
     }
 
+    function ccw(a, b, c) {
+        return (c[1] - a[1]) * (b[0] - a[0]) - (b[1] - a[1]) * (c[0] - a[0]);
+    }
+
+    function onSegment(p, q, r) {
+        return q[0] <= Math.max(p[0], r[0]) && q[0] >= Math.min(p[0], r[0])
+            && q[1] <= Math.max(p[1], r[1]) && q[1] >= Math.min(p[1], r[1]);
+    }
+
+    function segmentsIntersect(p1, q1, p2, q2) {
+        var d1 = ccw(p1, q1, p2);
+        var d2 = ccw(p1, q1, q2);
+        var d3 = ccw(p2, q2, p1);
+        var d4 = ccw(p2, q2, q1);
+        if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+            return true;
+        }
+        if (d1 === 0 && onSegment(p1, p2, q1)) return true;
+        if (d2 === 0 && onSegment(p1, q2, q1)) return true;
+        if (d3 === 0 && onSegment(p2, p1, q2)) return true;
+        if (d4 === 0 && onSegment(p2, q1, q2)) return true;
+        return false;
+    }
+
+    function isPolygonSelfIntersecting(poly) {
+        var n = poly ? poly.length : 0;
+        if (n < 4) return false;
+        for (var i = 0; i < n; i++) {
+            var a1 = poly[i];
+            var a2 = poly[(i + 1) % n];
+            for (var j = i + 2; j < n; j++) {
+                if (i === 0 && j === n - 1) continue;
+                var b1 = poly[j];
+                var b2 = poly[(j + 1) % n];
+                if (segmentsIntersect(a1, a2, b1, b2)) return true;
+            }
+        }
+        return false;
+    }
+
+    function polygonArea(poly) {
+        var area = 0;
+        for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            area += (poly[j][0] + poly[i][0]) * (poly[j][1] - poly[i][1]);
+        }
+        return Math.abs(area / 2);
+    }
+
+    function isValidFloorPolygon(poly) {
+        return poly && poly.length >= 3 && !isPolygonSelfIntersecting(poly) && polygonArea(poly) >= 8000;
+    }
+
     function isRectInsideFloorBoundary(x, y, w, h, poly) {
         if (!poly || poly.length < 3) return true;
         var pad = 4;
@@ -680,6 +732,19 @@
                 + '  <div><label class="form-label">Phụ phí (đ)</label><input type="number" id="insp_sur" class="form-control" step="50000" min="0" value="' + escapeAttr(d.surcharge || '0') + '"></div>'
                 + '</div>'
                 + '<div class="form-group mb-2"><label class="form-label">Mô tả góc nhìn</label><input type="text" id="insp_viewDesc" class="form-control" value="' + escapeAttr(d.viewDesc || '') + '" placeholder="VD: Góc cửa sổ ngắm phố đêm..."></div>';
+
+            var tid = parseInt(d.itemId || '0', 10);
+            if (tid > 0) {
+                var pCount = parseInt(d.photoCount || '0', 10);
+                html += '<div class="mb-2" style="padding: 8px 10px; border: 1px dashed var(--color-border); border-radius: 8px; background: var(--color-bg-soft);">'
+                    + '  <div class="flex-between" style="align-items: center; gap: 8px;">'
+                    + '    <span style="font-size: 0.78rem; font-weight: 600;"><i class="fa-regular fa-image"></i> Ảnh bàn (' + pCount + ')</span>'
+                    + '    <button type="button" class="btn btn-outline btn-sm" onclick="openPhotoModalForTable(\'' + tid + '\', \'' + escapeAttr(d.label) + '\')"><i class="fa-solid fa-camera"></i> + Tải ảnh bàn</button>'
+                    + '  </div>'
+                    + '</div>';
+            } else {
+                html += '<div class="text-muted mb-2" style="font-size: 0.75rem;"><i class="fa-solid fa-circle-info"></i> Bấm "Lưu toàn bộ Sơ đồ SVG" để có thể tải ảnh cho bàn mới này.</div>';
+            }
         }
 
         html += '<div style="display: flex; gap: 6px; margin-top: 10px;">'
@@ -839,10 +904,16 @@
             var p = svgPoint(svg, ev.clientX, ev.clientY);
 
             if (dragState.mode === 'vertex') {
-                currentFloorPolygon[dragState.vertexIndex] = [
-                    Math.max(20, Math.min(1180, snap10(p.x))),
-                    Math.max(20, Math.min(680, snap10(p.y)))
-                ];
+                var vx = Math.max(20, Math.min(1180, snap10(p.x)));
+                var vy = Math.max(20, Math.min(680, snap10(p.y)));
+                var testPoly = currentFloorPolygon.map(function (pt, idx) {
+                    return idx === dragState.vertexIndex ? [vx, vy] : [pt[0], pt[1]];
+                });
+                if (!isValidFloorPolygon(testPoly)) {
+                    flashBoundaryWarning(svg);
+                    return;
+                }
+                currentFloorPolygon[dragState.vertexIndex] = [vx, vy];
                 currentFloorPreset = 'CUSTOM_POLYGON';
                 updatePresetButtonsUI();
                 renderFloorPolygonOnStage('admin-floor-stage', true);

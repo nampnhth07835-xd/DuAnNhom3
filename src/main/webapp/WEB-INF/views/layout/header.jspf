@@ -7,7 +7,7 @@
         <a href="${ctx}/home" class="brand-logo">
             <span class="brand-mark"><i class="fa-solid fa-champagne-glasses"></i></span>
             <span class="brand-text">
-                <span class="brand-name">L'Amour Dining</span>
+                <span class="brand-name"><c:choose><c:when test="${not empty brandName}"><c:out value="${brandName}"/></c:when><c:otherwise>L'Amour Dining</c:otherwise></c:choose></span>
                 <span class="brand-tagline">Romantic Reservations</span>
             </span>
         </a>
@@ -74,9 +74,11 @@
                                 <a href="${ctx}/admin/dashboard" class="dropdown-item">
                                     <i class="fa-solid fa-gauge-high"></i> Cổng Quản trị &amp; Vận hành
                                 </a>
-                                <a href="${ctx}/staff/assignments" class="dropdown-item">
-                                    <i class="fa-solid fa-clipboard-check"></i> Việc được phân công
-                                </a>
+                                <c:if test="${not currentUser.admin}">
+                                    <a href="${ctx}/staff/assignments" class="dropdown-item">
+                                        <i class="fa-solid fa-clipboard-check"></i> Việc được phân công
+                                    </a>
+                                </c:if>
                                 <div class="dropdown-divider"></div>
                             </c:if>
                             <a href="${ctx}/account/profile" class="dropdown-item">

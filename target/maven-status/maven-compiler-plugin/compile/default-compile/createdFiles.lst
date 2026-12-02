@@ -7,6 +7,7 @@ com\romanticdining\entity\RestaurantFilterCriteria.class
 com\romanticdining\dao\ThemeDecorDAO$PersistedDecor.class
 com\romanticdining\entity\CustomerHistoryDTO$PaymentSummary.class
 com\romanticdining\entity\EventPrepChecklist.class
+com\romanticdining\controller\BaseAdminServlet.class
 com\romanticdining\entity\BookingReview.class
 com\romanticdining\entity\CustomerHistoryDTO$BookingSummary.class
 com\romanticdining\service\AnalyticsService.class
@@ -55,6 +56,7 @@ com\romanticdining\filter\AuthFilter.class
 com\romanticdining\dao\MenuComboDAO$ExcelImportResult.class
 com\romanticdining\service\CakeGiftService.class
 com\romanticdining\controller\HomeServlet.class
+com\romanticdining\controller\GoogleAuthServlet.class
 com\romanticdining\controller\AdminPaymentRefundServlet.class
 com\romanticdining\service\RestaurantSpaceService$1.class
 com\romanticdining\controller\AdminMenuComboServlet.class
@@ -65,6 +67,7 @@ com\romanticdining\entity\UserVerification.class
 com\romanticdining\constant\RoleConstants.class
 com\romanticdining\util\FileUploadUtil.class
 com\romanticdining\entity\TimeSlot.class
+com\romanticdining\controller\BaseServlet.class
 com\romanticdining\util\SimplePdfExporter$Section.class
 com\romanticdining\entity\RestaurantServiceFee.class
 com\romanticdining\config\AppContextListener.class
@@ -107,6 +110,7 @@ com\romanticdining\controller\MediaAssetServlet.class
 com\romanticdining\controller\AdminCouponServlet.class
 com\romanticdining\entity\RestaurantArea.class
 com\romanticdining\controller\AdminCakeGiftServlet.class
+com\romanticdining\controller\QrPaymentServlet.class
 com\romanticdining\service\BookingService.class
 com\romanticdining\entity\Restaurant.class
 com\romanticdining\entity\Coupon.class

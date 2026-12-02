@@ -15,7 +15,7 @@
                 <form method="get" action="${ctx}/admin/slots" class="flex flex-wrap gap-sm" style="align-items: center;">
                     <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
                     <span class="badge badge-primary"><i class="fa-solid fa-store"></i> <c:choose><c:when test="${not empty restaurants}"><c:out value="${restaurants[0].restaurantName}"/></c:when><c:otherwise>L'Amour Dining</c:otherwise></c:choose></span>
-                    <input type="date" name="bookingDate" min="${today}" class="form-control" style="width: 160px;" value="<c:out value='${bookingDate}'/>">
+                    <input type="date" name="bookingDate" min="${today}" max="${maxDate}" class="form-control" style="width: 160px;" value="<c:out value='${bookingDate}'/>">
                     <select name="slotId" class="form-select" style="width: 220px;">
                         <c:forEach var="s" items="${timeSlots}">
                             <option value="${s.slotId}" ${selectedSlotId == s.slotId ? 'selected' : ''}>

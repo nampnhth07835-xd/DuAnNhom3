@@ -150,12 +150,31 @@ public class PaymentCouponService {
                 : normMethod + "-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
                   + "-" + ThreadLocalRandom.current().nextInt(100, 999);
 
-        // Electronic gateways & cashier at-store payments complete cleanly as PAID; customer CASH deposit stays PENDING for receptionist verification
-        String status = ("CASH".equals(normMethod) && actorStaffId == null)
-                ? BookingStatus.PAYMENT_PENDING
-                : BookingStatus.PAYMENT_PAID;
+        // Cashier at-store payments complete immediately as PAID; customer online/QR or CASH payments start as PENDING until confirmed
+        String status = (actorStaffId != null)
+                ? BookingStatus.PAYMENT_PAID
+                : BookingStatus.PAYMENT_PENDING;
 
         return paymentRefundDAO.recordPayment(bookingId, normType, normMethod, txnCode, amountToPay, status, actorStaffId);
+    }
+
+    public BookingPayment getPaymentById(int paymentId) throws SQLException {
+        return paymentRefundDAO.findPaymentById(paymentId);
+    }
+
+    public BookingPayment getPaymentByTransactionCode(String txnCode) throws SQLException {
+        return paymentRefundDAO.findPaymentByTransactionCode(txnCode);
+    }
+
+    public BookingPayment confirmQrPayment(String txnCode) throws SQLException {
+        if (ValidationUtil.isBlank(txnCode)) {
+            throw new BusinessException("Mã giao dịch QR không hợp lệ.");
+        }
+        BookingPayment p = paymentRefundDAO.confirmQrPaymentByCode(txnCode.trim());
+        if (p == null) {
+            throw new BusinessException("Không tìm thấy giao dịch thanh toán với mã: " + txnCode);
+        }
+        return p;
     }
 
     public List<BookingPayment> searchPayments(String keyword, String status, LocalDate fromDate, LocalDate toDate)

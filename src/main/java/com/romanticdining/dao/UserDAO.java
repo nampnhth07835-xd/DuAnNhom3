@@ -153,6 +153,52 @@ public class UserDAO extends BaseDAO {
     }
 
     /**
+     * Registers a CUSTOMER account signed up via Google OAuth with EMAIL already verified.
+     */
+    public int registerGoogleCustomer(User user) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            String insertUserSql = """
+                    INSERT INTO [users] ([email], [phone_number], [password_hash], [full_name], [dob], [status])
+                    VALUES (?, NULL, ?, ?, NULL, 'ACTIVE')
+                    """;
+            int newUserId;
+            try (PreparedStatement ps = conn.prepareStatement(insertUserSql, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setNString(1, user.getEmail());
+                ps.setNString(2, user.getPasswordHash());
+                ps.setNString(3, user.getFullName());
+                ps.executeUpdate();
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("Failed to retrieve generated user_id.");
+                    newUserId = keys.getInt(1);
+                }
+            }
+
+            int customerRoleId = roleDAO.ensureRoleExists(
+                    conn,
+                    RoleConstants.CUSTOMER,
+                    "Khách hàng",
+                    "Khách hàng đặt bàn và sử dụng dịch vụ hẹn hò"
+            );
+            try (PreparedStatement ps = conn.prepareStatement("INSERT INTO [user_roles] ([user_id], [role_id]) VALUES (?, ?)")) {
+                ps.setInt(1, newUserId);
+                ps.setInt(2, customerRoleId);
+                ps.executeUpdate();
+            }
+
+            String verSql = """
+                    INSERT INTO [user_verifications] ([user_id], [type], [code], [is_verified], [expires_at])
+                    VALUES (?, 'EMAIL', 'GOOGLE', 1, DATEADD(YEAR, 10, GETDATE()))
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(verSql)) {
+                ps.setInt(1, newUserId);
+                ps.executeUpdate();
+            }
+
+            return newUserId;
+        });
+    }
+
+    /**
      * Atomically creates a new staff account with assigned role(s) and logs to [staff_audit_logs].
      */
     public int createStaffAccount(User staff, List<Integer> roleIds, int actorStaffId) throws SQLException {

@@ -141,6 +141,19 @@ public class UserVerificationDAO extends BaseDAO {
         }
     }
 
+    public void markTypeVerifiedInstant(int userId, String type) throws SQLException {
+        String sql = """
+                INSERT INTO [user_verifications] ([user_id], [type], [code], [is_verified], [expires_at])
+                VALUES (?, ?, 'GOOGLE', 1, DATEADD(YEAR, 10, GETDATE()))
+                """;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setNString(2, type);
+            ps.executeUpdate();
+        }
+    }
+
     private static UserVerification mapRow(ResultSet rs) throws SQLException {
         UserVerification v = new UserVerification();
         v.setVerificationId(rs.getInt("verification_id"));

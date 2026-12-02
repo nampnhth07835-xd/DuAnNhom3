@@ -99,6 +99,71 @@ public class PaymentRefundDAO extends BaseDAO {
         });
     }
 
+    public BookingPayment findPaymentById(int paymentId) throws SQLException {
+        String sql = """
+                SELECT bp.*, b.[booking_code], u.[full_name] AS customer_name, r.[restaurant_name]
+                FROM [booking_payments] bp
+                INNER JOIN [bookings] b ON bp.[booking_id] = b.[booking_id]
+                INNER JOIN [users] u ON b.[user_id] = u.[user_id]
+                INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
+                WHERE bp.[payment_id] = ?
+                """;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, paymentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapPayment(rs) : null;
+            }
+        }
+    }
+
+    public BookingPayment findPaymentByTransactionCode(String txnCode) throws SQLException {
+        String sql = """
+                SELECT bp.*, b.[booking_code], u.[full_name] AS customer_name, r.[restaurant_name]
+                FROM [booking_payments] bp
+                INNER JOIN [bookings] b ON bp.[booking_id] = b.[booking_id]
+                INNER JOIN [users] u ON b.[user_id] = u.[user_id]
+                INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
+                WHERE bp.[transaction_code] = ?
+                """;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setNString(1, txnCode);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapPayment(rs) : null;
+            }
+        }
+    }
+
+    public BookingPayment confirmQrPaymentByCode(String txnCode) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            Integer paymentId = null;
+            Integer bookingId = null;
+            String currentStatus = null;
+            String sel = "SELECT [payment_id], [booking_id], [payment_status] FROM [booking_payments] WHERE [transaction_code] = ?";
+            try (PreparedStatement ps = conn.prepareStatement(sel)) {
+                ps.setNString(1, txnCode);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        paymentId = rs.getInt("payment_id");
+                        bookingId = rs.getInt("booking_id");
+                        currentStatus = rs.getString("payment_status");
+                    }
+                }
+            }
+            if (paymentId == null || bookingId == null) return null;
+            if (!BookingStatus.PAYMENT_PAID.equalsIgnoreCase(currentStatus)) {
+                String upd = "UPDATE [booking_payments] SET [payment_status] = 'PAID', [paid_at] = GETDATE() WHERE [payment_id] = ?";
+                try (PreparedStatement ps = conn.prepareStatement(upd)) {
+                    ps.setInt(1, paymentId);
+                    ps.executeUpdate();
+                }
+                syncBillAndConfirmBooking(conn, bookingId);
+            }
+            return findPaymentByTransactionCode(txnCode);
+        });
+    }
+
     public List<BookingPayment> findPaymentsByBookingId(int bookingId) throws SQLException {
         String sql = """
                 SELECT bp.*, b.[booking_code], u.[full_name] AS customer_name, r.[restaurant_name]

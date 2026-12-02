@@ -1,14 +1,9 @@
 package com.romanticdining.controller;
 
-import com.romanticdining.constant.SessionKeys;
-import com.romanticdining.entity.User;
-import com.romanticdining.service.BusinessException;
 import com.romanticdining.service.PaymentCouponService;
 import com.romanticdining.util.FlashMessageUtil;
-import com.romanticdining.util.ValidationUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -22,18 +17,17 @@ import java.time.LocalDate;
  * Admin / Cashier Payments & Refunds Ledger Controller (/admin/payments, /admin/refunds).
  */
 @WebServlet(name = "AdminPaymentRefundServlet", urlPatterns = {"/admin/payments", "/admin/refunds"})
-public class AdminPaymentRefundServlet extends HttpServlet {
+public class AdminPaymentRefundServlet extends BaseAdminServlet {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AdminPaymentRefundServlet.class);
     private final PaymentCouponService service = new PaymentCouponService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        FlashMessageUtil.consumeToRequest(req);
-        req.setAttribute("isDashboardLayout", true);
+        prepareFlash(req);
 
         if ("/admin/refunds".equals(req.getServletPath())) {
-            String statusFilter = ValidationUtil.trimOrNull(req.getParameter("status"));
+            String statusFilter = getStr(req, "status");
             try {
                 req.setAttribute("refunds", service.getRefunds(statusFilter));
             } catch (SQLException ex) {
@@ -41,18 +35,17 @@ public class AdminPaymentRefundServlet extends HttpServlet {
                 FlashMessageUtil.setError(req, "Không thể tải danh sách yêu cầu hoàn tiền cọc.");
             }
             req.setAttribute("statusFilter", statusFilter);
-            req.setAttribute("activeSidebar", "refunds");
-            req.setAttribute("pageTitle", "Hủy bàn & Hoàn cọc | L'Amour Ops");
-            req.setAttribute("pageHeading", "Quản lý Hủy bàn & Xử lý Hoàn cọc");
-            req.setAttribute("pageSubtitle", "Duyệt hoàn tiền cọc (PROCESSED) hoặc từ chối (REJECTED) theo chính sách nhà hàng");
-            req.getRequestDispatcher("/WEB-INF/views/admin/refunds.jsp").forward(req, resp);
+            forwardAdminView(req, resp, "/WEB-INF/views/admin/refunds.jsp", "refunds",
+                    "Hủy bàn & Hoàn cọc | L'Amour Ops",
+                    "Quản lý Hủy bàn & Xử lý Hoàn cọc",
+                    "Duyệt hoàn tiền cọc (PROCESSED) hoặc từ chối (REJECTED) theo chính sách nhà hàng");
             return;
         }
 
-        String keyword = ValidationUtil.trimOrNull(req.getParameter("keyword"));
-        String status = ValidationUtil.trimOrNull(req.getParameter("status"));
-        LocalDate fromDate = ValidationUtil.parseDateOrNull(req.getParameter("fromDate"));
-        LocalDate toDate = ValidationUtil.parseDateOrNull(req.getParameter("toDate"));
+        String keyword = getStr(req, "keyword");
+        String status = getStr(req, "status");
+        LocalDate fromDate = getDate(req, "fromDate");
+        LocalDate toDate = getDate(req, "toDate");
 
         try {
             req.setAttribute("payments", service.searchPayments(keyword, status, fromDate, toDate));
@@ -65,37 +58,34 @@ public class AdminPaymentRefundServlet extends HttpServlet {
         req.setAttribute("statusFilter", status);
         req.setAttribute("fromDate", req.getParameter("fromDate"));
         req.setAttribute("toDate", req.getParameter("toDate"));
-        req.setAttribute("activeSidebar", "payments");
-        req.setAttribute("pageTitle", "Thanh toán & Hóa đơn | L'Amour Ops");
-        req.setAttribute("pageHeading", "Nhật ký Thanh toán & Đối soát Hóa đơn");
-        req.setAttribute("pageSubtitle", "Tra cứu giao dịch VNPAY, MoMo, ZaloPay, Thẻ, Tiền mặt và xác nhận thanh toán");
-        req.getRequestDispatcher("/WEB-INF/views/admin/payments.jsp").forward(req, resp);
+        forwardAdminView(req, resp, "/WEB-INF/views/admin/payments.jsp", "payments",
+                "Thanh toán & Hóa đơn | L'Amour Ops",
+                "Nhật ký Thanh toán & Đối soát Hóa đơn",
+                "Tra cứu giao dịch VNPAY, MoMo, ZaloPay, Thẻ, Tiền mặt và xác nhận thanh toán");
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        User actor = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        int actorId = getCurrentUserId(req);
         String path = req.getServletPath();
 
         try {
             if ("/admin/refunds".equals(path)) {
-                int refundId = ValidationUtil.parseIntOrDefault(req.getParameter("refundId"), 0);
+                int refundId = getInt(req, "refundId", 0);
                 String status = req.getParameter("refundStatus");
-                service.processRefundByStaff(refundId, status, actor.getUserId());
+                service.processRefundByStaff(refundId, status, actorId);
                 FlashMessageUtil.setSuccess(req, "Đã xử lý phiếu hoàn cọc #" + refundId + " -> " + status);
             } else {
-                int paymentId = ValidationUtil.parseIntOrDefault(req.getParameter("paymentId"), 0);
+                int paymentId = getInt(req, "paymentId", 0);
                 String status = req.getParameter("paymentStatus");
-                service.updatePaymentStatusByStaff(paymentId, status, actor.getUserId());
+                service.updatePaymentStatusByStaff(paymentId, status, actorId);
                 FlashMessageUtil.setSuccess(req, "Đã cập nhật trạng thái thanh toán #" + paymentId + " -> " + status);
             }
-        } catch (BusinessException ex) {
-            FlashMessageUtil.setError(req, ex.getMessage());
-        } catch (SQLException ex) {
-            LOGGER.error("Payment/Refund update error", ex);
-            FlashMessageUtil.setError(req, "Lỗi cập nhật trạng thái giao dịch.");
+        } catch (Exception ex) {
+            handleWriteError(req, LOGGER, "Payment/Refund update error", ex,
+                    "Lỗi cập nhật trạng thái giao dịch.");
         }
 
-        resp.sendRedirect(req.getContextPath() + path);
+        redirectTo(req, resp, path);
     }
 }

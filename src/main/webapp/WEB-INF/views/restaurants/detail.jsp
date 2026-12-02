@@ -20,9 +20,9 @@
         <c:set var="blockedCnt" value="0"/>
         <c:forEach var="tb" items="${tables}">
             <c:choose>
-                <c:when test="${tb.currentAvailabilityStatus == 'AVAILABLE'}"><c:set var="availCnt" value="${availCnt + 1}"/></c:when>
-                <c:when test="${tb.currentAvailabilityStatus == 'HOLD_TEMPORARY'}"><c:set var="holdCnt" value="${holdCnt + 1}"/></c:when>
-                <c:when test="${tb.currentAvailabilityStatus == 'BOOKED'}"><c:set var="bookedCnt" value="${bookedCnt + 1}"/></c:when>
+                <c:when test="${tb.currentSlotStatus == 'AVAILABLE'}"><c:set var="availCnt" value="${availCnt + 1}"/></c:when>
+                <c:when test="${tb.currentSlotStatus == 'HOLD_TEMPORARY'}"><c:set var="holdCnt" value="${holdCnt + 1}"/></c:when>
+                <c:when test="${tb.currentSlotStatus == 'BOOKED'}"><c:set var="bookedCnt" value="${bookedCnt + 1}"/></c:when>
                 <c:otherwise><c:set var="blockedCnt" value="${blockedCnt + 1}"/></c:otherwise>
             </c:choose>
         </c:forEach>
@@ -70,13 +70,13 @@
 
             <div class="card-body">
                 <!-- Slot & Table Filter Form -->
-                <form method="get" action="${ctx}/restaurants/detail" class="grid grid-4 mb-3" style="gap: 14px; align-items: end;">
+                <form method="get" action="${ctx}/restaurants/detail" class="grid mb-3" style="grid-template-columns: 1fr 1.2fr 1.2fr 1.3fr auto; gap: 12px; align-items: end;">
                     <input type="hidden" name="id" value="${restaurant.restaurantId}">
 
                     <div>
                         <label class="form-label" for="planDate">Ngày hẹn hò</label>
                         <input id="planDate" name="bookingDate" type="date" class="form-control"
-                               min="<c:out value='${todayDate}'/>" value="<c:out value='${selectedDate}'/>">
+                               min="<c:out value='${todayDate}'/>" max="<c:out value='${maxDate}'/>" value="<c:out value='${selectedDate}'/>">
                     </div>
 
                     <div>
@@ -92,8 +92,8 @@
                     </div>
 
                     <div>
-                        <label class="form-label" for="planArea">Khu vực không gian</label>
-                        <select id="planArea" name="areaId" class="form-select">
+                        <label class="form-label" for="planArea">Lọc theo Khu vực</label>
+                        <select id="planArea" name="areaId" class="form-select" onchange="this.form.submit()">
                             <option value="">Tất cả khu vực (${areas.size()})</option>
                             <c:forEach var="a" items="${areas}">
                                 <option value="${a.areaId}" ${areaIdFilter == a.areaId ? 'selected' : ''}>
@@ -103,9 +103,15 @@
                         </select>
                     </div>
 
+                    <div>
+                        <label class="form-label" for="planSearch">Tìm bàn hoặc không gian</label>
+                        <input id="planSearch" name="q" type="text" class="form-control"
+                               value="<c:out value='${searchQuery}'/>" placeholder="VD: B01, Ban công, VIP...">
+                    </div>
+
                     <div class="flex gap-sm">
-                        <button type="submit" class="btn btn-primary w-full">
-                            <i class="fa-solid fa-rotate"></i> Kiểm tra bàn trống
+                        <button type="submit" class="btn btn-primary" style="white-space: nowrap;">
+                            <i class="fa-solid fa-magnifying-glass"></i> Tìm &amp; Lọc
                         </button>
                     </div>
                 </form>
@@ -144,7 +150,7 @@
                             <polygon class="svg-floor-polygon" points="30,30 1160,30 1160,660 30,660"/>
 
                             <g clip-path="url(#guest-floor-clip)">
-                                <c:forEach var="a" items="${areas}">
+                                <c:forEach var="a" items="${not empty displayedAreas or not empty areaIdFilter or not empty searchQuery ? displayedAreas : areas}">
                                     <rect class="svg-area-rect" x="${a.posX}" y="${a.posY}" width="${a.width}" height="${a.height}"
                                           rx="12" fill="<c:out value='${a.colorTheme}'/>"/>
                                     <text class="svg-area-text" x="${a.posX + 12}" y="${a.posY + 24}">
@@ -204,12 +210,6 @@
                                 </c:forEach>
                             </g>
                         </svg>
-                    </div>
-                    <div class="svg-legend-row">
-                        <span><i class="svg-legend-dot" style="background: var(--svg-avail);"></i> Trống (Có thể chọn)</span>
-                        <span><i class="svg-legend-dot" style="background: var(--svg-hold);"></i> Đang giữ chỗ</span>
-                        <span><i class="svg-legend-dot" style="background: var(--svg-booked);"></i> Đã đặt</span>
-                        <span><i class="svg-legend-dot" style="background: var(--svg-blocked);"></i> Bảo trì / Khóa</span>
                     </div>
                 </div>
 
@@ -366,7 +366,7 @@
     </div>
 </div>
 
-<script src="${ctx}/assets/js/svg-floorplan.js?v=20261201b"></script>
+<script src="${ctx}/assets/js/svg-floorplan.js?v=20261201c"></script>
 <script>
 const DETAIL_CTX = '${ctx}';
 const DETAIL_REST_ID = '${restaurant.restaurantId}';
