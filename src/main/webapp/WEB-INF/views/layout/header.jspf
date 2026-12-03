@@ -18,7 +18,10 @@
                 <i class="fa-solid fa-utensils"></i> Không gian &amp; Bàn
             </a>
             <a href="${ctx}/themes" class="nav-link ${activeNav == 'themes' ? 'active' : ''}">
-                <i class="fa-solid fa-wand-magic-sparkles"></i> Chủ đề &amp; Trang trí
+                <i class="fa-solid fa-palette"></i> Chủ đề
+            </a>
+            <a href="${ctx}/decor" class="nav-link ${activeNav == 'decor' ? 'active' : ''}">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Trang trí
             </a>
             <a href="${ctx}/cakes-gifts" class="nav-link ${activeNav == 'cakes' ? 'active' : ''}">
                 <i class="fa-solid fa-cake-candles"></i> Bánh &amp; Quà tặng

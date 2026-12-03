@@ -8,9 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Session-scoped Master Booking Draft linking all 5 optional service subsystems
- * (Table/Slot, Theme/Decor, Cake, Gift, Menu/Combo/Dietary, Surprise/Media/Photo)
- * directly into the atomic Master Booking Checkout in Phase 5.
+ * Session-scoped Master Booking Draft linking all optional service subsystems
+ * (Table/Slot, Romantic Theme, Decor Services, Cake, Gift, Menu/Combo/Dietary, Surprise/Media/Photo)
+ * directly into the atomic Master Booking Checkout.
  */
 public class BookingDraft implements Serializable {
 
@@ -24,19 +24,31 @@ public class BookingDraft implements Serializable {
     private int guestCount = 2;
     private BigDecimal durationHours = new BigDecimal("2.0");
 
-    // 2. Theme & Decor Request
+    // 2A. Romantic Theme Selection (Separated from Decor Services)
     private Integer themeId;
     private String themeName;
+    private String themeCategory;
     private BigDecimal themePrice = BigDecimal.ZERO;
-    private String colorTone;
+    private boolean customThemeRequested;
+    private String customThemeTitle;
+    private String customThemeIdea;
+    private String themeColorTone;
+
+    // 2B. Decor Services & Personalization (Separated from Themes)
+    private Integer decorStyleId;
     private String tableStyle;
+    private BigDecimal decorStyleFee = BigDecimal.ZERO;
+    private String colorTone;
+    private String selectedSampleImageUrl;
     private String customTextContent;
     private String customUploadedPhotoUrl;
     private boolean keepSecret = true;
     private LocalTime setupDeadlineTime;
     // serviceId -> quantity
     private Map<Integer, Integer> decorServiceQuantities = new LinkedHashMap<>();
-    private BigDecimal estimatedDecorCost = BigDecimal.ZERO;
+    private BigDecimal decorServicesCost = BigDecimal.ZERO;
+    private BigDecimal estimatedDecorCost = BigDecimal.ZERO; // total of themePrice + decorStyleFee + decorServicesCost
+    private boolean decorConfirmed;
 
     // 3. Cake Order
     private Integer cakeId;
@@ -83,9 +95,19 @@ public class BookingDraft implements Serializable {
     private String secretPasscode;
 
     public BigDecimal getEstimatedMenuCost() {
-        BigDecimal c = comboPrice != null ? comboPrice : BigDecimal.ZERO;
-        BigDecimal e = extraMenuCost != null ? extraMenuCost : BigDecimal.ZERO;
-        return c.add(e);
+        return safe(comboPrice).add(safe(extraMenuCost));
+    }
+
+    public BigDecimal getEstimatedThemeCost() {
+        return safe(themePrice);
+    }
+
+    public BigDecimal getEstimatedDecorOnlyCost() {
+        return safe(decorStyleFee).add(safe(decorServicesCost));
+    }
+
+    public void recalculateEstimatedDecorCost() {
+        this.estimatedDecorCost = safe(themePrice).add(safe(decorStyleFee)).add(safe(decorServicesCost));
     }
 
     public BigDecimal getEstimatedServicesTotal() {
@@ -96,10 +118,30 @@ public class BookingDraft implements Serializable {
                 .add(safe(photographyFee));
     }
 
-    public boolean hasDecorSelection() {
-        return themeId != null || !decorServiceQuantities.isEmpty()
+    public boolean hasThemeSelection() {
+        return themeId != null || customThemeRequested;
+    }
+
+    public boolean hasDecorServicesSelection() {
+        return decorStyleId != null
+                || (tableStyle != null && !tableStyle.isBlank())
+                || (decorServiceQuantities != null && !decorServiceQuantities.isEmpty())
+                || (selectedSampleImageUrl != null && !selectedSampleImageUrl.isBlank())
                 || (customTextContent != null && !customTextContent.isBlank())
                 || (customUploadedPhotoUrl != null && !customUploadedPhotoUrl.isBlank());
+    }
+
+    public boolean hasDecorSelection() {
+        return hasThemeSelection() || hasDecorServicesSelection();
+    }
+
+    public int getTotalDecorServiceCount() {
+        if (decorServiceQuantities == null) return 0;
+        int count = 0;
+        for (Integer q : decorServiceQuantities.values()) {
+            if (q != null && q > 0) count += q;
+        }
+        return count;
     }
 
     public boolean hasCakeSelection() {
@@ -143,12 +185,29 @@ public class BookingDraft implements Serializable {
     public void setThemeId(Integer themeId) { this.themeId = themeId; }
     public String getThemeName() { return themeName; }
     public void setThemeName(String themeName) { this.themeName = themeName; }
+    public String getThemeCategory() { return themeCategory; }
+    public void setThemeCategory(String themeCategory) { this.themeCategory = themeCategory; }
     public BigDecimal getThemePrice() { return themePrice; }
     public void setThemePrice(BigDecimal themePrice) { this.themePrice = themePrice; }
-    public String getColorTone() { return colorTone; }
-    public void setColorTone(String colorTone) { this.colorTone = colorTone; }
+    public boolean isCustomThemeRequested() { return customThemeRequested; }
+    public void setCustomThemeRequested(boolean customThemeRequested) { this.customThemeRequested = customThemeRequested; }
+    public String getCustomThemeTitle() { return customThemeTitle; }
+    public void setCustomThemeTitle(String customThemeTitle) { this.customThemeTitle = customThemeTitle; }
+    public String getCustomThemeIdea() { return customThemeIdea; }
+    public void setCustomThemeIdea(String customThemeIdea) { this.customThemeIdea = customThemeIdea; }
+    public String getThemeColorTone() { return themeColorTone; }
+    public void setThemeColorTone(String themeColorTone) { this.themeColorTone = themeColorTone; }
+
+    public Integer getDecorStyleId() { return decorStyleId; }
+    public void setDecorStyleId(Integer decorStyleId) { this.decorStyleId = decorStyleId; }
     public String getTableStyle() { return tableStyle; }
     public void setTableStyle(String tableStyle) { this.tableStyle = tableStyle; }
+    public BigDecimal getDecorStyleFee() { return decorStyleFee; }
+    public void setDecorStyleFee(BigDecimal decorStyleFee) { this.decorStyleFee = decorStyleFee; }
+    public String getColorTone() { return colorTone; }
+    public void setColorTone(String colorTone) { this.colorTone = colorTone; }
+    public String getSelectedSampleImageUrl() { return selectedSampleImageUrl; }
+    public void setSelectedSampleImageUrl(String selectedSampleImageUrl) { this.selectedSampleImageUrl = selectedSampleImageUrl; }
     public String getCustomTextContent() { return customTextContent; }
     public void setCustomTextContent(String customTextContent) { this.customTextContent = customTextContent; }
     public String getCustomUploadedPhotoUrl() { return customUploadedPhotoUrl; }
@@ -159,8 +218,12 @@ public class BookingDraft implements Serializable {
     public void setSetupDeadlineTime(LocalTime setupDeadlineTime) { this.setupDeadlineTime = setupDeadlineTime; }
     public Map<Integer, Integer> getDecorServiceQuantities() { return decorServiceQuantities; }
     public void setDecorServiceQuantities(Map<Integer, Integer> decorServiceQuantities) { this.decorServiceQuantities = decorServiceQuantities; }
+    public BigDecimal getDecorServicesCost() { return decorServicesCost; }
+    public void setDecorServicesCost(BigDecimal decorServicesCost) { this.decorServicesCost = decorServicesCost; }
     public BigDecimal getEstimatedDecorCost() { return estimatedDecorCost; }
     public void setEstimatedDecorCost(BigDecimal estimatedDecorCost) { this.estimatedDecorCost = estimatedDecorCost; }
+    public boolean isDecorConfirmed() { return decorConfirmed; }
+    public void setDecorConfirmed(boolean decorConfirmed) { this.decorConfirmed = decorConfirmed; }
 
     public Integer getCakeId() { return cakeId; }
     public void setCakeId(Integer cakeId) { this.cakeId = cakeId; }

@@ -23,6 +23,7 @@ com\romanticdining\config\DBContext$TransactionVoidCallback.class
 com\romanticdining\entity\PartnerPreference.class
 com\romanticdining\dao\SurpriseDAO$PersistedSurprise.class
 com\romanticdining\service\ScheduledReportEmailService.class
+com\romanticdining\controller\DecorServlet.class
 com\romanticdining\entity\RomanticTheme.class
 com\romanticdining\service\EventOperationsService$EventDetailBundle.class
 com\romanticdining\entity\Booking.class
@@ -38,11 +39,14 @@ com\romanticdining\config\AppConfig.class
 com\romanticdining\entity\Role.class
 com\romanticdining\entity\EventSetupProofPhoto.class
 com\romanticdining\dao\RestaurantDAO.class
+com\romanticdining\controller\AdminDecorServlet.class
 com\romanticdining\dao\UserDAO.class
+com\romanticdining\entity\DecorStyle.class
 com\romanticdining\util\JsonResponseUtil.class
 com\romanticdining\service\MenuComboService.class
 com\romanticdining\config\DBContext.class
 com\romanticdining\dao\TimeSlotDAO.class
+com\romanticdining\controller\ThemeServlet.class
 com\romanticdining\service\MenuComboService$ReorderResult.class
 com\romanticdining\dao\RoleDAO.class
 com\romanticdining\entity\CoupleAnniversary.class
@@ -72,13 +76,13 @@ com\romanticdining\util\SimplePdfExporter$Section.class
 com\romanticdining\entity\RestaurantServiceFee.class
 com\romanticdining\config\AppContextListener.class
 com\romanticdining\controller\AdminRestaurantServlet.class
+com\romanticdining\controller\AdminThemeServlet.class
 com\romanticdining\controller\AdminBookingServlet.class
 com\romanticdining\entity\EventStaffAssignment.class
 com\romanticdining\service\SurpriseService.class
 com\romanticdining\dao\CakeGiftDAO$PersistedOrder.class
 com\romanticdining\dao\AnalyticsDAO.class
 com\romanticdining\entity\DecorServiceItem.class
-com\romanticdining\controller\AdminThemeDecorServlet.class
 com\romanticdining\entity\CakeItem.class
 com\romanticdining\controller\PaymentCouponApiServlet.class
 com\romanticdining\entity\BookingServiceLink.class
@@ -136,7 +140,6 @@ com\romanticdining\entity\MenuItem.class
 com\romanticdining\dao\BaseDAO.class
 com\romanticdining\dao\MenuComboDAO.class
 com\romanticdining\controller\AdminDashboardServlet.class
-com\romanticdining\controller\ThemeDecorServlet.class
 com\romanticdining\controller\AdminCustomerServlet.class
 com\romanticdining\entity\CoupleCombo.class
 com\romanticdining\controller\AdminStaffServlet.class
@@ -147,6 +150,7 @@ com\romanticdining\entity\BookingDecorRequest.class
 com\romanticdining\service\AdminUserService$StaffDetailView.class
 com\romanticdining\util\SimplePdfExporter.class
 com\romanticdining\entity\BookingBillSummary.class
+com\romanticdining\entity\BookingDecorRequest$DecorDetailItem.class
 com\romanticdining\dao\CoupleAnniversaryDAO.class
 com\romanticdining\controller\AccessDeniedServlet.class
 com\romanticdining\controller\HealthCheckServlet.class

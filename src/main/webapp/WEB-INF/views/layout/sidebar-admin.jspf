@@ -84,10 +84,13 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
             <div class="sidebar-group-items">
                 <c:if test="${currentUser.admin or currentUser.hasRole('DECOR_STAFF') or currentUser.hasRole('EVENT_COORDINATOR')}">
                     <a href="${ctx}/admin/themes" class="sidebar-link ${activeSidebar == 'themes' ? 'active' : ''}">
-                        <i class="fa-solid fa-palette"></i> Chủ đề &amp; Trang trí
+                        <i class="fa-solid fa-palette"></i> Chủ đề &amp; Ảnh mẫu
+                    </a>
+                    <a href="${ctx}/admin/decor" class="sidebar-link ${activeSidebar == 'decor' ? 'active' : ''}">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Dịch vụ &amp; Trang trí
                     </a>
                     <a href="${ctx}/admin/decor/requests" class="sidebar-link ${activeSidebar == 'decor-requests' ? 'active' : ''}">
-                        <i class="fa-solid fa-wand-sparkles"></i> Duyệt mẫu trang trí
+                        <i class="fa-solid fa-clipboard-check"></i> Duyệt mẫu trang trí
                     </a>
                 </c:if>
                 <c:if test="${currentUser.admin or currentUser.hasRole('DECOR_STAFF') or currentUser.hasRole('RECEPTIONIST') or currentUser.hasRole('EVENT_COORDINATOR')}">

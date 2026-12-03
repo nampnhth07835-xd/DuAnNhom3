@@ -7,325 +7,333 @@
 
 <main class="section-sm">
     <div class="container">
-        <div class="section-header" style="margin-bottom: 22px;">
+        <div class="section-header" style="margin-bottom: 20px;">
             <div>
-                <div class="section-eyebrow"><i class="fa-solid fa-wand-magic-sparkles"></i> Cá nhân hóa không gian buổi hẹn</div>
-                <h1 class="section-title mb-0">Chủ đề Hẹn hò &amp; Dịch vụ Trang trí</h1>
-                <p class="section-subtitle">Chọn chủ đề mẫu hoặc yêu cầu thiết kế riêng, chọn tông màu, lời chúc, hoa/nến/LED và bật chế độ giữ bí mật tuyệt đối.</p>
+                <div class="section-eyebrow"><i class="fa-solid fa-palette"></i> Bước 1 · Chọn Chủ đề Hẹn hò</div>
+                <h1 class="section-title mb-0">Danh sách Chủ đề Hẹn hò</h1>
+                <p class="section-subtitle">Khám phá 7 phong cách chủ đề lãng mạn, xem hình ảnh mẫu từng chủ đề, chọn màu sắc phù hợp hoặc gửi yêu cầu thiết kế chủ đề riêng.</p>
             </div>
-            <c:if test="${draft.hasDecorSelection()}">
-                <span class="badge badge-success" style="font-size: 0.88rem; padding: 8px 16px;">
-                    <i class="fa-solid fa-check"></i> Đã chọn trang trí: <fmt:formatNumber value="${draft.estimatedDecorCost}" type="number" groupingUsed="true"/> đ
-                </span>
-            </c:if>
+            <div class="flex flex-wrap gap-sm" style="align-items: center;">
+                <button type="button" class="btn btn-gold btn-sm" onclick="App.openModal('customThemeModal')">
+                    <i class="fa-solid fa-sparkles"></i> Yêu cầu thiết kế chủ đề riêng
+                </button>
+                <a href="${ctx}/decor" class="btn btn-outline btn-sm">
+                    Sang Dịch vụ Trang trí <i class="fa-solid fa-arrow-right"></i>
+                </a>
+            </div>
         </div>
 
-        <!-- Filter Bar -->
+        <!-- Selected Theme Banner -->
+        <c:if test="${draft.hasThemeSelection()}">
+            <div class="card mb-3" style="border: 2px solid var(--color-primary); background: var(--color-primary-soft);">
+                <div class="card-body flex-between flex-wrap gap-md">
+                    <div>
+                        <span class="badge badge-success"><i class="fa-solid fa-check"></i> Chủ đề đang chọn</span>
+                        <strong style="font-size: 1.08rem; margin-left: 8px;"><c:out value="${draft.themeName}"/></strong>
+                        <c:if test="${not empty draft.themeColorTone}">
+                            <span class="badge badge-neutral" style="margin-left: 6px;">Tông màu: <c:out value="${draft.themeColorTone}"/></span>
+                        </c:if>
+                        <c:if test="${draft.customThemeRequested and not empty draft.customThemeIdea}">
+                            <div class="text-muted mt-1" style="font-size: 0.86rem;">Ý tưởng riêng: <c:out value="${draft.customThemeIdea}"/></div>
+                        </c:if>
+                    </div>
+                    <div class="flex flex-wrap gap-sm" style="align-items: center;">
+                        <strong style="color: var(--color-primary); font-size: 1.08rem;">
+                            <c:choose>
+                                <c:when test="${draft.customThemeRequested}">Báo giá theo thiết kế</c:when>
+                                <c:otherwise><fmt:formatNumber value="${draft.themePrice}" type="number" groupingUsed="true"/> đ</c:otherwise>
+                            </c:choose>
+                        </strong>
+                        <a href="${ctx}/decor" class="btn btn-primary btn-sm">Tiếp tục chọn Trang trí &rarr;</a>
+                        <a href="${ctx}/booking/create" class="btn btn-gold btn-sm">Đi tới Đặt bàn</a>
+                        <form method="post" action="${ctx}/themes" style="display: inline;">
+                            <input type="hidden" name="action" value="clearTheme">
+                            <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">
+                                <i class="fa-solid fa-xmark"></i> Gỡ chủ đề
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </c:if>
+
+        <!-- 7 Romantic Theme Category Quick-Filter Pills -->
+        <div class="flex flex-wrap gap-sm mb-3">
+            <a href="${ctx}/themes" class="btn btn-sm ${empty themeCategory ? 'btn-primary' : 'btn-ghost'}">Tất cả chủ đề</a>
+            <a href="${ctx}/themes?themeCategory=CLASSIC" class="btn btn-sm ${themeCategory == 'CLASSIC' ? 'btn-primary' : 'btn-ghost'}">Phong cách cổ điển</a>
+            <a href="${ctx}/themes?themeCategory=LUXURY_ROMANTIC" class="btn btn-sm ${themeCategory == 'LUXURY_ROMANTIC' ? 'btn-primary' : 'btn-ghost'}">Lãng mạn sang trọng</a>
+            <a href="${ctx}/themes?themeCategory=LOVE_ANNIVERSARY" class="btn btn-sm ${themeCategory == 'LOVE_ANNIVERSARY' ? 'btn-primary' : 'btn-ghost'}">Kỷ niệm ngày yêu nhau</a>
+            <a href="${ctx}/themes?themeCategory=WEDDING_ANNIVERSARY" class="btn btn-sm ${themeCategory == 'WEDDING_ANNIVERSARY' ? 'btn-primary' : 'btn-ghost'}">Kỷ niệm ngày cưới</a>
+            <a href="${ctx}/themes?themeCategory=CONFESSION" class="btn btn-sm ${themeCategory == 'CONFESSION' ? 'btn-primary' : 'btn-ghost'}">Tỏ tình</a>
+            <a href="${ctx}/themes?themeCategory=VALENTINE" class="btn btn-sm ${themeCategory == 'VALENTINE' ? 'btn-primary' : 'btn-ghost'}">Valentine</a>
+            <a href="${ctx}/themes?themeCategory=LOVER_BIRTHDAY" class="btn btn-sm ${themeCategory == 'LOVER_BIRTHDAY' ? 'btn-primary' : 'btn-ghost'}">Sinh nhật người yêu</a>
+        </div>
+
+        <!-- Search & Sort Bar -->
         <div class="card mb-3">
             <div class="card-body">
                 <form method="get" action="${ctx}/themes" class="flex flex-wrap gap-md" style="align-items: flex-end;">
-                    <div style="flex: 1; min-width: 200px;">
-                        <label class="form-label">Tìm chủ đề</label>
-                        <input name="keyword" type="text" class="form-control" value="<c:out value='${keyword}'/>" placeholder="Valentine, Cầu hôn, Cổ điển...">
+                    <c:if test="${not empty themeCategory}">
+                        <input type="hidden" name="themeCategory" value="<c:out value='${themeCategory}'/>">
+                    </c:if>
+                    <div style="flex: 1; min-width: 220px;">
+                        <label class="form-label">Tìm kiếm chủ đề hẹn hò</label>
+                        <input name="keyword" type="text" class="form-control" value="<c:out value='${keyword}'/>"
+                               placeholder="Nhập tên chủ đề: Cổ điển, Valentine, Tỏ tình, Sinh nhật...">
                     </div>
                     <div style="width: 190px;">
-                        <label class="form-label">Nhóm dịch vụ trang trí</label>
-                        <select name="category" class="form-select">
-                            <option value="">Tất cả hạng mục</option>
-                            <option value="FLOWER" ${categoryFilter == 'FLOWER' ? 'selected' : ''}>Hoa tươi (FLOWER)</option>
-                            <option value="CANDLE" ${categoryFilter == 'CANDLE' ? 'selected' : ''}>Nến thơm (CANDLE)</option>
-                            <option value="BALLOON" ${categoryFilter == 'BALLOON' ? 'selected' : ''}>Bóng bay (BALLOON)</option>
-                            <option value="LIGHTING" ${categoryFilter == 'LIGHTING' ? 'selected' : ''}>Đèn LED / Lối đi (LIGHTING)</option>
-                            <option value="PHOTO_FRAME" ${categoryFilter == 'PHOTO_FRAME' ? 'selected' : ''}>Ảnh &amp; Khung ảnh</option>
-                            <option value="BANNER" ${categoryFilter == 'BANNER' ? 'selected' : ''}>Banner / Bảng tên</option>
-                        </select>
-                    </div>
-                    <div style="width: 150px;">
-                        <label class="form-label">Giá tối đa (VNĐ)</label>
-                        <input name="maxPrice" type="number" step="50000" class="form-control" value="<c:out value='${maxPrice}'/>">
-                    </div>
-                    <div style="width: 170px;">
-                        <label class="form-label">Sắp xếp giá</label>
+                        <label class="form-label">Sắp xếp theo giá</label>
                         <select name="sortBy" class="form-select">
-                            <option value="price_asc" ${sortBy == 'price_asc' ? 'selected' : ''}>Thấp đến cao</option>
-                            <option value="price_desc" ${sortBy == 'price_desc' ? 'selected' : ''}>Cao đến thấp</option>
+                            <option value="price_asc" ${sortBy == 'price_asc' ? 'selected' : ''}>Giá thấp đến cao</option>
+                            <option value="price_desc" ${sortBy == 'price_desc' ? 'selected' : ''}>Giá cao đến thấp</option>
                         </select>
                     </div>
                     <div class="flex gap-sm">
-                        <button type="submit" class="btn btn-primary btn-sm">Lọc</button>
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Tìm kiếm</button>
                         <a href="${ctx}/themes" class="btn btn-ghost btn-sm">Đặt lại</a>
                     </div>
                 </form>
             </div>
         </div>
 
-        <!-- Unified Customer Decor Configurator Form -->
-        <form id="decorConfigForm" method="post" action="${ctx}/themes" enctype="multipart/form-data">
-            <input type="hidden" name="action" value="saveDecor">
-
-            <div class="flex flex-wrap gap-sm mb-3">
-                <button type="button" id="btnTabTheme" class="btn btn-primary btn-sm" onclick="switchThemeDecorTab('theme')">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> 1. Chủ đề Hẹn hò (${themes.size() + 1})
-                </button>
-                <button type="button" id="btnTabDecor" class="btn btn-outline btn-sm" onclick="switchThemeDecorTab('decor')">
-                    <i class="fa-solid fa-palette"></i> 2. Hạng mục Trang trí (${decorServices.size()})
-                </button>
-            </div>
-
-            <!-- Step 1: Choose Romantic Theme -->
-            <div id="themesTabPanel">
-            <h2 class="mb-2" style="font-size: 1.45rem;">1. Chọn Chủ đề Hẹn hò (hoặc Thiết kế riêng)</h2>
-            <div class="grid grid-3 mb-3">
-                <label class="card card-hover" style="cursor: pointer; border-width: 2px; border-color: ${empty draft.themeId ? 'var(--color-primary)' : 'var(--color-border)'};">
-                    <div class="card-body">
-                        <div class="flex-between mb-1">
-                            <span class="badge badge-gold">CUSTOM</span>
-                            <input type="radio" name="themeId" value="" data-theme-price="0" class="theme-radio" ${empty draft.themeId ? 'checked' : ''}>
-                        </div>
-                        <h3 style="font-size: 1.15rem;">Thiết kế chủ đề riêng theo ảnh mẫu</h3>
-                        <p class="text-muted" style="font-size: 0.86rem;">Tự do kết hợp các hạng mục hoa, nến, bóng bay, đèn LED và tải ảnh ý tưởng riêng của đôi bạn.</p>
-                        <strong style="color: var(--color-primary);">Tính theo hạng mục chọn kèm</strong>
+        <!-- Themes Grid -->
+        <c:choose>
+            <c:when test="${empty themes}">
+                <div class="card mb-3">
+                    <div class="card-body" style="text-align: center; padding: 36px;">
+                        <p class="text-muted mb-2">Không tìm thấy chủ đề phù hợp với bộ lọc hiện tại.</p>
+                        <a href="${ctx}/themes" class="btn btn-primary btn-sm">Xem tất cả chủ đề</a>
                     </div>
-                </label>
-
-                <c:forEach var="t" items="${themes}">
-                    <label class="card card-hover" style="cursor: pointer; border-width: 2px; border-color: ${draft.themeId == t.themeId ? 'var(--color-primary)' : 'var(--color-border)'};">
-                        <div style="height: 150px; background: linear-gradient(135deg, #4B1225, #8E2546 58%, #C8A26A); position: relative;">
-                            <c:if test="${not empty t.coverImageUrl}">
-                                <img src="${ctx}${t.coverImageUrl}" alt="<c:out value='${t.themeName}'/>"
-                                     style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none';">
-                            </c:if>
-                            <span class="badge badge-gold" style="position: absolute; top: 10px; left: 10px;"><c:out value="${t.themeCode}"/></span>
-                        </div>
-                        <div class="card-body">
-                            <div class="flex-between mb-1">
-                                <h3 class="mb-0" style="font-size: 1.15rem;"><c:out value="${t.themeName}"/></h3>
-                                <input type="radio" name="themeId" value="${t.themeId}" data-theme-price="${t.basePrice}" class="theme-radio" ${draft.themeId == t.themeId ? 'checked' : ''}>
+                </div>
+            </c:when>
+            <c:otherwise>
+                <div class="grid grid-3 mb-3">
+                    <c:forEach var="t" items="${themes}">
+                        <div class="card card-hover" style="display: flex; flex-direction: column; border-width: 2px; border-color: ${draft.themeId == t.themeId ? 'var(--color-primary)' : 'var(--color-border)'};">
+                            <div style="height: 175px; background: #880E4F; position: relative; overflow: hidden;">
+                                <c:if test="${not empty t.coverImageUrl}">
+                                    <img src="${ctx}${t.coverImageUrl}" alt="<c:out value='${t.themeName}'/>"
+                                         style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none';">
+                                </c:if>
+                                <span class="badge badge-gold" style="position: absolute; top: 10px; left: 10px;">
+                                    <c:out value="${t.categoryLabel}"/>
+                                </span>
+                                <span class="badge badge-neutral" style="position: absolute; top: 10px; right: 10px;">
+                                    <i class="fa-regular fa-images"></i> ${t.gallery.size()} ảnh mẫu
+                                </span>
+                                <c:if test="${draft.themeId == t.themeId}">
+                                    <span class="badge badge-success" style="position: absolute; bottom: 10px; left: 10px;">
+                                        <i class="fa-solid fa-check"></i> Đang chọn
+                                    </span>
+                                </c:if>
                             </div>
-                            <p class="text-muted" style="font-size: 0.85rem; margin: 8px 0;"><c:out value="${t.description}"/></p>
-                            <c:if test="${not empty t.gallery}">
-                                <div class="flex flex-wrap gap-sm mb-2">
-                                    <c:forEach var="g" items="${t.gallery}">
-                                        <c:if test="${not empty g.colorTone}">
-                                            <span class="badge badge-neutral"><c:out value="${g.colorTone}"/></span>
-                                        </c:if>
-                                    </c:forEach>
+
+                            <div class="card-body" style="display: flex; flex-direction: column; flex: 1;">
+                                <div class="flex-between mb-1">
+                                    <h3 class="mb-0" style="font-size: 1.12rem;"><c:out value="${t.themeName}"/></h3>
                                 </div>
-                            </c:if>
-                            <strong style="color: var(--color-primary); font-size: 1.05rem;">
-                                <fmt:formatNumber value="${t.basePrice}" type="number" groupingUsed="true"/> đ
-                            </strong>
-                        </div>
-                    </label>
-                </c:forEach>
-            </div>
-            </div>
+                                <p class="text-muted" style="font-size: 0.85rem; margin: 8px 0 12px; flex: 1;">
+                                    <c:out value="${t.description}"/>
+                                </p>
 
-            <!-- Step 2: Add-on Decor Services + Personalization -->
-            <div class="grid grid-2" style="grid-template-columns: 1.2fr 0.8fr; align-items: start;">
-                <!-- Decor Services List -->
-                <div id="decorTabPanel" class="card" style="display: none;">
-                    <div class="card-header">
-                        <h3 class="mb-0">2. Hạng mục Trang trí chọn kèm (${decorServices.size()})</h3>
-                    </div>
-                    <div class="table-responsive">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Dịch vụ trang trí</th>
-                                    <th>Nhóm</th>
-                                    <th>Đơn giá</th>
-                                    <th style="width: 110px;">Số lượng</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <c:forEach var="s" items="${decorServices}">
-                                    <c:set var="curQty" value="${not empty draft.decorServiceQuantities[s.serviceId] ? draft.decorServiceQuantities[s.serviceId] : 0}"/>
-                                    <tr>
-                                        <td>
-                                            <strong><c:out value="${s.serviceName}"/></strong>
-                                            <div class="text-muted" style="font-size: 0.76rem;"><code><c:out value="${s.serviceCode}"/></code></div>
-                                        </td>
-                                        <td><span class="badge badge-neutral"><c:out value="${s.category}"/></span></td>
-                                        <td><fmt:formatNumber value="${s.unitPrice}" type="number" groupingUsed="true"/> đ</td>
-                                        <td>
-                                            <input type="number" min="0" max="50"
-                                                   name="svcQty_${s.serviceId}"
-                                                   value="${curQty}"
-                                                   data-svc-price="${s.unitPrice}"
-                                                   class="form-control svc-qty-input"
-                                                   style="padding: 6px 10px;">
-                                        </td>
-                                    </tr>
-                                </c:forEach>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                                <!-- Select Theme Color Tone & Submit Form -->
+                                <form method="post" action="${ctx}/themes" style="margin-top: auto;">
+                                    <input type="hidden" name="action" value="selectTheme">
+                                    <input type="hidden" name="themeId" value="${t.themeId}">
 
-                <!-- Personalization Form & Live Cost Calculator -->
-                <div class="card" style="position: sticky; top: 92px;">
-                    <div class="card-header"><h3 class="mb-0">3. Chi tiết Cá nhân hóa</h3></div>
-                    <div class="card-body">
-                        <div class="form-group">
-                            <label class="form-label">Tông màu trang trí</label>
-                            <input name="colorTone" type="text" list="toneList" class="form-control"
-                                   value="<c:out value='${draft.colorTone}'/>" placeholder="VD: Đỏ hoa hồng, Hồng pastel, Vàng ấm...">
-                            <datalist id="toneList">
-                                <c:forEach var="tone" items="${colorTones}">
-                                    <option value="<c:out value='${tone}'/>"></option>
-                                </c:forEach>
-                            </datalist>
-                        </div>
+                                    <div class="form-group mb-2">
+                                        <label class="form-label" style="font-size: 0.78rem; margin-bottom: 4px;">
+                                            Màu sắc trang trí theo chủ đề:
+                                        </label>
+                                        <select name="themeColorTone" class="form-select" style="padding: 6px 10px; font-size: 0.84rem;">
+                                            <c:if test="${not empty t.defaultColorTone}">
+                                                <option value="<c:out value='${t.defaultColorTone}'/>" selected>
+                                                    <c:out value="${t.defaultColorTone}"/> (Mặc định)
+                                                </option>
+                                            </c:if>
+                                            <c:forEach var="g" items="${t.gallery}">
+                                                <c:if test="${not empty g.colorTone and g.colorTone != t.defaultColorTone}">
+                                                    <option value="<c:out value='${g.colorTone}'/>"><c:out value="${g.colorTone}"/></option>
+                                                </c:if>
+                                            </c:forEach>
+                                            <option value="Đỏ hoa hồng &amp; Vàng ấm">Đỏ hoa hồng &amp; Vàng ấm</option>
+                                            <option value="Hồng Pastel &amp; Trắng kem">Hồng Pastel &amp; Trắng kem</option>
+                                            <option value="Trắng ngọc trai &amp; Vàng Champagne">Trắng ngọc trai &amp; Vàng Champagne</option>
+                                        </select>
+                                    </div>
 
-                        <div class="form-group">
-                            <label class="form-label">Phong cách bày trí bàn</label>
-                            <input name="tableStyle" type="text" class="form-control"
-                                   value="<c:out value='${draft.tableStyle}'/>" placeholder="VD: Bàn đôi ánh nến, Lối đi cầu hôn...">
-                        </div>
+                                    <div class="flex-between mb-2">
+                                        <span class="text-muted" style="font-size: 0.82rem;">Chi phí chủ đề:</span>
+                                        <strong style="color: var(--color-primary); font-size: 1.08rem;">
+                                            <fmt:formatNumber value="${t.basePrice}" type="number" groupingUsed="true"/> đ
+                                        </strong>
+                                    </div>
 
-                        <div class="form-group">
-                            <label class="form-label">Lời chúc trên bảng tên / banner</label>
-                            <textarea name="customTextContent" rows="2" class="form-textarea"
-                                      placeholder="VD: Happy 3rd Anniversary! / Will You Marry Me?"><c:out value="${draft.customTextContent}"/></textarea>
-                        </div>
-
-                        <div class="grid grid-2" style="gap: 10px;">
-                            <div class="form-group">
-                                <label class="form-label">Giờ hoàn tất trang trí</label>
-                                <input name="setupDeadlineTime" type="time" class="form-control" value="<c:out value='${draft.setupDeadlineTime}'/>">
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">Ảnh mẫu tham khảo</label>
-                                <input name="referencePhoto" type="file" accept="image/*" class="form-control" style="padding: 7px;">
+                                    <div class="flex gap-sm mb-2">
+                                        <button type="button" class="btn btn-outline btn-sm" style="flex: 1;"
+                                                onclick="openThemeGalleryModal('${t.themeId}')">
+                                            <i class="fa-regular fa-images"></i> Xem ảnh mẫu
+                                        </button>
+                                        <button type="submit" class="btn btn-primary btn-sm" style="flex: 1;">
+                                            <i class="fa-solid fa-check"></i> Chọn chủ đề
+                                        </button>
+                                    </div>
+                                    <button type="submit" name="nextStep" value="decor" class="btn btn-ghost btn-sm w-full">
+                                        Chọn &amp; Sang Dịch vụ Trang trí &rarr;
+                                    </button>
+                                </form>
                             </div>
                         </div>
 
-                        <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--color-primary-soft); margin-bottom: 16px; cursor: pointer; font-size: 0.88rem;">
-                            <input type="checkbox" name="keepSecret" value="1" ${draft.keepSecret ? 'checked' : ''}>
-                            <span><strong>Giữ bí mật tuyệt đối</strong> với người đi cùng cho đến phút bất ngờ</span>
-                        </label>
-
-                        <div class="flex-between mb-3" style="padding: 14px; background: var(--color-bg); border-radius: 10px; border: 1px solid var(--color-border);">
-                            <span>Chi phí trang trí dự kiến:</span>
-                            <strong id="decorTotalLabel" style="font-size: 1.2rem; color: var(--color-primary);">
-                                <fmt:formatNumber value="${draft.estimatedDecorCost}" type="number" groupingUsed="true"/> đ
-                            </strong>
+                        <!-- Hidden Gallery Data for Modal Viewer -->
+                        <div id="galleryData_${t.themeId}" style="display: none;"
+                             data-theme-name="<c:out value='${t.themeName}'/>"
+                             data-theme-cat="<c:out value='${t.categoryLabel}'/>"
+                             data-theme-price="<fmt:formatNumber value='${t.basePrice}' type='number' groupingUsed='true'/> đ"
+                             data-theme-desc="<c:out value='${t.description}'/>">
+                            <c:forEach var="g" items="${t.gallery}">
+                                <span class="g-item"
+                                      data-url="${ctx}${g.imageUrl}"
+                                      data-tone="<c:out value='${not empty g.colorTone ? g.colorTone : t.defaultColorTone}'/>"
+                                      data-caption="<c:out value='${not empty g.caption ? g.caption : t.themeName}'/>"></span>
+                            </c:forEach>
                         </div>
-
-                        <div style="display: grid; gap: 10px;">
-                            <div id="decorAutoSaveHint" class="text-muted" style="font-size: 0.78rem; text-align: center; min-height: 1.1em;"></div>
-                            <button type="submit" class="btn btn-primary w-full">
-                                <i class="fa-solid fa-cart-plus"></i> Lưu trang trí vào Đơn đặt bàn
-                            </button>
-                            <button type="submit" name="goCheckout" value="1" class="btn btn-gold w-full">
-                                Lưu &amp; Đi tới Đặt bàn ngay &rarr;
-                            </button>
-                        </div>
-                    </div>
+                    </c:forEach>
                 </div>
-            </div>
-        </form>
+            </c:otherwise>
+        </c:choose>
 
-        <c:if test="${draft.hasDecorSelection()}">
-            <form method="post" action="${ctx}/themes" class="mt-2">
-                <input type="hidden" name="action" value="clearDecor">
-                <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">
-                    <i class="fa-solid fa-trash"></i> Gỡ lựa chọn trang trí khỏi đơn hiện tại
+        <!-- Custom Theme Design Callout Card -->
+        <div class="card" style="border: 1px dashed var(--color-primary); background: #FFF5F7;">
+            <div class="card-body flex-between flex-wrap gap-md">
+                <div>
+                    <h3 class="mb-1" style="font-size: 1.15rem;">Bạn muốn một không gian độc bản theo câu chuyện riêng?</h3>
+                    <p class="text-muted mb-0" style="font-size: 0.9rem;">
+                        Gửi <strong>Yêu cầu thiết kế chủ đề riêng</strong> kèm tông màu mong muốn và ảnh ý tưởng để đội ngũ decor phác thảo riêng cho đôi bạn.
+                    </p>
+                </div>
+                <button type="button" class="btn btn-primary" onclick="App.openModal('customThemeModal')">
+                    <i class="fa-solid fa-pen-ruler"></i> Gửi yêu cầu thiết kế chủ đề riêng
                 </button>
-            </form>
-        </c:if>
+            </div>
+        </div>
     </div>
 </main>
 
+<!-- Modal: Xem hình ảnh mẫu của từng chủ đề -->
+<div id="themeGalleryModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 780px;">
+        <div class="modal-header">
+            <div>
+                <h3 id="gmThemeTitle" class="mb-0">Hình ảnh mẫu chủ đề</h3>
+                <div id="gmThemeMeta" class="text-muted" style="font-size: 0.84rem;"></div>
+            </div>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p id="gmThemeDesc" class="text-muted mb-2" style="font-size: 0.9rem;"></p>
+            <div id="gmGalleryGrid" class="grid grid-2" style="gap: 14px;"></div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-ghost" data-modal-close>Đóng</button>
+            <form method="post" action="${ctx}/themes" style="display: inline;">
+                <input type="hidden" name="action" value="selectTheme">
+                <input type="hidden" id="gmSelectThemeId" name="themeId" value="">
+                <button type="submit" name="nextStep" value="decor" class="btn btn-primary">
+                    Chọn chủ đề này &amp; Sang Trang trí &rarr;
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Yêu cầu thiết kế chủ đề riêng -->
+<div id="customThemeModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 560px;">
+        <div class="modal-header">
+            <h3 class="mb-0"><i class="fa-solid fa-pen-ruler"></i> Yêu cầu thiết kế chủ đề riêng</h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+        </div>
+        <form method="post" action="${ctx}/themes" enctype="multipart/form-data">
+            <input type="hidden" name="action" value="requestCustomTheme">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Tên / Chủ đề mong muốn <span class="required">*</span></label>
+                    <input name="customThemeTitle" type="text" class="form-control" required
+                           value="<c:out value='${draft.customThemeTitle}'/>"
+                           placeholder="VD: Đêm Paris thu nhỏ, Kỷ niệm 5 năm gặp nhau tại Đà Lạt...">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Tông màu chủ đạo mong muốn</label>
+                    <input name="preferredColorTone" type="text" list="themeColorList" class="form-control"
+                           value="<c:out value='${draft.themeColorTone}'/>"
+                           placeholder="VD: Tím Lavender &amp; Trắng, Đỏ rượu &amp; Vàng Gold...">
+                    <datalist id="themeColorList">
+                        <c:forEach var="tone" items="${colorTones}">
+                            <option value="<c:out value='${tone}'/>"></option>
+                        </c:forEach>
+                    </datalist>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Mô tả ý tưởng thiết kế chi tiết</label>
+                    <textarea name="customThemeIdea" rows="3" class="form-textarea"
+                              placeholder="Mô tả phong cách, câu chuyện kỷ niệm, loại hoa hoặc ánh sáng bạn muốn..."><c:out value="${draft.customThemeIdea}"/></textarea>
+                </div>
+                <div class="form-group mb-0">
+                    <label class="form-label">Tải ảnh ý tưởng / bản phác thảo tham khảo (tùy chọn)</label>
+                    <input name="customThemePhoto" type="file" accept="image/*" class="form-control" style="padding: 7px;">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
+                <button type="submit" class="btn btn-outline">Lưu chủ đề riêng</button>
+                <button type="submit" name="nextStep" value="decor" class="btn btn-primary">Lưu &amp; Sang Trang trí &rarr;</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
-document.addEventListener('DOMContentLoaded', () => {
-    function recalcDecor() {
-        let total = 0;
-        const checked = document.querySelector('.theme-radio:checked');
-        if (checked) total += Number(checked.dataset.themePrice || 0);
-        document.querySelectorAll('.svc-qty-input').forEach(inp => {
-            const qty = Math.max(0, Number(inp.value || 0));
-            const price = Number(inp.dataset.svcPrice || 0);
-            total += qty * price;
+function openThemeGalleryModal(themeId) {
+    const holder = document.getElementById('galleryData_' + themeId);
+    if (!holder) return;
+    document.getElementById('gmThemeTitle').textContent = holder.dataset.themeName || 'Hình ảnh mẫu';
+    document.getElementById('gmThemeMeta').textContent = (holder.dataset.themeCat || '') + ' · ' + (holder.dataset.themePrice || '');
+    document.getElementById('gmThemeDesc').textContent = holder.dataset.themeDesc || '';
+    document.getElementById('gmSelectThemeId').value = themeId;
+
+    const grid = document.getElementById('gmGalleryGrid');
+    grid.innerHTML = '';
+    const items = holder.querySelectorAll('.g-item');
+    if (items.length === 0) {
+        grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 28px; background: var(--color-bg); border-radius: 10px;" class="text-muted">Chủ đề này chưa có ảnh mẫu tải lên. Đội ngũ trang trí sẽ gửi bản mẫu trực tiếp khi duyệt đơn.</div>';
+    } else {
+        items.forEach(item => {
+            const card = document.createElement('div');
+            card.style.border = '1px solid var(--color-border)';
+            card.style.borderRadius = '10px';
+            card.style.overflow = 'hidden';
+            card.style.background = '#fff';
+
+            const img = document.createElement('img');
+            img.src = item.dataset.url;
+            img.alt = item.dataset.caption || 'Ảnh mẫu chủ đề';
+            img.style.width = '100%';
+            img.style.height = '190px';
+            img.style.objectFit = 'cover';
+
+            const cap = document.createElement('div');
+            cap.style.padding = '10px 12px';
+            cap.innerHTML = '<div style="font-weight: 600; font-size: 0.88rem;"></div><div class="text-muted" style="font-size: 0.78rem;"></div>';
+            cap.children[0].textContent = item.dataset.caption || 'Ảnh mẫu thiết kế';
+            cap.children[1].textContent = item.dataset.tone ? ('Tông màu: ' + item.dataset.tone) : '';
+
+            card.appendChild(img);
+            card.appendChild(cap);
+            grid.appendChild(card);
         });
-        const label = document.getElementById('decorTotalLabel');
-        if (label) label.textContent = App.formatVND(total);
     }
-    document.querySelectorAll('.theme-radio, .svc-qty-input').forEach(el => {
-        el.addEventListener('change', recalcDecor);
-        el.addEventListener('input', recalcDecor);
-    });
-    recalcDecor();
-
-    const decorForm = document.getElementById('decorConfigForm');
-    const autoSaveHint = document.getElementById('decorAutoSaveHint');
-    if (decorForm) {
-        let saveTimer = null;
-        let isSubmitting = false;
-
-        function buildDraftBody() {
-            const params = new URLSearchParams();
-            params.set('action', 'autoSaveDraft');
-            const fd = new FormData(decorForm);
-            for (const [k, v] of fd.entries()) {
-                if (typeof v === 'string') params.append(k, v);
-            }
-            return params.toString();
-        }
-
-        function saveDraftNow(useBeacon) {
-            if (isSubmitting) return;
-            const body = buildDraftBody();
-            if (useBeacon && navigator.sendBeacon) {
-                navigator.sendBeacon('${ctx}/themes', new Blob([body], { type: 'application/x-www-form-urlencoded;charset=UTF-8' }));
-                return;
-            }
-            fetch('${ctx}/themes', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-                body: body,
-                keepalive: true
-            }).then(res => {
-                if (res.ok && autoSaveHint) {
-                    autoSaveHint.textContent = '✓ Đã tự động lưu tạm vào phiên';
-                }
-            }).catch(() => {});
-        }
-
-        decorForm.addEventListener('submit', () => {
-            isSubmitting = true;
-            if (saveTimer) clearTimeout(saveTimer);
-        });
-
-        decorForm.querySelectorAll('input, select, textarea').forEach(el => {
-            if (el.type === 'file') return;
-            const scheduleSave = () => {
-                if (autoSaveHint) autoSaveHint.textContent = 'Đang lưu tạm...';
-                if (saveTimer) clearTimeout(saveTimer);
-                saveTimer = setTimeout(() => saveDraftNow(false), 350);
-            };
-            el.addEventListener('change', scheduleSave);
-            if (el.type === 'text' || el.type === 'number' || el.tagName === 'TEXTAREA') {
-                el.addEventListener('input', scheduleSave);
-            }
-        });
-
-        window.addEventListener('pagehide', () => saveDraftNow(true));
-    }
-});
-
-function switchThemeDecorTab(tab) {
-    const tPanel = document.getElementById('themesTabPanel');
-    const dPanel = document.getElementById('decorTabPanel');
-    const tBtn = document.getElementById('btnTabTheme');
-    const dBtn = document.getElementById('btnTabDecor');
-    if (!tPanel || !dPanel || !tBtn || !dBtn) return;
-    const isTheme = tab === 'theme';
-    tPanel.style.display = isTheme ? 'block' : 'none';
-    dPanel.style.display = isTheme ? 'none' : 'block';
-    tBtn.className = 'btn btn-sm ' + (isTheme ? 'btn-primary' : 'btn-outline');
-    dBtn.className = 'btn btn-sm ' + (!isTheme ? 'btn-primary' : 'btn-outline');
+    App.openModal('themeGalleryModal');
 }
 </script>
 

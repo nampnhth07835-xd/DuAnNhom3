@@ -10,37 +10,64 @@
 
     <main class="admin-content">
         <div class="flex-between mb-3 flex-wrap gap-sm">
-            <div class="flex gap-sm">
-                <button type="button" id="btnTabThemes" class="btn btn-primary btn-sm" style="border-radius: 999px;" onclick="switchThemeAdminTab('themes')">
-                    <i class="fa-solid fa-heart"></i> Chủ đề Hẹn hò (${themes.size()})
-                </button>
-                <button type="button" id="btnTabServices" class="btn btn-outline btn-sm" style="border-radius: 999px;" onclick="switchThemeAdminTab('services')">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> Dịch vụ Trang trí (${decorServices.size()})
-                </button>
-            </div>
             <div class="flex gap-sm flex-wrap">
                 <button type="button" class="btn btn-primary btn-sm" onclick="openThemeModal()">
-                    <i class="fa-solid fa-plus"></i> Thêm Chủ đề
+                    <i class="fa-solid fa-plus"></i> Thêm Chủ đề Hẹn hò
                 </button>
-                <button type="button" class="btn btn-gold btn-sm" onclick="openServiceModal()">
-                    <i class="fa-solid fa-plus"></i> Thêm Dịch vụ Trang trí
+                <button type="button" class="btn btn-gold btn-sm" onclick="openNewGalleryModal()">
+                    <i class="fa-regular fa-image"></i> Thêm Hình ảnh mẫu
                 </button>
-                <a href="${ctx}/admin/decor/requests" class="btn btn-outline btn-sm">
-                    <i class="fa-solid fa-wand-sparkles"></i> Duyệt yêu cầu trang trí khách đặt &rarr;
+            </div>
+            <div class="flex gap-sm">
+                <a href="${ctx}/admin/decor" class="btn btn-outline btn-sm">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Quản lý Dịch vụ &amp; Phong cách Trang trí &rarr;
                 </a>
             </div>
         </div>
 
-        <!-- 1. Romantic Themes & Gallery -->
-        <div id="tabPanelThemes" class="card mb-3">
-            <div class="card-header"><h3 class="mb-0">Danh mục Chủ đề Hẹn hò &amp; Thư viện ảnh mẫu (${themes.size()})</h3></div>
+        <!-- Filter Bar -->
+        <div class="card mb-3">
+            <div class="card-body">
+                <form method="get" action="${ctx}/admin/themes" class="flex flex-wrap gap-md" style="align-items: flex-end;">
+                    <div style="flex: 1; min-width: 200px;">
+                        <label class="form-label">Tìm chủ đề</label>
+                        <input name="keyword" type="text" class="form-control" value="<c:out value='${keyword}'/>" placeholder="Mã hoặc tên chủ đề...">
+                    </div>
+                    <div style="width: 230px;">
+                        <label class="form-label">Nhóm chủ đề hẹn hò</label>
+                        <select name="themeCategory" class="form-select">
+                            <option value="">Tất cả nhóm chủ đề</option>
+                            <option value="CLASSIC" ${themeCategory == 'CLASSIC' ? 'selected' : ''}>Phong cách cổ điển</option>
+                            <option value="LUXURY_ROMANTIC" ${themeCategory == 'LUXURY_ROMANTIC' ? 'selected' : ''}>Lãng mạn sang trọng</option>
+                            <option value="LOVE_ANNIVERSARY" ${themeCategory == 'LOVE_ANNIVERSARY' ? 'selected' : ''}>Kỷ niệm ngày yêu nhau</option>
+                            <option value="WEDDING_ANNIVERSARY" ${themeCategory == 'WEDDING_ANNIVERSARY' ? 'selected' : ''}>Kỷ niệm ngày cưới</option>
+                            <option value="CONFESSION" ${themeCategory == 'CONFESSION' ? 'selected' : ''}>Tỏ tình</option>
+                            <option value="VALENTINE" ${themeCategory == 'VALENTINE' ? 'selected' : ''}>Valentine</option>
+                            <option value="LOVER_BIRTHDAY" ${themeCategory == 'LOVER_BIRTHDAY' ? 'selected' : ''}>Sinh nhật người yêu</option>
+                        </select>
+                    </div>
+                    <div class="flex gap-sm">
+                        <button type="submit" class="btn btn-primary btn-sm">Lọc</button>
+                        <a href="${ctx}/admin/themes" class="btn btn-ghost btn-sm">Đặt lại</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 1. Romantic Themes Table -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="mb-0">Danh mục Chủ đề Hẹn hò (${themes.size()})</h3>
+            </div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
                             <th>Mã / Tên chủ đề</th>
+                            <th>Nhóm chủ đề</th>
+                            <th>Tông màu chuẩn</th>
                             <th>Giá cơ bản</th>
-                            <th>Hình ảnh mẫu (theme_gallery)</th>
+                            <th>Ảnh mẫu</th>
                             <th style="text-align: right;">Thao tác</th>
                         </tr>
                     </thead>
@@ -52,28 +79,22 @@
                                     <strong style="margin-left: 6px;"><c:out value="${t.themeName}"/></strong>
                                     <div class="text-muted" style="font-size: 0.8rem;"><c:out value="${t.description}"/></div>
                                 </td>
+                                <td><span class="badge badge-info"><c:out value="${t.categoryLabel}"/></span></td>
+                                <td><c:out value="${not empty t.defaultColorTone ? t.defaultColorTone : '—'}"/></td>
                                 <td style="white-space: nowrap;"><strong><fmt:formatNumber value="${t.basePrice}" type="number" groupingUsed="true"/> đ</strong></td>
-                                <td>
-                                    <div class="flex flex-wrap gap-sm" style="align-items: center;">
-                                        <c:forEach var="g" items="${t.gallery}">
-                                            <form method="post" action="${ctx}/admin/themes" style="display: inline;" onsubmit="return confirm('Xóa ảnh mẫu này?');">
-                                                <input type="hidden" name="action" value="deleteGallery">
-                                                <input type="hidden" name="galleryId" value="${g.galleryId}">
-                                                <button type="submit" class="badge badge-neutral" style="border: none; cursor: pointer;">
-                                                    <i class="fa-regular fa-image"></i> <c:out value="${not empty g.colorTone ? g.colorTone : 'Ảnh mẫu'}"/> &times;
-                                                </button>
-                                            </form>
-                                        </c:forEach>
-                                        <button type="button" class="btn btn-ghost btn-sm"
-                                                data-theme-id="${t.themeId}" data-theme-name="<c:out value='${t.themeName}'/>"
-                                                onclick="openGalleryModal(this)">+ Ảnh mẫu</button>
-                                    </div>
+                                <td style="white-space: nowrap;">
+                                    <span class="badge badge-neutral">${t.gallery.size()} ảnh</span>
+                                    <button type="button" class="btn btn-ghost btn-sm"
+                                            data-theme-id="${t.themeId}" data-theme-name="<c:out value='${t.themeName}'/>"
+                                            onclick="openGalleryModalForTheme(this)">+ Thêm</button>
                                 </td>
                                 <td style="text-align: right; white-space: nowrap;">
                                     <button type="button" class="btn btn-ghost btn-sm"
                                             data-id="${t.themeId}"
                                             data-code="<c:out value='${t.themeCode}'/>"
                                             data-name="<c:out value='${t.themeName}'/>"
+                                            data-cat="<c:out value='${t.themeCategory}'/>"
+                                            data-tone="<c:out value='${t.defaultColorTone}'/>"
                                             data-desc="<c:out value='${t.description}'/>"
                                             data-price="${t.basePrice}"
                                             onclick="editThemeFromBtn(this)"><i class="fa-solid fa-pen"></i></button>
@@ -90,45 +111,72 @@
             </div>
         </div>
 
-        <!-- 2. Decor Services -->
-        <div id="tabPanelDecorServices" class="card" style="display: none;">
-            <div class="card-header"><h3 class="mb-0">Danh mục Dịch vụ Trang trí chọn kèm (${decorServices.size()})</h3></div>
-            <div class="table-responsive">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Mã dịch vụ</th>
-                            <th>Tên dịch vụ</th>
-                            <th>Nhóm</th>
-                            <th>Đơn giá</th>
-                            <th style="text-align: right;">Thao tác</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <c:forEach var="s" items="${decorServices}">
-                            <tr>
-                                <td><code><c:out value="${s.serviceCode}"/></code></td>
-                                <td><strong><c:out value="${s.serviceName}"/></strong></td>
-                                <td><span class="badge badge-info"><c:out value="${s.category}"/></span></td>
-                                <td><fmt:formatNumber value="${s.unitPrice}" type="number" groupingUsed="true"/> đ</td>
-                                <td style="text-align: right; white-space: nowrap;">
-                                    <button type="button" class="btn btn-ghost btn-sm"
-                                            data-id="${s.serviceId}"
-                                            data-code="<c:out value='${s.serviceCode}'/>"
-                                            data-name="<c:out value='${s.serviceName}'/>"
-                                            data-cat="<c:out value='${s.category}'/>"
-                                            data-price="${s.unitPrice}"
-                                            onclick="editServiceFromBtn(this)"><i class="fa-solid fa-pen"></i></button>
-                                    <form method="post" action="${ctx}/admin/themes" style="display: inline;" onsubmit="return confirm('Xóa dịch vụ này?');">
-                                        <input type="hidden" name="action" value="deleteService">
-                                        <input type="hidden" name="serviceId" value="${s.serviceId}">
-                                        <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-trash"></i></button>
-                                    </form>
-                                </td>
-                            </tr>
+        <!-- 2. Quản lý Hình ảnh mẫu (theme_gallery) -->
+        <div class="card">
+            <div class="card-header flex-between flex-wrap gap-sm">
+                <h3 class="mb-0">Quản lý Hình ảnh mẫu theo Chủ đề (${galleryImages.size()})</h3>
+                <form method="get" action="${ctx}/admin/themes" class="flex gap-sm" style="align-items: center;">
+                    <select name="galleryThemeId" class="form-select" style="width: 240px; padding: 6px 10px; font-size: 0.84rem;" onchange="this.form.submit()">
+                        <option value="">Tất cả chủ đề</option>
+                        <c:forEach var="t" items="${allThemes}">
+                            <option value="${t.themeId}" ${galleryThemeId == t.themeId ? 'selected' : ''}>
+                                <c:out value="${t.themeName}"/>
+                            </option>
                         </c:forEach>
-                    </tbody>
-                </table>
+                    </select>
+                </form>
+            </div>
+            <div class="card-body">
+                <c:choose>
+                    <c:when test="${empty galleryImages}">
+                        <div class="text-muted" style="text-align: center; padding: 24px;">
+                            Chưa có hình ảnh mẫu nào. Nhấn <strong>Thêm Hình ảnh mẫu</strong> để tải ảnh lên.
+                        </div>
+                    </c:when>
+                    <c:otherwise>
+                        <div class="grid grid-3" style="gap: 14px;">
+                            <c:forEach var="g" items="${galleryImages}">
+                                <div class="card" style="overflow: hidden; border: 1px solid var(--color-border);">
+                                    <div style="height: 150px; background: var(--color-bg); position: relative;">
+                                        <img src="${ctx}${g.imageUrl}" alt="<c:out value='${g.caption}'/>"
+                                             style="width: 100%; height: 100%; object-fit: cover;">
+                                        <c:if test="${g.primaryImage}">
+                                            <span class="badge badge-success" style="position: absolute; top: 8px; left: 8px;">Ảnh đại diện</span>
+                                        </c:if>
+                                    </div>
+                                    <div class="card-body" style="padding: 12px;">
+                                        <div style="font-weight: 700; font-size: 0.9rem;"><c:out value="${g.themeName}"/></div>
+                                        <div class="text-muted" style="font-size: 0.8rem; margin: 4px 0;">
+                                            Tông màu: <c:out value="${not empty g.colorTone ? g.colorTone : '—'}"/>
+                                        </div>
+                                        <div class="text-muted" style="font-size: 0.78rem; margin-bottom: 10px;">
+                                            <c:out value="${not empty g.caption ? g.caption : 'Chưa có mô tả ảnh'}"/>
+                                        </div>
+                                        <div class="flex gap-sm">
+                                            <button type="button" class="btn btn-outline btn-sm" style="flex: 1;"
+                                                    data-gid="${g.galleryId}"
+                                                    data-tid="${g.themeId}"
+                                                    data-url="<c:out value='${g.imageUrl}'/>"
+                                                    data-tone="<c:out value='${g.colorTone}'/>"
+                                                    data-caption="<c:out value='${g.caption}'/>"
+                                                    data-primary="${g.primaryImage ? '1' : '0'}"
+                                                    onclick="editGalleryFromBtn(this)">
+                                                <i class="fa-solid fa-pen"></i> Sửa
+                                            </button>
+                                            <form method="post" action="${ctx}/admin/themes" style="display: inline;" onsubmit="return confirm('Xóa hình ảnh mẫu này?');">
+                                                <input type="hidden" name="action" value="deleteGallery">
+                                                <input type="hidden" name="galleryId" value="${g.galleryId}">
+                                                <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">
+                                                    <i class="fa-solid fa-trash"></i> Xóa
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </c:forEach>
+                        </div>
+                    </c:otherwise>
+                </c:choose>
             </div>
         </div>
     </main>
@@ -148,11 +196,29 @@
                 <div class="grid grid-2" style="gap: 12px;">
                     <div class="form-group">
                         <label class="form-label">Mã chủ đề <span class="required">*</span></label>
-                        <input id="mThemeCode" name="themeCode" type="text" class="form-control" data-rules="required" placeholder="VALENTINE_VIP">
+                        <input id="mThemeCode" name="themeCode" type="text" class="form-control" data-rules="required" placeholder="THEME_VALENTINE">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Giá cơ bản (VNĐ) <span class="required">*</span></label>
                         <input id="mThemePrice" name="basePrice" type="number" step="50000" min="0" class="form-control" data-rules="required|nonNegative">
+                    </div>
+                </div>
+                <div class="grid grid-2" style="gap: 12px;">
+                    <div class="form-group">
+                        <label class="form-label">Nhóm chủ đề <span class="required">*</span></label>
+                        <select id="mThemeCat" name="themeCategory" class="form-select">
+                            <option value="CLASSIC">Phong cách cổ điển</option>
+                            <option value="LUXURY_ROMANTIC">Lãng mạn sang trọng</option>
+                            <option value="LOVE_ANNIVERSARY">Kỷ niệm ngày yêu nhau</option>
+                            <option value="WEDDING_ANNIVERSARY">Kỷ niệm ngày cưới</option>
+                            <option value="CONFESSION">Tỏ tình</option>
+                            <option value="VALENTINE">Valentine</option>
+                            <option value="LOVER_BIRTHDAY">Sinh nhật người yêu</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Tông màu chuẩn</label>
+                        <input id="mThemeTone" name="defaultColorTone" type="text" class="form-control" placeholder="VD: Đỏ hoa hồng &amp; Vàng Gold">
                     </div>
                 </div>
                 <div class="form-group">
@@ -172,78 +238,49 @@
     </div>
 </div>
 
-<!-- Gallery Modal -->
+<!-- Gallery Add/Edit Modal -->
 <div id="galleryModal" class="modal-backdrop">
-    <div class="modal-dialog" style="max-width: 460px;">
+    <div class="modal-dialog" style="max-width: 500px;">
         <div class="modal-header">
-            <h3 id="galleryModalTitle" class="mb-0">Thêm ảnh mẫu</h3>
+            <h3 id="galleryModalTitle" class="mb-0">Thêm Hình ảnh mẫu</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/themes" enctype="multipart/form-data">
-            <input type="hidden" name="action" value="addGallery">
-            <input type="hidden" id="mGalleryThemeId" name="themeId" value="">
+            <input type="hidden" id="mGalleryAction" name="action" value="addGallery">
+            <input type="hidden" id="mGalleryId" name="galleryId" value="0">
             <div class="modal-body">
                 <div class="form-group">
-                    <label class="form-label">Tông màu</label>
-                    <input name="colorTone" type="text" class="form-control" placeholder="VD: Đỏ hoa hồng, Trắng pastel">
+                    <label class="form-label">Chủ đề áp dụng <span class="required">*</span></label>
+                    <select id="mGalleryThemeId" name="themeId" class="form-select" required>
+                        <c:forEach var="t" items="${allThemes}">
+                            <option value="${t.themeId}"><c:out value="${t.themeName}"/></option>
+                        </c:forEach>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Tông màu của ảnh mẫu</label>
+                    <input id="mGalleryTone" name="colorTone" type="text" class="form-control" placeholder="VD: Đỏ hoa hồng, Trắng pastel">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Mô tả ngắn / Chú thích ảnh</label>
+                    <input id="mGalleryCaption" name="caption" type="text" class="form-control" placeholder="VD: Góc bàn nến cổ điển bên cửa sổ">
                 </div>
                 <div class="form-group">
                     <label class="form-label">Tải tệp ảnh lên</label>
                     <input name="imageFile" type="file" accept="image/*" class="form-control" style="padding: 7px;">
                 </div>
-                <div class="form-group mb-0">
-                    <label class="form-label">Hoặc nhập URL ảnh (/media/...)</label>
-                    <input name="imageUrl" type="text" class="form-control">
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
-                <button type="submit" class="btn btn-primary">Thêm ảnh</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- Decor Service Modal -->
-<div id="serviceModal" class="modal-backdrop">
-    <div class="modal-dialog" style="max-width: 500px;">
-        <div class="modal-header">
-            <h3 id="serviceModalTitle" class="mb-0">Thêm Dịch vụ Trang trí</h3>
-            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
-        </div>
-        <form method="post" action="${ctx}/admin/themes" data-validate="true" novalidate>
-            <input type="hidden" name="action" value="saveService">
-            <input type="hidden" id="mSvcId" name="serviceId" value="0">
-            <div class="modal-body">
-                <div class="grid grid-2" style="gap: 12px;">
-                    <div class="form-group">
-                        <label class="form-label">Mã dịch vụ <span class="required">*</span></label>
-                        <input id="mSvcCode" name="serviceCode" type="text" class="form-control" data-rules="required" placeholder="FLW_ROSE">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Nhóm <span class="required">*</span></label>
-                        <select id="mSvcCat" name="category" class="form-select">
-                            <option value="FLOWER">FLOWER</option>
-                            <option value="CANDLE">CANDLE</option>
-                            <option value="BALLOON">BALLOON</option>
-                            <option value="LIGHTING">LIGHTING</option>
-                            <option value="PHOTO_FRAME">PHOTO_FRAME</option>
-                            <option value="BANNER">BANNER</option>
-                        </select>
-                    </div>
-                </div>
                 <div class="form-group">
-                    <label class="form-label">Tên dịch vụ <span class="required">*</span></label>
-                    <input id="mSvcName" name="serviceName" type="text" class="form-control" data-rules="required">
+                    <label class="form-label">Hoặc nhập URL ảnh (/uploads/...)</label>
+                    <input id="mGalleryUrl" name="imageUrl" type="text" class="form-control">
                 </div>
-                <div class="form-group mb-0">
-                    <label class="form-label">Đơn giá (VNĐ) <span class="required">*</span></label>
-                    <input id="mSvcPrice" name="unitPrice" type="number" step="10000" min="0" class="form-control" data-rules="required|nonNegative">
-                </div>
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer;">
+                    <input id="mGalleryPrimary" type="checkbox" name="isPrimary" value="1">
+                    <span>Đặt làm ảnh đại diện chính của chủ đề</span>
+                </label>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
-                <button type="submit" class="btn btn-primary">Lưu dịch vụ</button>
+                <button type="submit" class="btn btn-primary">Lưu hình ảnh mẫu</button>
             </div>
         </form>
     </div>
@@ -255,8 +292,10 @@ function openThemeModal() {
     document.getElementById('mThemeId').value = '0';
     document.getElementById('mThemeCode').value = '';
     document.getElementById('mThemeName').value = '';
+    document.getElementById('mThemeCat').value = 'LUXURY_ROMANTIC';
+    document.getElementById('mThemeTone').value = '';
     document.getElementById('mThemeDesc').value = '';
-    document.getElementById('mThemePrice').value = '500000';
+    document.getElementById('mThemePrice').value = '750000';
     App.openModal('themeModal');
 }
 function editThemeFromBtn(btn) {
@@ -265,52 +304,39 @@ function editThemeFromBtn(btn) {
     document.getElementById('mThemeId').value = d.id;
     document.getElementById('mThemeCode').value = d.code || '';
     document.getElementById('mThemeName').value = d.name || '';
+    document.getElementById('mThemeCat').value = d.cat || 'LUXURY_ROMANTIC';
+    document.getElementById('mThemeTone').value = d.tone || '';
     document.getElementById('mThemeDesc').value = d.desc || '';
     document.getElementById('mThemePrice').value = d.price || '0';
     App.openModal('themeModal');
 }
-function openGalleryModal(btn) {
-    document.getElementById('galleryModalTitle').textContent = 'Ảnh mẫu cho: ' + btn.dataset.themeName;
-    document.getElementById('mGalleryThemeId').value = btn.dataset.themeId;
+function openNewGalleryModal() {
+    document.getElementById('galleryModalTitle').textContent = 'Thêm Hình ảnh mẫu';
+    document.getElementById('mGalleryAction').value = 'addGallery';
+    document.getElementById('mGalleryId').value = '0';
+    document.getElementById('mGalleryTone').value = '';
+    document.getElementById('mGalleryCaption').value = '';
+    document.getElementById('mGalleryUrl').value = '';
+    document.getElementById('mGalleryPrimary').checked = false;
     App.openModal('galleryModal');
 }
-function openServiceModal() {
-    document.getElementById('serviceModalTitle').textContent = 'Thêm Dịch vụ Trang trí';
-    document.getElementById('mSvcId').value = '0';
-    document.getElementById('mSvcCode').value = '';
-    document.getElementById('mSvcName').value = '';
-    document.getElementById('mSvcCat').value = 'FLOWER';
-    document.getElementById('mSvcPrice').value = '200000';
-    App.openModal('serviceModal');
+function openGalleryModalForTheme(btn) {
+    openNewGalleryModal();
+    document.getElementById('galleryModalTitle').textContent = 'Thêm ảnh mẫu cho: ' + btn.dataset.themeName;
+    document.getElementById('mGalleryThemeId').value = btn.dataset.themeId;
 }
-function editServiceFromBtn(btn) {
+function editGalleryFromBtn(btn) {
     const d = btn.dataset;
-    document.getElementById('serviceModalTitle').textContent = 'Cập nhật Dịch vụ #' + d.id;
-    document.getElementById('mSvcId').value = d.id;
-    document.getElementById('mSvcCode').value = d.code || '';
-    document.getElementById('mSvcName').value = d.name || '';
-    document.getElementById('mSvcCat').value = d.cat || 'FLOWER';
-    document.getElementById('mSvcPrice').value = d.price || '0';
-    App.openModal('serviceModal');
+    document.getElementById('galleryModalTitle').textContent = 'Cập nhật Hình ảnh mẫu #' + d.gid;
+    document.getElementById('mGalleryAction').value = 'updateGallery';
+    document.getElementById('mGalleryId').value = d.gid;
+    document.getElementById('mGalleryThemeId').value = d.tid;
+    document.getElementById('mGalleryUrl').value = d.url || '';
+    document.getElementById('mGalleryTone').value = d.tone || '';
+    document.getElementById('mGalleryCaption').value = d.caption || '';
+    document.getElementById('mGalleryPrimary').checked = (d.primary === '1');
+    App.openModal('galleryModal');
 }
-function switchThemeAdminTab(tab) {
-    const isThemes = tab !== 'services';
-    const pThemes = document.getElementById('tabPanelThemes');
-    const pServices = document.getElementById('tabPanelDecorServices');
-    const bThemes = document.getElementById('btnTabThemes');
-    const bServices = document.getElementById('btnTabServices');
-    if (pThemes) pThemes.style.display = isThemes ? '' : 'none';
-    if (pServices) pServices.style.display = isThemes ? 'none' : '';
-    if (bThemes) { bThemes.className = 'btn btn-sm ' + (isThemes ? 'btn-primary' : 'btn-outline'); }
-    if (bServices) { bServices.className = 'btn btn-sm ' + (isThemes ? 'btn-outline' : 'btn-primary'); }
-    try { sessionStorage.setItem('adminThemesActiveTab', tab); } catch (e) {}
-}
-(function () {
-    try {
-        const saved = sessionStorage.getItem('adminThemesActiveTab');
-        if (saved === 'services') switchThemeAdminTab('services');
-    } catch (e) {}
-})();
 </script>
 
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

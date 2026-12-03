@@ -154,7 +154,7 @@ public class AuthFilter implements Filter {
 
     private boolean isCustomerFeaturePath(String path) {
         return path.startsWith("/restaurants") || path.startsWith("/themes")
-                || path.startsWith("/cakes-gifts") || path.startsWith("/menu")
+                || path.startsWith("/decor") || path.startsWith("/cakes-gifts") || path.startsWith("/menu")
                 || path.startsWith("/surprises") || path.startsWith("/booking")
                 || path.startsWith("/favorites") || path.startsWith("/reviews")
                 || path.startsWith("/complaints") || path.startsWith("/payments")

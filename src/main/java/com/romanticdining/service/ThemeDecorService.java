@@ -4,7 +4,9 @@ import com.romanticdining.dao.ThemeDecorDAO;
 import com.romanticdining.entity.BookingDecorRequest;
 import com.romanticdining.entity.BookingDraft;
 import com.romanticdining.entity.DecorServiceItem;
+import com.romanticdining.entity.DecorStyle;
 import com.romanticdining.entity.RomanticTheme;
+import com.romanticdining.entity.ThemeGallery;
 import com.romanticdining.util.ValidationUtil;
 
 import java.math.BigDecimal;
@@ -16,59 +18,167 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Business service for Romantic Themes, Theme Gallery, Decor Services,
- * Customer Decor Draft Configuration, and Staff Design Proof Approval.
+ * Business service for separated Romantic Themes, Theme Gallery,
+ * Decor Styles, Decor Services, Customer Draft Configuration, and Staff Approval.
  */
 public class ThemeDecorService {
 
     private static final Set<String> VALID_DECOR_STATUS = Set.of("PENDING", "APPROVED", "REJECTED");
     private final ThemeDecorDAO dao = new ThemeDecorDAO();
 
+    // ---------- Query Methods ----------
+
     public List<RomanticTheme> findThemes(String keyword, String sortBy) throws SQLException {
-        return dao.findAllThemes(keyword, sortBy);
+        return dao.findAllThemes(keyword, null, sortBy);
+    }
+
+    public List<RomanticTheme> findThemes(String keyword, String themeCategory, String sortBy) throws SQLException {
+        return dao.findAllThemes(keyword, themeCategory, sortBy);
+    }
+
+    public RomanticTheme findThemeById(int themeId) throws SQLException {
+        return dao.findThemeById(themeId);
+    }
+
+    public List<ThemeGallery> findGalleryImages(Integer themeId) throws SQLException {
+        return dao.findAllGalleryImages(themeId);
     }
 
     public List<String> getColorTones() throws SQLException {
         return dao.findDistinctColorTones();
     }
 
+    public List<DecorStyle> findDecorStyles(boolean activeOnly) throws SQLException {
+        return dao.findAllDecorStyles(activeOnly);
+    }
+
     public List<DecorServiceItem> findDecorServices(String category, BigDecimal minPrice, BigDecimal maxPrice, String sortBy)
             throws SQLException {
-        return dao.findDecorServices(category, minPrice, maxPrice, sortBy);
+        return dao.findDecorServices(category, null, minPrice, maxPrice, sortBy);
+    }
+
+    public List<DecorServiceItem> findDecorServices(String category, String keyword, BigDecimal minPrice, BigDecimal maxPrice, String sortBy)
+            throws SQLException {
+        return dao.findDecorServices(category, keyword, minPrice, maxPrice, sortBy);
+    }
+
+    public Map<Integer, DecorServiceItem> findDecorServiceMap() throws SQLException {
+        return dao.findDecorServiceMap();
+    }
+
+    // ---------- Separated Customer Draft Operations: THEME ----------
+
+    /**
+     * Selects a catalog romantic theme (and optional theme color tone) into BookingDraft
+     * without disturbing any already-configured decor services.
+     */
+    public void applyThemeToDraft(BookingDraft draft, Integer themeId, String themeColorTone) throws SQLException {
+        if (themeId == null || themeId <= 0) {
+            throw new BusinessException("Vui lòng chọn một chủ đề hẹn hò hợp lệ.");
+        }
+        RomanticTheme theme = dao.findThemeById(themeId);
+        if (theme == null) {
+            throw new BusinessException("Chủ đề hẹn hò đã chọn không tồn tại.");
+        }
+        draft.setThemeId(theme.getThemeId());
+        draft.setThemeName(theme.getThemeName());
+        draft.setThemeCategory(theme.getThemeCategory());
+        draft.setThemePrice(theme.getBasePrice());
+        draft.setCustomThemeRequested(false);
+        draft.setCustomThemeTitle(null);
+        draft.setCustomThemeIdea(null);
+
+        String resolvedColor = ValidationUtil.trimOrNull(themeColorTone);
+        if (resolvedColor == null) resolvedColor = theme.getDefaultColorTone();
+        draft.setThemeColorTone(resolvedColor);
+        if (resolvedColor != null && ValidationUtil.isBlank(draft.getColorTone())) {
+            draft.setColorTone(resolvedColor);
+        }
+        draft.recalculateEstimatedDecorCost();
     }
 
     /**
-     * Populates the session BookingDraft with selected theme, custom decor preferences,
-     * and itemized decor services, recalculating exact estimated cost from DB prices.
+     * Saves a Custom Theme Design Request ("Yêu cầu thiết kế chủ đề riêng") into BookingDraft.
      */
-    public void applyDecorToDraft(BookingDraft draft,
-                                  Integer themeId,
-                                  String colorTone,
-                                  String tableStyle,
-                                  String customTextContent,
-                                  String uploadedPhotoUrl,
-                                  boolean keepSecret,
-                                  LocalTime setupDeadlineTime,
-                                  Map<Integer, Integer> serviceQuantities) throws SQLException {
-        BigDecimal totalCost = BigDecimal.ZERO;
+    public void applyCustomThemeRequestToDraft(BookingDraft draft,
+                                               String customThemeTitle,
+                                               String customThemeIdea,
+                                               String preferredColorTone,
+                                               String uploadedPhotoUrl) {
+        String title = ValidationUtil.trimOrNull(customThemeTitle);
+        String idea = ValidationUtil.trimOrNull(customThemeIdea);
+        if (title == null) {
+            throw new BusinessException("Vui lòng nhập tên hoặc ý tưởng chủ đề thiết kế riêng.");
+        }
+        draft.setThemeId(null);
+        draft.setThemeName("Thiết kế riêng: " + title);
+        draft.setThemeCategory("CUSTOM");
+        draft.setThemePrice(BigDecimal.ZERO);
+        draft.setCustomThemeRequested(true);
+        draft.setCustomThemeTitle(title);
+        draft.setCustomThemeIdea(idea);
 
-        if (themeId != null && themeId > 0) {
-            RomanticTheme theme = dao.findThemeById(themeId);
-            if (theme == null) {
-                throw new BusinessException("Chủ đề hẹn hò đã chọn không tồn tại.");
+        String tone = ValidationUtil.trimOrNull(preferredColorTone);
+        draft.setThemeColorTone(tone);
+        if (tone != null) {
+            draft.setColorTone(tone);
+        }
+        if (uploadedPhotoUrl != null && !uploadedPhotoUrl.isBlank()) {
+            draft.setCustomUploadedPhotoUrl(uploadedPhotoUrl);
+        }
+        draft.recalculateEstimatedDecorCost();
+    }
+
+    public void clearThemeFromDraft(BookingDraft draft) {
+        draft.setThemeId(null);
+        draft.setThemeName(null);
+        draft.setThemeCategory(null);
+        draft.setThemePrice(BigDecimal.ZERO);
+        draft.setCustomThemeRequested(false);
+        draft.setCustomThemeTitle(null);
+        draft.setCustomThemeIdea(null);
+        draft.setThemeColorTone(null);
+        draft.recalculateEstimatedDecorCost();
+    }
+
+    // ---------- Separated Customer Draft Operations: DECOR ----------
+
+    /**
+     * Saves selected Decor Style, Color Tone, Sample Image Reference, Uploaded Photo,
+     * Itemized Decor Services, and Confirmation flag into BookingDraft without wiping out the selected Theme.
+     */
+    public void applyDecorServicesToDraft(BookingDraft draft,
+                                          Integer decorStyleId,
+                                          String customTableStyle,
+                                          String colorTone,
+                                          String selectedSampleImageUrl,
+                                          String customTextContent,
+                                          String uploadedPhotoUrl,
+                                          boolean keepSecret,
+                                          LocalTime setupDeadlineTime,
+                                          Map<Integer, Integer> serviceQuantities,
+                                          boolean confirmRequest) throws SQLException {
+        if (decorStyleId != null && decorStyleId > 0) {
+            DecorStyle style = dao.findDecorStyleById(decorStyleId);
+            if (style != null) {
+                draft.setDecorStyleId(style.getStyleId());
+                draft.setTableStyle(style.getStyleName());
+                draft.setDecorStyleFee(style.getSurchargePrice());
+            } else {
+                draft.setDecorStyleId(null);
+                draft.setTableStyle(ValidationUtil.trimOrNull(customTableStyle));
+                draft.setDecorStyleFee(BigDecimal.ZERO);
             }
-            draft.setThemeId(theme.getThemeId());
-            draft.setThemeName(theme.getThemeName());
-            draft.setThemePrice(theme.getBasePrice());
-            totalCost = totalCost.add(theme.getBasePrice());
         } else {
-            draft.setThemeId(null);
-            draft.setThemeName("Thiết kế riêng theo yêu cầu");
-            draft.setThemePrice(BigDecimal.ZERO);
+            draft.setDecorStyleId(null);
+            draft.setTableStyle(ValidationUtil.trimOrNull(customTableStyle));
+            draft.setDecorStyleFee(BigDecimal.ZERO);
         }
 
         draft.setColorTone(ValidationUtil.trimOrNull(colorTone));
-        draft.setTableStyle(ValidationUtil.trimOrNull(tableStyle));
+        if (selectedSampleImageUrl != null) {
+            draft.setSelectedSampleImageUrl(ValidationUtil.trimOrNull(selectedSampleImageUrl));
+        }
         draft.setCustomTextContent(ValidationUtil.trimOrNull(customTextContent));
         if (uploadedPhotoUrl != null && !uploadedPhotoUrl.isBlank()) {
             draft.setCustomUploadedPhotoUrl(uploadedPhotoUrl);
@@ -78,34 +188,68 @@ public class ThemeDecorService {
 
         Map<Integer, DecorServiceItem> serviceMap = dao.findDecorServiceMap();
         Map<Integer, Integer> cleanQty = new LinkedHashMap<>();
+        BigDecimal servicesTotal = BigDecimal.ZERO;
         if (serviceQuantities != null) {
             for (Map.Entry<Integer, Integer> e : serviceQuantities.entrySet()) {
                 int qty = e.getValue() != null ? e.getValue() : 0;
                 DecorServiceItem svc = serviceMap.get(e.getKey());
                 if (qty > 0 && svc != null) {
-                    cleanQty.put(e.getKey(), Math.min(qty, 50));
-                    totalCost = totalCost.add(svc.getUnitPrice().multiply(BigDecimal.valueOf(Math.min(qty, 50))));
+                    int boundedQty = Math.min(qty, 50);
+                    cleanQty.put(e.getKey(), boundedQty);
+                    servicesTotal = servicesTotal.add(svc.getUnitPrice().multiply(BigDecimal.valueOf(boundedQty)));
                 }
             }
         }
         draft.setDecorServiceQuantities(cleanQty);
-        draft.setEstimatedDecorCost(totalCost);
+        draft.setDecorServicesCost(servicesTotal);
+        if (confirmRequest) {
+            draft.setDecorConfirmed(true);
+        }
+        draft.recalculateEstimatedDecorCost();
     }
 
-    public void clearDecorFromDraft(BookingDraft draft) {
-        draft.setThemeId(null);
-        draft.setThemeName(null);
-        draft.setThemePrice(BigDecimal.ZERO);
-        draft.setColorTone(null);
+    /**
+     * Removes a single decor service from the customer's current draft and recalculates total cost.
+     */
+    public void removeDecorServiceFromDraft(BookingDraft draft, int serviceId) throws SQLException {
+        if (draft.getDecorServiceQuantities() != null) {
+            draft.getDecorServiceQuantities().remove(serviceId);
+        }
+        Map<Integer, DecorServiceItem> serviceMap = dao.findDecorServiceMap();
+        BigDecimal servicesTotal = BigDecimal.ZERO;
+        if (draft.getDecorServiceQuantities() != null) {
+            for (Map.Entry<Integer, Integer> e : draft.getDecorServiceQuantities().entrySet()) {
+                DecorServiceItem svc = serviceMap.get(e.getKey());
+                if (svc != null && e.getValue() != null && e.getValue() > 0) {
+                    servicesTotal = servicesTotal.add(svc.getUnitPrice().multiply(BigDecimal.valueOf(e.getValue())));
+                }
+            }
+        }
+        draft.setDecorServicesCost(servicesTotal);
+        draft.recalculateEstimatedDecorCost();
+    }
+
+    public void clearDecorServicesFromDraft(BookingDraft draft) {
+        draft.setDecorStyleId(null);
         draft.setTableStyle(null);
+        draft.setDecorStyleFee(BigDecimal.ZERO);
+        draft.setColorTone(draft.getThemeColorTone());
+        draft.setSelectedSampleImageUrl(null);
         draft.setCustomTextContent(null);
         draft.setCustomUploadedPhotoUrl(null);
         draft.setSetupDeadlineTime(null);
         draft.setDecorServiceQuantities(new LinkedHashMap<>());
-        draft.setEstimatedDecorCost(BigDecimal.ZERO);
+        draft.setDecorServicesCost(BigDecimal.ZERO);
+        draft.setDecorConfirmed(false);
+        draft.recalculateEstimatedDecorCost();
     }
 
-    // ---------- Admin Operations ----------
+    public void clearDecorFromDraft(BookingDraft draft) {
+        clearThemeFromDraft(draft);
+        clearDecorServicesFromDraft(draft);
+    }
+
+    // ---------- Admin Operations: THEMES & SAMPLE GALLERY ----------
 
     public void saveTheme(RomanticTheme theme, int actorStaffId) throws SQLException {
         if (ValidationUtil.isBlank(theme.getThemeCode()) || ValidationUtil.isBlank(theme.getThemeName())) {
@@ -116,6 +260,8 @@ public class ThemeDecorService {
         }
         theme.setThemeCode(theme.getThemeCode().trim().toUpperCase().replaceAll("\\s+", "_"));
         theme.setThemeName(theme.getThemeName().trim());
+        theme.setThemeCategory(ValidationUtil.isBlank(theme.getThemeCategory()) ? "LUXURY_ROMANTIC" : theme.getThemeCategory().trim().toUpperCase());
+        theme.setDefaultColorTone(ValidationUtil.trimOrNull(theme.getDefaultColorTone()));
         dao.saveTheme(theme, actorStaffId);
     }
 
@@ -125,15 +271,49 @@ public class ThemeDecorService {
         }
     }
 
-    public void addGalleryImage(int themeId, String imageUrl, String colorTone, int actorStaffId) throws SQLException {
+    public void addGalleryImage(int themeId, String imageUrl, String colorTone, String caption, boolean isPrimary, int actorStaffId) throws SQLException {
+        if (themeId <= 0) {
+            throw new BusinessException("Vui lòng chọn chủ đề cho hình ảnh mẫu.");
+        }
         if (ValidationUtil.isBlank(imageUrl)) {
             throw new BusinessException("Vui lòng chọn tệp ảnh mẫu hoặc nhập URL ảnh.");
         }
-        dao.addGalleryImage(themeId, imageUrl.trim(), ValidationUtil.trimOrNull(colorTone), actorStaffId);
+        dao.addGalleryImage(themeId, imageUrl.trim(), ValidationUtil.trimOrNull(colorTone), ValidationUtil.trimOrNull(caption), isPrimary, actorStaffId);
+    }
+
+    public void updateGalleryImage(int galleryId, int themeId, String imageUrl, String colorTone, String caption, boolean isPrimary, int actorStaffId) throws SQLException {
+        if (galleryId <= 0) {
+            throw new BusinessException("Hình ảnh mẫu không hợp lệ.");
+        }
+        dao.updateGalleryImage(galleryId, themeId, ValidationUtil.trimOrNull(imageUrl), ValidationUtil.trimOrNull(colorTone), ValidationUtil.trimOrNull(caption), isPrimary, actorStaffId);
     }
 
     public void deleteGalleryImage(int galleryId, int actorStaffId) throws SQLException {
         dao.deleteGalleryImage(galleryId, actorStaffId);
+    }
+
+    // ---------- Admin Operations: DECOR STYLES & DECOR SERVICES ----------
+
+    public void saveDecorStyle(DecorStyle style, int actorStaffId) throws SQLException {
+        if (ValidationUtil.isBlank(style.getStyleCode()) || ValidationUtil.isBlank(style.getStyleName())) {
+            throw new BusinessException("Mã và tên phong cách trang trí không được để trống.");
+        }
+        if (style.getSurchargePrice() == null) {
+            style.setSurchargePrice(BigDecimal.ZERO);
+        }
+        if (!ValidationUtil.isNonNegative(style.getSurchargePrice())) {
+            throw new BusinessException("Phụ phí phong cách trang trí không hợp lệ.");
+        }
+        style.setStyleCode(style.getStyleCode().trim().toUpperCase().replaceAll("\\s+", "_"));
+        style.setStyleName(style.getStyleName().trim());
+        style.setDefaultColorTone(ValidationUtil.trimOrNull(style.getDefaultColorTone()));
+        dao.saveDecorStyle(style, actorStaffId);
+    }
+
+    public void deleteDecorStyle(int styleId, int actorStaffId) throws SQLException {
+        if (!dao.deleteDecorStyle(styleId, actorStaffId)) {
+            throw new BusinessException("Không thể xóa phong cách này vì đã được sử dụng trong đơn trang trí.");
+        }
     }
 
     public void saveDecorService(DecorServiceItem item, int actorStaffId) throws SQLException {

@@ -13,7 +13,7 @@ public class DecorServiceItem implements Serializable {
     private int serviceId;
     private String serviceCode;
     private String serviceName;
-    private String category; // FLOWER, CANDLE, BALLOON, LIGHTING, PHOTO_FRAME, BANNER
+    private String category; // FLOWER, CANDLE, BALLOON, STRING_LIGHT, LED_LIGHT, LIGHTING, PHOTO_FRAME, MEMORY_PHOTO, WALKWAY, PRIVATE_ROOM, COLOR_TONE, BANNER
     private BigDecimal unitPrice = BigDecimal.ZERO;
 
     public int getServiceId() { return serviceId; }
@@ -26,4 +26,27 @@ public class DecorServiceItem implements Serializable {
     public void setCategory(String category) { this.category = category; }
     public BigDecimal getUnitPrice() { return unitPrice; }
     public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
+
+    public String getCategoryLabel() {
+        return resolveCategoryLabel(category);
+    }
+
+    public static String resolveCategoryLabel(String category) {
+        if (category == null) return "Khác";
+        return switch (category.toUpperCase()) {
+            case "MEMORY_PHOTO" -> "Ảnh kỷ niệm";
+            case "COLOR_TONE" -> "Theo tông màu";
+            case "PRIVATE_ROOM" -> "Phòng riêng";
+            case "WALKWAY" -> "Lối đi";
+            case "CANDLE" -> "Nến";
+            case "PHOTO_FRAME" -> "Khung ảnh";
+            case "BALLOON" -> "Bóng bay";
+            case "STRING_LIGHT" -> "Đèn dây";
+            case "LED_LIGHT" -> "Đèn LED";
+            case "LIGHTING" -> "Đèn & Ánh sáng";
+            case "FLOWER" -> "Hoa tươi";
+            case "BANNER" -> "Banner / Bảng tên";
+            default -> category;
+        };
+    }
 }

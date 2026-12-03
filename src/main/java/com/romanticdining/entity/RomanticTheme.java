@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Entity mapped 1:1 to [romantic_themes] + attached [theme_gallery] items.
+ * Entity mapped to [romantic_themes] + attached [theme_gallery] items.
  */
 public class RomanticTheme implements Serializable {
 
@@ -17,6 +17,8 @@ public class RomanticTheme implements Serializable {
     private String themeName;
     private String description;
     private BigDecimal basePrice = BigDecimal.ZERO;
+    private String themeCategory; // CLASSIC, LUXURY_ROMANTIC, LOVE_ANNIVERSARY, WEDDING_ANNIVERSARY, CONFESSION, VALENTINE, LOVER_BIRTHDAY
+    private String defaultColorTone;
 
     private List<ThemeGallery> gallery = new ArrayList<>();
 
@@ -30,10 +32,38 @@ public class RomanticTheme implements Serializable {
     public void setDescription(String description) { this.description = description; }
     public BigDecimal getBasePrice() { return basePrice; }
     public void setBasePrice(BigDecimal basePrice) { this.basePrice = basePrice; }
+    public String getThemeCategory() { return themeCategory; }
+    public void setThemeCategory(String themeCategory) { this.themeCategory = themeCategory; }
+    public String getDefaultColorTone() { return defaultColorTone; }
+    public void setDefaultColorTone(String defaultColorTone) { this.defaultColorTone = defaultColorTone; }
     public List<ThemeGallery> getGallery() { return gallery; }
     public void setGallery(List<ThemeGallery> gallery) { this.gallery = gallery; }
 
     public String getCoverImageUrl() {
-        return (gallery != null && !gallery.isEmpty()) ? gallery.get(0).getImageUrl() : null;
+        if (gallery == null || gallery.isEmpty()) return null;
+        for (ThemeGallery g : gallery) {
+            if (g.isPrimaryImage() && g.getImageUrl() != null && !g.getImageUrl().isBlank()) {
+                return g.getImageUrl();
+            }
+        }
+        return gallery.get(0).getImageUrl();
+    }
+
+    public String getCategoryLabel() {
+        return resolveCategoryLabel(themeCategory);
+    }
+
+    public static String resolveCategoryLabel(String category) {
+        if (category == null) return "Chủ đề hẹn hò";
+        return switch (category.toUpperCase()) {
+            case "CLASSIC" -> "Phong cách cổ điển";
+            case "LUXURY_ROMANTIC" -> "Lãng mạn sang trọng";
+            case "LOVE_ANNIVERSARY" -> "Kỷ niệm ngày yêu nhau";
+            case "WEDDING_ANNIVERSARY" -> "Kỷ niệm ngày cưới";
+            case "CONFESSION" -> "Tỏ tình";
+            case "VALENTINE" -> "Valentine";
+            case "LOVER_BIRTHDAY" -> "Sinh nhật người yêu";
+            default -> category;
+        };
     }
 }
