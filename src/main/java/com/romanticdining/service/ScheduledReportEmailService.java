@@ -36,12 +36,17 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * R280: Automated Periodic Revenue Email Report Service for Management (ADMIN role).
- * Supports real production SMTP over:
- *   - STARTTLS (port 587: Gmail, Outlook/Office365, Brevo, Mailtrap)
- *   - SSL/TLS  (port 465: Gmail SMTPS, Zoho, Yahoo)
- *   - PLAIN    (port 25/1025/2525: local SMTP relay / MailHog)
- * Sends responsive UTF-8 HTML Vietnamese reports with Base64 MIME encoding (zero extra JAR dependencies).
+ * ==============================================================================
+ * [VŨ - R280] Dịch vụ tự động gửi Báo cáo Doanh thu định kỳ qua Email SMTP thật cho Quản lý (ADMIN)
+ * Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3)
+ * Cách hoạt động:
+ *   1. Truy vấn danh sách ADMIN (users + user_roles + roles WHERE role_code='ADMIN' AND status='ACTIVE')
+ *      hoặc dùng mail.override.recipient / testEmail nếu Admin chỉ định.
+ *   2. Tổng hợp KPI, doanh thu 30 ngày gần nhất, Top Combo & Top Extra Items thành Email HTML tiếng Việt chuẩn UTF-8.
+ *   3. Kết nối SMTP thật bằng SSLSocketFactory thuần Java 17 (hỗ trợ STARTTLS 587, SSL 465, PLAIN 25/1025),
+ *      xác thực AUTH LOGIN với Gmail App Password và ghi nhận nhật ký gửi vào DISPATCH_HISTORY + staff_audit_logs.
+ *   (Ghi chú: hàm sendOtpEmail() bên dưới là của đồng đội huynam tái sử dụng kết nối SMTP để gửi mã OTP.)
+ * ==============================================================================
  */
 public class ScheduledReportEmailService {
 
@@ -59,19 +64,26 @@ public class ScheduledReportEmailService {
 
     public DispatchResult sendRevenueReport(Integer actorStaffId, String triggerSource, String explicitRecipient)
             throws SQLException {
+        int primaryRestId = AppConfig.getPrimaryRestaurantId();
         List<Map<String, Object>> admins = analyticsDAO.findAdminEmailRecipients();
-        Map<String, Object> kpis = analyticsDAO.findLiveExecutiveKpis();
-        List<DailyRestaurantAnalytics> recentDaily = analyticsDAO.findDailyAnalytics(null, LocalDate.now().minusDays(30), LocalDate.now());
-        List<Map<String, Object>> topCombos = analyticsDAO.findTopCombosLive(5);
-        List<Map<String, Object>> topExtras = analyticsDAO.findTopExtraItems(null, 5);
+        Map<String, Object> kpis = analyticsDAO.findLiveExecutiveKpis(primaryRestId);
+        List<DailyRestaurantAnalytics> recentDaily = analyticsDAO.findDailyAnalytics(primaryRestId, LocalDate.now().minusDays(30), LocalDate.now());
+        List<Map<String, Object>> topCombos = analyticsDAO.findTopCombosLive(primaryRestId, 5);
+        List<Map<String, Object>> topExtras = analyticsDAO.findTopExtraItems(primaryRestId, 5);
 
         String dateLabel = LocalDate.now().toString();
         String subject = "[L'Amour Dining] Báo cáo Doanh thu Định kỳ — " + dateLabel;
         String htmlBody = buildHtmlReportBody(dateLabel, triggerSource, kpis, recentDaily, topCombos, topExtras);
 
         String smtpHost = AppConfig.getMail("mail.smtp.host", "MAIL_SMTP_HOST", "");
-        int smtpPort = AppConfig.getMailInt("mail.smtp.port", "MAIL_SMTP_PORT", 587);
         String security = AppConfig.getMail("mail.smtp.security", "MAIL_SMTP_SECURITY", "STARTTLS").toUpperCase(Locale.ROOT);
+        if (smtpHost.contains("@")) {
+            smtpHost = "smtp.gmail.com";
+        }
+        int smtpPort = AppConfig.getMailInt("mail.smtp.port", "MAIL_SMTP_PORT", 587);
+        if (smtpPort <= 0 || smtpPort > 65535) {
+            smtpPort = "SSL".equalsIgnoreCase(security) ? 465 : 587;
+        }
         String smtpUser = AppConfig.getMail("mail.smtp.username", "MAIL_SMTP_USER", "");
         String smtpPass = AppConfig.getMail("mail.smtp.password", "MAIL_SMTP_PASSWORD", "").replaceAll("\\s+", "");
         String fromEmail = AppConfig.getMail("mail.from", "MAIL_FROM", smtpUser);

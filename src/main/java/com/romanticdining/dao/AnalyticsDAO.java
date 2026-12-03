@@ -18,20 +18,25 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * DAO for Subsystem 11 (Business Intelligence, Trend Analytics & Automated Reporting — R274 to R283):
- *   - R274: Booking status ratios by restaurant
- *   - R275: Daily revenue breakdown & average spending per couple (+ live actual bill reconciliation)
- *   - R276: Popular themes/combos trends & coupon/promotion effectiveness
- *   - R277: Customer satisfaction ratings across 5 dimensions by restaurant
- *   - R278: Export-ready multi-table datasets (including payment tx count)
- *   - R279: Live transactional MERGE/UPSERT engine (safe for both manual staff trigger & background scheduler)
- *   - R280: Active ADMIN email recipient directory for scheduled revenue digest
- *   - R281: Top 10 best-selling combos & menu items ranking by restaurant
- *   - R282: Top 10 most popular Extra Items (EXTRA_ITEM) ranking
- *   - R283: Period-over-period Year/Month revenue & booking growth comparison
+ * ==============================================================================
+ * [VŨ - TẦNG DAO THỐNG KÊ KINH DOANH & BÁO CÁO BI] Phục vụ 10 chức năng (R274–R283)
+ * Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3)
+ * Mục lục phương thức theo mã chức năng (tìm nhanh trong IntelliJ: [VŨ - R2xx]):
+ *   - [VŨ - R274] findBookingStatusByRestaurant : Đếm số lượng & tỷ lệ hoàn tất/hủy đơn đặt bàn theo trạng thái
+ *   - [VŨ - R275] findDailyAnalytics & findLiveExecutiveKpis : Doanh thu chi tiết theo ngày + KPI tổng quan thực tế
+ *   - [VŨ - R276] findMonthlyTrends, findPromotionEffectiveness, findTopThemesLive, findTopCombosLive : Xu hướng & hiệu quả KM
+ *   - [VŨ - R277] findSatisfactionByRestaurant : Điểm hài lòng khách hàng theo 5 tiêu chí từ bảng [booking_reviews]
+ *   - [VŨ - R278] Cung cấp tập dữ liệu sạch cho xuất báo cáo Excel 5-Sheet / PDF / CSV / In ấn
+ *   - [VŨ - R279] syncAnalyticsFromLiveBookings : Lệnh SQL MERGE tổng hợp dữ liệu thật vào 2 bảng thống kê (chạy tay hoặc Job ngầm)
+ *   - [VŨ - R280] findAdminEmailRecipients : Lấy danh sách email tài khoản ADMIN đang ACTIVE để gửi báo cáo SMTP định kỳ
+ *   - [VŨ - R281] findTopCombosAndItemsByRestaurant : Xếp hạng Top 10 Combo & Món ăn bán chạy nhất
+ *   - [VŨ - R282] findTopExtraItems : Xếp hạng Top 10 Món lẻ gọi thêm (EXTRA_ITEM) phổ biến nhất
+ *   - [VŨ - R283] findPeriodGrowthComparison : So sánh doanh thu & lượt đặt theo kỳ (YYYY-MM) kèm % tăng trưởng MoM
+ * ==============================================================================
  */
 public class AnalyticsDAO extends BaseDAO {
 
+    // [VŨ - R275] Truy vấn bảng [daily_restaurant_analytics] theo nhà hàng và khoảng ngày (từ ngày -> đến ngày)
     public List<DailyRestaurantAnalytics> findDailyAnalytics(Integer restaurantId, LocalDate fromDate, LocalDate toDate)
             throws SQLException {
         StringBuilder sql = new StringBuilder("""
@@ -84,7 +89,7 @@ public class AnalyticsDAO extends BaseDAO {
     }
 
     /**
-     * R274: Booking counts and status ratio breakdown per restaurant (PENDING / CONFIRMED / ARRIVED / COMPLETED / CANCELLED).
+     * [VŨ - R274] Đếm tổng đơn và tỷ lệ % hoàn tất / hủy đơn theo từng trạng thái (PENDING / CONFIRMED / ARRIVED / COMPLETED / CANCELLED).
      */
     public List<Map<String, Object>> findBookingStatusByRestaurant(Integer restaurantId, LocalDate fromDate, LocalDate toDate)
             throws SQLException {
@@ -145,7 +150,7 @@ public class AnalyticsDAO extends BaseDAO {
     }
 
     /**
-     * R276: Promotion & Coupon effectiveness metrics from [coupons], [booking_bill_summaries], and [couple_combos].
+     * [VŨ - R276] Đánh giá hiệu quả khuyến mãi & mã giảm giá từ 3 bảng [coupons], [booking_bill_summaries] và [couple_combos].
      */
     public Map<String, Object> findPromotionEffectiveness() throws SQLException {
         Map<String, Object> result = new LinkedHashMap<>();
@@ -205,7 +210,7 @@ public class AnalyticsDAO extends BaseDAO {
     }
 
     /**
-     * R277: Customer satisfaction rating breakdown per restaurant from [booking_reviews].
+     * [VŨ - R277] Thống kê điểm hài lòng trung bình của khách hàng (Tổng thể, Món ăn, Phục vụ, Trang trí, Riêng tư) từ [booking_reviews].
      */
     public List<Map<String, Object>> findSatisfactionByRestaurant(Integer restaurantId) throws SQLException {
         StringBuilder sql = new StringBuilder("""
@@ -251,7 +256,7 @@ public class AnalyticsDAO extends BaseDAO {
     }
 
     /**
-     * R281: Top 10 best-selling combos & items by restaurant (so_luot_dat, tong_doanh_thu).
+     * [VŨ - R281] Xếp hạng Top 10 Combo & Món ăn bán chạy nhất (GROUP BY combo + món ăn, sắp xếp theo số lượt đặt & tổng doanh thu).
      */
     public List<Map<String, Object>> findTopCombosAndItemsByRestaurant(Integer restaurantId, int limit) throws SQLException {
         StringBuilder sql = new StringBuilder("""
@@ -294,7 +299,7 @@ public class AnalyticsDAO extends BaseDAO {
     }
 
     /**
-     * R282: Top 10 most popular à la carte Extra Items (booking_menu_item_details WHERE item_source = 'EXTRA_ITEM').
+     * [VŨ - R282] Xếp hạng Top 10 Món lẻ gọi thêm phổ biến nhất (lọc bảng [booking_menu_item_details] với item_source = 'EXTRA_ITEM').
      */
     public List<Map<String, Object>> findTopExtraItems(Integer restaurantId, int limit) throws SQLException {
         StringBuilder sql = new StringBuilder("""
@@ -339,7 +344,7 @@ public class AnalyticsDAO extends BaseDAO {
     }
 
     /**
-     * R283: Period-over-period Year/Month revenue & booking growth comparison with MoM growth %.
+     * [VŨ - R283] Gom nhóm doanh thu & lượt đặt theo từng kỳ Năm-Tháng (YYYY-MM) và tính % tăng trưởng MoM so với tháng liền trước.
      */
     public List<Map<String, Object>> findPeriodGrowthComparison(Integer restaurantId) throws SQLException {
         StringBuilder sql = new StringBuilder("""
@@ -417,7 +422,8 @@ public class AnalyticsDAO extends BaseDAO {
     }
 
     /**
-     * R280: Active ADMIN user recipients for periodic automated email reports.
+     * [VŨ - R280] Lấy danh sách email của các tài khoản quản trị (role_code = 'ADMIN', status = 'ACTIVE')
+     * để hệ thống gửi báo cáo doanh thu định kỳ qua SMTP.
      */
     public List<Map<String, Object>> findAdminEmailRecipients() throws SQLException {
         String sql = """
@@ -425,7 +431,7 @@ public class AnalyticsDAO extends BaseDAO {
                 FROM [users] u
                 INNER JOIN [user_roles] ur ON u.[user_id] = ur.[user_id]
                 INNER JOIN [roles] ro ON ur.[role_id] = ro.[role_id]
-                WHERE ro.[role_code] = 'ADMIN' AND u.[is_active] = 1
+                WHERE ro.[role_code] = 'ADMIN' AND u.[status] = 'ACTIVE'
                 ORDER BY u.[full_name] ASC
                 """;
         List<Map<String, Object>> list = new ArrayList<>();
@@ -445,6 +451,7 @@ public class AnalyticsDAO extends BaseDAO {
         return list;
     }
 
+    // [VŨ - R276] Truy vấn bảng [theme_combo_trend_analytics] (xu hướng Chủ đề hot, Combo hot, số buổi Cầu hôn/Kỷ niệm theo tháng)
     public List<ThemeComboTrendAnalytics> findMonthlyTrends() throws SQLException {
         String sql = """
                 SELECT tr.*, rt.[theme_name] AS top_theme_name, cc.[combo_name] AS top_combo_name
@@ -474,20 +481,32 @@ public class AnalyticsDAO extends BaseDAO {
     }
 
     public List<Map<String, Object>> findTopThemesLive(int limit) throws SQLException {
-        String sql = """
+        return findTopThemesLive(null, limit);
+    }
+
+    public List<Map<String, Object>> findTopThemesLive(Integer restaurantId, int limit) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
                 SELECT TOP (?) rt.[theme_name], rt.[theme_code], COUNT(bdr.[decor_request_id]) AS usage_count,
                        ISNULL(SUM(bs.[decor_cost]), 0) AS revenue
                 FROM [romantic_themes] rt
                 LEFT JOIN [booking_decor_requests] bdr ON rt.[theme_id] = bdr.[theme_id]
                 LEFT JOIN [booking_service_links] bsl ON bdr.[decor_request_id] = bsl.[decor_request_id]
+                LEFT JOIN [bookings] b ON bsl.[booking_id] = b.[booking_id]
                 LEFT JOIN [booking_bill_summaries] bs ON bsl.[booking_id] = bs.[booking_id]
-                GROUP BY rt.[theme_id], rt.[theme_name], rt.[theme_code]
-                ORDER BY usage_count DESC, revenue DESC
-                """;
+                WHERE 1=1
+                """);
+        List<Object> params = new ArrayList<>();
+        params.add(limit);
+        if (restaurantId != null && restaurantId > 0) {
+            sql.append(" AND (b.[restaurant_id] = ? OR b.[booking_id] IS NULL) ");
+            params.add(restaurantId);
+        }
+        sql.append(" GROUP BY rt.[theme_id], rt.[theme_name], rt.[theme_code] ORDER BY usage_count DESC, revenue DESC");
+
         List<Map<String, Object>> list = new ArrayList<>();
         try (Connection conn = DBContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, limit);
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindParams(ps, params);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -503,20 +522,31 @@ public class AnalyticsDAO extends BaseDAO {
     }
 
     public List<Map<String, Object>> findTopCombosLive(int limit) throws SQLException {
-        String sql = """
+        return findTopCombosLive(null, limit);
+    }
+
+    public List<Map<String, Object>> findTopCombosLive(Integer restaurantId, int limit) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
                 SELECT TOP (?) cc.[combo_name], cc.[combo_type], r.[restaurant_name],
                        COUNT(bmo.[menu_order_id]) AS usage_count,
                        ISNULL(SUM(bmo.[total_menu_price]), 0) AS revenue
                 FROM [couple_combos] cc
                 INNER JOIN [restaurants] r ON cc.[restaurant_id] = r.[restaurant_id]
                 LEFT JOIN [booking_menu_orders] bmo ON cc.[combo_id] = bmo.[combo_id]
-                GROUP BY cc.[combo_id], cc.[combo_name], cc.[combo_type], r.[restaurant_name]
-                ORDER BY usage_count DESC, revenue DESC
-                """;
+                WHERE 1=1
+                """);
+        List<Object> params = new ArrayList<>();
+        params.add(limit);
+        if (restaurantId != null && restaurantId > 0) {
+            sql.append(" AND cc.[restaurant_id] = ? ");
+            params.add(restaurantId);
+        }
+        sql.append(" GROUP BY cc.[combo_id], cc.[combo_name], cc.[combo_type], r.[restaurant_name] ORDER BY usage_count DESC, revenue DESC");
+
         List<Map<String, Object>> list = new ArrayList<>();
         try (Connection conn = DBContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, limit);
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindParams(ps, params);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -533,7 +563,39 @@ public class AnalyticsDAO extends BaseDAO {
     }
 
     public Map<String, Object> findLiveExecutiveKpis() throws SQLException {
-        String sql = """
+        return findLiveExecutiveKpis(null);
+    }
+
+    // [VŨ - R275] Truy vấn trực tiếp các chỉ số KPI tổng quan từ dữ liệu giao dịch thực tế (bookings, booking_bill_summaries, booking_payments, booking_reviews)
+    public Map<String, Object> findLiveExecutiveKpis(Integer restaurantId) throws SQLException {
+        boolean scoped = restaurantId != null && restaurantId > 0;
+        String sql = scoped ? """
+                SELECT
+                    (SELECT COUNT(*) FROM [bookings] WHERE [restaurant_id] = ?) AS total_bookings,
+                    (SELECT COUNT(*) FROM [bookings] WHERE [restaurant_id] = ? AND [booking_status] = 'COMPLETED') AS completed_bookings,
+                    (SELECT COUNT(*) FROM [bookings] WHERE [restaurant_id] = ? AND [booking_status] = 'CANCELLED') AS cancelled_bookings,
+                    (SELECT ISNULL(SUM([total_amount]), 0) FROM [booking_bill_summaries] bs
+                     INNER JOIN [bookings] b ON bs.[booking_id] = b.[booking_id]
+                     WHERE b.[restaurant_id] = ? AND b.[booking_status] <> 'CANCELLED') AS gross_booked_revenue,
+                    (SELECT ISNULL(AVG(bs.[total_amount]), 0) FROM [booking_bill_summaries] bs
+                     INNER JOIN [bookings] b ON bs.[booking_id] = b.[booking_id]
+                     WHERE b.[restaurant_id] = ? AND b.[booking_status] <> 'CANCELLED') AS avg_spending_per_couple,
+                    (SELECT ISNULL(SUM(bp.[amount]), 0) FROM [booking_payments] bp
+                     INNER JOIN [bookings] b ON bp.[booking_id] = b.[booking_id]
+                     WHERE b.[restaurant_id] = ? AND bp.[payment_status] = 'PAID') AS collected_revenue,
+                    (SELECT COUNT(*) FROM [booking_payments] bp
+                     INNER JOIN [bookings] b ON bp.[booking_id] = b.[booking_id]
+                     WHERE b.[restaurant_id] = ? AND bp.[payment_status] = 'PAID') AS paid_tx_count,
+                    (SELECT ISNULL(AVG(CAST(br.[overall_rating] AS DECIMAL(10,2))), 0) FROM [booking_reviews] br
+                     INNER JOIN [bookings] b ON br.[booking_id] = b.[booking_id]
+                     WHERE b.[restaurant_id] = ?) AS avg_rating,
+                    (SELECT COUNT(*) FROM [booking_reviews] br
+                     INNER JOIN [bookings] b ON br.[booking_id] = b.[booking_id]
+                     WHERE b.[restaurant_id] = ?) AS total_reviews,
+                    (SELECT COUNT(*) FROM [customer_complaints] cc
+                     INNER JOIN [bookings] b ON cc.[booking_id] = b.[booking_id]
+                     WHERE b.[restaurant_id] = ? AND cc.[status] IN ('OPEN', 'INVESTIGATING')) AS open_complaints
+                """ : """
                 SELECT
                     (SELECT COUNT(*) FROM [bookings]) AS total_bookings,
                     (SELECT COUNT(*) FROM [bookings] WHERE [booking_status] = 'COMPLETED') AS completed_bookings,
@@ -552,33 +614,38 @@ public class AnalyticsDAO extends BaseDAO {
                 """;
         Map<String, Object> kpis = new LinkedHashMap<>();
         try (Connection conn = DBContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            if (rs.next()) {
-                int total = rs.getInt("total_bookings");
-                int cancelled = rs.getInt("cancelled_bookings");
-                int completed = rs.getInt("completed_bookings");
-                double cancelRate = total > 0 ? Math.round((cancelled * 1000.0) / total) / 10.0 : 0.0;
-                kpis.put("totalBookings", total);
-                kpis.put("completedBookings", completed);
-                kpis.put("cancelledBookings", cancelled);
-                kpis.put("cancellationRate", cancelRate);
-                kpis.put("grossBookedRevenue", getBigDecimalOrZero(rs, "gross_booked_revenue"));
-                kpis.put("avgSpendingPerCouple", getBigDecimalOrZero(rs, "avg_spending_per_couple").setScale(0, RoundingMode.HALF_UP));
-                kpis.put("collectedRevenue", getBigDecimalOrZero(rs, "collected_revenue"));
-                kpis.put("paidTxCount", rs.getInt("paid_tx_count"));
-                kpis.put("avgRating", getBigDecimalOrZero(rs, "avg_rating"));
-                kpis.put("totalReviews", rs.getInt("total_reviews"));
-                kpis.put("openComplaints", rs.getInt("open_complaints"));
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            if (scoped) {
+                for (int i = 1; i <= 10; i++) ps.setInt(i, restaurantId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    int total = rs.getInt("total_bookings");
+                    int cancelled = rs.getInt("cancelled_bookings");
+                    int completed = rs.getInt("completed_bookings");
+                    double cancelRate = total > 0 ? Math.round((cancelled * 1000.0) / total) / 10.0 : 0.0;
+                    kpis.put("totalBookings", total);
+                    kpis.put("completedBookings", completed);
+                    kpis.put("cancelledBookings", cancelled);
+                    kpis.put("cancellationRate", cancelRate);
+                    kpis.put("grossBookedRevenue", getBigDecimalOrZero(rs, "gross_booked_revenue"));
+                    kpis.put("avgSpendingPerCouple", getBigDecimalOrZero(rs, "avg_spending_per_couple").setScale(0, RoundingMode.HALF_UP));
+                    kpis.put("collectedRevenue", getBigDecimalOrZero(rs, "collected_revenue"));
+                    kpis.put("paidTxCount", rs.getInt("paid_tx_count"));
+                    kpis.put("avgRating", getBigDecimalOrZero(rs, "avg_rating"));
+                    kpis.put("totalReviews", rs.getInt("total_reviews"));
+                    kpis.put("openComplaints", rs.getInt("open_complaints"));
+                }
             }
         }
         return kpis;
     }
 
     /**
-     * R279: Atomically aggregates real transactional [bookings] + [booking_bill_summaries] + [booking_service_links]
-     * into [daily_restaurant_analytics] and [theme_combo_trend_analytics].
-     * Accepts nullable actorStaffId so background ScheduledExecutorService jobs can run cleanly.
+     * [VŨ - R279] Động cơ đồng bộ dữ liệu thống kê (chạy trong 1 SQL Transaction):
+     *   - Dùng câu lệnh SQL MERGE gom toàn bộ đơn thực tế từ [bookings] + [booking_bill_summaries] vào [daily_restaurant_analytics].
+     *   - Tổng hợp Top Chủ đề, Top Combo, số buổi Cầu hôn/Kỷ niệm từng tháng vào [theme_combo_trend_analytics].
+     *   - Hỗ trợ gọi thủ công từ nút "Tổng hợp ngay" của Admin hoặc chạy tự động định kỳ bởi ScheduledJobsManager.
      */
     public int syncAnalyticsFromLiveBookings(Integer actorStaffId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {

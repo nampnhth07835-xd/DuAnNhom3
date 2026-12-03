@@ -1,6 +1,24 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%-- ==============================================================================
+     [VŨ - GIAO DIỆN THỰC ĐƠN & COMBO KHÁCH HÀNG] URL: /menu (MenuComboServlet)
+     Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3) — Gồm 13 chức năng (R217–R229):
+       - [VŨ - R217] Danh sách Combo cặp đôi theo giá ưu đãi, dịp đặc biệt, khung giờ
+       - [VŨ - R218] Danh mục Thực đơn món lẻ (APPETIZER, MAIN_COURSE, DESSERT, DRINK, WINE)
+       - [VŨ - R219] Xem chi tiết giá từng món trong Combo (Modal) & Đổi món tùy chọn
+       - [VŨ - R220] Gọi thêm món lẻ ngoài Combo (EXTRA_ITEM) & xóa món gọi thêm
+       - [VŨ - R221] Khai báo dị ứng thực phẩm, ăn chay, nguyên liệu tránh, nêm nếm gửi Bếp
+       - [VŨ - R222] Giỏ thực đơn tự tính giá realtime (cột phải Sticky) & ghi chú lịch lên món
+       - [VŨ - R223] Gắn giỏ thực đơn vào đơn đặt bàn đang mở & xác nhận đồng bộ Hóa đơn
+       - [VŨ - R224] Thả tim lưu Món ăn / Combo yêu thích (AJAX /api/favorites/menu)
+       - [VŨ - R225] Cảnh báo dị ứng tự động từ Hồ sơ người thương (Server + JS Realtime Scanner)
+       - [VŨ - R226] Lịch sử các Combo & Món ăn khách hàng đã đặt
+       - [VŨ - R227] Đặt lại nhanh thực đơn cũ (Re-order 1-click an toàn với món tạm ngưng)
+       - [VŨ - R228] Thanh tìm kiếm, lọc đa tiêu chí (ẩm thực, dịp, số món, ăn chay, khoảng giá) & sắp xếp
+       - [VŨ - R229] Khung Gợi ý Combo thông minh theo gu ẩm thực, ngân sách & loại trừ dị ứng
+     Lưu ý: 2 nút chuyển Tab Combo / Món lẻ (switchMenuTab) là phần tối ưu giao diện của thành viên nhóm.
+     ============================================================================== --%>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body>
 <%@ include file="/WEB-INF/views/layout/header.jspf" %>
@@ -37,7 +55,7 @@
             </div>
         </div>
 
-        <!-- R225: Automatic Allergen Profile Banner (Server + Live JS Scanner) -->
+        <%-- [VŨ - R225] Banner cảnh báo dị ứng tự động: lấy từ Hồ sơ người thương (userAllergies) kết hợp JS quét realtime khi gõ --%>
         <c:if test="${not empty userAllergies}">
             <div class="alert alert-warning mb-2">
                 <i class="fa-solid fa-triangle-exclamation" style="font-size: 1.15rem;"></i>
@@ -55,10 +73,10 @@
             <div id="liveAllergyAlertText"></div>
         </div>
 
-        <!-- R229 Smart Recommender & R224 Favorites Row -->
+        <%-- [VŨ - R229 & R224] Hàng đôi hiển thị Gợi ý Combo thông minh (bên trái) và Combo/Món yêu thích đã lưu (bên phải) --%>
         <c:if test="${not empty sessionScope.currentUser}">
             <div class="grid grid-2 mb-3" style="gap: 18px; align-items: start;">
-                <!-- R229: Smart Recommendation by Partner Preferences + Budget -->
+                <%-- [VŨ - R229] Gợi ý Combo thông minh theo ngân sách (budget) + sở thích ẩm thực + tự động loại Combo gây dị ứng --%>
                 <div class="card">
                     <div class="card-header flex-between flex-wrap gap-sm">
                         <h4 class="mb-0"><i class="fa-solid fa-wand-sparkles" style="color: var(--color-accent-dark);"></i> Gợi ý Combo thông minh (Gu ẩm thực &amp; Dị ứng)</h4>
@@ -100,7 +118,7 @@
                     </div>
                 </div>
 
-                <!-- R224: Favorite Combos & Menu Items -->
+                <%-- [VŨ - R224] Danh sách Combo & Món ăn khách hàng đã bấm trái tim yêu thích --%>
                 <div id="favorites-section" class="card">
                     <div class="card-header flex-between">
                         <h4 class="mb-0"><i class="fa-solid fa-heart" style="color: #B92B38;"></i> Combo &amp; Món yêu thích đã lưu (${not empty favoriteMenuItems ? favoriteMenuItems.size() : 0})</h4>
@@ -146,7 +164,7 @@
             </div>
         </c:if>
 
-        <!-- R217, R218, R228: Full Search, Filter & Sort Bar -->
+        <%-- [VŨ - R217, R218, R228] Thanh tìm kiếm, lọc đa tiêu chí (từ khóa, loại Combo, dịp, ẩm thực, số món, nhóm món, chay, khoảng giá) & sắp xếp --%>
         <div class="card mb-3">
             <div class="card-body">
                 <form method="get" action="${ctx}/menu" class="grid grid-4" style="gap: 12px; align-items: end;">
@@ -160,11 +178,11 @@
                         <div class="flex gap-sm">
                             <select name="comboType" class="form-select">
                                 <option value="">Mọi loại Combo</option>
-                                <option value="BASIC" ${comboTypeFilter == 'BASIC' ? 'selected' : ''}>Tiết kiệm (BASIC)</option>
-                                <option value="PREMIUM" ${comboTypeFilter == 'PREMIUM' ? 'selected' : ''}>Cao cấp (PREMIUM)</option>
-                                <option value="PROPOSAL" ${comboTypeFilter == 'PROPOSAL' ? 'selected' : ''}>Cầu hôn (PROPOSAL)</option>
-                                <option value="SPECIAL" ${comboTypeFilter == 'SPECIAL' ? 'selected' : ''}>Đặc biệt (SPECIAL)</option>
-                                <option value="SEASONAL" ${comboTypeFilter == 'SEASONAL' ? 'selected' : ''}>Theo mùa (SEASONAL)</option>
+                                <option value="BASIC" ${comboTypeFilter == 'BASIC' ? 'selected' : ''}>Tiết kiệm</option>
+                                <option value="PREMIUM" ${comboTypeFilter == 'PREMIUM' ? 'selected' : ''}>Cao cấp</option>
+                                <option value="PROPOSAL" ${comboTypeFilter == 'PROPOSAL' ? 'selected' : ''}>Cầu hôn</option>
+                                <option value="SPECIAL" ${comboTypeFilter == 'SPECIAL' ? 'selected' : ''}>Đặc biệt</option>
+                                <option value="SEASONAL" ${comboTypeFilter == 'SEASONAL' ? 'selected' : ''}>Theo mùa</option>
                             </select>
                             <input name="occasion" type="text" class="form-control" value="<c:out value='${occasionFilter}'/>" placeholder="Valentine, Kỷ niệm...">
                         </div>
@@ -172,24 +190,24 @@
                     <div>
                         <label class="form-label">Ẩm thực / Số món tối thiểu</label>
                         <div class="flex gap-sm">
-                            <select name="cuisine" class="form-select">
+                            <select name="cuisine" class="form-select" style="min-width: 0; flex: 1;">
                                 <option value="">Mọi ẩm thực</option>
                                 <c:forEach var="cu" items="${cuisines}">
                                     <option value="<c:out value='${cu}'/>" ${cuisineFilter == cu ? 'selected' : ''}><c:out value="${cu}"/></option>
                                 </c:forEach>
                             </select>
-                            <input name="minItems" type="number" min="1" max="15" class="form-control" style="width: 90px;" value="<c:out value='${minItemsFilter}'/>" placeholder=">= món">
+                            <input name="minItems" type="number" min="1" max="15" class="form-control" style="width: 118px; min-width: 118px; flex: 0 0 118px;" value="<c:out value='${minItemsFilter}'/>" placeholder="Tối thiểu">
                         </div>
                     </div>
                     <div>
                         <label class="form-label">Nhóm món lẻ</label>
                         <select name="category" class="form-select">
                             <option value="">Tất cả nhóm món</option>
-                            <option value="APPETIZER" ${categoryFilter == 'APPETIZER' ? 'selected' : ''}>Khai vị (APPETIZER)</option>
-                            <option value="MAIN_COURSE" ${categoryFilter == 'MAIN_COURSE' ? 'selected' : ''}>Món chính (MAIN_COURSE)</option>
-                            <option value="DESSERT" ${categoryFilter == 'DESSERT' ? 'selected' : ''}>Tráng miệng (DESSERT)</option>
-                            <option value="DRINK" ${categoryFilter == 'DRINK' ? 'selected' : ''}>Đồ uống (DRINK)</option>
-                            <option value="WINE" ${categoryFilter == 'WINE' ? 'selected' : ''}>Rượu vang (WINE)</option>
+                            <option value="APPETIZER" ${categoryFilter == 'APPETIZER' ? 'selected' : ''}>Khai vị</option>
+                            <option value="MAIN_COURSE" ${categoryFilter == 'MAIN_COURSE' ? 'selected' : ''}>Món chính</option>
+                            <option value="DESSERT" ${categoryFilter == 'DESSERT' ? 'selected' : ''}>Tráng miệng</option>
+                            <option value="DRINK" ${categoryFilter == 'DRINK' ? 'selected' : ''}>Đồ uống</option>
+                            <option value="WINE" ${categoryFilter == 'WINE' ? 'selected' : ''}>Rượu vang</option>
                         </select>
                     </div>
                     <div>
@@ -209,7 +227,7 @@
                     </div>
                     <div style="grid-column: 1 / -1;" class="flex-between flex-wrap gap-sm">
                         <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem; cursor: pointer;">
-                            <input type="checkbox" name="vegetarian" value="1" ${vegetarianOnly ? 'checked' : ''}> Chỉ hiển thị món ăn chay (is_vegetarian)
+                            <input type="checkbox" name="vegetarian" value="1" ${vegetarianOnly ? 'checked' : ''}> Chỉ hiển thị món ăn chay
                         </label>
                         <div class="flex gap-sm">
                             <a href="${ctx}/menu" class="btn btn-ghost btn-sm">Đặt lại bộ lọc</a>
@@ -220,15 +238,18 @@
             </div>
         </div>
 
-        <!-- Master Menu Selection Form (R217, R219, R220, R221, R222) -->
+        <%-- [VŨ - R217, R218, R219, R220, R221, R222, R223] Form tổng chọn Combo, đổi món, chọn món lẻ, nhập ghi chú dị ứng/giờ lên món và lưu giỏ --%>
         <form id="masterMenuForm" method="post" action="${ctx}/menu">
-            <!-- 1. Couple Combos -->
-            <div id="combosPanel">
-            <div id="combos-section" class="flex-between mb-2">
-                <h2 class="mb-0" style="font-size: 1.45rem;">1. Combo Cặp đôi (${combos.size()})</h2>
-                <span class="text-muted" style="font-size: 0.84rem;">Bấm <strong>Chi tiết &amp; Giá từng món</strong> để xem cấu thành món và tiết kiệm</span>
-            </div>
-            <div class="grid grid-3 mb-3">
+            <div class="grid grid-2 mb-4" style="grid-template-columns: 1.38fr 0.62fr; align-items: start; gap: 20px;">
+                <%-- Cột trái: Chuyển qua lại giữa Tab Combo (R217/R219) và Tab Món lẻ (R218/R220) --%>
+                <div>
+                    <%-- [VŨ - R217 & R219] Panel 1: Thẻ Combo cặp đôi kèm giá gốc/giá KM, nút thả tim (R224), đổi món (R219) & nút mở Modal Chi tiết --%>
+                    <div id="combosPanel">
+                        <div id="combos-section" class="flex-between flex-wrap gap-sm mb-2">
+                            <h2 class="mb-0" style="font-size: 1.35rem;">1. Combo Cặp đôi (${combos.size()})</h2>
+                            <span class="text-muted" style="font-size: 0.82rem;">Bấm <strong>Chi tiết</strong> để xem giá từng món &amp; tiết kiệm</span>
+                        </div>
+                        <div class="grid grid-2 mb-3">
                 <label class="card" style="cursor: pointer; border-width: 2px; border-color: ${empty draft.comboId ? 'var(--color-primary)' : 'var(--color-border)'};">
                     <div class="card-body">
                         <div class="flex-between mb-1">
@@ -344,19 +365,18 @@
                         </div>
                     </div>
                 </c:forEach>
-            </div>
-            </div>
-
-            <!-- 2. Extra Menu Items & 3. Interactive Cart + Dietary Form -->
-            <div id="itemsPanel" style="display: none;">
-            <div id="items-section" class="grid grid-2 mb-4" style="grid-template-columns: 1.25fr 0.75fr; align-items: start; gap: 20px;">
-                <div class="card">
-                    <div class="card-header flex-between">
-                        <h3 class="mb-0">2. Thực đơn Món lẻ / Gọi thêm ngoài Combo (${menuItems.size()})</h3>
-                        <span class="badge badge-info">EXTRA_ITEM</span>
+                        </div>
                     </div>
-                    <div class="table-responsive">
-                        <table class="data-table">
+
+                    <%-- [VŨ - R218 & R220] Panel 2: Bảng danh mục Món lẻ gọi thêm ngoài Combo (EXTRA_ITEM) kèm cảnh báo dị ứng & ô nhập số lượng --%>
+                    <div id="itemsPanel" style="display: none;">
+                        <div id="items-section" class="card">
+                            <div class="card-header flex-between">
+                                <h3 class="mb-0">2. Thực đơn Món lẻ / Gọi thêm ngoài Combo (${menuItems.size()})</h3>
+                                <span class="badge badge-info">Gọi thêm</span>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="data-table">
                             <thead>
                                 <tr>
                                     <th>Món ăn &amp; Cảnh báo dị ứng</th>
@@ -404,11 +424,13 @@
                                     </tr>
                                 </c:forEach>
                             </tbody>
-                        </table>
+                                </table>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Sticky Right Column: Live Cart (R222) + Dietary Form (R221) -->
+                <%-- [VŨ - R221, R222, R223] Cột phải Sticky (luôn hiển thị ở cả 2 tab): Giỏ thực đơn tự tính tiền + Form dị ứng/lịch lên món + Nút gắn vào đơn --%>
                 <div class="card" style="position: sticky; top: 88px;">
                     <div class="card-header flex-between">
                         <h3 class="mb-0">3. Giỏ món &amp; Yêu cầu phục vụ</h3>
@@ -489,10 +511,9 @@
                     </div>
                 </div>
             </div>
-            </div>
         </form>
 
-        <!-- R219, R220, R221, R222, R223: Manage & Confirm Menu Directly on Existing Active Bookings -->
+        <%-- [VŨ - R219, R220, R221, R222, R223] Khu vực 4: Quản lý & xác nhận thực đơn trực tiếp trên các đơn đặt bàn đang PENDING/CONFIRMED --%>
         <c:if test="${not empty editableBookings}">
             <div id="active-bookings-section" class="card mb-4">
                 <div class="card-header flex-between flex-wrap gap-sm">
@@ -622,7 +643,7 @@
             </div>
         </c:if>
 
-        <!-- R226 & R227: Customer Menu Order History with Itemized List & Stock-Safe Quick Re-order -->
+        <%-- [VŨ - R226 & R227] Khu vực 5: Lịch sử Combo & Món ăn đã đặt kèm nút Đặt lại nhanh 1-click (Re-order) --%>
         <c:if test="${not empty sessionScope.currentUser}">
             <div id="history-section" class="card">
                 <div class="card-header flex-between flex-wrap gap-sm">
@@ -653,7 +674,7 @@
                                                 <input type="hidden" name="action" value="reorderOrder">
                                                 <input type="hidden" name="menuOrderId" value="${po.menuOrderId}">
                                                 <button type="submit" class="btn btn-gold btn-sm">
-                                                    <i class="fa-solid fa-rotate-right"></i> Đặt lại nhanh (Re-order)
+                                                    <i class="fa-solid fa-rotate-right"></i> Đặt lại nhanh
                                                 </button>
                                             </form>
                                         </div>
@@ -686,7 +707,7 @@
     </div>
 </main>
 
-<!-- R219: Combo Detail & Itemized Price Modal -->
+<%-- [VŨ - R217 & R219] Modal xem chi tiết danh sách món trong Combo, đơn giá từng món lẻ và số tiền tiết kiệm --%>
 <div id="comboDetailModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 640px;">
         <div class="modal-header">
@@ -702,6 +723,7 @@
 </div>
 
 <script>
+// [VŨ - R217 & R219] Dữ liệu JSON chi tiết Combo & từ khóa dị ứng hồ sơ do MenuComboServlet truyền xuống
 const COMBOS_META = <c:out value="${not empty combosMetaJson ? combosMetaJson : '[]'}" escapeXml="false"/>;
 const PROFILE_ALLERGIES = <c:out value="${not empty profileAllergiesJson ? profileAllergiesJson : '[]'}" escapeXml="false"/>;
 
@@ -709,6 +731,7 @@ function formatVnd(n) {
     return Number(n || 0).toLocaleString('vi-VN') + ' đ';
 }
 
+// [VŨ - R217 & R219] Mở Modal hiển thị chi tiết từng món trong Combo, so sánh tổng giá lẻ vs giá Combo và số tiền tiết kiệm
 function openComboDetailModal(comboId) {
     var combo = null;
     for (var i = 0; i < COMBOS_META.length; i++) {
@@ -754,6 +777,7 @@ function openComboDetailModal(comboId) {
     App.openModal('comboDetailModal');
 }
 
+// [VŨ - R222] Tự động tính tổng tiền dự kiến của giỏ thực đơn (Combo đang chọn + tất cả món lẻ số lượng > 0) theo thời gian thực
 function recalcLiveCart() {
     var lines = [];
     var total = 0;
@@ -781,6 +805,7 @@ function recalcLiveCart() {
     if (totEl) totEl.textContent = formatVnd(total);
 }
 
+// [VŨ - R225] Bộ quét dị ứng realtime: đối chiếu từ khóa dị ứng (hồ sơ + ô khách đang gõ) với data-allergens của từng Combo/Món lẻ để tô đỏ & bật cảnh báo
 function scanRealtimeAllergies() {
     var algInput = document.getElementById('foodAllergiesInput');
     var excInput = document.getElementById('excludedIngredientsInput');
@@ -860,6 +885,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (algIn) algIn.addEventListener('input', scanRealtimeAllergies);
     if (excIn) excIn.addEventListener('input', scanRealtimeAllergies);
 
+    // [VŨ - R224] Gọi AJAX POST /api/favorites/menu để bật/tắt trái tim yêu thích mà không cần tải lại trang
     document.querySelectorAll('.fav-menu-btn').forEach(function(btn) {
         btn.addEventListener('click', async function(e) {
             e.preventDefault();
@@ -882,6 +908,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 
+// [Nhóm chung] Chuyển đổi hiển thị giữa Tab Combo và Tab Món lẻ (cột Giỏ hàng bên phải luôn giữ nguyên hiển thị)
 function switchMenuTab(tab) {
     const cPanel = document.getElementById('combosPanel');
     const iPanel = document.getElementById('itemsPanel');

@@ -1,6 +1,11 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%-- ==============================================================================
+     [VŨ - R212] BẢN IN PDF BẢNG GIÁ THỰC ĐƠN & COMBO CẶP ĐÔI (tiếng Việt có dấu)
+     Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3) — Được gọi từ AdminMenuComboServlet (?action=printMenu)
+     Hoạt động: Render bảng giá Combo & Món lẻ theo layout @media print để Admin in hoặc lưu PDF trực tiếp từ trình duyệt.
+     ============================================================================== --%>
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
 <!DOCTYPE html>
 <html lang="vi">

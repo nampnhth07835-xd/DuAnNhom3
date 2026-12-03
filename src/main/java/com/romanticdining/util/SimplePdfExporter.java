@@ -11,9 +11,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Pure-Java zero-dependency PDF 1.4 report exporter (A4 Landscape).
- * Generates valid multi-page binary PDF files with header banners, KPI summary lines,
- * and styled tables for Menu/Combo Price Lists (R212) and Executive Analytics Reports (R278).
+ * ==============================================================================
+ * [VŨ - R212 & R278] Bộ xuất file PDF nhị phân (.pdf) thuần Java 17 (không cần thư viện ngoài)
+ * Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3)
+ * Cách hoạt động:
+ *   - Tự sinh cấu trúc chuẩn PDF 1.4 khổ A4 ngang (842x595pt), gồm Banner tiêu đề, khối KPI tóm tắt,
+ *     bảng dữ liệu tự phân trang nhiều trang, đánh số trang và bảng xref byte-offset chuẩn.
+ *   - Dùng chung cho R212 (Xuất bảng giá Thực đơn & Combo) và R278 (Xuất báo cáo thống kê BI).
+ * ==============================================================================
  */
 public final class SimplePdfExporter {
 

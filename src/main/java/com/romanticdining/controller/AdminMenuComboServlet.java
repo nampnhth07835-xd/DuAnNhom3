@@ -1,10 +1,12 @@
 package com.romanticdining.controller;
 
+import com.romanticdining.config.AppConfig;
 import com.romanticdining.config.ScheduledJobsManager;
 import com.romanticdining.constant.SessionKeys;
 import com.romanticdining.dao.MenuComboDAO;
 import com.romanticdining.entity.CoupleCombo;
 import com.romanticdining.entity.MenuItem;
+import com.romanticdining.entity.Restaurant;
 import com.romanticdining.entity.TimeSlot;
 import com.romanticdining.entity.User;
 import com.romanticdining.service.BusinessException;
@@ -30,9 +32,21 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Admin Menu Items, Couple Combos, Time Slots, Daily Stock Reset, Promo Pricing,
- * Affected Combo Alerts, Kitchen Prep Queue, Background Maintenance Job & Excel/PDF Export-Import:
- *   - Covers ALL 9 Admin/Kitchen UCs: R207, R208, R209, R210, R211, R212, R213, R214, R215.
+ * ==============================================================================
+ * [VŨ - TỔNG HỢP 9 CHỨC NĂNG ADMIN / BẾP] Controller: /admin/menu & /admin/combos
+ * Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3)
+ * Mẹo tìm nhanh trong IntelliJ: nhấn Ctrl + Shift + F, gõ "[VŨ - R207]" .. "[VŨ - R215]"
+ * ------------------------------------------------------------------------------
+ *  - [VŨ - R207] Quản lý danh mục Món ăn (Xem/Tìm/Lọc/Thêm/Sửa/Xóa menu_items)
+ *  - [VŨ - R208] Quản lý Combo cặp đôi (CRUD couple_combos, món đổi combo_details, Job ngầm)
+ *  - [VŨ - R209] Tiếp nhận & chế biến món ăn tại Bếp (booking_menu_item_details.prep_status)
+ *  - [VŨ - R210] Quản lý khung giờ phục vụ (CRUD time_slots ngay tại /admin/menu & /admin/slots)
+ *  - [VŨ - R211] Quản lý trạng thái phục vụ theo ngày (AVAILABLE <-> OUT_OF_STOCK & bật lại đầu ngày)
+ *  - [VŨ - R212] Export bảng giá Thực đơn & Combo (Excel .xlsx / PDF nhị phân .pdf / Bản in PDF)
+ *  - [VŨ - R213] Thiết lập giá ưu đãi Combo theo Dịp đặc biệt & Khung giờ (promotional_price, occasion_tag)
+ *  - [VŨ - R214] Cảnh báo & xử lý nhanh Combo đang có món tạm ngưng (thay món / mở bán lại / ẩn combo)
+ *  - [VŨ - R215] Import hàng loạt Món ăn & Combo từ Excel (.xlsx 2 sheet + tải file mẫu)
+ * ==============================================================================
  */
 @WebServlet(name = "AdminMenuComboServlet", urlPatterns = {"/admin/menu", "/admin/combos"})
 @MultipartConfig(fileSizeThreshold = 1024 * 1024, maxFileSize = 10 * 1024 * 1024, maxRequestSize = 12 * 1024 * 1024)
@@ -44,11 +58,12 @@ public class AdminMenuComboServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        Integer restaurantId = ValidationUtil.parseIntOrNull(req.getParameter("restaurantId"));
+        Integer restaurantId = AppConfig.getPrimaryRestaurantId();
         String action = req.getParameter("action");
         String dateTag = LocalDate.now().toString();
 
-        // R212: Export Excel (.xlsx)
+        // [VŨ - R212] Export danh mục thực đơn & Bảng giá Combo ra file Excel (.xlsx) bằng Apache POI
+        // Cách hoạt động: lấy danh sách món + combo từ DB -> ghi 2 sheet (Thuc_Don_Mon_Le, Combo_Cap_Doi) trực tiếp ra response stream.
         if ("exportExcel".equals(action)) {
             resp.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
             resp.setHeader("Content-Disposition",
@@ -62,7 +77,8 @@ public class AdminMenuComboServlet extends HttpServlet {
             return;
         }
 
-        // R212: Export Binary PDF (.pdf)
+        // [VŨ - R212] Export bảng giá Thực đơn & Combo ra file PDF nhị phân (.pdf) bằng SimplePdfExporter
+        // Cách hoạt động: dựng tài liệu PDF 1.4 nhiều trang (header + bảng Combo + bảng Món lẻ) trả về Content-Type application/pdf.
         if ("exportPdf".equals(action)) {
             resp.setContentType("application/pdf");
             resp.setHeader("Content-Disposition",
@@ -76,7 +92,7 @@ public class AdminMenuComboServlet extends HttpServlet {
             return;
         }
 
-        // R212: Printable UTF-8 Vietnamese Price List (Print-to-PDF)
+        // [VŨ - R212] Bản in PDF tiếng Việt có dấu (Print-to-PDF) -> forward sang menu-print.jsp
         if ("printMenu".equals(action)) {
             try {
                 req.setAttribute("menuItems", menuService.findAdminMenuItems(restaurantId, null));
@@ -91,7 +107,7 @@ public class AdminMenuComboServlet extends HttpServlet {
             return;
         }
 
-        // R215: Download Excel Import Template (.xlsx)
+        // [VŨ - R215] Tải file Excel mẫu chuẩn (.xlsx gồm 2 sheet: Món lẻ & Combo) để Admin điền rồi Import
         if ("downloadTemplate".equals(action)) {
             resp.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
             resp.setHeader("Content-Disposition", "attachment; filename=\"Mau_Import_ThucDon_Combo.xlsx\"");
@@ -100,6 +116,7 @@ public class AdminMenuComboServlet extends HttpServlet {
         }
 
         FlashMessageUtil.consumeToRequest(req);
+        // [VŨ - R207, R208, R209, R211, R213] Nhận các tham số lọc từ thanh tìm kiếm trên /admin/menu
         String keyword = ValidationUtil.trimOrNull(req.getParameter("keyword"));
         String categoryFilter = ValidationUtil.trimOrNull(req.getParameter("category"));
         String stockFilter = ValidationUtil.trimOrNull(req.getParameter("stockStatus"));
@@ -108,20 +125,26 @@ public class AdminMenuComboServlet extends HttpServlet {
         String kitchenKeyword = ValidationUtil.trimOrNull(req.getParameter("kitchenKeyword"));
 
         try {
+            // Khóa dữ liệu về nhà hàng chính La Vie en Rose (app.primaryRestaurantId=1)
+            Restaurant primaryRestaurant = spaceService.getRestaurantById(restaurantId, null);
+            // [VŨ - R207 & R211] Tải danh sách món ăn theo bộ lọc (nhóm, trạng thái phục vụ, từ khóa)
             List<MenuItem> menuItems = menuService.findAdminMenuItems(restaurantId, keyword, categoryFilter, stockFilter);
-            List<MenuItem> allMenuItems = menuService.findAdminMenuItems(null, null, null, null);
+            List<MenuItem> allMenuItems = menuService.findAdminMenuItems(restaurantId, null, null, null);
+            // [VŨ - R208 & R213] Tải danh sách Combo cặp đôi kèm chi tiết món (combo_details) & trạng thái ưu đãi
             List<CoupleCombo> combos = menuService.findAdminCombos(restaurantId, keyword, null, promoFilter);
-            List<Map<String, Object>> affectedCombos = menuService.getAffectedCombosAlert();
-            List<Map<String, Object>> kitchenQueue = menuService.getKitchenQueue(prepFilter, kitchenKeyword);
-            List<TimeSlot> allTimeSlots = (restaurantId != null && restaurantId > 0)
-                    ? spaceService.getTimeSlotsByRestaurant(restaurantId)
-                    : spaceService.getAllTimeSlots();
+            // [VŨ - R214] Quét các Combo đang ACTIVE nhưng chứa món bị tạm ngưng (OUT_OF_STOCK) để cảnh báo
+            List<Map<String, Object>> affectedCombos = menuService.getAffectedCombosAlert(restaurantId);
+            // [VŨ - R209] Tải hàng đợi món ăn cần Bếp chế biến (kèm ghi chú dị ứng & lịch lên món của khách)
+            List<Map<String, Object>> kitchenQueue = menuService.getKitchenQueue(restaurantId, prepFilter, kitchenKeyword);
+            // [VŨ - R210] Tải danh sách khung giờ phục vụ (time_slots) của nhà hàng
+            List<TimeSlot> allTimeSlots = spaceService.getTimeSlotsByRestaurant(restaurantId);
 
             long outOfStockCount = allMenuItems.stream().filter(i -> "OUT_OF_STOCK".equalsIgnoreCase(i.getStatus())).count();
             long activePromoCount = combos.stream().filter(CoupleCombo::isPromoActiveNow).count();
             long pendingKitchenCount = kitchenQueue.stream().filter(q -> "PENDING".equals(q.get("prepStatus"))).count();
 
-            req.setAttribute("restaurants", spaceService.findAllAdminRestaurants(null));
+            req.setAttribute("primaryRestaurant", primaryRestaurant);
+            req.setAttribute("restaurants", List.of(primaryRestaurant));
             req.setAttribute("menuItems", menuItems);
             req.setAttribute("allMenuItems", allMenuItems);
             req.setAttribute("combos", combos);
@@ -150,7 +173,7 @@ public class AdminMenuComboServlet extends HttpServlet {
         req.setAttribute("activeSidebar", "menu");
         req.setAttribute("pageTitle", "Quản lý Thực đơn, Combo, Khung giờ & Bếp | L'Amour Ops");
         req.setAttribute("pageHeading", "Quản lý Thực đơn, Combo Cặp đôi, Khung giờ & Bếp");
-        req.setAttribute("pageSubtitle", "Đủ 9 nghiệp vụ Admin/Bếp: Món ăn, Combo & món đổi, Khung giờ, Hết món đầu ngày, Ưu đãi, Cảnh báo, Bếp, Xuất PDF/Excel & Import hàng loạt");
+        req.setAttribute("pageSubtitle", "Nhà hàng La Vie en Rose — Món ăn, Combo & món đổi, Khung giờ, Bật/Tắt phục vụ, Ưu đãi, Bếp & Xuất/Nhập PDF/Excel");
         req.getRequestDispatcher("/WEB-INF/views/admin/menu-combos.jsp").forward(req, resp);
     }
 
@@ -158,13 +181,14 @@ public class AdminMenuComboServlet extends HttpServlet {
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         User actor = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
         String action = req.getParameter("action");
-        Integer filterRestaurantId = ValidationUtil.parseIntOrNull(req.getParameter("filterRestaurantId"));
+        int primaryRestId = AppConfig.getPrimaryRestaurantId();
 
         try {
+            // [VŨ - R207] Thêm mới hoặc Cập nhật món ăn (INSERT/UPDATE menu_items + ghi staff_audit_logs)
             if ("saveMenuItem".equals(action)) {
                 MenuItem item = new MenuItem();
                 item.setItemId(ValidationUtil.parseIntOrDefault(req.getParameter("itemId"), 0));
-                item.setRestaurantId(ValidationUtil.parseIntOrDefault(req.getParameter("restaurantId"), 0));
+                item.setRestaurantId(primaryRestId);
                 item.setItemName(req.getParameter("itemName"));
                 item.setCategory(req.getParameter("category"));
                 item.setUnitPrice(ValidationUtil.parseBigDecimalOrNull(req.getParameter("unitPrice")));
@@ -175,25 +199,30 @@ public class AdminMenuComboServlet extends HttpServlet {
                 menuService.saveMenuItem(item, actor.getUserId());
                 FlashMessageUtil.setSuccess(req, "Đã lưu món ăn '" + item.getItemName() + "' vào thực đơn.");
 
+            // [VŨ - R211] Bật/Tắt nhanh trạng thái phục vụ 1 món theo ngày (AVAILABLE <-> OUT_OF_STOCK)
             } else if ("toggleStock".equals(action)) {
                 int itemId = ValidationUtil.parseIntOrDefault(req.getParameter("itemId"), 0);
                 String newStatus = req.getParameter("status");
                 menuService.toggleMenuItemStock(itemId, newStatus, actor.getUserId());
-                FlashMessageUtil.setSuccess(req, "Đã chuyển trạng thái kho món #" + itemId + " sang " + newStatus + ".");
+                String label = "AVAILABLE".equalsIgnoreCase(newStatus) ? "Đang phục vụ" : "Tạm ngưng phục vụ";
+                FlashMessageUtil.setSuccess(req, "Đã chuyển món #" + itemId + " sang trạng thái: " + label + ".");
 
+            // [VŨ - R211] Bật phục vụ lại toàn bộ món đang tạm ngưng vào đầu ngày mới (bulk UPDATE menu_items)
             } else if ("restoreAllStock".equals(action)) {
-                Integer targetRestId = ValidationUtil.parseIntOrNull(req.getParameter("restaurantId"));
-                int count = menuService.restoreAllMenuItemsToAvailable(targetRestId, actor.getUserId());
-                FlashMessageUtil.setSuccess(req, "Đã khôi phục đầu ngày " + count + " món ăn từ OUT_OF_STOCK sang AVAILABLE!");
+                int count = menuService.restoreAllMenuItemsToAvailable(primaryRestId, actor.getUserId());
+                FlashMessageUtil.setSuccess(req, "Đã bật phục vụ lại đầu ngày cho " + count + " món ăn!");
 
+            // [VŨ - R207] Xóa món ăn (chỉ cho xóa nếu chưa thuộc combo_details hoặc booking_menu_item_details)
             } else if ("deleteMenuItem".equals(action)) {
                 menuService.deleteMenuItem(ValidationUtil.parseIntOrDefault(req.getParameter("itemId"), 0), actor.getUserId());
                 FlashMessageUtil.setSuccess(req, "Đã xóa món ăn khỏi danh mục.");
 
+            // [VŨ - R208 & R213] Thêm/Sửa Combo cặp đôi & Thiết lập giá ưu đãi theo Dịp đặc biệt + Khung giờ
+            // Cách hoạt động: Service kiểm tra giá KM < giá gốc, ngày kết thúc >= ngày bắt đầu rồi lưu couple_combos.
             } else if ("saveCombo".equals(action)) {
                 CoupleCombo c = new CoupleCombo();
                 c.setComboId(ValidationUtil.parseIntOrDefault(req.getParameter("comboId"), 0));
-                c.setRestaurantId(ValidationUtil.parseIntOrDefault(req.getParameter("restaurantId"), 0));
+                c.setRestaurantId(primaryRestId);
                 c.setComboName(req.getParameter("comboName"));
                 c.setComboType(req.getParameter("comboType"));
                 c.setTotalItemsCount(ValidationUtil.parseIntOrDefault(req.getParameter("totalItemsCount"), 3));
@@ -208,21 +237,25 @@ public class AdminMenuComboServlet extends HttpServlet {
                 menuService.saveCombo(c, actor.getUserId());
                 FlashMessageUtil.setSuccess(req, "Đã lưu Combo cặp đôi & cấu hình ưu đãi thành công.");
 
+            // [VŨ - R208] Xóa Combo cặp đôi (chặn nếu đã có booking_menu_orders tham chiếu)
             } else if ("deleteCombo".equals(action)) {
                 menuService.deleteCombo(ValidationUtil.parseIntOrDefault(req.getParameter("comboId"), 0), actor.getUserId());
                 FlashMessageUtil.setSuccess(req, "Đã xóa Combo cặp đôi.");
 
+            // [VŨ - R208 & R214] Bật/Ẩn Combo (ACTIVE <-> INACTIVE), dùng cả khi xử lý nhanh Combo bị ảnh hưởng
             } else if ("toggleComboStatus".equals(action)) {
                 int comboId = ValidationUtil.parseIntOrDefault(req.getParameter("comboId"), 0);
                 String newStatus = req.getParameter("status");
                 menuService.toggleComboStatus(comboId, newStatus, actor.getUserId());
                 FlashMessageUtil.setSuccess(req, "Đã cập nhật trạng thái Combo #" + comboId + " -> " + newStatus);
 
+            // [VŨ - R213] Gỡ bỏ chương trình khuyến mãi của Combo (đặt promotional_price, ngày KM, dịp về NULL)
             } else if ("clearPromo".equals(action)) {
                 int comboId = ValidationUtil.parseIntOrDefault(req.getParameter("comboId"), 0);
                 menuService.clearComboPromotion(comboId, actor.getUserId());
                 FlashMessageUtil.setSuccess(req, "Đã gỡ bỏ giá khuyến mãi & dịp ưu đãi của Combo #" + comboId + ".");
 
+            // [VŨ - R208] Thêm món vào cấu thành Combo (combo_details) & tự đồng bộ total_items_count
             } else if ("addComboDetail".equals(action)) {
                 menuService.addComboDetail(
                         ValidationUtil.parseIntOrDefault(req.getParameter("comboId"), 0),
@@ -233,26 +266,30 @@ public class AdminMenuComboServlet extends HttpServlet {
                 );
                 FlashMessageUtil.setSuccess(req, "Đã thêm món vào chi tiết Combo và tự động cập nhật tổng số món.");
 
+            // [VŨ - R208] Xóa món khỏi chi tiết Combo & tự tính lại total_items_count
             } else if ("deleteComboDetail".equals(action)) {
                 menuService.deleteComboDetail(ValidationUtil.parseIntOrDefault(req.getParameter("comboDetailId"), 0), actor.getUserId());
                 FlashMessageUtil.setSuccess(req, "Đã gỡ món khỏi Combo và tự động đồng bộ tổng số món.");
 
+            // [VŨ - R208] Bật/Tắt quyền cho phép khách tự đổi món (is_optional_swap) trong Combo
             } else if ("toggleDetailSwap".equals(action)) {
                 menuService.toggleComboDetailSwap(ValidationUtil.parseIntOrDefault(req.getParameter("comboDetailId"), 0), actor.getUserId());
                 FlashMessageUtil.setSuccess(req, "Đã cập nhật quyền cho phép đổi món trong Combo.");
 
+            // [VŨ - R214] Thay thế ngay món đang tạm ngưng trong Combo bằng một món khác đang phục vụ
             } else if ("replaceComboItem".equals(action)) {
                 menuService.replaceComboDetailItem(
                         ValidationUtil.parseIntOrDefault(req.getParameter("comboDetailId"), 0),
                         ValidationUtil.parseIntOrDefault(req.getParameter("newItemId"), 0),
                         actor.getUserId()
                 );
-                FlashMessageUtil.setSuccess(req, "Đã thay thế món hết hàng trong Combo bằng món còn hàng!");
+                FlashMessageUtil.setSuccess(req, "Đã thay thế món tạm ngưng trong Combo bằng món đang phục vụ!");
 
+            // [VŨ - R210] Thêm/Sửa khung giờ phục vụ (time_slots) trực tiếp từ trang quản trị thực đơn
             } else if ("saveTimeSlot".equals(action)) {
                 TimeSlot slot = new TimeSlot();
                 slot.setSlotId(ValidationUtil.parseIntOrDefault(req.getParameter("slotId"), 0));
-                slot.setRestaurantId(ValidationUtil.parseIntOrDefault(req.getParameter("restaurantId"), 0));
+                slot.setRestaurantId(primaryRestId);
                 slot.setSlotName(req.getParameter("slotName"));
                 slot.setStartTime(ValidationUtil.parseTimeOrNull(req.getParameter("startTime")));
                 slot.setEndTime(ValidationUtil.parseTimeOrNull(req.getParameter("endTime")));
@@ -260,10 +297,12 @@ public class AdminMenuComboServlet extends HttpServlet {
                 spaceService.saveTimeSlot(slot, actor.getUserId());
                 FlashMessageUtil.setSuccess(req, "Đã lưu khung giờ phục vụ '" + slot.getSlotName() + "'.");
 
+            // [VŨ - R210] Xóa khung giờ phục vụ (chặn nếu đã có đơn đặt bàn sử dụng)
             } else if ("deleteTimeSlot".equals(action)) {
                 spaceService.deleteTimeSlot(ValidationUtil.parseIntOrDefault(req.getParameter("slotId"), 0), actor.getUserId());
                 FlashMessageUtil.setSuccess(req, "Đã xóa khung giờ phục vụ.");
 
+            // [VŨ - R209] Bếp cập nhật tiến độ chế biến từng món (PENDING -> PREPARING -> COMPLETED)
             } else if ("updatePrepStatus".equals(action)) {
                 menuService.updateKitchenPrepStatus(
                         ValidationUtil.parseIntOrDefault(req.getParameter("detailId"), 0),
@@ -272,20 +311,22 @@ public class AdminMenuComboServlet extends HttpServlet {
                 );
                 FlashMessageUtil.setSuccess(req, "Đã cập nhật tiến độ chế biến bếp.");
 
+            // [VŨ - R208] Kích hoạt thủ công Job ngầm rà soát Combo (tự gỡ khuyến mãi quá hạn & đếm cảnh báo)
             } else if ("runComboJob".equals(action)) {
                 MenuComboService.ComboMaintenanceSummary res = ScheduledJobsManager.runComboMaintenanceJob(actor.getUserId());
                 FlashMessageUtil.setSuccess(req, "Job kiểm tra Combo hoàn tất: Đã gỡ " + res.expiredPromosCleared()
-                        + " khuyến mãi quá hạn · Phát hiện " + res.affectedCombosCount() + " dòng combo bị ảnh hưởng hết món.");
+                        + " khuyến mãi quá hạn · Phát hiện " + res.affectedCombosCount() + " món tạm ngưng ảnh hưởng Combo.");
 
+            // [VŨ - R215] Import hàng loạt Món ăn (Sheet 1) & Combo (Sheet 2) từ file Excel (.xlsx)
+            // Cách hoạt động: đọc Multipart File -> Apache POI duyệt 2 sheet -> UPSERT nguyên tử vào DB.
             } else if ("importExcel".equals(action)) {
-                int targetRestId = ValidationUtil.parseIntOrDefault(req.getParameter("importRestaurantId"), 1);
                 Part excelPart = req.getPart("excelFile");
                 if (excelPart == null || excelPart.getSize() == 0) {
                     throw new BusinessException("Vui lòng chọn file Excel (.xlsx) cần import.");
                 }
                 try (InputStream is = excelPart.getInputStream()) {
                     MenuComboDAO.ExcelImportResult res =
-                            menuService.importMenuAndCombosFromExcel(targetRestId, is, actor.getUserId());
+                            menuService.importMenuAndCombosFromExcel(primaryRestId, is, actor.getUserId());
                     FlashMessageUtil.setSuccess(req, "Import Excel thành công! Món ăn: +" + res.menuInserted()
                             + " mới, cập nhật " + res.menuUpdated() + " món | Combo: +" + res.comboInserted()
                             + " mới, cập nhật " + res.comboUpdated() + " combo.");
@@ -298,8 +339,6 @@ public class AdminMenuComboServlet extends HttpServlet {
             FlashMessageUtil.setError(req, "Lỗi xử lý dữ liệu thực đơn/Excel. Vui lòng kiểm tra lại định dạng.");
         }
 
-        String redirect = req.getContextPath() + "/admin/menu"
-                + (filterRestaurantId != null ? "?restaurantId=" + filterRestaurantId : "");
-        resp.sendRedirect(redirect);
+        resp.sendRedirect(req.getContextPath() + "/admin/menu");
     }
 }

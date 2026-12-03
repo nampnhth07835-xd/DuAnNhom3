@@ -53,6 +53,7 @@ public class FavoriteServlet extends HttpServlet {
         User currentUser = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
         String servletPath = req.getServletPath();
 
+        // [VŨ - R224] Xử lý bấm nút trái tim lưu/bỏ lưu Món ăn hoặc Combo yêu thích (bảng user_favorite_menu_items)
         if ("/api/favorites/menu".equals(servletPath) || "menu".equals(req.getParameter("target"))) {
             Integer comboId = ValidationUtil.parseIntOrNull(req.getParameter("comboId"));
             Integer itemId = ValidationUtil.parseIntOrNull(req.getParameter("itemId"));

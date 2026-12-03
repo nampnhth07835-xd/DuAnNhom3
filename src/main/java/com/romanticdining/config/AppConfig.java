@@ -81,7 +81,8 @@ public final class AppConfig {
                                                           String fromName,
                                                           String overrideRecipient) throws IOException {
         if (host != null) MAIL_RUNTIME_PROPS.setProperty("mail.smtp.host", host.trim());
-        MAIL_RUNTIME_PROPS.setProperty("mail.smtp.port", String.valueOf(port));
+        int safePort = (port > 0 && port <= 65535) ? port : ("SSL".equalsIgnoreCase(security) ? 465 : 587);
+        MAIL_RUNTIME_PROPS.setProperty("mail.smtp.port", String.valueOf(safePort));
         if (security != null && !security.isBlank()) {
             MAIL_RUNTIME_PROPS.setProperty("mail.smtp.security", security.trim().toUpperCase());
         }
@@ -103,8 +104,14 @@ public final class AppConfig {
 
     public static synchronized Map<String, Object> getMailConfigSnapshot() {
         String host = getMail("mail.smtp.host", "MAIL_SMTP_HOST", "smtp.gmail.com");
-        int port = getMailInt("mail.smtp.port", "MAIL_SMTP_PORT", 587);
         String security = getMail("mail.smtp.security", "MAIL_SMTP_SECURITY", "STARTTLS");
+        if (host == null || host.isBlank() || host.contains("@")) {
+            host = "smtp.gmail.com";
+        }
+        int port = getMailInt("mail.smtp.port", "MAIL_SMTP_PORT", 587);
+        if (port <= 0 || port > 65535) {
+            port = "SSL".equalsIgnoreCase(security) ? 465 : 587;
+        }
         String username = getMail("mail.smtp.username", "MAIL_SMTP_USER", "");
         String password = getMail("mail.smtp.password", "MAIL_SMTP_PASSWORD", "");
         String fromEmail = getMail("mail.from", "MAIL_FROM", username);
