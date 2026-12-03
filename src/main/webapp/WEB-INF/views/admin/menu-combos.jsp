@@ -50,7 +50,7 @@
             </div>
             <div class="kpi-card">
                 <div>
-                    <div class="kpi-label">Món chờ bếp (PENDING)</div>
+                    <div class="kpi-label">Món chờ bếp</div>
                     <div class="kpi-value">${not empty pendingKitchenCount ? pendingKitchenCount : 0}</div>
                     <div class="text-muted" style="font-size: 0.76rem;">Tổng hàng đợi bếp: <strong>${kitchenQueue.size()}</strong></div>
                 </div>
@@ -446,9 +446,9 @@
                            value="<c:out value='${kitchenKeyword}'/>" placeholder="Mã booking, tên khách, món...">
                     <select name="prepStatus" class="form-select" style="width: 150px; padding: 5px 8px; font-size: 0.82rem;">
                         <option value="">Tất cả trạng thái</option>
-                        <option value="PENDING" ${prepFilter == 'PENDING' ? 'selected' : ''}>PENDING (Chờ bếp)</option>
-                        <option value="PREPARING" ${prepFilter == 'PREPARING' ? 'selected' : ''}>PREPARING (Đang nấu)</option>
-                        <option value="COMPLETED" ${prepFilter == 'COMPLETED' ? 'selected' : ''}>COMPLETED (Xong)</option>
+                        <option value="PENDING" ${prepFilter == 'PENDING' ? 'selected' : ''}>Chờ bếp</option>
+                        <option value="PREPARING" ${prepFilter == 'PREPARING' ? 'selected' : ''}>Đang nấu</option>
+                        <option value="COMPLETED" ${prepFilter == 'COMPLETED' ? 'selected' : ''}>Hoàn tất</option>
                     </select>
                     <button type="submit" class="btn btn-primary btn-sm">Lọc Bếp</button>
                 </form>
@@ -540,8 +540,8 @@
                     <div class="form-group">
                         <label class="form-label">Trạng thái phục vụ</label>
                         <select id="mItemStatus" name="status" class="form-select">
-                            <option value="AVAILABLE">Đang phục vụ (AVAILABLE)</option>
-                            <option value="OUT_OF_STOCK">Tạm ngưng (OUT_OF_STOCK)</option>
+                            <option value="AVAILABLE">Đang phục vụ</option>
+                            <option value="OUT_OF_STOCK">Tạm ngưng</option>
                         </select>
                     </div>
                 </div>
@@ -584,11 +584,11 @@
                     <div class="form-group">
                         <label class="form-label">Phân loại Combo</label>
                         <select id="cType" name="comboType" class="form-select">
-                            <option value="BASIC">BASIC (Tiết kiệm)</option>
-                            <option value="PREMIUM">PREMIUM (Cao cấp)</option>
-                            <option value="PROPOSAL">PROPOSAL (Cầu hôn)</option>
-                            <option value="SPECIAL">SPECIAL (Đặc biệt)</option>
-                            <option value="SEASONAL">SEASONAL (Theo mùa)</option>
+                            <option value="BASIC">Tiết kiệm</option>
+                            <option value="PREMIUM">Cao cấp</option>
+                            <option value="PROPOSAL">Cầu hôn</option>
+                            <option value="SPECIAL">Đặc biệt</option>
+                            <option value="SEASONAL">Theo mùa</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -619,11 +619,11 @@
                 </div>
                 <div class="grid grid-2" style="gap: 10px;">
                     <div class="form-group">
-                        <label class="form-label">Dịp đặc biệt (occasion_tag)</label>
+                        <label class="form-label">Dịp đặc biệt</label>
                         <input id="cOccasion" name="occasionTag" type="text" class="form-control" placeholder="Valentine, 8/3, Kỷ niệm, Cầu hôn...">
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Khung giờ áp dụng (applicable_slot_id)</label>
+                        <label class="form-label">Khung giờ áp dụng</label>
                         <select id="cSlotId" name="applicableSlotId" class="form-select">
                             <option value="">Áp dụng mọi khung giờ</option>
                             <c:forEach var="ts" items="${allTimeSlots}">

@@ -53,7 +53,7 @@
 
 <div class="kpis">
     <div class="kpi"><div class="kpi-lbl">Tổng doanh thu đặt bàn</div><div class="kpi-val"><fmt:formatNumber value="${kpis.grossBookedRevenue}" type="number" groupingUsed="true"/> đ</div></div>
-    <div class="kpi"><div class="kpi-lbl">Đã thực thu (PAID)</div><div class="kpi-val"><fmt:formatNumber value="${kpis.collectedRevenue}" type="number" groupingUsed="true"/> đ</div></div>
+    <div class="kpi"><div class="kpi-lbl">Đã thực thu</div><div class="kpi-val"><fmt:formatNumber value="${kpis.collectedRevenue}" type="number" groupingUsed="true"/> đ</div></div>
     <div class="kpi"><div class="kpi-lbl">Tổng đơn / Tỷ lệ hủy</div><div class="kpi-val">${kpis.totalBookings} đơn · ${kpis.cancellationRate}%</div></div>
     <div class="kpi"><div class="kpi-lbl">Hài lòng trung bình</div><div class="kpi-val"><fmt:formatNumber value="${kpis.avgRating}" maxFractionDigits="2"/> / 5 ★</div></div>
 </div>
@@ -104,9 +104,9 @@
     </tbody>
 </table>
 
-<h2>4. Top 10 Món lẻ gọi thêm (EXTRA_ITEM) &amp; Tăng trưởng Doanh thu theo Kỳ</h2>
+<h2>4. Top 10 Món lẻ gọi thêm &amp; Tăng trưởng Doanh thu theo Kỳ</h2>
 <table>
-    <thead><tr><th>Nhà hàng</th><th>Kỳ (YYYY-MM)</th><th>Tổng lượt đặt</th><th class="num">Tổng doanh thu</th><th class="num">TB hóa đơn</th><th>Tăng trưởng DT MoM</th></tr></thead>
+    <thead><tr><th>Nhà hàng</th><th>Kỳ</th><th>Tổng lượt đặt</th><th class="num">Tổng doanh thu</th><th class="num">TB hóa đơn</th><th>Tăng trưởng DT</th></tr></thead>
     <tbody>
         <c:forEach var="g" items="${periodGrowth}">
             <tr>

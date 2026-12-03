@@ -178,11 +178,11 @@
                         <div class="flex gap-sm">
                             <select name="comboType" class="form-select">
                                 <option value="">Mọi loại Combo</option>
-                                <option value="BASIC" ${comboTypeFilter == 'BASIC' ? 'selected' : ''}>Tiết kiệm (BASIC)</option>
-                                <option value="PREMIUM" ${comboTypeFilter == 'PREMIUM' ? 'selected' : ''}>Cao cấp (PREMIUM)</option>
-                                <option value="PROPOSAL" ${comboTypeFilter == 'PROPOSAL' ? 'selected' : ''}>Cầu hôn (PROPOSAL)</option>
-                                <option value="SPECIAL" ${comboTypeFilter == 'SPECIAL' ? 'selected' : ''}>Đặc biệt (SPECIAL)</option>
-                                <option value="SEASONAL" ${comboTypeFilter == 'SEASONAL' ? 'selected' : ''}>Theo mùa (SEASONAL)</option>
+                                <option value="BASIC" ${comboTypeFilter == 'BASIC' ? 'selected' : ''}>Tiết kiệm</option>
+                                <option value="PREMIUM" ${comboTypeFilter == 'PREMIUM' ? 'selected' : ''}>Cao cấp</option>
+                                <option value="PROPOSAL" ${comboTypeFilter == 'PROPOSAL' ? 'selected' : ''}>Cầu hôn</option>
+                                <option value="SPECIAL" ${comboTypeFilter == 'SPECIAL' ? 'selected' : ''}>Đặc biệt</option>
+                                <option value="SEASONAL" ${comboTypeFilter == 'SEASONAL' ? 'selected' : ''}>Theo mùa</option>
                             </select>
                             <input name="occasion" type="text" class="form-control" value="<c:out value='${occasionFilter}'/>" placeholder="Valentine, Kỷ niệm...">
                         </div>
@@ -190,24 +190,24 @@
                     <div>
                         <label class="form-label">Ẩm thực / Số món tối thiểu</label>
                         <div class="flex gap-sm">
-                            <select name="cuisine" class="form-select">
+                            <select name="cuisine" class="form-select" style="min-width: 0; flex: 1;">
                                 <option value="">Mọi ẩm thực</option>
                                 <c:forEach var="cu" items="${cuisines}">
                                     <option value="<c:out value='${cu}'/>" ${cuisineFilter == cu ? 'selected' : ''}><c:out value="${cu}"/></option>
                                 </c:forEach>
                             </select>
-                            <input name="minItems" type="number" min="1" max="15" class="form-control" style="width: 90px;" value="<c:out value='${minItemsFilter}'/>" placeholder=">= món">
+                            <input name="minItems" type="number" min="1" max="15" class="form-control" style="width: 118px; min-width: 118px; flex: 0 0 118px;" value="<c:out value='${minItemsFilter}'/>" placeholder="Tối thiểu">
                         </div>
                     </div>
                     <div>
                         <label class="form-label">Nhóm món lẻ</label>
                         <select name="category" class="form-select">
                             <option value="">Tất cả nhóm món</option>
-                            <option value="APPETIZER" ${categoryFilter == 'APPETIZER' ? 'selected' : ''}>Khai vị (APPETIZER)</option>
-                            <option value="MAIN_COURSE" ${categoryFilter == 'MAIN_COURSE' ? 'selected' : ''}>Món chính (MAIN_COURSE)</option>
-                            <option value="DESSERT" ${categoryFilter == 'DESSERT' ? 'selected' : ''}>Tráng miệng (DESSERT)</option>
-                            <option value="DRINK" ${categoryFilter == 'DRINK' ? 'selected' : ''}>Đồ uống (DRINK)</option>
-                            <option value="WINE" ${categoryFilter == 'WINE' ? 'selected' : ''}>Rượu vang (WINE)</option>
+                            <option value="APPETIZER" ${categoryFilter == 'APPETIZER' ? 'selected' : ''}>Khai vị</option>
+                            <option value="MAIN_COURSE" ${categoryFilter == 'MAIN_COURSE' ? 'selected' : ''}>Món chính</option>
+                            <option value="DESSERT" ${categoryFilter == 'DESSERT' ? 'selected' : ''}>Tráng miệng</option>
+                            <option value="DRINK" ${categoryFilter == 'DRINK' ? 'selected' : ''}>Đồ uống</option>
+                            <option value="WINE" ${categoryFilter == 'WINE' ? 'selected' : ''}>Rượu vang</option>
                         </select>
                     </div>
                     <div>
@@ -227,7 +227,7 @@
                     </div>
                     <div style="grid-column: 1 / -1;" class="flex-between flex-wrap gap-sm">
                         <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem; cursor: pointer;">
-                            <input type="checkbox" name="vegetarian" value="1" ${vegetarianOnly ? 'checked' : ''}> Chỉ hiển thị món ăn chay (is_vegetarian)
+                            <input type="checkbox" name="vegetarian" value="1" ${vegetarianOnly ? 'checked' : ''}> Chỉ hiển thị món ăn chay
                         </label>
                         <div class="flex gap-sm">
                             <a href="${ctx}/menu" class="btn btn-ghost btn-sm">Đặt lại bộ lọc</a>
@@ -373,7 +373,7 @@
                         <div id="items-section" class="card">
                             <div class="card-header flex-between">
                                 <h3 class="mb-0">2. Thực đơn Món lẻ / Gọi thêm ngoài Combo (${menuItems.size()})</h3>
-                                <span class="badge badge-info">EXTRA_ITEM</span>
+                                <span class="badge badge-info">Gọi thêm</span>
                             </div>
                             <div class="table-responsive">
                                 <table class="data-table">
@@ -674,7 +674,7 @@
                                                 <input type="hidden" name="action" value="reorderOrder">
                                                 <input type="hidden" name="menuOrderId" value="${po.menuOrderId}">
                                                 <button type="submit" class="btn btn-gold btn-sm">
-                                                    <i class="fa-solid fa-rotate-right"></i> Đặt lại nhanh (Re-order)
+                                                    <i class="fa-solid fa-rotate-right"></i> Đặt lại nhanh
                                                 </button>
                                             </form>
                                         </div>

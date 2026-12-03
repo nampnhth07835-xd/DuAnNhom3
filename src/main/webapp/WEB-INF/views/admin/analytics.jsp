@@ -102,13 +102,13 @@
                     <form method="post" action="${ctx}/admin/analytics" style="display: inline;">
                         <input type="hidden" name="action" value="sync">
                         <button type="submit" class="btn btn-primary btn-sm">
-                            <i class="fa-solid fa-arrows-rotate"></i> Đồng bộ dữ liệu thực tế (R279)
+                            <i class="fa-solid fa-arrows-rotate"></i> Đồng bộ dữ liệu thực tế
                         </button>
                     </form>
                     <form method="post" action="${ctx}/admin/analytics" style="display: inline;">
                         <input type="hidden" name="action" value="sendEmailReport">
                         <button type="submit" class="btn btn-gold btn-sm">
-                            <i class="fa-solid fa-envelope-open-text"></i> Gửi Email Báo cáo cho Quản lý (R280)
+                            <i class="fa-solid fa-envelope-open-text"></i> Gửi Email Báo cáo cho Quản lý
                         </button>
                     </form>
                     <form method="post" action="${ctx}/admin/analytics" style="display: inline;">
@@ -136,11 +136,11 @@
         <%-- [VŨ - R275 & R283] Hàng biểu đồ Chart.js 1: Doanh thu theo ngày xếp chồng dịch vụ (R275) & Tăng trưởng Doanh thu/Lượt đặt theo kỳ (R283) --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;">
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-column"></i> Biểu đồ Doanh thu theo Dịch vụ (R275)</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-column"></i> Biểu đồ Doanh thu theo Dịch vụ</h3></div>
                 <div class="card-body"><canvas id="dailyRevenueChart" height="210"></canvas></div>
             </div>
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-arrow-trend-up"></i> So sánh Tăng trưởng Doanh thu &amp; Lượt đặt theo Kỳ (R283)</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-arrow-trend-up"></i> So sánh Tăng trưởng Doanh thu &amp; Lượt đặt theo Kỳ</h3></div>
                 <div class="card-body"><canvas id="periodGrowthChart" height="210"></canvas></div>
             </div>
         </div>
@@ -148,7 +148,7 @@
         <%-- [VŨ - R274 & R277] Hàng 2: Tỷ lệ Trạng thái đơn đặt bàn (R274) và Điểm hài lòng khách hàng 5 tiêu chí (R277) --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;">
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-pie"></i> Tỷ lệ Trạng thái Đơn đặt bàn theo Nhà hàng (R274)</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-pie"></i> Tỷ lệ Trạng thái Đơn đặt bàn theo Nhà hàng</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
                         <thead>
@@ -181,7 +181,7 @@
             </div>
 
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-face-smile-beam" style="color: var(--color-accent-dark);"></i> Mức độ Hài lòng Khách hàng theo Nhà hàng (R277)</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-face-smile-beam" style="color: var(--color-accent-dark);"></i> Mức độ Hài lòng Khách hàng theo Nhà hàng</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
                         <thead>
@@ -216,7 +216,7 @@
         <%-- [VŨ - R281 & R282] Hàng 3: Top 10 Combo & Món bán chạy (R281) và Top 10 Món lẻ gọi thêm EXTRA_ITEM (R282) --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;">
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-trophy" style="color: var(--color-accent-dark);"></i> Top 10 Combo &amp; Món ăn Bán chạy nhất (R281)</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-trophy" style="color: var(--color-accent-dark);"></i> Top 10 Combo &amp; Món ăn Bán chạy nhất</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
                         <thead>
@@ -259,7 +259,7 @@
             </div>
 
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-bowl-food" style="color: var(--color-primary);"></i> Top 10 Món ăn lẻ gọi thêm (EXTRA_ITEM) phổ biến (R282)</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-bowl-food" style="color: var(--color-primary);"></i> Top 10 Món ăn lẻ gọi thêm phổ biến</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
                         <thead>
@@ -273,7 +273,7 @@
                         <tbody>
                             <c:choose>
                                 <c:when test="${empty topExtraItems}">
-                                    <tr><td colspan="4" class="text-center text-muted" style="padding: 20px;">Chưa có dữ liệu món lẻ gọi thêm (EXTRA_ITEM) từ các đơn đặt bàn.</td></tr>
+                                    <tr><td colspan="4" class="text-center text-muted" style="padding: 20px;">Chưa có dữ liệu món lẻ gọi thêm từ các đơn đặt bàn.</td></tr>
                                 </c:when>
                                 <c:otherwise>
                                     <c:forEach var="ex" items="${topExtraItems}">
@@ -298,7 +298,7 @@
         <%-- [VŨ - R276] Hàng 4: Xu hướng Cầu hôn / Kỷ niệm / Chủ đề Hot theo tháng & Hiệu quả Mã giảm giá Coupon --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;">
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-line"></i> Xu hướng Cầu hôn, Kỷ niệm &amp; Chủ đề Hot (R276)</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-line"></i> Xu hướng Cầu hôn, Kỷ niệm &amp; Chủ đề Hot</h3></div>
                 <div class="card-body">
                     <canvas id="monthlyTrendChart" height="175"></canvas>
                     <div class="table-responsive mt-3">
@@ -321,7 +321,7 @@
             </div>
 
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-ticket" style="color: var(--color-primary);"></i> Hiệu quả Khuyến mãi &amp; Mã giảm giá (R276)</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-ticket" style="color: var(--color-primary);"></i> Hiệu quả Khuyến mãi &amp; Mã giảm giá</h3></div>
                 <div class="card-body">
                     <div class="grid grid-2 mb-2" style="gap: 10px;">
                         <div style="padding: 10px; border-radius: 8px; background: var(--color-bg);">
@@ -366,25 +366,25 @@
 
         <%-- [VŨ - R283] Hàng 5: Bảng so sánh Tăng trưởng Doanh thu & Lượt đặt theo từng kỳ Năm-Tháng (% MoM) --%>
         <div class="card mb-3">
-            <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-calendar-days"></i> Bảng So sánh Tăng trưởng Doanh thu &amp; Lượt đặt theo Kỳ Năm / Tháng (R283)</h3></div>
+            <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-calendar-days"></i> Bảng So sánh Tăng trưởng Doanh thu &amp; Lượt đặt theo Kỳ Năm / Tháng</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
                             <th>Nhà hàng</th>
-                            <th>Kỳ (Năm-Tháng)</th>
+                            <th>Kỳ</th>
                             <th>Tổng lượt đặt</th>
                             <th>Hoàn tất / Hủy</th>
                             <th>Tổng doanh thu</th>
                             <th>TB hóa đơn</th>
-                            <th>Tăng trưởng DT (MoM)</th>
-                            <th>Tăng trưởng Đơn (MoM)</th>
+                            <th>Tăng trưởng DT</th>
+                            <th>Tăng trưởng Đơn</th>
                         </tr>
                     </thead>
                     <tbody>
                         <c:choose>
                             <c:when test="${empty periodGrowth}">
-                                <tr><td colspan="8" class="text-center text-muted" style="padding: 20px;">Chưa có dữ liệu kỳ. Bấm <strong>Đồng bộ dữ liệu thực tế (R279)</strong> để tổng hợp.</td></tr>
+                                <tr><td colspan="8" class="text-center text-muted" style="padding: 20px;">Chưa có dữ liệu kỳ. Bấm <strong>Đồng bộ dữ liệu thực tế</strong> để tổng hợp.</td></tr>
                             </c:when>
                             <c:otherwise>
                                 <c:forEach var="pg" items="${periodGrowth}">
@@ -440,7 +440,7 @@
                     <tbody>
                         <c:choose>
                             <c:when test="${empty dailyStats}">
-                                <tr><td colspan="10" class="text-center text-muted" style="padding: 24px;">Chưa có dữ liệu thống kê ngày. Hãy bấm <strong>Đồng bộ dữ liệu thực tế (R279)</strong>.</td></tr>
+                                <tr><td colspan="10" class="text-center text-muted" style="padding: 24px;">Chưa có dữ liệu thống kê ngày. Hãy bấm <strong>Đồng bộ dữ liệu thực tế</strong>.</td></tr>
                             </c:when>
                             <c:otherwise>
                                 <c:forEach var="d" items="${dailyStats}">
@@ -467,7 +467,7 @@
         <%-- [VŨ - R208, R279, R280] Hàng 7: Bảng trạng thái 3 Job ngầm tự động (trái) & Form cấu hình SMTP gửi Email thật + Nhật ký gửi (phải) --%>
         <div class="grid grid-2" style="gap: 20px;">
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-gears"></i> Trạng thái Các Job Ngầm Tự động (R208, R279, R280)</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-gears"></i> Trạng thái Các Job Ngầm Tự động</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
                         <thead><tr><th>Mã Job</th><th>Nhiệm vụ</th><th>Chu kỳ</th><th>Lần chạy cuối &amp; Kết quả</th></tr></thead>
@@ -490,7 +490,7 @@
 
             <div class="card">
                 <div class="card-header flex-between flex-wrap gap-sm">
-                    <h3 class="mb-0"><i class="fa-solid fa-envelope"></i> Cấu hình SMTP thật &amp; Nhật ký Email Báo cáo (R280)</h3>
+                    <h3 class="mb-0"><i class="fa-solid fa-envelope"></i> Cấu hình SMTP thật &amp; Nhật ký Email Báo cáo</h3>
                     <div class="flex gap-sm">
                         <span class="badge ${mailConfig.ready ? 'badge-success' : 'badge-warning'}">
                             <c:choose>
@@ -538,7 +538,7 @@
 
                         <div class="grid grid-2 mb-2" style="gap: 8px;">
                             <div>
-                                <label class="form-label" style="font-size: 0.76rem;">Email gửi (SMTP Username)</label>
+                                <label class="form-label" style="font-size: 0.76rem;">Email gửi</label>
                                 <input name="smtpUsername" type="email" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="<c:out value='${mailConfig.username}'/>" placeholder="tenban@gmail.com">
                             </div>
                             <div>
@@ -549,11 +549,11 @@
 
                         <div class="grid grid-2 mb-2" style="gap: 8px;">
                             <div>
-                                <label class="form-label" style="font-size: 0.76rem;">Email nhận cố định (tùy chọn — thay cho danh sách ADMIN DB)</label>
-                                <input name="smtpOverrideRecipient" type="text" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="<c:out value='${mailConfig.overrideRecipient}'/>" placeholder="Để trống = gửi tới tất cả ADMIN trong DB">
+                                <label class="form-label" style="font-size: 0.76rem;">Email nhận cố định (tùy chọn)</label>
+                                <input name="smtpOverrideRecipient" type="text" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="<c:out value='${mailConfig.overrideRecipient}'/>" placeholder="Để trống = gửi tới tất cả Quản lý">
                             </div>
                             <div>
-                                <label class="form-label" style="font-size: 0.76rem;">Email gửi thử ngay (Test Recipient)</label>
+                                <label class="form-label" style="font-size: 0.76rem;">Email gửi thử ngay</label>
                                 <input name="testEmail" type="email" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="<c:out value='${mailConfig.username}'/>" placeholder="email-cua-ban@gmail.com">
                             </div>
                         </div>
@@ -572,7 +572,7 @@
                     </form>
 
                     <div class="mb-2" style="font-size: 0.82rem;">
-                        <strong>Danh sách Quản lý (role ADMIN trong DB):</strong>
+                        <strong>Danh sách Quản lý nhận báo cáo:</strong>
                         <div class="flex flex-wrap gap-sm mt-1">
                             <c:forEach var="adm" items="${adminRecipients}">
                                 <span class="badge badge-neutral"><c:out value="${adm.fullName}"/> (&lt;<c:out value="${adm.email}"/>&gt;)</span>
@@ -692,7 +692,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 labels: TREND_DATA.map(function(x) { return x.month; }),
                 datasets: [
                     {
-                        label: 'Cầu hôn (Proposals)',
+                        label: 'Cầu hôn',
                         data: TREND_DATA.map(function(x) { return Number(x.proposals || 0); }),
                         borderColor: '#7B1E3B',
                         backgroundColor: 'rgba(123, 30, 59, 0.14)',
@@ -700,7 +700,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         fill: true
                     },
                     {
-                        label: 'Kỷ niệm (Anniversaries)',
+                        label: 'Kỷ niệm',
                         data: TREND_DATA.map(function(x) { return Number(x.anniversaries || 0); }),
                         borderColor: '#C8A26A',
                         backgroundColor: 'rgba(200, 162, 106, 0.18)',
