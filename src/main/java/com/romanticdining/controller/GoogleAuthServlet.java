@@ -3,6 +3,7 @@ package com.romanticdining.controller;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.romanticdining.config.AppConfig;
+import com.romanticdining.constant.SessionKeys;
 import com.romanticdining.entity.User;
 import com.romanticdining.service.AuthService;
 import com.romanticdining.service.BusinessException;
@@ -136,9 +137,9 @@ public class GoogleAuthServlet extends BaseServlet {
             String name = profile.has("name") ? profile.get("name").getAsString() : null;
 
             User user = authService.loginOrRegisterWithGoogle(email, name);
-            AuthServlet.establishAuthenticatedSession(req, user);
+            SessionKeys.setCustomerSession(req, user);
             FlashMessageUtil.setSuccess(req, "Đăng nhập Google thành công! Chào mừng " + user.getFullName() + ".");
-            redirectTo(req, resp, user.isStaff() ? "/admin/dashboard" : "/home");
+            redirectTo(req, resp, "/home");
         } catch (BusinessException ex) {
             redirectError(req, resp, "/auth/login", ex.getMessage());
         } catch (Exception ex) {

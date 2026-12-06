@@ -62,7 +62,7 @@ public class CakeGiftServlet extends HttpServlet {
         req.setAttribute("maxPrice", maxPrice);
         req.setAttribute("sortBy", sortBy);
         req.setAttribute("draft", getOrCreateDraft(req));
-        req.setAttribute("pageTitle", "Bánh sự kiện, Hoa tươi & Quà tặng | L'Amour Dining");
+        req.setAttribute("pageTitle", "Bánh sự kiện, hoa tươi & quà tặng | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/cakes/catalog.jsp").forward(req, resp);
     }
 

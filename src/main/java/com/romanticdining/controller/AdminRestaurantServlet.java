@@ -46,7 +46,7 @@ public class AdminRestaurantServlet extends BaseAdminServlet {
                 req.setAttribute("policy", spaceService.getRestaurantPolicy(id));
                 req.setAttribute("serviceFees", spaceService.getRestaurantServiceFees(id));
                 forwardAdminView(req, resp, "/WEB-INF/views/admin/restaurant-detail.jsp", "restaurants",
-                        "Cấu hình Nhà hàng | L'Amour Ops",
+                        "Cấu hình nhà hàng | L'Amour Ops",
                         "Cấu hình: " + r.getRestaurantName(),
                         "Chính sách cọc/hoàn tiền, bảng phụ phí dịch vụ và thư viện hình ảnh không gian");
             } catch (Exception ex) {
@@ -66,8 +66,8 @@ public class AdminRestaurantServlet extends BaseAdminServlet {
         }
         req.setAttribute("keyword", keyword);
         forwardAdminView(req, resp, "/WEB-INF/views/admin/restaurants.jsp", "restaurants",
-                "Quản lý Nhà hàng & Chính sách | L'Amour Ops",
-                "Quản lý Nhà hàng & Chính sách",
+                "Quản lý nhà hàng & chính sách | L'Amour Ops",
+                "Quản lý nhà hàng & chính sách",
                 "Quản lý danh mục nhà hàng, media không gian, tỷ lệ cọc/hoàn tiền và phụ phí");
     }
 

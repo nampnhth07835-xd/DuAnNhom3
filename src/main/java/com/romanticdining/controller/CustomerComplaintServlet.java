@@ -31,7 +31,7 @@ public class CustomerComplaintServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         FlashMessageUtil.consumeToRequest(req);
-        User currentUser = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User currentUser = SessionKeys.getCustomerUser(req);
         Integer selectedBookingId = ValidationUtil.parseIntOrNull(req.getParameter("bookingId"));
 
         try {
@@ -43,13 +43,13 @@ public class CustomerComplaintServlet extends HttpServlet {
         }
 
         req.setAttribute("selectedBookingId", selectedBookingId);
-        req.setAttribute("pageTitle", "Khiếu nại & Hỗ trợ Bồi hoàn | L'Amour Dining");
+        req.setAttribute("pageTitle", "Khiếu nại & hỗ trợ bồi hoàn | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/complaints/create.jsp").forward(req, resp);
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        User currentUser = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User currentUser = SessionKeys.getCustomerUser(req);
         int bookingId = ValidationUtil.parseIntOrDefault(req.getParameter("bookingId"), 0);
         String complaintType = req.getParameter("complaintType");
         String content = req.getParameter("content");

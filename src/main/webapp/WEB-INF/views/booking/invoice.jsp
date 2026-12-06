@@ -40,20 +40,20 @@
         <i class="fa-solid fa-arrow-left"></i> Quay lại chi tiết đơn
     </a>
     <button type="button" class="btn-p" onclick="window.print()">
-        <i class="fa-solid fa-print"></i> In / Lưu PDF Hóa đơn
+        <i class="fa-solid fa-print"></i> In / lưu PDF hóa đơn
     </button>
 </div>
 
 <div class="invoice-sheet">
     <div class="inv-header">
         <div>
-            <div class="inv-brand">L'AMOUR DINING</div>
-            <div style="color: #666; font-size: 0.88rem; margin-top: 4px;">Hệ thống Nhà hàng Hẹn hò &amp; Kỷ niệm Cặp đôi</div>
+            <div class="inv-brand">L'Amour Dining</div>
+            <div style="color: #666; font-size: 0.88rem; margin-top: 4px;">Hệ thống nhà hàng hẹn hò &amp; kỷ niệm cặp đôi</div>
             <div style="font-size: 0.85rem; margin-top: 6px;"><strong><c:out value="${booking.restaurantName}"/></strong></div>
             <div style="font-size: 0.82rem; color: #666;"><c:out value="${booking.restaurantAddress}"/></div>
         </div>
         <div class="inv-meta">
-            <div style="font-size: 1.2rem; font-weight: 800; color: #3A0D1D;">HÓA ĐƠN ĐẶT BÀN</div>
+            <div style="font-size: 1.2rem; font-weight: 800; color: #3A0D1D;">Hóa đơn đặt bàn</div>
             <div>Mã đơn: <strong><c:out value="${booking.bookingCode}"/></strong></div>
             <div>Trạng thái: <strong><c:out value="${booking.bookingStatus}"/></strong></div>
             <div>Ngày hẹn: <strong><c:out value="${booking.bookingDate}"/></strong></div>
@@ -62,7 +62,7 @@
 
     <div class="inv-grid">
         <div class="inv-box">
-            <div style="font-weight: 700; color: #7B1E3B; margin-bottom: 6px;">Thông tin Khách hàng</div>
+            <div style="font-weight: 700; color: #7B1E3B; margin-bottom: 6px;">Thông tin khách hàng</div>
             <div>Người đặt: <strong><c:out value="${booking.bookerName}"/></strong></div>
             <div>Điện thoại: <c:out value="${booking.bookerPhone}"/></div>
             <div>Email: <c:out value="${booking.customerEmail}"/></div>
@@ -71,10 +71,10 @@
             </c:if>
         </div>
         <div class="inv-box">
-            <div style="font-weight: 700; color: #7B1E3B; margin-bottom: 6px;">Chi tiết Không gian &amp; Giờ</div>
+            <div style="font-weight: 700; color: #7B1E3B; margin-bottom: 6px;">Chi tiết không gian &amp; giờ</div>
             <div>Khu vực: <strong><c:out value="${booking.areaName}"/></strong></div>
-            <div>Bàn số: <strong><c:out value="${booking.tableNumber}"/></strong> (${booking.guestCount} khách)</div>
-            <div>Khung giờ: <strong><c:out value="${booking.slotName}"/></strong> (<c:out value="${booking.slotStartTime}"/> - <c:out value="${booking.slotEndTime}"/>)</div>
+            <div>Bàn số: <strong><c:out value="${booking.tableNumber}"/><c:forEach var="et" items="${extraTables}"> + <c:out value="${et.tableNumber}"/></c:forEach></strong> (${booking.guestCount} khách)<c:if test="${not empty extraTables}"> <span style="font-size: 0.8em;">· gộp bàn</span></c:if></div>
+            <div>Giờ đến: <strong><c:out value="${booking.displayTime}"/></strong></div>
             <div>Thời lượng: <c:out value="${booking.durationHours}"/> giờ</div>
         </div>
     </div>
@@ -82,7 +82,7 @@
     <table>
         <thead>
             <tr>
-                <th>Hạng mục Dịch vụ</th>
+                <th>Hạng mục dịch vụ</th>
                 <th>Mô tả chi tiết</th>
                 <th class="num">Thành tiền (VNĐ)</th>
             </tr>
@@ -90,11 +90,11 @@
         <tbody>
             <tr>
                 <td><strong>Phụ thu bàn &amp; khung giờ</strong></td>
-                <td>Bàn <c:out value="${booking.tableNumber}"/> · Ca <c:out value="${booking.slotName}"/></td>
+                <td>Bàn <c:out value="${booking.tableNumber}"/> · <c:out value="${booking.displayTime}"/></td>
                 <td class="num"><fmt:formatNumber value="${bill.tableSurcharge}" type="number" groupingUsed="true"/></td>
             </tr>
             <tr>
-                <td><strong>Chủ đề &amp; Trang trí</strong></td>
+                <td><strong>Chủ đề &amp; trang trí</strong></td>
                 <td>
                     <c:choose>
                         <c:when test="${not empty linkedServices.decor}"><c:out value="${linkedServices.decor.themeName}"/></c:when>
@@ -114,7 +114,7 @@
                 <td class="num"><fmt:formatNumber value="${bill.cakeCost}" type="number" groupingUsed="true"/></td>
             </tr>
             <tr>
-                <td><strong>Hoa tươi &amp; Quà tặng</strong></td>
+                <td><strong>Hoa tươi &amp; quà tặng</strong></td>
                 <td>
                     <c:choose>
                         <c:when test="${not empty linkedServices.gift}"><c:out value="${linkedServices.gift.giftName}"/></c:when>
@@ -124,7 +124,7 @@
                 <td class="num"><fmt:formatNumber value="${bill.giftCost}" type="number" groupingUsed="true"/></td>
             </tr>
             <tr>
-                <td><strong>Thực đơn &amp; Combo Cặp đôi</strong></td>
+                <td><strong>Thực đơn &amp; combo cặp đôi</strong></td>
                 <td>
                     <c:choose>
                         <c:when test="${not empty linkedServices.menu}"><c:out value="${not empty linkedServices.menu.comboName ? linkedServices.menu.comboName : 'Món lẻ đặt trước'}"/></c:when>
@@ -133,8 +133,16 @@
                 </td>
                 <td class="num"><fmt:formatNumber value="${bill.menuCost}" type="number" groupingUsed="true"/></td>
             </tr>
+            <%-- Chi tiet tung mon da goi --%>
+            <c:forEach var="ml" items="${menuLines}">
+                <tr style="font-size: 0.86em; color: #555;">
+                    <td style="padding-left: 22px;">${ml.quantity} ×</td>
+                    <td><c:out value="${ml.itemName}"/></td>
+                    <td class="num"><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/></td>
+                </tr>
+            </c:forEach>
             <tr>
-                <td><strong>Kịch bản &amp; Nhiếp ảnh</strong></td>
+                <td><strong>Kịch bản &amp; nhiếp ảnh</strong></td>
                 <td>
                     <c:choose>
                         <c:when test="${not empty linkedServices.surprise}"><c:out value="${not empty linkedServices.surprise.photoServiceType ? linkedServices.surprise.photoServiceType : linkedServices.surprise.scriptTitle}"/></c:when>
@@ -152,15 +160,15 @@
             <strong><fmt:formatNumber value="${bill.subtotalBeforeDiscount}" type="number" groupingUsed="true"/> đ</strong>
         </div>
         <div class="totals-row" style="color: #1A7F37;">
-            <span>Giảm giá Coupon:</span>
+            <span>Giảm giá coupon:</span>
             <strong>-<fmt:formatNumber value="${bill.discountAmount}" type="number" groupingUsed="true"/> đ</strong>
         </div>
         <div class="totals-row totals-grand">
-            <span>TỔNG THANH TOÁN:</span>
+            <span>Tổng thanh toán:</span>
             <span><fmt:formatNumber value="${bill.totalAmount}" type="number" groupingUsed="true"/> đ</span>
         </div>
         <div class="totals-row">
-            <span>Đã thanh toán (PAID):</span>
+            <span>Đã thanh toán:</span>
             <strong style="color: #1A7F37;"><fmt:formatNumber value="${booking.totalPaid}" type="number" groupingUsed="true"/> đ</strong>
         </div>
         <div class="totals-row">
@@ -170,7 +178,7 @@
     </div>
 
     <c:if test="${not empty payments}">
-        <h4 style="margin-top: 26px; margin-bottom: 8px; color: #5C162C;">Lịch sử Giao dịch Thanh toán</h4>
+        <h4 style="margin-top: 26px; margin-bottom: 8px; color: #5C162C;">Lịch sử giao dịch thanh toán</h4>
         <table>
             <thead>
                 <tr>

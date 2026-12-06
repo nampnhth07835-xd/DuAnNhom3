@@ -12,8 +12,8 @@
                 <a href="${ctx}/booking/my-bookings" class="btn btn-ghost btn-sm mb-1">
                     <i class="fa-solid fa-arrow-left"></i> Đơn đặt bàn của tôi
                 </a>
-                <h1 class="mb-0" style="font-size: 1.9rem;">Đánh giá Trải nghiệm Hẹn hò (5 Tiêu chí)</h1>
-                <p class="text-muted mb-0">Chỉ áp dụng cho các buổi hẹn đã hoàn tất (COMPLETED). Đánh giá của hai bạn giúp cộng đồng cặp đôi chọn đúng không gian.</p>
+                <h1 class="mb-0" style="font-size: 1.9rem;">Đánh giá trải nghiệm hẹn hò · 5 Tiêu chí</h1>
+                <p class="text-muted mb-0">Chỉ áp dụng cho các buổi hẹn đã hoàn tất. Đánh giá của hai bạn giúp cộng đồng cặp đôi chọn đúng không gian.</p>
             </div>
         </div>
 
@@ -22,7 +22,7 @@
                 <div class="card">
                     <div class="card-body text-center" style="padding: 44px 20px;">
                         <i class="fa-regular fa-star" style="font-size: 3rem; color: var(--color-accent);"></i>
-                        <h3 class="mt-2 mb-1">Bạn chưa có đơn đặt bàn nào ở trạng thái Hoàn tất</h3>
+                        <h3 class="mt-2 mb-1">Bạn chưa có đơn đặt bàn nào ở trạng thái hoàn tất</h3>
                         <p class="text-muted mb-3">Sau khi hoàn thành buổi hẹn tại nhà hàng, bạn có thể quay lại đây để đánh giá 5 tiêu chí và tải ảnh kỷ niệm.</p>
                         <a href="${ctx}/booking/my-bookings" class="btn btn-primary">Xem đơn đặt bàn của tôi</a>
                     </div>
@@ -114,7 +114,7 @@
 
                                         <div class="grid grid-2 mb-3" style="gap: 16px;">
                                             <div class="form-group mb-0">
-                                                <label class="form-label" for="overallRating">1. Đánh giá Tổng thể <span class="required">*</span></label>
+                                                <label class="form-label" for="overallRating">1. Đánh giá tổng thể <span class="required">*</span></label>
                                                 <select id="overallRating" name="overallRating" class="form-select" required>
                                                     <option value="5" selected>★★★★★ (5 - Tuyệt vời)</option>
                                                     <option value="4">★★★★☆ (4 - Rất hài lòng)</option>
@@ -124,7 +124,7 @@
                                                 </select>
                                             </div>
                                             <div class="form-group mb-0">
-                                                <label class="form-label" for="privacyRating">2. Không gian &amp; Độ riêng tư <span class="required">*</span></label>
+                                                <label class="form-label" for="privacyRating">2. Không gian &amp; độ riêng tư <span class="required">*</span></label>
                                                 <select id="privacyRating" name="privacyRating" class="form-select" required>
                                                     <option value="5" selected>★★★★★ (5 - Riêng tư tuyệt đối)</option>
                                                     <option value="4">★★★★☆ (4 - Khá yên tĩnh)</option>
@@ -134,7 +134,7 @@
                                                 </select>
                                             </div>
                                             <div class="form-group mb-0">
-                                                <label class="form-label" for="foodRating">3. Chất lượng Món ăn &amp; Combo <span class="required">*</span></label>
+                                                <label class="form-label" for="foodRating">3. Chất lượng món ăn &amp; combo <span class="required">*</span></label>
                                                 <select id="foodRating" name="foodRating" class="form-select" required>
                                                     <option value="5" selected>★★★★★ (5 - Xuất sắc)</option>
                                                     <option value="4">★★★★☆ (4 - Ngon miệng)</option>
@@ -144,7 +144,7 @@
                                                 </select>
                                             </div>
                                             <div class="form-group mb-0">
-                                                <label class="form-label" for="decorRating">4. Trang trí, Hoa &amp; Bất ngờ <span class="required">*</span></label>
+                                                <label class="form-label" for="decorRating">4. Trang trí, hoa &amp; bất ngờ <span class="required">*</span></label>
                                                 <select id="decorRating" name="decorRating" class="form-select" required>
                                                     <option value="5" selected>★★★★★ (5 - Đẹp đúng mẫu duyệt)</option>
                                                     <option value="4">★★★★☆ (4 - Lãng mạn)</option>
@@ -154,7 +154,7 @@
                                                 </select>
                                             </div>
                                             <div class="form-group mb-0" style="grid-column: 1 / -1;">
-                                                <label class="form-label" for="serviceRating">5. Thái độ Phục vụ &amp; Phối hợp sự kiện <span class="required">*</span></label>
+                                                <label class="form-label" for="serviceRating">5. Thái độ phục vụ &amp; phối hợp sự kiện <span class="required">*</span></label>
                                                 <select id="serviceRating" name="serviceRating" class="form-select" required>
                                                     <option value="5" selected>★★★★★ (5 - Tinh tế, chu đáo)</option>
                                                     <option value="4">★★★★☆ (4 - Nhiệt tình)</option>
@@ -179,7 +179,7 @@
                                         <div style="display: flex; justify-content: flex-end; gap: 10px;">
                                             <a href="${ctx}/booking/detail?id=${booking.bookingId}" class="btn btn-ghost">Hủy</a>
                                             <button type="submit" class="btn btn-primary">
-                                                <i class="fa-solid fa-paper-plane"></i> Gửi Đánh giá 5 Tiêu chí
+                                                <i class="fa-solid fa-paper-plane"></i> Gửi đánh giá 5 tiêu chí
                                             </button>
                                         </div>
                                     </form>

@@ -61,8 +61,8 @@ public class AdminAreaTableServlet extends BaseAdminServlet {
         }
 
         forwardAdminView(req, resp, "/WEB-INF/views/admin/areas-tables.jsp", "areas",
-                "Khu vực & Sơ đồ Bàn | L'Amour Ops",
-                "Quản lý Khu vực & Sơ đồ Bàn",
+                "Khu vực & sơ đồ bàn | L'Amour Ops",
+                "Quản lý khu vực & sơ đồ bàn",
                 "Thiết lập phòng VIP, ban công, cấu hình vị trí bàn, phụ phí riêng tư và ảnh thực tế");
     }
 

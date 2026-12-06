@@ -171,15 +171,15 @@ public class AdminMenuComboServlet extends HttpServlet {
         req.setAttribute("kitchenKeyword", kitchenKeyword);
         req.setAttribute("isDashboardLayout", true);
         req.setAttribute("activeSidebar", "menu");
-        req.setAttribute("pageTitle", "Quản lý Thực đơn, Combo, Khung giờ & Bếp | L'Amour Ops");
-        req.setAttribute("pageHeading", "Quản lý Thực đơn, Combo Cặp đôi, Khung giờ & Bếp");
-        req.setAttribute("pageSubtitle", "Nhà hàng La Vie en Rose — Món ăn, Combo & món đổi, Khung giờ, Bật/Tắt phục vụ, Ưu đãi, Bếp & Xuất/Nhập PDF/Excel");
+        req.setAttribute("pageTitle", "Quản lý thực đơn, combo, khung giờ & bếp | L'Amour Ops");
+        req.setAttribute("pageHeading", "Quản lý thực đơn, combo cặp đôi, khung giờ & bếp");
+        req.setAttribute("pageSubtitle", "Nhà hàng la vie en rose — Món ăn, combo & món đổi, khung giờ, bật/tắt phục vụ, ưu đãi, bếp & xuất/nhập PDF/Excel");
         req.getRequestDispatcher("/WEB-INF/views/admin/menu-combos.jsp").forward(req, resp);
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        User actor = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User actor = SessionKeys.getAdminUser(req);
         String action = req.getParameter("action");
         int primaryRestId = AppConfig.getPrimaryRestaurantId();
 

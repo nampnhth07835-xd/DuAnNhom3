@@ -37,7 +37,7 @@ public class AdminSlotServlet extends BaseAdminServlet {
         prepareFlash(req);
         Integer restaurantId = getIntOrNull(req, "restaurantId");
         LocalDate today = LocalDate.now();
-        LocalDate maxDate = today.plusDays(10);
+        LocalDate maxDate = today.plusDays(com.romanticdining.service.BookingService.maxAdvanceDays());
         LocalDate bookingDate = getDate(req, "bookingDate");
         if (bookingDate == null || bookingDate.isBefore(today)) {
             bookingDate = today;
@@ -89,8 +89,8 @@ public class AdminSlotServlet extends BaseAdminServlet {
         }
 
         forwardAdminView(req, resp, "/WEB-INF/views/admin/slots.jsp", "slots",
-                "Khung giờ & Lịch Trống Bàn | L'Amour Ops",
-                "Khung giờ Phục vụ & Tình trạng Bàn",
+                "Khung giờ & lịch trống bàn | L'Amour Ops",
+                "Khung giờ phục vụ & tình trạng bàn",
                 "Cấu hình ca phục vụ, phụ phí giờ vàng và cập nhật trạng thái bàn theo ngày");
     }
 

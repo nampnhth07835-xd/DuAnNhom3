@@ -562,6 +562,92 @@ public class AnalyticsDAO extends BaseDAO {
         return list;
     }
 
+    /**
+     * So lieu 1 ky [from, toExclusive):
+     *  - Doanh thu ghi nhan = tong hoa don cac don khong huy (theo ngay hen) + phi huy giu lai cua don huy (da tra - da hoan).
+     *  - Thuc thu = tien khach da tra trong ky (theo thoi diem thanh toan) - tien da hoan trong ky.
+     *  - Tien coc = cac khoan coc da thanh toan trong ky; Chua thanh toan = phan con lai cua cac don khong huy trong ky.
+     * Don da gop vao don khac (merged_into_booking_id) khong tinh rieng.
+     */
+    public Map<String, Object> findPeriodSummary(Integer restaurantId, LocalDate from, LocalDate toExclusive) throws SQLException {
+        String sql = """
+                DECLARE @rid INT = ?; DECLARE @d1 DATE = ?; DECLARE @d2 DATE = ?;
+                SELECT
+                    (SELECT COUNT(*) FROM [bookings] b WHERE b.[booking_date] >= @d1 AND b.[booking_date] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid) AND b.[merged_into_booking_id] IS NULL) AS bookings,
+                    (SELECT COUNT(*) FROM [bookings] b WHERE b.[booking_date] >= @d1 AND b.[booking_date] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid) AND b.[booking_status] = 'COMPLETED') AS completed,
+                    (SELECT COUNT(*) FROM [bookings] b WHERE b.[booking_date] >= @d1 AND b.[booking_date] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid) AND b.[booking_status] = 'CANCELLED'
+                        AND b.[merged_into_booking_id] IS NULL) AS cancelled,
+                    (SELECT COUNT(*) FROM [bookings] b WHERE b.[booking_date] >= @d1 AND b.[booking_date] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid) AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')) AS open_bookings,
+                    (SELECT ISNULL(SUM(b.[guest_count]), 0) FROM [bookings] b WHERE b.[booking_date] >= @d1 AND b.[booking_date] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid) AND b.[booking_status] <> 'CANCELLED') AS guests,
+                    (SELECT ISNULL(SUM(bs.[total_amount]), 0) FROM [bookings] b
+                        INNER JOIN [booking_bill_summaries] bs ON bs.[booking_id] = b.[booking_id]
+                        WHERE b.[booking_date] >= @d1 AND b.[booking_date] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid) AND b.[booking_status] <> 'CANCELLED') AS booked_revenue,
+                    (SELECT ISNULL(SUM(CASE WHEN x.paid - x.refunded > 0 THEN x.paid - x.refunded ELSE 0 END), 0)
+                        FROM (SELECT
+                                (SELECT ISNULL(SUM(p.[amount]), 0) FROM [booking_payments] p WHERE p.[booking_id] = b.[booking_id] AND p.[payment_status] = 'PAID') AS paid,
+                                (SELECT ISNULL(SUM(r.[refund_amount]), 0) FROM [booking_refunds] r WHERE r.[booking_id] = b.[booking_id] AND r.[refund_status] = 'PROCESSED') AS refunded
+                              FROM [bookings] b
+                              WHERE b.[booking_date] >= @d1 AND b.[booking_date] < @d2 AND (@rid IS NULL OR b.[restaurant_id] = @rid)
+                                AND b.[booking_status] = 'CANCELLED' AND b.[merged_into_booking_id] IS NULL) x) AS retained_fees,
+                    (SELECT ISNULL(SUM(bs.[remaining_amount]), 0) FROM [bookings] b
+                        INNER JOIN [booking_bill_summaries] bs ON bs.[booking_id] = b.[booking_id]
+                        WHERE b.[booking_date] >= @d1 AND b.[booking_date] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid) AND b.[booking_status] <> 'CANCELLED') AS unpaid,
+                    (SELECT ISNULL(SUM(bp.[amount]), 0) FROM [booking_payments] bp
+                        INNER JOIN [bookings] b ON bp.[booking_id] = b.[booking_id]
+                        WHERE bp.[payment_status] = 'PAID' AND bp.[paid_at] >= @d1 AND bp.[paid_at] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid)) AS collected,
+                    (SELECT ISNULL(SUM(bp.[amount]), 0) FROM [booking_payments] bp
+                        INNER JOIN [bookings] b ON bp.[booking_id] = b.[booking_id]
+                        WHERE bp.[payment_status] = 'PAID' AND bp.[payment_type] = 'DEPOSIT'
+                        AND bp.[paid_at] >= @d1 AND bp.[paid_at] < @d2 AND (@rid IS NULL OR b.[restaurant_id] = @rid)) AS deposits,
+                    (SELECT COUNT(*) FROM [booking_payments] bp
+                        INNER JOIN [bookings] b ON bp.[booking_id] = b.[booking_id]
+                        WHERE bp.[payment_status] = 'PAID' AND bp.[paid_at] >= @d1 AND bp.[paid_at] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid)) AS tx_count,
+                    (SELECT ISNULL(SUM(rf.[refund_amount]), 0) FROM [booking_refunds] rf
+                        INNER JOIN [bookings] b ON rf.[booking_id] = b.[booking_id]
+                        WHERE rf.[refund_status] = 'PROCESSED' AND rf.[processed_at] >= @d1 AND rf.[processed_at] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid)) AS refunded
+                """;
+        Map<String, Object> m = new LinkedHashMap<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            if (restaurantId != null && restaurantId > 0) ps.setInt(1, restaurantId);
+            else ps.setNull(1, java.sql.Types.INTEGER);
+            ps.setDate(2, java.sql.Date.valueOf(from));
+            ps.setDate(3, java.sql.Date.valueOf(toExclusive));
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    BigDecimal booked = getBigDecimalOrZero(rs, "booked_revenue");
+                    BigDecimal retained = getBigDecimalOrZero(rs, "retained_fees");
+                    BigDecimal collected = getBigDecimalOrZero(rs, "collected");
+                    BigDecimal refunded = getBigDecimalOrZero(rs, "refunded");
+                    m.put("bookings", rs.getInt("bookings"));
+                    m.put("completed", rs.getInt("completed"));
+                    m.put("cancelled", rs.getInt("cancelled"));
+                    m.put("openBookings", rs.getInt("open_bookings"));
+                    m.put("guests", rs.getInt("guests"));
+                    m.put("revenue", booked.add(retained));
+                    m.put("retainedFees", retained);
+                    m.put("unpaid", getBigDecimalOrZero(rs, "unpaid"));
+                    m.put("collected", collected);
+                    m.put("deposits", getBigDecimalOrZero(rs, "deposits"));
+                    m.put("refunded", refunded);
+                    m.put("netCollected", collected.subtract(refunded));
+                    m.put("txCount", rs.getInt("tx_count"));
+                }
+            }
+        }
+        return m;
+    }
+
     public Map<String, Object> findLiveExecutiveKpis() throws SQLException {
         return findLiveExecutiveKpis(null);
     }

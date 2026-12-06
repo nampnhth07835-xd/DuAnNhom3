@@ -55,7 +55,7 @@
             </div>
 
             <div class="card">
-                <div class="card-header"><h4 class="mb-0">Ngày kỷ niệm cặp đôi (${anniversaries.size()})</h4></div>
+                <div class="card-header"><h4 class="mb-0">Ngày kỷ niệm cặp đôi</h4></div>
                 <div class="card-body" style="font-size: 0.88rem;">
                     <c:choose>
                         <c:when test="${empty anniversaries}">
@@ -75,7 +75,7 @@
             </div>
 
             <div class="card">
-                <div class="card-header"><h4 class="mb-0">Sở thích &amp; Dị ứng người đi cùng</h4></div>
+                <div class="card-header"><h4 class="mb-0">Sở thích &amp; dị ứng người đi cùng</h4></div>
                 <div class="card-body" style="font-size: 0.88rem;">
                     <c:choose>
                         <c:when test="${empty preferences}">
@@ -97,15 +97,15 @@
 
         <!-- Booking History -->
         <div class="card mb-3">
-            <div class="card-header"><h3 class="mb-0">Lịch sử Đặt bàn (${bookings.size()})</h3></div>
+            <div class="card-header"><h3 class="mb-0">Lịch sử đặt bàn</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Mã Booking</th>
+                            <th>Mã booking</th>
                             <th>Nhà hàng</th>
                             <th>Ngày hẹn</th>
-                            <th>Bàn &amp; Khung giờ</th>
+                            <th>Bàn &amp; khung giờ</th>
                             <th>Số khách</th>
                             <th>Tổng tiền</th>
                             <th>Trạng thái</th>
@@ -137,13 +137,13 @@
 
         <!-- Payment History -->
         <div class="card">
-            <div class="card-header"><h3 class="mb-0">Lịch sử Thanh toán (${payments.size()})</h3></div>
+            <div class="card-header"><h3 class="mb-0">Lịch sử thanh toán</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
                             <th>ID</th>
-                            <th>Mã Booking</th>
+                            <th>Mã booking</th>
                             <th>Loại</th>
                             <th>Phương thức</th>
                             <th>Số tiền</th>

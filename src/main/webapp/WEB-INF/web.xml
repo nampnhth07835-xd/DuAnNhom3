@@ -6,6 +6,12 @@
 
     <display-name>RomanticDiningStore - Couple Reservation Platform</display-name>
 
+    <!-- Dinh dang so / ngay theo kieu Viet Nam (1.250.000 thay vi 1,250,000) -->
+    <context-param>
+        <param-name>jakarta.servlet.jsp.jstl.fmt.locale</param-name>
+        <param-value>vi_VN</param-value>
+    </context-param>
+
     <listener>
         <listener-class>com.romanticdining.config.AppContextListener</listener-class>
     </listener>

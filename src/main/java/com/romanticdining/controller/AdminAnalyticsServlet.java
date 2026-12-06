@@ -121,6 +121,11 @@ public class AdminAnalyticsServlet extends HttpServlet {
             req.setAttribute("restaurants", List.of(primaryRest));
             // [VŨ - R275] Các chỉ số KPI tổng quan thời gian thực (doanh thu đặt, thực thu, TB/cặp, tỷ lệ hủy, điểm sao)
             req.setAttribute("kpis", analyticsService.getLiveExecutiveKpis(restaurantId));
+            // Thong ke theo ky (hom nay, hom qua, tuan, thang, nam...) + don hom nay (coc / chua thanh toan)
+            req.setAttribute("periodSummaries", analyticsService.getPeriodSummaries(restaurantId, fromDate, toDate));
+            req.setAttribute("todayDate", LocalDate.now());
+            req.setAttribute("todayBookings", new com.romanticdining.service.BookingService()
+                    .findAllAdminBookings(null, null, LocalDate.now()));
             req.setAttribute("dailyStats", daily);
             req.setAttribute("monthlyTrends", trends);
             req.setAttribute("statusByRestaurant", statusByRest);
@@ -197,15 +202,15 @@ public class AdminAnalyticsServlet extends HttpServlet {
         req.setAttribute("toDate", req.getParameter("toDate"));
         req.setAttribute("isDashboardLayout", true);
         req.setAttribute("activeSidebar", "analytics");
-        req.setAttribute("pageTitle", "Thống kê & Báo cáo BI | L'Amour Ops");
-        req.setAttribute("pageHeading", "Trung tâm Thống kê Kinh doanh, Xu hướng & Báo cáo Tự động");
-        req.setAttribute("pageSubtitle", "Đủ 10 nghiệp vụ BI (R274–R283): Tỷ lệ đơn, Doanh thu, Khuyến mãi, Hài lòng, Top 10 Combo/Extra, Tăng trưởng kỳ, Job ngầm, Email & Xuất PDF/Excel");
+        req.setAttribute("pageTitle", "Thống kê & báo cáo BI | L'Amour Ops");
+        req.setAttribute("pageHeading", "Trung tâm thống kê kinh doanh, xu hướng & báo cáo tự động");
+        req.setAttribute("pageSubtitle", "Đủ 10 nghiệp vụ BI (R274–R283): Tỷ lệ đơn, doanh thu, khuyến mãi, hài lòng, top 10 combo/extra, tăng trưởng kỳ, job ngầm, email & xuất PDF/Excel");
         req.getRequestDispatcher("/WEB-INF/views/admin/analytics.jsp").forward(req, resp);
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        User actor = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User actor = SessionKeys.getAdminUser(req);
         String action = req.getParameter("action");
 
         // [VŨ - R279] Chạy đồng bộ dữ liệu thống kê thực tế từ bookings -> daily_restaurant_analytics & theme_combo_trend_analytics

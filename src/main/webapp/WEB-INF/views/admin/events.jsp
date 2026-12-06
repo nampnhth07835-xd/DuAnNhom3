@@ -14,7 +14,7 @@
             <div class="card-body">
                 <form method="get" action="${ctx}/admin/events" class="grid grid-4" style="gap: 12px; align-items: end;">
                     <div>
-                        <label class="form-label" for="evKw">Tìm mã đơn / Khách / Nhà hàng</label>
+                        <label class="form-label" for="evKw">Tìm mã đơn / khách / nhà hàng</label>
                         <input id="evKw" name="keyword" type="text" class="form-control"
                                value="<c:out value='${keyword}'/>" placeholder="BK..., Tên khách...">
                     </div>
@@ -25,7 +25,7 @@
                     <div>
                         <label class="form-label" for="evStatus">Trạng thái đơn</label>
                         <select id="evStatus" name="status" class="form-select">
-                            <option value="">Đang hoạt động (Trừ Hủy)</option>
+                            <option value="">Đang hoạt động (trừ hủy)</option>
                             <option value="PENDING" ${statusFilter == 'PENDING' ? 'selected' : ''}>PENDING</option>
                             <option value="CONFIRMED" ${statusFilter == 'CONFIRMED' ? 'selected' : ''}>CONFIRMED</option>
                             <option value="ARRIVED" ${statusFilter == 'ARRIVED' ? 'selected' : ''}>ARRIVED</option>
@@ -43,7 +43,7 @@
         <!-- Event Preparation Board -->
         <div class="card">
             <div class="card-header">
-                <h3 class="mb-0">Bảng Điều phối Chuẩn bị Sự kiện (${eventBoard.size()})</h3>
+                <h3 class="mb-0">Bảng điều phối chuẩn bị sự kiện</h3>
                 <a href="${ctx}/staff/assignments" class="btn btn-outline btn-sm">
                     <i class="fa-solid fa-list-check"></i> Việc được phân công của tôi
                 </a>
@@ -52,11 +52,11 @@
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Sự kiện &amp; Thời gian</th>
-                            <th>Cặp đôi &amp; Bàn</th>
+                            <th>Sự kiện &amp; thời gian</th>
+                            <th>Cặp đôi &amp; bàn</th>
                             <th>Nhân sự</th>
-                            <th>Tiến độ Checklist</th>
-                            <th>Ảnh nghiệm thu &amp; Bước gần nhất</th>
+                            <th>Tiến độ checklist</th>
+                            <th>Ảnh nghiệm thu &amp; bước gần nhất</th>
                             <th style="text-align: right;">Điều phối</th>
                         </tr>
                     </thead>

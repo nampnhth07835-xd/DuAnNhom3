@@ -43,8 +43,8 @@ public class AdminRoleServlet extends BaseAdminServlet {
 
         req.setAttribute("keyword", keyword);
         forwardAdminView(req, resp, "/WEB-INF/views/admin/roles.jsp", "roles",
-                "Phân quyền Hệ thống (RBAC) | L'Amour Ops",
-                "Quản lý Phân quyền (RBAC)",
+                "Phân quyền hệ thống | L'Amour Ops",
+                "Quản lý phân quyền",
                 "Danh sách vai trò hệ thống và gán / thay đổi quyền truy cập cho từng tài khoản");
     }
 

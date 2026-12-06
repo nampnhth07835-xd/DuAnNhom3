@@ -11,7 +11,7 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>Báo cáo Thống kê Kinh doanh | L'Amour Dining</title>
+    <title>Báo cáo thống kê kinh doanh | L'Amour Dining</title>
     <style>
         body { font-family: 'Segoe UI', Arial, sans-serif; color: #261C20; margin: 24px; background: #fff; }
         .hdr { background: #7B1E3B; color: #fff; padding: 18px 24px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; }
@@ -37,16 +37,16 @@
 <body>
 <div class="hdr">
     <div>
-        <h1>BÁO CÁO THỐNG KÊ KINH DOANH &amp; XU HƯỚNG — L'AMOUR DINING</h1>
+        <h1>Báo cáo thống kê kinh doanh &amp; xu hướng — L'Amour Dining</h1>
         <small>Ngày xuất báo cáo: <c:out value="${printedDate}"/> · Bản in PDF tiếng Việt đầy đủ</small>
     </div>
     <div class="no-print">
-        <button type="button" class="btn btn-outline" onclick="window.print()">In / Lưu PDF</button>
+        <button type="button" class="btn btn-outline" onclick="window.print()">In / lưu PDF</button>
     </div>
 </div>
 
 <div class="actions no-print">
-    <a href="${ctx}/admin/analytics" class="btn btn-outline">&larr; Quay lại Dashboard Thống kê</a>
+    <a href="${ctx}/admin/analytics" class="btn btn-outline">&larr; Quay lại dashboard thống kê</a>
     <a href="${ctx}/admin/reports?format=pdf" class="btn btn-primary">Tải file PDF (.pdf)</a>
     <a href="${ctx}/admin/reports?format=xlsx" class="btn btn-outline">Tải file Excel (.xlsx)</a>
 </div>
@@ -54,11 +54,11 @@
 <div class="kpis">
     <div class="kpi"><div class="kpi-lbl">Tổng doanh thu đặt bàn</div><div class="kpi-val"><fmt:formatNumber value="${kpis.grossBookedRevenue}" type="number" groupingUsed="true"/> đ</div></div>
     <div class="kpi"><div class="kpi-lbl">Đã thực thu</div><div class="kpi-val"><fmt:formatNumber value="${kpis.collectedRevenue}" type="number" groupingUsed="true"/> đ</div></div>
-    <div class="kpi"><div class="kpi-lbl">Tổng đơn / Tỷ lệ hủy</div><div class="kpi-val">${kpis.totalBookings} đơn · ${kpis.cancellationRate}%</div></div>
+    <div class="kpi"><div class="kpi-lbl">Tổng đơn / tỷ lệ hủy</div><div class="kpi-val">${kpis.totalBookings} đơn · ${kpis.cancellationRate}%</div></div>
     <div class="kpi"><div class="kpi-lbl">Hài lòng trung bình</div><div class="kpi-val"><fmt:formatNumber value="${kpis.avgRating}" maxFractionDigits="2"/> / 5 ★</div></div>
 </div>
 
-<h2>1. Tỷ lệ Trạng thái Đơn đặt bàn theo Nhà hàng</h2>
+<h2>1. Tỷ lệ trạng thái đơn đặt bàn theo nhà hàng</h2>
 <table>
     <thead><tr><th>Nhà hàng</th><th>Tổng đơn</th><th>PENDING</th><th>CONFIRMED</th><th>ARRIVED</th><th>COMPLETED</th><th>CANCELLED</th><th>Tỷ lệ HT</th><th>Tỷ lệ hủy</th></tr></thead>
     <tbody>
@@ -72,9 +72,9 @@
     </tbody>
 </table>
 
-<h2>2. Doanh thu Chi tiết theo Ngày &amp; Nhà hàng</h2>
+<h2>2. Doanh thu chi tiết theo ngày &amp; nhà hàng</h2>
 <table>
-    <thead><tr><th>Ngày</th><th>Nhà hàng</th><th>Tổng/HT/Hủy</th><th class="num">DT Trang trí</th><th class="num">DT Bánh/Quà</th><th class="num">DT Combo</th><th class="num">Tổng Doanh thu</th><th class="num">TB/Cặp</th></tr></thead>
+    <thead><tr><th>Ngày</th><th>Nhà hàng</th><th>Tổng/HT/hủy</th><th class="num">DT trang trí</th><th class="num">DT bánh/quà</th><th class="num">DT combo</th><th class="num">Tổng doanh thu</th><th class="num">TB/cặp</th></tr></thead>
     <tbody>
         <c:forEach var="d" items="${dailyStats}">
             <tr>
@@ -91,7 +91,7 @@
     </tbody>
 </table>
 
-<h2>3. Mức độ Hài lòng Khách hàng theo Nhà hàng</h2>
+<h2>3. Mức độ hài lòng khách hàng theo nhà hàng</h2>
 <table>
     <thead><tr><th>Nhà hàng</th><th>Số đánh giá</th><th>Tổng thể</th><th>Món ăn</th><th>Phục vụ</th><th>Trang trí</th><th>Riêng tư</th></tr></thead>
     <tbody>
@@ -104,7 +104,7 @@
     </tbody>
 </table>
 
-<h2>4. Top 10 Món lẻ gọi thêm &amp; Tăng trưởng Doanh thu theo Kỳ</h2>
+<h2>4. Top 10 món lẻ gọi thêm &amp; tăng trưởng doanh thu theo kỳ</h2>
 <table>
     <thead><tr><th>Nhà hàng</th><th>Kỳ</th><th>Tổng lượt đặt</th><th class="num">Tổng doanh thu</th><th class="num">TB hóa đơn</th><th>Tăng trưởng DT</th></tr></thead>
     <tbody>

@@ -20,6 +20,7 @@ public class FloorPlanWall implements Serializable {
     private int height = 12;
     private int rotation = 0;
     private String color = "#7B1E3B";
+    private int floorNumber = 1;
 
     public int getWallId() { return wallId; }
     public void setWallId(int wallId) { this.wallId = wallId; }
@@ -41,4 +42,6 @@ public class FloorPlanWall implements Serializable {
     public void setRotation(int rotation) { this.rotation = rotation; }
     public String getColor() { return color; }
     public void setColor(String color) { this.color = color; }
+    public int getFloorNumber() { return floorNumber; }
+    public void setFloorNumber(int floorNumber) { this.floorNumber = floorNumber < 1 ? 1 : floorNumber; }
 }

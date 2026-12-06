@@ -19,6 +19,8 @@ public class Coupon implements Serializable {
     private LocalDateTime startDate;
     private LocalDateTime endDate;
     private int usageLimit;
+    private Integer assignedUserId; // voucher rieng cua 1 khach (vd: voucher boi thuong), null = ma chung
+    private BigDecimal estimatedDiscount = BigDecimal.ZERO; // so tien giam uoc tinh cho don dang xet (sap xep "ma ngon nhat")
 
     public int getCouponId() { return couponId; }
     public void setCouponId(int couponId) { this.couponId = couponId; }
@@ -36,6 +38,19 @@ public class Coupon implements Serializable {
     public void setEndDate(LocalDateTime endDate) { this.endDate = endDate; }
     public int getUsageLimit() { return usageLimit; }
     public void setUsageLimit(int usageLimit) { this.usageLimit = usageLimit; }
+
+    public Integer getAssignedUserId() { return assignedUserId; }
+    public void setAssignedUserId(Integer assignedUserId) { this.assignedUserId = assignedUserId; }
+    public BigDecimal getEstimatedDiscount() { return estimatedDiscount; }
+    public void setEstimatedDiscount(BigDecimal estimatedDiscount) { this.estimatedDiscount = estimatedDiscount; }
+    public boolean isPersonal() { return assignedUserId != null; }
+
+    public String getDiscountLabel() {
+        if ("PERCENT".equalsIgnoreCase(discountType)) {
+            return "-" + discountValue.stripTrailingZeros().toPlainString() + "%";
+        }
+        return "-" + String.format("%,d", discountValue.longValue()).replace(',', '.') + "đ";
+    }
 
     public boolean isActiveNow() {
         LocalDateTime now = LocalDateTime.now();

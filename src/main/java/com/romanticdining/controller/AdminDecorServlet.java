@@ -49,8 +49,8 @@ public class AdminDecorServlet extends HttpServlet {
             }
             req.setAttribute("statusFilter", statusFilter);
             req.setAttribute("activeSidebar", "decor-requests");
-            req.setAttribute("pageTitle", "Duyệt Yêu cầu Trang trí | L'Amour Ops");
-            req.setAttribute("pageHeading", "Duyệt Yêu cầu & Mẫu Thiết kế Trang trí");
+            req.setAttribute("pageTitle", "Duyệt yêu cầu trang trí | L'Amour Ops");
+            req.setAttribute("pageHeading", "Duyệt yêu cầu & mẫu thiết kế trang trí");
             req.setAttribute("pageSubtitle", "Xem yêu cầu chủ đề riêng, ảnh mẫu tham khảo, hạng mục chọn kèm và gửi ảnh duyệt cuối");
             req.getRequestDispatcher("/WEB-INF/views/admin/decor-requests.jsp").forward(req, resp);
             return;
@@ -69,15 +69,15 @@ public class AdminDecorServlet extends HttpServlet {
         req.setAttribute("categoryFilter", category);
         req.setAttribute("keyword", keyword);
         req.setAttribute("activeSidebar", "decor");
-        req.setAttribute("pageTitle", "Quản lý Dịch vụ & Phong cách Trang trí | L'Amour Ops");
-        req.setAttribute("pageHeading", "Quản lý Dịch vụ Trang trí & Phong cách Bày trí");
+        req.setAttribute("pageTitle", "Quản lý dịch vụ & phong cách trang trí | L'Amour Ops");
+        req.setAttribute("pageHeading", "Quản lý dịch vụ trang trí & phong cách bày trí");
         req.setAttribute("pageSubtitle", "Quản lý 11 nhóm dịch vụ trang trí (hoa, nến, bóng bay, đèn dây, đèn LED, lối đi, phòng riêng...) và phong cách trang trí bàn");
         req.getRequestDispatcher("/WEB-INF/views/admin/decor.jsp").forward(req, resp);
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        User actor = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User actor = SessionKeys.getAdminUser(req);
         String action = req.getParameter("action");
 
         try {
@@ -128,8 +128,11 @@ public class AdminDecorServlet extends HttpServlet {
                     if (uploaded != null) proofUrl = uploaded;
                 }
                 service.reviewDecorRequest(decorReqId, status, proofUrl, actor.getUserId());
-                FlashMessageUtil.setSuccess(req, "Đã cập nhật duyệt yêu cầu trang trí #" + decorReqId + " -> " + status);
-                resp.sendRedirect(req.getContextPath() + "/admin/decor/requests");
+                FlashMessageUtil.setSuccess(req, "APPROVED".equals(status) ? "Đã duyệt mẫu trang trí."
+                        : ("REJECTED".equals(status) ? "Đã từ chối mẫu trang trí." : "Đã chuyển mẫu trang trí về chờ duyệt."));
+                Integer backToBooking = ValidationUtil.parseIntOrNull(req.getParameter("returnBookingId"));
+                resp.sendRedirect(req.getContextPath() + (backToBooking != null
+                        ? "/admin/checkin/detail?id=" + backToBooking : "/admin/decor/requests"));
                 return;
             }
         } catch (BusinessException | IllegalArgumentException ex) {

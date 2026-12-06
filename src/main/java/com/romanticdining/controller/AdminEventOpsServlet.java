@@ -23,7 +23,7 @@ import java.time.LocalDate;
  *   - POST /admin/events, /staff/assignments (All event execution actions + multipart proof upload)
  */
 @WebServlet(name = "AdminEventOpsServlet", urlPatterns = {
-        "/admin/events", "/admin/events/detail", "/staff/assignments"
+        "/admin/events", "/admin/events/detail", "/staff/assignments", "/staff/events/detail"
 })
 @MultipartConfig(maxFileSize = 10 * 1024 * 1024, maxRequestSize = 25 * 1024 * 1024)
 public class AdminEventOpsServlet extends BaseAdminServlet {
@@ -46,16 +46,17 @@ public class AdminEventOpsServlet extends BaseAdminServlet {
             }
             forwardAdminView(req, resp, "/WEB-INF/views/admin/staff-assignments.jsp", "staff-tasks",
                     "Việc được phân công | L'Amour Ops",
-                    "Công việc Chuẩn bị Sự kiện của tôi",
+                    "Công việc chuẩn bị sự kiện của tôi",
                     "Theo dõi các buổi hẹn bạn phụ trách, tick checklist, tải ảnh nghiệm thu và ghi nhật ký tiến độ");
             return;
         }
 
-        if ("/admin/events/detail".equals(path)) {
+        boolean staffPortal = path.startsWith("/staff");
+        if ("/admin/events/detail".equals(path) || "/staff/events/detail".equals(path)) {
             Integer bookingId = getIntOrNull(req, "id");
             if (bookingId == null) bookingId = getIntOrNull(req, "bookingId");
             if (bookingId == null) {
-                redirectTo(req, resp, "/admin/events");
+                redirectTo(req, resp, staffPortal ? "/staff/assignments" : "/admin/events");
                 return;
             }
             try {
@@ -67,14 +68,14 @@ public class AdminEventOpsServlet extends BaseAdminServlet {
                 req.setAttribute("proofPhotos", bundle.proofPhotos());
                 req.setAttribute("progressLogs", bundle.progressLogs());
                 req.setAttribute("staffList", service.getAssignableStaff());
-                forwardAdminView(req, resp, "/WEB-INF/views/admin/event-detail.jsp", "events",
+                forwardAdminView(req, resp, "/WEB-INF/views/admin/event-detail.jsp", staffPortal ? "staff-tasks" : "events",
                         "Vận hành " + bundle.booking().getBookingCode() + " | L'Amour Ops",
-                        "Chuẩn bị Sự kiện · " + bundle.booking().getBookingCode(),
+                        "Chuẩn bị sự kiện · " + bundle.booking().getBookingCode(),
                         bundle.booking().getRestaurantName() + " · Bàn " + bundle.booking().getTableNumber() + " · " + bundle.booking().getBookingDate());
             } catch (Exception ex) {
                 handleWriteError(req, LOGGER, "Error loading event detail", ex,
                         "Lỗi tải hồ sơ chuẩn bị sự kiện.");
-                redirectTo(req, resp, "/admin/events");
+                redirectTo(req, resp, staffPortal ? "/staff/assignments" : "/admin/events");
             }
             return;
         }
@@ -94,8 +95,8 @@ public class AdminEventOpsServlet extends BaseAdminServlet {
         req.setAttribute("statusFilter", status);
         req.setAttribute("keyword", keyword);
         forwardAdminView(req, resp, "/WEB-INF/views/admin/events.jsp", "events",
-                "Chuẩn bị Sự kiện | L'Amour Ops",
-                "Điều phối Vận hành & Chuẩn bị Sự kiện",
+                "Chuẩn bị sự kiện | L'Amour Ops",
+                "Điều phối vận hành & chuẩn bị sự kiện",
                 "Phân công nhân sự, kiểm soát checklist, tải ảnh nghiệm thu bàn và cập nhật tiến độ trực tiếp");
     }
 
@@ -104,8 +105,14 @@ public class AdminEventOpsServlet extends BaseAdminServlet {
         int actorId = getCurrentUserId(req);
         String action = getStr(req, "action");
         Integer bookingId = getIntOrNull(req, "bookingId");
+        boolean staffPortal = req.getServletPath().startsWith("/staff");
 
         try {
+            // Nhan vien chi duoc tick checklist, tai anh nghiem thu, ghi tien do; phan cong & xoa la quyen Quan ly
+            if (staffPortal && ("assignStaff".equals(action) || "removeAssignment".equals(action)
+                    || "deleteChecklist".equals(action))) {
+                throw new BusinessException("Chỉ Quản lý mới được phân công nhân sự hoặc xóa hạng mục.");
+            }
             if ("assignStaff".equals(action)) {
                 int staffId = getInt(req, "staffId", 0);
                 if (bookingId == null) throw new BusinessException("Thiếu mã đơn đặt bàn.");
@@ -156,10 +163,11 @@ public class AdminEventOpsServlet extends BaseAdminServlet {
                     "Lỗi cập nhật dữ liệu vận hành sự kiện.");
         }
 
+        String base = staffPortal ? "/staff/events/detail" : "/admin/events/detail";
         if (bookingId != null) {
-            redirectTo(req, resp, "/admin/events/detail?id=" + bookingId);
+            redirectTo(req, resp, base + "?id=" + bookingId);
         } else {
-            redirectTo(req, resp, "/admin/events");
+            redirectTo(req, resp, staffPortal ? "/staff/assignments" : "/admin/events");
         }
     }
 }

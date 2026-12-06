@@ -21,11 +21,11 @@
             </div>
             <div class="flex flex-wrap gap-sm">
                 <a href="${ctx}/booking/invoice?id=${booking.bookingId}" target="_blank" class="btn btn-outline btn-sm">
-                    <i class="fa-solid fa-print"></i> In Hóa đơn
+                    <i class="fa-solid fa-print"></i> In hóa đơn
                 </a>
                 <c:if test="${booking.modifiable}">
                     <button type="button" class="btn btn-outline btn-sm" onclick="App.openModal('rescheduleModal')">
-                        <i class="fa-regular fa-calendar-days"></i> Đổi lịch / Đổi bàn
+                        <i class="fa-regular fa-calendar-days"></i> Đổi lịch / đổi bàn
                     </button>
                     <button type="button" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" onclick="App.openModal('cancelModal')">
                         <i class="fa-solid fa-ban"></i> Hủy đặt bàn
@@ -37,7 +37,7 @@
                     </a>
                 </c:if>
                 <a href="${ctx}/complaints/create?bookingId=${booking.bookingId}" class="btn btn-ghost btn-sm">
-                    <i class="fa-solid fa-headset"></i> Khiếu nại / Hỗ trợ
+                    <i class="fa-solid fa-headset"></i> Khiếu nại / hỗ trợ
                 </a>
             </div>
         </div>
@@ -49,16 +49,16 @@
                     <div>
                         <span class="text-muted" style="font-size: 0.82rem;">Trạng thái hiện tại:</span>
                         <c:choose>
-                            <c:when test="${booking.bookingStatus == 'CONFIRMED'}"><span class="badge badge-info">CONFIRMED · ĐÃ XÁC NHẬN GIỮ BÀN</span></c:when>
-                            <c:when test="${booking.bookingStatus == 'ARRIVED'}"><span class="badge badge-gold">ARRIVED · ĐÃ CHECK-IN</span></c:when>
-                            <c:when test="${booking.bookingStatus == 'COMPLETED'}"><span class="badge badge-success">COMPLETED · HOÀN TẤT</span></c:when>
-                            <c:when test="${booking.bookingStatus == 'CANCELLED'}"><span class="badge badge-danger">CANCELLED · ĐÃ HỦY</span></c:when>
-                            <c:otherwise><span class="badge badge-warning">PENDING · CHỜ XÁC NHẬN / CHỜ CỌC</span></c:otherwise>
+                            <c:when test="${booking.bookingStatus == 'CONFIRMED'}"><span class="badge badge-info">Đã xác nhận giữ bàn</span></c:when>
+                            <c:when test="${booking.bookingStatus == 'ARRIVED'}"><span class="badge badge-gold">Đã check-in</span></c:when>
+                            <c:when test="${booking.bookingStatus == 'COMPLETED'}"><span class="badge badge-success">Hoàn tất</span></c:when>
+                            <c:when test="${booking.bookingStatus == 'CANCELLED'}"><span class="badge badge-danger">Đã hủy</span></c:when>
+                            <c:otherwise><span class="badge badge-warning">Chờ xác nhận</span></c:otherwise>
                         </c:choose>
                     </div>
                     <div class="flex flex-wrap gap-sm" style="font-size: 0.85rem;">
                         <span><i class="fa-regular fa-calendar"></i> <strong><c:out value="${booking.bookingDate}"/></strong></span>
-                        <span><i class="fa-regular fa-clock"></i> <strong><c:out value="${booking.slotName}"/></strong> (<c:out value="${booking.slotStartTime}"/> - <c:out value="${booking.slotEndTime}"/>)</span>
+                        <span><i class="fa-regular fa-clock"></i> <strong><c:out value="${booking.displayTime}"/></strong> (${booking.durationHours} giờ)</span>
                         <span><i class="fa-solid fa-users"></i> <strong>${booking.guestCount} khách</strong></span>
                     </div>
                 </div>
@@ -70,7 +70,7 @@
             <div style="display: grid; gap: 18px;">
                 <!-- Booking & Couple Contact -->
                 <div class="card">
-                    <div class="card-header"><h3 class="mb-0">Thông tin đặt bàn &amp; Liên hệ</h3></div>
+                    <div class="card-header"><h3 class="mb-0">Thông tin đặt bàn &amp; liên hệ</h3></div>
                     <div class="card-body grid grid-2" style="gap: 12px; font-size: 0.92rem;">
                         <div><span class="text-muted">Người đặt:</span> <strong><c:out value="${booking.bookerName}"/></strong></div>
                         <div><span class="text-muted">Điện thoại:</span> <strong><c:out value="${booking.bookerPhone}"/></strong></div>
@@ -89,7 +89,7 @@
 
                 <!-- 5 Linked Services Summary -->
                 <div class="card">
-                    <div class="card-header"><h3 class="mb-0">Dịch vụ Hẹn hò đã liên kết (booking_service_links)</h3></div>
+                    <div class="card-header"><h3 class="mb-0">Dịch vụ hẹn hò đã liên kết</h3></div>
                     <div class="card-body" style="display: grid; gap: 12px; font-size: 0.9rem;">
                         <!-- Decor -->
                         <c:if test="${not empty linkedServices.decor}">
@@ -97,7 +97,7 @@
                             <div style="padding: 12px; border: 1px solid var(--color-border); border-radius: 10px;">
                                 <div class="flex-between mb-1">
                                     <strong><i class="fa-solid fa-palette" style="color: var(--color-primary);"></i> Trang trí: <c:out value="${dc.themeName}"/></strong>
-                                    <span class="badge ${dc.status == 'APPROVED' ? 'badge-success' : (dc.status == 'REJECTED' ? 'badge-danger' : 'badge-warning')}"><c:out value="${dc.status}"/></span>
+                                    <span class="badge ${dc.status == 'APPROVED' ? 'badge-success' : (dc.status == 'REJECTED' ? 'badge-danger' : 'badge-warning')}">${dc.status == 'APPROVED' ? 'Mẫu đã duyệt' : (dc.status == 'REJECTED' ? 'Mẫu cần chỉnh lại' : 'Đang chờ duyệt mẫu')}</span>
                                 </div>
                                 <div class="text-muted">
                                     <c:if test="${not empty dc.colorTone}">Tông màu: <c:out value="${dc.colorTone}"/> · </c:if>
@@ -159,7 +159,7 @@
                                 <c:if test="${not empty mn.foodAllergies}">
                                     <div class="mt-1" style="color: var(--color-danger);"><i class="fa-solid fa-triangle-exclamation"></i> Dị ứng thực phẩm: <c:out value="${mn.foodAllergies}"/></div>
                                 </c:if>
-                                <c:if test="${mn.vegetarian}"><span class="badge badge-success mt-1">Chế độ Chay</span></c:if>
+                                <c:if test="${mn.vegetarian}"><span class="badge badge-success mt-1">Chế độ chay</span></c:if>
                                 <c:if test="${not empty mn.seasoningRequest}"><div class="text-muted">Khẩu vị: <c:out value="${mn.seasoningRequest}"/></div></c:if>
                             </div>
                         </c:if>
@@ -169,7 +169,7 @@
                             <c:set var="sp" value="${linkedServices.surprise}"/>
                             <div style="padding: 12px; border: 1px solid var(--color-border); border-radius: 10px;">
                                 <div class="flex-between mb-1">
-                                    <strong><i class="fa-solid fa-heart" style="color: var(--color-primary);"></i> Kịch bản Bất ngờ: <c:out value="${not empty sp.scriptTitle ? sp.scriptTitle : 'Tự thiết kế'}"/></strong>
+                                    <strong><i class="fa-solid fa-heart" style="color: var(--color-primary);"></i> Kịch bản bất ngờ: <c:out value="${not empty sp.scriptTitle ? sp.scriptTitle : 'Tự thiết kế'}"/></strong>
                                     <span class="badge ${sp.approved ? 'badge-success' : 'badge-warning'}">${sp.approved ? 'NHÀ HÀNG ĐÃ DUYỆT' : 'CHỜ DUYỆT'}</span>
                                 </div>
                                 <c:if test="${not empty sp.secretPasscode}">
@@ -225,17 +225,17 @@
             <div style="display: grid; gap: 18px;">
                 <div class="card">
                     <div class="card-header" style="background: linear-gradient(135deg, #3A0D1D, #7B1E3B); color: #FFF;">
-                        <h3 class="mb-0" style="color: #FFF;"><i class="fa-solid fa-receipt"></i> Chi tiết Hóa đơn</h3>
+                        <h3 class="mb-0" style="color: #FFF;"><i class="fa-solid fa-receipt"></i> Chi tiết hóa đơn</h3>
                     </div>
                     <div class="card-body" style="display: grid; gap: 8px; font-size: 0.92rem;">
                         <c:if test="${not empty bill}">
                             <div class="flex-between"><span class="text-muted">Phụ thu bàn &amp; khung giờ</span><strong><fmt:formatNumber value="${bill.tableSurcharge}" type="number" groupingUsed="true"/> đ</strong></div>
-                            <div class="flex-between"><span class="text-muted">Trang trí &amp; Chủ đề</span><strong><fmt:formatNumber value="${bill.decorCost}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between"><span class="text-muted">Trang trí &amp; chủ đề</span><strong><fmt:formatNumber value="${bill.decorCost}" type="number" groupingUsed="true"/> đ</strong></div>
                             <div class="flex-between"><span class="text-muted">Bánh sự kiện</span><strong><fmt:formatNumber value="${bill.cakeCost}" type="number" groupingUsed="true"/> đ</strong></div>
-                            <div class="flex-between"><span class="text-muted">Hoa &amp; Quà tặng</span><strong><fmt:formatNumber value="${bill.giftCost}" type="number" groupingUsed="true"/> đ</strong></div>
-                            <div class="flex-between"><span class="text-muted">Thực đơn &amp; Combo</span><strong><fmt:formatNumber value="${bill.menuCost}" type="number" groupingUsed="true"/> đ</strong></div>
-                            <div class="flex-between"><span class="text-muted">Chụp ảnh / Quay phim</span><strong><fmt:formatNumber value="${bill.photographyCost}" type="number" groupingUsed="true"/> đ</strong></div>
-                            <div class="flex-between" style="color: var(--color-success);"><span>Giảm giá Coupon</span><strong>-<fmt:formatNumber value="${bill.discountAmount}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between"><span class="text-muted">Hoa &amp; quà tặng</span><strong><fmt:formatNumber value="${bill.giftCost}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between"><span class="text-muted">Thực đơn &amp; combo</span><strong><fmt:formatNumber value="${bill.menuCost}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between"><span class="text-muted">Chụp ảnh / quay phim</span><strong><fmt:formatNumber value="${bill.photographyCost}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between" style="color: var(--color-success);"><span>Giảm giá coupon</span><strong>-<fmt:formatNumber value="${bill.discountAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                             <hr style="border: 0; border-top: 1px dashed var(--color-border); margin: 6px 0;">
                             <div class="flex-between" style="font-size: 1.15rem;"><strong>Tổng cộng</strong><strong style="color: var(--color-primary);"><fmt:formatNumber value="${bill.totalAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                             <div class="flex-between"><span class="text-muted">Tiền cọc quy định</span><strong><fmt:formatNumber value="${bill.depositAmount}" type="number" groupingUsed="true"/> đ</strong></div>
@@ -248,7 +248,7 @@
                 <!-- Online Payment Action Box (if modifiable & remaining > 0) -->
                 <c:if test="${booking.modifiable and not empty bill and bill.remainingAmount > 0}">
                     <div class="card">
-                        <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-wallet" style="color: var(--color-primary);"></i> Thanh toán Trực tuyến</h3></div>
+                        <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-wallet" style="color: var(--color-primary);"></i> Thanh toán trực tuyến</h3></div>
                         <div class="card-body">
                             <form method="post" action="${ctx}/payments/process">
                                 <input type="hidden" name="bookingId" value="${booking.bookingId}">
@@ -256,22 +256,27 @@
                                     <label class="form-label">Khoản thanh toán</label>
                                     <select name="paymentType" class="form-select">
                                         <c:if test="${booking.totalPaid < bill.depositAmount}">
-                                            <option value="DEPOSIT">Thanh toán Tiền cọc giữ bàn (<fmt:formatNumber value="${bill.depositAmount}" type="number" groupingUsed="true"/> đ)</option>
+                                            <option value="DEPOSIT">Thanh toán tiền cọc giữ bàn (<fmt:formatNumber value="${bill.depositAmount}" type="number" groupingUsed="true"/> đ)</option>
                                         </c:if>
                                         <option value="FULL_PREPAY">Thanh toán toàn bộ phần còn lại (<fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ)</option>
                                     </select>
                                 </div>
-                                <div class="form-group">
-                                    <label class="form-label">Phương thức thanh toán</label>
-                                    <select name="paymentMethod" class="form-select">
-                                        <option value="VNPAY">VNPAY QR</option>
-                                        <option value="MOMO">Ví MoMo</option>
-                                        <option value="ZALOPAY">Ví ZaloPay</option>
-                                        <option value="CREDIT_CARD">Thẻ Visa / Mastercard</option>
-                                    </select>
-                                </div>
+                                <input type="hidden" name="paymentMethod" value="QR">
+                                <c:if test="${booking.awaitingDeposit}">
+                                    <div class="alert alert-warning mb-2" style="font-size: 0.85rem;">
+                                        <i class="fa-regular fa-clock"></i> Vui lòng chuyển khoản tiền cọc trước
+                                        <strong id="depositDeadlineLabel"></strong>, quá hạn đơn sẽ tự hủy.
+                                    </div>
+                                    <script>
+                                        (function () {
+                                            const d = new Date(${booking.paymentDeadlineEpochMs});
+                                            document.getElementById('depositDeadlineLabel').textContent =
+                                                String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+                                        })();
+                                    </script>
+                                </c:if>
                                 <button type="submit" class="btn btn-primary w-full">
-                                    <i class="fa-solid fa-lock"></i> Xác nhận Thanh toán ngay
+                                    <i class="fa-solid fa-qrcode"></i> Chuyển khoản bằng mã QR
                                 </button>
                             </form>
                         </div>
@@ -280,7 +285,7 @@
 
                 <!-- Payment History -->
                 <div class="card">
-                    <div class="card-header"><h3 class="mb-0">Lịch sử Thanh toán (${payments.size()})</h3></div>
+                    <div class="card-header"><h3 class="mb-0">Lịch sử thanh toán</h3></div>
                     <div class="card-body" style="display: grid; gap: 10px;">
                         <c:choose>
                             <c:when test="${empty payments}">
@@ -307,7 +312,7 @@
                 <!-- Refunds (if cancelled) -->
                 <c:if test="${not empty refunds}">
                     <div class="card">
-                        <div class="card-header"><h3 class="mb-0">Thông tin Hủy &amp; Hoàn cọc</h3></div>
+                        <div class="card-header"><h3 class="mb-0">Thông tin hủy &amp; hoàn cọc</h3></div>
                         <div class="card-body" style="display: grid; gap: 10px; font-size: 0.88rem;">
                             <c:forEach var="rf" items="${refunds}">
                                 <div style="padding: 10px; background: #FFF5F5; border: 1px solid #F5C2C7; border-radius: 8px;">
@@ -333,7 +338,7 @@
 <div id="rescheduleModal" class="modal-backdrop">
     <div class="modal-dialog">
         <div class="modal-header">
-            <h3 class="mb-0">Đổi lịch hẹn / Vị trí bàn</h3>
+            <h3 class="mb-0">Đổi lịch hẹn / vị trí bàn</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/booking/reschedule">
@@ -342,8 +347,8 @@
                 <div class="form-group">
                     <label class="form-label" for="rsDate">Ngày hẹn mới</label>
                     <input id="rsDate" name="newDate" type="date" class="form-control" required
-                           min="<c:out value='${todayDate}'/>" value="<c:out value='${booking.bookingDate}'/>"
-                           onchange="reloadRescheduleTables()">
+                           min="<c:out value='${todayDate}'/>" max="<c:out value='${maxDate}'/>" value="<c:out value='${booking.bookingDate}'/>"
+                           onchange="if (this.value && this.value < this.min) { App.toast('Ngày hẹn mới không được là ngày trong quá khứ.', 'error'); this.value = this.min; } else if (this.max && this.value > this.max) { App.toast('Chỉ được dời lịch tối đa đến ' + this.max + '.', 'error'); this.value = this.max; } reloadRescheduleTables()">
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="rsSlot">Khung giờ mới</label>
@@ -385,7 +390,7 @@
 <div id="cancelModal" class="modal-backdrop">
     <div class="modal-dialog">
         <div class="modal-header">
-            <h3 class="mb-0" style="color: var(--color-danger);">Hủy đơn đặt bàn &amp; Tính hoàn cọc</h3>
+            <h3 class="mb-0" style="color: var(--color-danger);">Hủy đơn đặt bàn &amp; tính hoàn cọc</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/booking/cancel">
@@ -405,7 +410,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-ghost" data-modal-close>Quay lại</button>
-                <button type="submit" class="btn btn-danger">Xác nhận Hủy đặt bàn</button>
+                <button type="submit" class="btn btn-danger">Xác nhận hủy đặt bàn</button>
             </div>
         </form>
     </div>

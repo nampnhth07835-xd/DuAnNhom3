@@ -15,6 +15,7 @@ import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,7 +55,10 @@ public class AreaTableDAO extends BaseDAO {
                 "IF COL_LENGTH('dbo.tables', 'height') IS NULL ALTER TABLE dbo.[tables] ADD [height] INT NOT NULL CONSTRAINT DF_rds_tbl_h DEFAULT 72",
                 "IF COL_LENGTH('dbo.tables', 'rotation') IS NULL ALTER TABLE dbo.[tables] ADD [rotation] INT NOT NULL CONSTRAINT DF_rds_tbl_rot DEFAULT 0",
                 "IF COL_LENGTH('dbo.tables', 'shape_type') IS NULL ALTER TABLE dbo.[tables] ADD [shape_type] VARCHAR(20) NOT NULL CONSTRAINT DF_rds_tbl_shape DEFAULT 'ROUND'",
-                "IF COL_LENGTH('dbo.tables', 'view_description') IS NULL ALTER TABLE dbo.[tables] ADD [view_description] NVARCHAR(255) NULL"
+                "IF COL_LENGTH('dbo.tables', 'view_description') IS NULL ALTER TABLE dbo.[tables] ADD [view_description] NVARCHAR(255) NULL",
+                "IF COL_LENGTH('dbo.restaurant_areas', 'floor_number') IS NULL ALTER TABLE dbo.[restaurant_areas] ADD [floor_number] INT NOT NULL CONSTRAINT DF_rds_area_floor DEFAULT 1",
+                "IF COL_LENGTH('dbo.restaurant_areas', 'floor_name') IS NULL ALTER TABLE dbo.[restaurant_areas] ADD [floor_name] NVARCHAR(50) NULL",
+                "IF COL_LENGTH('dbo.floor_plan_walls', 'floor_number') IS NULL ALTER TABLE dbo.[floor_plan_walls] ADD [floor_number] INT NOT NULL CONSTRAINT DF_rds_wall_floor DEFAULT 1"
             };
             try (Connection conn = DBContext.getConnection();
                  Statement st = conn.createStatement()) {
@@ -221,6 +225,7 @@ public class AreaTableDAO extends BaseDAO {
                     w.setHeight(rs.getInt("height"));
                     w.setRotation(rs.getInt("rotation"));
                     w.setColor(rs.getString("color"));
+                    try { w.setFloorNumber(rs.getInt("floor_number")); } catch (SQLException ignoredCol) { /* cot chua co */ }
                     list.add(w);
                 }
             }
@@ -286,7 +291,7 @@ public class AreaTableDAO extends BaseDAO {
             }
 
             Set<Integer> keptAreaIds = new HashSet<>();
-            List<int[]> areaRects = new ArrayList<>(); // {realAreaId, x, y, w, h}
+            List<int[]> areaRects = new ArrayList<>(); // {realAreaId, x, y, w, h, floor}
             int firstValidAreaId = 0;
 
             if (areasData != null) {
@@ -299,6 +304,8 @@ public class AreaTableDAO extends BaseDAO {
                     int w = clamp(toInt(a.get("w"), 360), 60, 1180);
                     int h = clamp(toInt(a.get("h"), 220), 60, 680);
                     String color = toStr(a.get("color"), "#FCE4EC");
+                    int floor = clamp(toInt(a.get("floor"), 1), 1, 20);
+                    String floorLabel = toStr(a.get("floorName"), null);
 
                     int realId;
                     if (id > 0 && existingAreaIds.contains(id)) {
@@ -342,7 +349,14 @@ public class AreaTableDAO extends BaseDAO {
                     }
                     if (realId > 0) {
                         keptAreaIds.add(realId);
-                        areaRects.add(new int[]{realId, x, y, w, h});
+                        try (PreparedStatement ps = conn.prepareStatement(
+                                "UPDATE [restaurant_areas] SET [floor_number] = ?, [floor_name] = ? WHERE [area_id] = ?")) {
+                            ps.setInt(1, floor);
+                            setNullableNString(ps, 2, floorLabel);
+                            ps.setInt(3, realId);
+                            ps.executeUpdate();
+                        }
+                        areaRects.add(new int[]{realId, x, y, w, h, floor});
                         if (firstValidAreaId == 0) firstValidAreaId = realId;
                     }
                 }
@@ -382,8 +396,8 @@ public class AreaTableDAO extends BaseDAO {
             if (wallsData != null && !wallsData.isEmpty()) {
                 String insWall = """
                         INSERT INTO [floor_plan_walls]
-                            ([restaurant_id], [wall_type], [label], [pos_x], [pos_y], [width], [height], [rotation], [color])
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            ([restaurant_id], [wall_type], [label], [pos_x], [pos_y], [width], [height], [rotation], [color], [floor_number])
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """;
                 try (PreparedStatement ps = conn.prepareStatement(insWall)) {
                     for (Map<String, Object> w : wallsData) {
@@ -396,6 +410,7 @@ public class AreaTableDAO extends BaseDAO {
                         ps.setInt(7, clamp(toInt(w.get("h"), 12), 8, 680));
                         ps.setInt(8, toInt(w.get("r"), 0));
                         ps.setString(9, toStr(w.get("color"), "#7B1E3B"));
+                        ps.setInt(10, clamp(toInt(w.get("floor"), 1), 1, 20));
                         ps.addBatch();
                         wallCount++;
                     }
@@ -435,16 +450,24 @@ public class AreaTableDAO extends BaseDAO {
                     String status = toStr(t.get("status"), "AVAILABLE");
                     String viewDesc = toStr(t.get("viewDesc"), null);
 
-                    // Detect containing area from center point (cx, cy)
+                    int tableFloor = clamp(toInt(t.get("floor"), 1), 1, 20);
+
+                    // Detect containing area (cung tang) from center point (cx, cy)
                     int cx = x + w / 2;
                     int cy = y + h / 2;
                     int resolvedAreaId = 0;
+                    int firstAreaOnFloor = 0;
                     for (int i = areaRects.size() - 1; i >= 0; i--) {
                         int[] ar = areaRects.get(i);
+                        if (ar[5] != tableFloor) continue;
+                        firstAreaOnFloor = ar[0];
                         if (cx >= ar[1] && cx <= ar[1] + ar[3] && cy >= ar[2] && cy <= ar[2] + ar[4]) {
                             resolvedAreaId = ar[0];
                             break;
                         }
+                    }
+                    if (resolvedAreaId == 0 && firstAreaOnFloor > 0) {
+                        resolvedAreaId = firstAreaOnFloor;
                     }
                     if (resolvedAreaId == 0) {
                         Integer prevArea = existingTableArea.get(id);
@@ -555,15 +578,45 @@ public class AreaTableDAO extends BaseDAO {
                                                                     Boolean cityViewOnly,
                                                                     Boolean curtainOnly,
                                                                     Boolean quietOnly) throws SQLException {
+        return findTablesByRestaurantWithAvailability(restaurantId, bookingDate, slotId, areaIdFilter,
+                windowSideOnly, cityViewOnly, curtainOnly, quietOnly, null, null);
+    }
+
+    /**
+     * Ban + trang thai theo GIO THAT: ban "Da dat" khi co don con hieu luc (cho / da xac nhan / dang ngoi)
+     * chong lan khoang [winStart, winEnd). Khong truyen khoang gio -> dung ca gio cua ca {@code slotId}.
+     * Don da hoan tat / da huy khong giu ban nua (truoc day dau BOOKED cu cua ca van khoa ban ca ngay).
+     */
+    public List<DiningTable> findTablesByRestaurantWithAvailability(int restaurantId,
+                                                                    LocalDate bookingDate,
+                                                                    Integer slotId,
+                                                                    Integer areaIdFilter,
+                                                                    Boolean windowSideOnly,
+                                                                    Boolean cityViewOnly,
+                                                                    Boolean curtainOnly,
+                                                                    Boolean quietOnly,
+                                                                    LocalTime winStart,
+                                                                    LocalTime winEnd) throws SQLException {
         ensureSvgSchemaReady();
+        if (winStart == null && slotId != null) {
+            try (Connection c = DBContext.getConnection()) {
+                LocalTime[] w = BookingDAO.slotWindow(c, slotId);
+                if (w != null) { winStart = w[0]; winEnd = w[1]; }
+            }
+        }
+        int[] win = winStart != null ? BookingDAO.windowMinutes(winStart, winEnd) : null;
+        LocalDate day = bookingDate != null ? bookingDate : LocalDate.now();
         StringBuilder sql = new StringBuilder("""
                 SELECT t.*, ra.[restaurant_id], ra.[area_name], ra.[privacy_level],
+                       ra.[floor_number] AS area_floor_number, ra.[floor_name] AS area_floor_name,
                        (SELECT TOP 1 tp.[photo_url] FROM [table_photos] tp
                         WHERE tp.[table_id] = t.[table_id] ORDER BY tp.[photo_id] ASC) AS primary_photo_url,
                        CASE
                            WHEN t.[status] <> 'AVAILABLE' THEN 'BLOCKED'
-                           WHEN tas.[status] = 'HOLD_TEMPORARY' AND tas.[hold_expires_at] < GETDATE() THEN 'AVAILABLE'
-                           ELSE ISNULL(tas.[status], 'AVAILABLE')
+                           WHEN tas.[status] = 'BLOCKED' THEN 'BLOCKED'
+                           WHEN_BOOKED
+                           WHEN tas.[status] = 'HOLD_TEMPORARY' AND tas.[hold_expires_at] >= GETDATE() THEN 'HOLD_TEMPORARY'
+                           ELSE 'AVAILABLE'
                        END AS current_slot_status,
                        CASE
                            WHEN tas.[status] = 'HOLD_TEMPORARY' AND tas.[hold_expires_at] >= GETDATE() THEN tas.[hold_expires_at]
@@ -585,7 +638,17 @@ public class AreaTableDAO extends BaseDAO {
                 """);
 
         List<Object> params = new ArrayList<>();
-        params.add(Date.valueOf(bookingDate != null ? bookingDate : LocalDate.now()));
+        int marker = sql.indexOf("WHEN_BOOKED");
+        if (win != null) {
+            sql.replace(marker, marker + "WHEN_BOOKED".length(),
+                    "WHEN " + BookingDAO.activeOverlapSql("t.[table_id]") + " THEN 'BOOKED'");
+            params.add(Date.valueOf(day));
+            params.add(win[1]);
+            params.add(win[0]);
+        } else {
+            sql.replace(marker, marker + "WHEN_BOOKED".length(), "");
+        }
+        params.add(Date.valueOf(day));
         params.add(slotId != null ? slotId : -1);
         params.add(restaurantId);
 
@@ -638,6 +701,7 @@ public class AreaTableDAO extends BaseDAO {
         ensureSvgSchemaReady();
         String sql = """
                 SELECT t.*, ra.[restaurant_id], ra.[area_name], ra.[privacy_level],
+                       ra.[floor_number] AS area_floor_number, ra.[floor_name] AS area_floor_name,
                        (SELECT TOP 1 tp.[photo_url] FROM [table_photos] tp
                         WHERE tp.[table_id] = t.[table_id] ORDER BY tp.[photo_id] ASC) AS primary_photo_url,
                        t.[status] AS current_slot_status,
@@ -663,29 +727,9 @@ public class AreaTableDAO extends BaseDAO {
     }
 
     public int countAvailableTables(int restaurantId, LocalDate bookingDate, int slotId) throws SQLException {
-        String sql = """
-                SELECT COUNT(t.[table_id])
-                FROM [tables] t
-                INNER JOIN [restaurant_areas] ra ON t.[area_id] = ra.[area_id]
-                LEFT JOIN [table_availability_slots] tas
-                       ON t.[table_id] = tas.[table_id]
-                      AND tas.[booking_date] = ?
-                      AND tas.[slot_id] = ?
-                WHERE ra.[restaurant_id] = ?
-                  AND t.[status] = 'AVAILABLE'
-                  AND (tas.[status] IS NULL
-                       OR tas.[status] = 'AVAILABLE'
-                       OR (tas.[status] = 'HOLD_TEMPORARY' AND tas.[hold_expires_at] < GETDATE()))
-                """;
-        try (Connection conn = DBContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setDate(1, Date.valueOf(bookingDate));
-            ps.setInt(2, slotId);
-            ps.setInt(3, restaurantId);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getInt(1) : 0;
-            }
-        }
+        // Cung cach tinh voi so do ban (theo gio that cua cac don con hieu luc)
+        return (int) findTablesByRestaurantWithAvailability(restaurantId, bookingDate, slotId, null, null, null, null, null)
+                .stream().filter(t -> "AVAILABLE".equalsIgnoreCase(t.getCurrentSlotStatus())).count();
     }
 
     public int createTable(DiningTable table, String initialPhotoUrl, int actorStaffId) throws SQLException {
@@ -896,6 +940,8 @@ public class AreaTableDAO extends BaseDAO {
             if (c != null && !c.isBlank()) a.setColorTheme(c);
         }
         if (cols.contains("is_locked")) a.setLockedByBooking(rs.getInt("is_locked") == 1);
+        if (cols.contains("floor_number")) a.setFloorNumber(rs.getInt("floor_number"));
+        if (cols.contains("floor_name")) a.setFloorName(rs.getNString("floor_name"));
         return a;
     }
 
@@ -915,7 +961,7 @@ public class AreaTableDAO extends BaseDAO {
         t.setAreaName(rs.getNString("area_name"));
         t.setPrivacyLevel(rs.getNString("privacy_level"));
         t.setPrimaryPhotoUrl(rs.getNString("primary_photo_url"));
-        t.setCurrentSlotStatus(rs.getNString("current_slot_status"));
+        t.setCurrentSlotStatus(rs.getString("current_slot_status"));
         t.setHoldExpiresAt(getLocalDateTime(rs, "active_hold_expires_at"));
         if (cols.contains("pos_x")) t.setPosX(rs.getInt("pos_x"));
         if (cols.contains("pos_y")) t.setPosY(rs.getInt("pos_y"));
@@ -928,6 +974,8 @@ public class AreaTableDAO extends BaseDAO {
         }
         if (cols.contains("view_description")) t.setViewDescription(rs.getNString("view_description"));
         if (cols.contains("is_locked")) t.setLockedByBooking(rs.getInt("is_locked") == 1);
+        if (cols.contains("area_floor_number")) t.setFloorNumber(rs.getInt("area_floor_number"));
+        if (cols.contains("area_floor_name")) t.setFloorName(rs.getNString("area_floor_name"));
         return t;
     }
 

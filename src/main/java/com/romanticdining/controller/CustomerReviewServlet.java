@@ -40,7 +40,7 @@ public class CustomerReviewServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         FlashMessageUtil.consumeToRequest(req);
-        User currentUser = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User currentUser = SessionKeys.getCustomerUser(req);
         Integer bookingId = ValidationUtil.parseIntOrNull(req.getParameter("bookingId"));
 
         try {
@@ -67,13 +67,13 @@ public class CustomerReviewServlet extends HttpServlet {
             FlashMessageUtil.setError(req, "Không thể tải thông tin đánh giá.");
         }
 
-        req.setAttribute("pageTitle", "Đánh giá Trải nghiệm Hẹn hò | L'Amour Dining");
+        req.setAttribute("pageTitle", "Đánh giá trải nghiệm hẹn hò | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/reviews/create.jsp").forward(req, resp);
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        User currentUser = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User currentUser = SessionKeys.getCustomerUser(req);
         Integer bookingId = ValidationUtil.parseIntOrNull(req.getParameter("bookingId"));
         if (bookingId == null) {
             FlashMessageUtil.setError(req, "Vui lòng chọn đơn đặt bàn đã hoàn tất để đánh giá.");

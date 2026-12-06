@@ -9,16 +9,16 @@
     <div class="container">
         <div class="section-header" style="margin-bottom: 20px;">
             <div>
-                <div class="section-eyebrow"><i class="fa-solid fa-palette"></i> Bước 1 · Chọn Chủ đề Hẹn hò</div>
-                <h1 class="section-title mb-0">Danh sách Chủ đề Hẹn hò</h1>
-                <p class="section-subtitle">Khám phá 7 phong cách chủ đề lãng mạn, xem hình ảnh mẫu từng chủ đề, chọn màu sắc phù hợp hoặc gửi yêu cầu thiết kế chủ đề riêng.</p>
+                <div class="section-eyebrow"><i class="fa-solid fa-palette"></i> Bước 1 · Chọn chủ đề hẹn hò</div>
+                <h1 class="section-title mb-0">Danh sách chủ đề hẹn hò</h1>
+                <p class="section-subtitle">Các chủ đề lãng mạn cho buổi hẹn.</p>
             </div>
             <div class="flex flex-wrap gap-sm" style="align-items: center;">
                 <button type="button" class="btn btn-gold btn-sm" onclick="App.openModal('customThemeModal')">
                     <i class="fa-solid fa-sparkles"></i> Yêu cầu thiết kế chủ đề riêng
                 </button>
                 <a href="${ctx}/decor" class="btn btn-outline btn-sm">
-                    Sang Dịch vụ Trang trí <i class="fa-solid fa-arrow-right"></i>
+                    Sang dịch vụ trang trí <i class="fa-solid fa-arrow-right"></i>
                 </a>
             </div>
         </div>
@@ -44,8 +44,8 @@
                                 <c:otherwise><fmt:formatNumber value="${draft.themePrice}" type="number" groupingUsed="true"/> đ</c:otherwise>
                             </c:choose>
                         </strong>
-                        <a href="${ctx}/decor" class="btn btn-primary btn-sm">Tiếp tục chọn Trang trí &rarr;</a>
-                        <a href="${ctx}/booking/create" class="btn btn-gold btn-sm">Đi tới Đặt bàn</a>
+                        <a href="${ctx}/decor" class="btn btn-primary btn-sm">Tiếp tục chọn trang trí &rarr;</a>
+                        <a href="${ctx}/booking/create" class="btn btn-gold btn-sm">Đi tới đặt bàn</a>
                         <form method="post" action="${ctx}/themes" style="display: inline;">
                             <input type="hidden" name="action" value="clearTheme">
                             <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">
@@ -156,9 +156,9 @@
                                                     <option value="<c:out value='${g.colorTone}'/>"><c:out value="${g.colorTone}"/></option>
                                                 </c:if>
                                             </c:forEach>
-                                            <option value="Đỏ hoa hồng &amp; Vàng ấm">Đỏ hoa hồng &amp; Vàng ấm</option>
-                                            <option value="Hồng Pastel &amp; Trắng kem">Hồng Pastel &amp; Trắng kem</option>
-                                            <option value="Trắng ngọc trai &amp; Vàng Champagne">Trắng ngọc trai &amp; Vàng Champagne</option>
+                                            <option value="Đỏ hoa hồng &amp; Vàng ấm">Đỏ hoa hồng &amp; vàng ấm</option>
+                                            <option value="Hồng Pastel &amp; Trắng kem">Hồng pastel &amp; trắng kem</option>
+                                            <option value="Trắng ngọc trai &amp; Vàng Champagne">Trắng ngọc trai &amp; vàng Champagne</option>
                                         </select>
                                     </div>
 
@@ -179,7 +179,7 @@
                                         </button>
                                     </div>
                                     <button type="submit" name="nextStep" value="decor" class="btn btn-ghost btn-sm w-full">
-                                        Chọn &amp; Sang Dịch vụ Trang trí &rarr;
+                                        Chọn &amp; sang dịch vụ trang trí &rarr;
                                     </button>
                                 </form>
                             </div>
@@ -240,7 +240,7 @@
                 <input type="hidden" name="action" value="selectTheme">
                 <input type="hidden" id="gmSelectThemeId" name="themeId" value="">
                 <button type="submit" name="nextStep" value="decor" class="btn btn-primary">
-                    Chọn chủ đề này &amp; Sang Trang trí &rarr;
+                    Chọn chủ đề này &amp; sang trang trí &rarr;
                 </button>
             </form>
         </div>
@@ -258,7 +258,7 @@
             <input type="hidden" name="action" value="requestCustomTheme">
             <div class="modal-body">
                 <div class="form-group">
-                    <label class="form-label">Tên / Chủ đề mong muốn <span class="required">*</span></label>
+                    <label class="form-label">Tên / chủ đề mong muốn <span class="required">*</span></label>
                     <input name="customThemeTitle" type="text" class="form-control" required
                            value="<c:out value='${draft.customThemeTitle}'/>"
                            placeholder="VD: Đêm Paris thu nhỏ, Kỷ niệm 5 năm gặp nhau tại Đà Lạt...">
@@ -287,7 +287,7 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
                 <button type="submit" class="btn btn-outline">Lưu chủ đề riêng</button>
-                <button type="submit" name="nextStep" value="decor" class="btn btn-primary">Lưu &amp; Sang Trang trí &rarr;</button>
+                <button type="submit" name="nextStep" value="decor" class="btn btn-primary">Lưu &amp; sang trang trí &rarr;</button>
             </div>
         </form>
     </div>

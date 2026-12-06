@@ -12,7 +12,7 @@
                 <a href="${ctx}/booking/my-bookings" class="btn btn-ghost btn-sm mb-1">
                     <i class="fa-solid fa-arrow-left"></i> Đơn đặt bàn của tôi
                 </a>
-                <h1 class="mb-0" style="font-size: 1.9rem;">Gửi Khiếu nại Dịch vụ &amp; Theo dõi Bồi hoàn</h1>
+                <h1 class="mb-0" style="font-size: 1.9rem;">Gửi khiếu nại dịch vụ &amp; theo dõi bồi hoàn</h1>
                 <p class="text-muted mb-0">Mọi sự cố chưa đúng cam kết (trang trí, bánh muộn, riêng tư, phục vụ) sẽ được bộ phận CSKH tiếp nhận và xử lý minh bạch.</p>
             </div>
         </div>
@@ -20,7 +20,7 @@
         <div style="display: grid; grid-template-columns: 0.95fr 1.25fr; gap: 22px; align-items: start;" class="hero-grid">
             <!-- Submit New Complaint Form -->
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-headset" style="color: var(--color-primary);"></i> Tạo phiếu Khiếu nại mới</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-headset" style="color: var(--color-primary);"></i> Tạo phiếu khiếu nại mới</h3></div>
                 <div class="card-body">
                     <c:choose>
                         <c:when test="${empty myBookings}">
@@ -41,11 +41,11 @@
                                 <div class="form-group">
                                     <label class="form-label" for="cpType">Loại sự cố <span class="required">*</span></label>
                                     <select id="cpType" name="complaintType" class="form-select" required>
-                                        <option value="WRONG_DECOR">Trang trí không đúng mẫu đã duyệt (WRONG_DECOR)</option>
-                                        <option value="LATE_CAKE">Bánh / Hoa / Quà mang ra trễ giờ (LATE_CAKE)</option>
-                                        <option value="NO_PRIVACY">Không đảm bảo riêng tư / Ồn ào (NO_PRIVACY)</option>
-                                        <option value="BAD_SERVICE">Chất lượng phục vụ / Món ăn kém (BAD_SERVICE)</option>
-                                        <option value="OTHER">Sự cố khác (OTHER)</option>
+                                        <option value="WRONG_DECOR">Trang trí không đúng mẫu đã duyệt</option>
+                                        <option value="LATE_CAKE">Bánh / hoa / quà mang ra trễ giờ</option>
+                                        <option value="NO_PRIVACY">Không đảm bảo riêng tư / ồn ào</option>
+                                        <option value="BAD_SERVICE">Chất lượng phục vụ / món ăn kém</option>
+                                        <option value="OTHER">Sự cố khác</option>
                                     </select>
                                 </div>
                                 <div class="form-group">
@@ -54,7 +54,7 @@
                                               placeholder="Mô tả rõ sự cố gặp phải và thời điểm xảy ra để nhà hàng xác minh nhanh chóng..."></textarea>
                                 </div>
                                 <button type="submit" class="btn btn-primary w-full">
-                                    <i class="fa-solid fa-paper-plane"></i> Gửi Khiếu nại cho CSKH
+                                    <i class="fa-solid fa-paper-plane"></i> Gửi khiếu nại cho CSKH
                                 </button>
                             </form>
                         </c:otherwise>
@@ -64,7 +64,7 @@
 
             <!-- Existing Complaints & Compensations History -->
             <div class="card">
-                <div class="card-header"><h3 class="mb-0">Lịch sử Khiếu nại &amp; Bồi hoàn của tôi (${myComplaints.size()})</h3></div>
+                <div class="card-header"><h3 class="mb-0">Lịch sử khiếu nại &amp; bồi hoàn của tôi</h3></div>
                 <div class="card-body" style="display: grid; gap: 14px;">
                     <c:choose>
                         <c:when test="${empty myComplaints}">
@@ -79,10 +79,10 @@
                                             <span class="badge badge-neutral"><c:out value="${c.complaintTypeLabel}"/></span>
                                         </div>
                                         <c:choose>
-                                            <c:when test="${c.status == 'RESOLVED'}"><span class="badge badge-success">ĐÃ GIẢI QUYẾT</span></c:when>
-                                            <c:when test="${c.status == 'INVESTIGATING'}"><span class="badge badge-info">ĐANG XÁC MINH</span></c:when>
-                                            <c:when test="${c.status == 'REJECTED'}"><span class="badge badge-danger">TỪ CHỐI</span></c:when>
-                                            <c:otherwise><span class="badge badge-warning">ĐÃ TIẾP NHẬN (OPEN)</span></c:otherwise>
+                                            <c:when test="${c.status == 'RESOLVED'}"><span class="badge badge-success">Đã giải quyết</span></c:when>
+                                            <c:when test="${c.status == 'INVESTIGATING'}"><span class="badge badge-info">Đang xác Minh</span></c:when>
+                                            <c:when test="${c.status == 'REJECTED'}"><span class="badge badge-danger">Từ chối</span></c:when>
+                                            <c:otherwise><span class="badge badge-warning">Đã tiếp nhận (open)</span></c:otherwise>
                                         </c:choose>
                                     </div>
                                     <div class="text-muted mb-1" style="font-size: 0.8rem;"><c:out value="${c.restaurantName}"/> · <c:out value="${c.createdAt}"/></div>
@@ -91,13 +91,13 @@
                                     <c:if test="${not empty c.compensation}">
                                         <div style="padding: 12px; background: #F0FFF4; border: 1px solid #B7E4C7; border-radius: 8px; font-size: 0.88rem;">
                                             <div style="font-weight: 700; color: var(--color-success); margin-bottom: 4px;">
-                                                <i class="fa-solid fa-gift"></i> Phương án Bồi hoàn: <c:out value="${c.compensation.compensationTypeLabel}"/>
+                                                <i class="fa-solid fa-gift"></i> Phương án bồi hoàn: <c:out value="${c.compensation.compensationTypeLabel}"/>
                                             </div>
                                             <c:if test="${not empty c.compensation.amount and c.compensation.amount > 0}">
                                                 <div>Giá trị: <strong><fmt:formatNumber value="${c.compensation.amount}" type="number" groupingUsed="true"/> đ</strong></div>
                                             </c:if>
                                             <c:if test="${not empty c.compensation.voucherCode}">
-                                                <div>Mã Voucher áp dụng ngay: <span class="badge badge-primary"><code><c:out value="${c.compensation.voucherCode}"/></code></span></div>
+                                                <div>Mã voucher áp dụng ngay: <span class="badge badge-primary"><code><c:out value="${c.compensation.voucherCode}"/></code></span></div>
                                             </c:if>
                                             <div class="mt-1">Phản hồi từ nhà hàng: <c:out value="${c.compensation.resolutionNote}"/></div>
                                         </div>

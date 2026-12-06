@@ -10,18 +10,18 @@
     <main class="admin-content">
         <div class="card">
             <div class="card-header">
-                <h3 class="mb-0">Sự kiện được phân công cho bạn (${myAssignments.size()})</h3>
-                <a href="${ctx}/admin/events" class="btn btn-outline btn-sm"><i class="fa-solid fa-table-list"></i> Xem toàn bộ sự kiện</a>
+                <h3 class="mb-0">Sự kiện được phân công cho bạn</h3>
+                <c:if test="${not empty sessionScope.adminUser}"><a href="${ctx}/admin/events" class="btn btn-outline btn-sm"><i class="fa-solid fa-table-list"></i> Xem toàn bộ sự kiện</a></c:if>
             </div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
                             <th>Mã sự kiện</th>
-                            <th>Ngày &amp; Ca</th>
-                            <th>Nhà hàng &amp; Bàn</th>
+                            <th>Ngày &amp; ca</th>
+                            <th>Nhà hàng &amp; bàn</th>
                             <th>Vai trò phụ trách</th>
-                            <th>Tiến độ Checklist</th>
+                            <th>Tiến độ checklist</th>
                             <th style="text-align: right;">Thực hiện</th>
                         </tr>
                     </thead>
@@ -30,7 +30,7 @@
                             <c:when test="${empty myAssignments}">
                                 <tr>
                                     <td colspan="6" class="text-center text-muted" style="padding: 32px;">
-                                        Hiện bạn chưa được phân công buổi hẹn nào. Vào <strong>Chuẩn bị Sự kiện</strong> để nhận phân công.
+                                        Hiện bạn chưa được phân công buổi hẹn nào. Vào <strong>Chuẩn bị sự kiện</strong> để nhận phân công.
                                     </td>
                                 </tr>
                             </c:when>
@@ -62,8 +62,8 @@
                                             </div>
                                         </td>
                                         <td style="text-align: right;">
-                                            <a href="${ctx}/admin/events/detail?id=${asg.bookingId}" class="btn btn-primary btn-sm">
-                                                <i class="fa-solid fa-play"></i> Mở Checklist &amp; Tải ảnh
+                                            <a href="${ctx}/staff/events/detail?id=${asg.bookingId}" class="btn btn-primary btn-sm">
+                                                <i class="fa-solid fa-play"></i> Mở checklist &amp; tải ảnh
                                             </a>
                                         </td>
                                     </tr>

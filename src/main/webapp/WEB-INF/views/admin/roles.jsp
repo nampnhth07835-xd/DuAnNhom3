@@ -11,7 +11,7 @@
         <!-- System Roles Overview -->
         <div class="card mb-3">
             <div class="card-header">
-                <h3 class="mb-0">Danh mục Vai trò Hệ thống ([roles])</h3>
+                <h3 class="mb-0">Danh mục vai trò hệ thống</h3>
             </div>
             <div class="card-body">
                 <div class="grid grid-4" style="gap: 14px;">
@@ -36,7 +36,7 @@
         <!-- User-Role Assignment Matrix -->
         <div class="card">
             <div class="card-header flex-wrap">
-                <h3 class="mb-0">Gán &amp; Thay đổi Vai trò cho Tài khoản</h3>
+                <h3 class="mb-0">Gán &amp; thay đổi vai trò cho tài khoản</h3>
                 <form method="get" action="${ctx}/admin/roles" class="flex gap-sm">
                     <input type="text" name="keyword" class="form-control" style="width: 260px; padding: 7px 12px;"
                            value="<c:out value='${keyword}'/>" placeholder="Tìm tên, email hoặc SĐT...">
@@ -50,7 +50,7 @@
                             <th>ID</th>
                             <th>Tài khoản</th>
                             <th>Trạng thái</th>
-                            <th>Phân quyền hiện tại &amp; Điều chỉnh nhanh</th>
+                            <th>Phân quyền hiện tại &amp; điều chỉnh nhanh</th>
                         </tr>
                     </thead>
                     <tbody>

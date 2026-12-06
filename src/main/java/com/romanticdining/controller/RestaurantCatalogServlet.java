@@ -73,7 +73,7 @@ public class RestaurantCatalogServlet extends HttpServlet {
         }
 
         req.setAttribute("criteria", criteria);
-        req.setAttribute("pageTitle", "Không gian Nhà hàng & Lọc Bàn Hẹn hò | L'Amour Dining");
+        req.setAttribute("pageTitle", "Không gian nhà hàng & lọc bàn hẹn hò | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/restaurants/list.jsp").forward(req, resp);
     }
 
@@ -82,7 +82,7 @@ public class RestaurantCatalogServlet extends HttpServlet {
         int restaurantId = AppConfig.getPrimaryRestaurantId();
 
         LocalDate today = LocalDate.now();
-        LocalDate maxDate = today.plusDays(10);
+        LocalDate maxDate = today.plusDays(com.romanticdining.service.BookingService.maxAdvanceDays());
         LocalDate selectedDate = ValidationUtil.parseDateOrNull(req.getParameter("bookingDate"));
         if (selectedDate == null || selectedDate.isBefore(today)) {
             selectedDate = today;
@@ -204,7 +204,7 @@ public class RestaurantCatalogServlet extends HttpServlet {
             req.setAttribute("curtainOnly", curtainOnly);
             req.setAttribute("quietOnly", quietOnly);
             req.setAttribute("todayDate", LocalDate.now());
-            req.setAttribute("pageTitle", restaurant.getRestaurantName() + " — Sơ đồ bàn & Đặt chỗ | L'Amour Dining");
+            req.setAttribute("pageTitle", restaurant.getRestaurantName() + " — Sơ đồ bàn & đặt chỗ | L'Amour Dining");
 
             req.getRequestDispatcher("/WEB-INF/views/restaurants/detail.jsp").forward(req, resp);
         } catch (BusinessException ex) {
@@ -218,8 +218,7 @@ public class RestaurantCatalogServlet extends HttpServlet {
     }
 
     private Integer resolveUserId(HttpServletRequest req) {
-        HttpSession session = req.getSession(false);
-        User u = (session != null) ? (User) session.getAttribute(SessionKeys.CURRENT_USER) : null;
+        User u = SessionKeys.getCustomerUser(req);
         return u != null ? u.getUserId() : null;
     }
 }

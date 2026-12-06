@@ -15,22 +15,22 @@
                     <i class="fa-solid fa-cake-candles"></i> Bánh sự kiện (${cakes.size()})
                 </button>
                 <button type="button" id="btnTabGifts" class="btn btn-outline btn-sm" style="border-radius: 999px;" onclick="switchCakeGiftTab('gifts')">
-                    <i class="fa-solid fa-gift"></i> Hoa tươi &amp; Quà tặng (${gifts.size()})
+                    <i class="fa-solid fa-gift"></i> Hoa tươi &amp; quà tặng (${gifts.size()})
                 </button>
             </div>
             <div class="flex gap-sm">
-                <button type="button" class="btn btn-primary btn-sm" onclick="openCakeModal()"><i class="fa-solid fa-plus"></i> Thêm Bánh kem</button>
-                <button type="button" class="btn btn-gold btn-sm" onclick="openGiftModal()"><i class="fa-solid fa-plus"></i> Thêm Hoa / Quà tặng</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openCakeModal()"><i class="fa-solid fa-plus"></i> Thêm bánh kem</button>
+                <button type="button" class="btn btn-gold btn-sm" onclick="openGiftModal()"><i class="fa-solid fa-plus"></i> Thêm hoa / quà tặng</button>
             </div>
         </div>
 
         <!-- Cakes Tab Panel (Catalog + Scheduled Orders) -->
         <div id="tabPanelCakes">
             <div class="card mb-3">
-                <div class="card-header"><h3 class="mb-0">Danh mục Bánh sự kiện (${cakes.size()})</h3></div>
+                <div class="card-header"><h3 class="mb-0">Danh mục bánh sự kiện</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
-                        <thead><tr><th>Bánh</th><th>Hương vị / Cỡ</th><th>Giá</th><th style="text-align: right;">Thao tác</th></tr></thead>
+                        <thead><tr><th>Bánh</th><th>Hương vị / cỡ</th><th>Giá</th><th style="text-align: right;">Thao tác</th></tr></thead>
                         <tbody>
                             <c:forEach var="c" items="${cakes}">
                                 <tr>
@@ -61,10 +61,10 @@
             </div>
 
             <div class="card">
-                <div class="card-header"><h3 class="mb-0">Lịch phục vụ Bánh bất ngờ (${cakeOrders.size()})</h3></div>
+                <div class="card-header"><h3 class="mb-0">Lịch phục vụ bánh bất ngờ</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
-                        <thead><tr><th>Booking &amp; Bánh</th><th>Chữ viết &amp; Giờ mang ra</th></tr></thead>
+                        <thead><tr><th>Booking &amp; bánh</th><th>Chữ viết &amp; giờ mang ra</th></tr></thead>
                         <tbody>
                             <c:forEach var="co" items="${cakeOrders}">
                                 <tr>
@@ -92,10 +92,10 @@
         <!-- Gifts Tab Panel (Catalog + Scheduled Orders) -->
         <div id="tabPanelGifts" style="display: none;">
             <div class="card mb-3">
-                <div class="card-header"><h3 class="mb-0">Danh mục Hoa &amp; Quà tặng (${gifts.size()})</h3></div>
+                <div class="card-header"><h3 class="mb-0">Danh mục hoa &amp; quà tặng</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
-                        <thead><tr><th>Hoa / Quà</th><th>Nhóm</th><th>Giá</th><th style="text-align: right;">Thao tác</th></tr></thead>
+                        <thead><tr><th>Hoa / quà</th><th>Nhóm</th><th>Giá</th><th style="text-align: right;">Thao tác</th></tr></thead>
                         <tbody>
                             <c:forEach var="g" items="${gifts}">
                                 <tr>
@@ -125,10 +125,10 @@
             </div>
 
             <div class="card">
-                <div class="card-header"><h3 class="mb-0">Lịch trao Hoa &amp; Thiệp (${giftOrders.size()})</h3></div>
+                <div class="card-header"><h3 class="mb-0">Lịch trao hoa &amp; thiệp</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
-                        <thead><tr><th>Booking &amp; Quà</th><th>Thiệp &amp; Giờ trao</th></tr></thead>
+                        <thead><tr><th>Booking &amp; quà</th><th>Thiệp &amp; giờ trao</th></tr></thead>
                         <tbody>
                             <c:forEach var="go" items="${giftOrders}">
                                 <tr>
@@ -159,7 +159,7 @@
 <div id="cakeModal" class="modal-backdrop">
     <div class="modal-dialog">
         <div class="modal-header">
-            <h3 id="cakeModalTitle" class="mb-0">Thêm Bánh sự kiện</h3>
+            <h3 id="cakeModalTitle" class="mb-0">Thêm bánh sự kiện</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/cakes" enctype="multipart/form-data" data-validate="true" novalidate>
@@ -213,7 +213,7 @@
 <div id="giftModal" class="modal-backdrop">
     <div class="modal-dialog">
         <div class="modal-header">
-            <h3 id="giftModalTitle" class="mb-0">Thêm Hoa / Quà tặng</h3>
+            <h3 id="giftModalTitle" class="mb-0">Thêm hoa / quà tặng</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/cakes" enctype="multipart/form-data" data-validate="true" novalidate>

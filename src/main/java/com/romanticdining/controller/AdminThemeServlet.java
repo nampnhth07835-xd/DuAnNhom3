@@ -53,15 +53,15 @@ public class AdminThemeServlet extends HttpServlet {
         req.setAttribute("themeCategory", themeCategory);
         req.setAttribute("galleryThemeId", galleryThemeId);
         req.setAttribute("activeSidebar", "themes");
-        req.setAttribute("pageTitle", "Quản lý Chủ đề & Hình ảnh mẫu | L'Amour Ops");
-        req.setAttribute("pageHeading", "Quản lý Chủ đề Hẹn hò & Thư viện Hình ảnh mẫu");
+        req.setAttribute("pageTitle", "Quản lý chủ đề & hình ảnh mẫu | L'Amour Ops");
+        req.setAttribute("pageHeading", "Quản lý chủ đề hẹn hò & thư viện hình ảnh mẫu");
         req.setAttribute("pageSubtitle", "Thiết lập 7 nhóm chủ đề hẹn hò, tông màu chuẩn và quản lý thư viện hình ảnh mẫu");
         req.getRequestDispatcher("/WEB-INF/views/admin/themes.jsp").forward(req, resp);
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        User actor = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User actor = SessionKeys.getAdminUser(req);
         String action = req.getParameter("action");
 
         try {

@@ -57,14 +57,14 @@
         <section id="floorPlanSection" class="card mb-3">
             <div class="card-header flex-wrap">
                 <div>
-                    <h2 class="mb-0" style="font-size: 1.45rem;">Sơ đồ Bàn &amp; Kiểm tra Trống theo Khung giờ</h2>
+                    <h2 class="mb-0" style="font-size: 1.45rem;">Sơ đồ bàn &amp; kiểm tra trống theo khung giờ</h2>
                     <div class="text-muted" style="font-size: 0.86rem;">Chọn ngày hẹn, ca phục vụ và vị trí bàn yêu thích để giữ chỗ tạm thời hoặc đặt ngay.</div>
                 </div>
                 <div class="flex flex-wrap gap-sm" style="font-size: 0.78rem;">
-                    <span class="badge badge-success">Trống (AVAILABLE)</span>
-                    <span class="badge badge-warning">Đang giữ chỗ (HOLD)</span>
-                    <span class="badge badge-primary">Đã đặt (BOOKED)</span>
-                    <span class="badge badge-neutral">Bảo trì (BLOCKED)</span>
+                    <span class="badge badge-success">Trống</span>
+                    <span class="badge badge-warning">Đang giữ chỗ</span>
+                    <span class="badge badge-primary">Đã đặt</span>
+                    <span class="badge badge-neutral">Bảo trì</span>
                 </div>
             </div>
 
@@ -76,11 +76,12 @@
                     <div>
                         <label class="form-label" for="planDate">Ngày hẹn hò</label>
                         <input id="planDate" name="bookingDate" type="date" class="form-control"
-                               min="<c:out value='${todayDate}'/>" max="<c:out value='${maxDate}'/>" value="<c:out value='${selectedDate}'/>">
+                               min="<c:out value='${todayDate}'/>" max="<c:out value='${maxDate}'/>" value="<c:out value='${selectedDate}'/>"
+                               onchange="if (this.value && this.value < this.min) { App.toast('Không thể chọn ngày trong quá khứ.', 'error'); this.value = this.min; } else if (this.max && this.value > this.max) { App.toast('Chỉ được đặt trước tối đa đến ' + this.max + '.', 'error'); this.value = this.max; }">
                     </div>
 
                     <div>
-                        <label class="form-label" for="planSlot">Khung giờ / Ca phục vụ</label>
+                        <label class="form-label" for="planSlot">Khung giờ / ca phục vụ</label>
                         <select id="planSlot" name="slotId" class="form-select">
                             <c:forEach var="ts" items="${timeSlots}">
                                 <option value="${ts.slotId}" data-surcharge="${ts.slotSurcharge}" ${selectedSlotId == ts.slotId ? 'selected' : ''}>
@@ -92,7 +93,7 @@
                     </div>
 
                     <div>
-                        <label class="form-label" for="planArea">Lọc theo Khu vực</label>
+                        <label class="form-label" for="planArea">Lọc theo khu vực</label>
                         <select id="planArea" name="areaId" class="form-select" onchange="this.form.submit()">
                             <option value="">Tất cả khu vực (${areas.size()})</option>
                             <c:forEach var="a" items="${areas}">
@@ -111,7 +112,7 @@
 
                     <div class="flex gap-sm">
                         <button type="submit" class="btn btn-primary" style="white-space: nowrap;">
-                            <i class="fa-solid fa-magnifying-glass"></i> Tìm &amp; Lọc
+                            <i class="fa-solid fa-magnifying-glass"></i> Tìm &amp; lọc
                         </button>
                     </div>
                 </form>
@@ -135,6 +136,7 @@
                 <c:set var="guestBoundaryVal" value="[[30,30],[1160,30],[1160,660],[30,660]]"/>
                 <c:if test="${not empty floorBoundaryPoints}"><c:set var="guestBoundaryVal" value="${floorBoundaryPoints}"/></c:if>
                 <div id="guestSvgMapWrap" class="mb-3">
+                    <div id="guestFloorTabs" class="floor-tabs-row"></div>
                     <div class="svg-stage-wrap">
                         <svg id="guest-floor-stage" class="plan-svg" viewBox="0 0 1200 700"
                              data-boundary="<c:out value='${guestBoundaryVal}'/>">
@@ -151,17 +153,19 @@
 
                             <g clip-path="url(#guest-floor-clip)">
                                 <c:forEach var="a" items="${not empty displayedAreas or not empty areaIdFilter or not empty searchQuery ? displayedAreas : areas}">
+                                    <g data-floor="${a.floorNumber}" data-floor-name="<c:out value='${a.floorName}'/>">
                                     <rect class="svg-area-rect" x="${a.posX}" y="${a.posY}" width="${a.width}" height="${a.height}"
                                           rx="12" fill="<c:out value='${a.colorTheme}'/>"/>
                                     <text class="svg-area-text" x="${a.posX + 12}" y="${a.posY + 24}">
                                         <c:out value="${a.areaName}"/> (<c:out value="${a.privacyLabel}"/>)
                                     </text>
+                                    </g>
                                 </c:forEach>
 
                                 <c:forEach var="w" items="${walls}">
                                     <c:set var="wCx" value="${w.posX + w.width / 2}"/>
                                     <c:set var="wCy" value="${w.posY + w.height / 2}"/>
-                                    <g transform="rotate(${w.rotation} ${wCx} ${wCy})">
+                                    <g data-floor="${w.floorNumber}" transform="rotate(${w.rotation} ${wCx} ${wCy})">
                                         <rect x="${w.posX}" y="${w.posY}" width="${w.width}" height="${w.height}"
                                               rx="${w.wallType == 'STAGE' ? 10 : 3}" fill="<c:out value='${w.color}'/>"/>
                                         <text class="svg-wall-label" x="${wCx < 65 ? 65 : (wCx > 1135 ? 1135 : wCx)}" y="${w.height >= 24 ? (wCy + 4) : (w.posY < 60 ? (w.posY + w.height + 14) : (w.posY - 6))}" text-anchor="middle"><c:out value="${w.label}"/></text>
@@ -173,7 +177,7 @@
                                     <c:set var="tCx" value="${t.posX + t.width / 2}"/>
                                     <c:set var="tCy" value="${t.posY + t.height / 2}"/>
                                     <c:set var="tFill" value="${slotSt == 'AVAILABLE' ? 'var(--svg-avail)' : (slotSt == 'HOLD_TEMPORARY' ? 'var(--svg-hold)' : (slotSt == 'BOOKED' ? 'var(--svg-booked)' : 'var(--svg-blocked)'))}"/>
-                                    <g id="svgTableNode-${t.tableId}" class="svg-table-group"
+                                    <g id="svgTableNode-${t.tableId}" class="svg-table-group" data-floor="${t.floorNumber}" data-floor-name="<c:out value='${t.floorName}'/>"
                                        transform="rotate(${t.rotation} ${tCx} ${tCy})" style="cursor: pointer;"
                                        data-table-id="${t.tableId}"
                                        data-table-number="<c:out value='${t.tableNumber}'/>"
@@ -231,7 +235,7 @@
                                         <div class="flex-between mb-1">
                                             <div>
                                                 <strong style="font-size: 1.12rem; font-family: var(--font-display);">Bàn <c:out value="${t.tableNumber}"/></strong>
-                                                <div class="text-muted" style="font-size: 0.8rem;"><c:out value="${t.areaName}"/></div>
+                                                <div class="text-muted" style="font-size: 0.8rem;"><c:out value="${t.floorName}"/> · <c:out value="${t.areaName}"/> · <c:out value="${t.tableTypeLabel}"/></div>
                                             </div>
                                             <span id="tableStatusBadge-${t.tableId}"
                                                   class="badge ${slotSt == 'AVAILABLE' ? 'badge-success' : (slotSt == 'HOLD_TEMPORARY' ? 'badge-warning' : (slotSt == 'BOOKED' ? 'badge-primary' : 'badge-neutral'))}">
@@ -309,7 +313,7 @@
         <!-- Area Table Filter -->
         <div class="card mb-3">
             <div class="card-header">
-                <h3 class="mb-0">Lọc bàn theo Khu vực Không gian (${areas.size()})</h3>
+                <h3 class="mb-0">Lọc bàn theo khu vực không gian</h3>
                 <c:if test="${not empty areaIdFilter}">
                     <a href="${ctx}/restaurants?bookingDate=${selectedDate}&amp;slotId=${selectedSlotId}#floorPlanSection" class="btn btn-ghost btn-sm">Xem tất cả khu vực</a>
                 </c:if>
@@ -339,7 +343,7 @@
 <div id="guestTableModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 520px;">
         <div class="modal-header">
-            <h3 id="gtmTitle" class="mb-0">Chi tiết Bàn</h3>
+            <h3 id="gtmTitle" class="mb-0">Chi tiết bàn</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <div class="modal-body">
@@ -366,7 +370,9 @@
     </div>
 </div>
 
-<script src="${ctx}/assets/js/svg-floorplan.js?v=20261201c"></script>
+<script src="${ctx}/assets/js/svg-floorplan.js?v=20261206a"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261206a"></script>
+<script>document.addEventListener('DOMContentLoaded', function () { FloorTabs.attach('guest-floor-stage', 'guestFloorTabs'); });</script>
 <script>
 const DETAIL_CTX = '${ctx}';
 const DETAIL_REST_ID = '${restaurant.restaurantId}';

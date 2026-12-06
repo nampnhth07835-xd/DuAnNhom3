@@ -27,6 +27,12 @@ public abstract class BaseAdminServlet extends BaseServlet {
         req.setAttribute("pageTitle", pageTitle);
         req.setAttribute("pageHeading", pageHeading);
         req.setAttribute("pageSubtitle", pageSubtitle);
+        // Thong bao uu tien (Admin & Nhan vien): don da thanh toan du nhung con dich vu chua hoan tat
+        try {
+            req.setAttribute("priorityAlerts", new com.romanticdining.dao.BookingDAO().findPaidBookingsWithUnfinishedServices());
+        } catch (Exception ignored) {
+            // khong chan trang neu truy van canh bao loi
+        }
         forwardView(req, resp, jspPath);
     }
 

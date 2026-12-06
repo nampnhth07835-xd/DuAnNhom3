@@ -12,15 +12,15 @@
         <div class="flex-between mb-3 flex-wrap gap-sm">
             <div class="flex gap-sm flex-wrap">
                 <button type="button" class="btn btn-primary btn-sm" onclick="openThemeModal()">
-                    <i class="fa-solid fa-plus"></i> Thêm Chủ đề Hẹn hò
+                    <i class="fa-solid fa-plus"></i> Thêm chủ đề hẹn hò
                 </button>
                 <button type="button" class="btn btn-gold btn-sm" onclick="openNewGalleryModal()">
-                    <i class="fa-regular fa-image"></i> Thêm Hình ảnh mẫu
+                    <i class="fa-regular fa-image"></i> Thêm hình ảnh mẫu
                 </button>
             </div>
             <div class="flex gap-sm">
                 <a href="${ctx}/admin/decor" class="btn btn-outline btn-sm">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> Quản lý Dịch vụ &amp; Phong cách Trang trí &rarr;
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Quản lý dịch vụ &amp; phong cách trang trí &rarr;
                 </a>
             </div>
         </div>
@@ -57,13 +57,13 @@
         <!-- 1. Romantic Themes Table -->
         <div class="card mb-3">
             <div class="card-header">
-                <h3 class="mb-0">Danh mục Chủ đề Hẹn hò (${themes.size()})</h3>
+                <h3 class="mb-0">Danh mục chủ đề hẹn hò</h3>
             </div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Mã / Tên chủ đề</th>
+                            <th>Mã / tên chủ đề</th>
                             <th>Nhóm chủ đề</th>
                             <th>Tông màu chuẩn</th>
                             <th>Giá cơ bản</th>
@@ -114,7 +114,7 @@
         <!-- 2. Quản lý Hình ảnh mẫu (theme_gallery) -->
         <div class="card">
             <div class="card-header flex-between flex-wrap gap-sm">
-                <h3 class="mb-0">Quản lý Hình ảnh mẫu theo Chủ đề (${galleryImages.size()})</h3>
+                <h3 class="mb-0">Quản lý hình ảnh mẫu theo chủ đề</h3>
                 <form method="get" action="${ctx}/admin/themes" class="flex gap-sm" style="align-items: center;">
                     <select name="galleryThemeId" class="form-select" style="width: 240px; padding: 6px 10px; font-size: 0.84rem;" onchange="this.form.submit()">
                         <option value="">Tất cả chủ đề</option>
@@ -130,7 +130,7 @@
                 <c:choose>
                     <c:when test="${empty galleryImages}">
                         <div class="text-muted" style="text-align: center; padding: 24px;">
-                            Chưa có hình ảnh mẫu nào. Nhấn <strong>Thêm Hình ảnh mẫu</strong> để tải ảnh lên.
+                            Chưa có hình ảnh mẫu nào. Nhấn <strong>Thêm hình ảnh mẫu</strong> để tải ảnh lên.
                         </div>
                     </c:when>
                     <c:otherwise>
@@ -186,7 +186,7 @@
 <div id="themeModal" class="modal-backdrop">
     <div class="modal-dialog">
         <div class="modal-header">
-            <h3 id="themeModalTitle" class="mb-0">Thêm Chủ đề Hẹn hò</h3>
+            <h3 id="themeModalTitle" class="mb-0">Thêm chủ đề hẹn hò</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/themes" data-validate="true" novalidate>
@@ -242,7 +242,7 @@
 <div id="galleryModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 500px;">
         <div class="modal-header">
-            <h3 id="galleryModalTitle" class="mb-0">Thêm Hình ảnh mẫu</h3>
+            <h3 id="galleryModalTitle" class="mb-0">Thêm hình ảnh mẫu</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/themes" enctype="multipart/form-data">
@@ -262,7 +262,7 @@
                     <input id="mGalleryTone" name="colorTone" type="text" class="form-control" placeholder="VD: Đỏ hoa hồng, Trắng pastel">
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Mô tả ngắn / Chú thích ảnh</label>
+                    <label class="form-label">Mô tả ngắn / chú thích ảnh</label>
                     <input id="mGalleryCaption" name="caption" type="text" class="form-control" placeholder="VD: Góc bàn nến cổ điển bên cửa sổ">
                 </div>
                 <div class="form-group">

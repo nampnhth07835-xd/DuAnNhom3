@@ -12,15 +12,15 @@
         <div class="flex-between mb-3 flex-wrap gap-sm">
             <div class="flex flex-wrap gap-sm">
                 <button type="button" id="btnRestTabInfo" class="btn btn-primary btn-sm" onclick="switchRestDetailTab('info')">
-                    <i class="fa-solid fa-store"></i> Thông tin &amp; Ảnh đại diện
+                    <i class="fa-solid fa-store"></i> Thông tin &amp; ảnh đại diện
                 </button>
                 <button type="button" id="btnRestTabPolicy" class="btn btn-outline btn-sm" onclick="switchRestDetailTab('policy')">
-                    <i class="fa-solid fa-shield-halved"></i> Chính sách &amp; Phí dịch vụ
+                    <i class="fa-solid fa-shield-halved"></i> Chính sách &amp; phí dịch vụ
                 </button>
             </div>
             <div class="flex gap-sm">
-                <a href="${ctx}/admin/areas?restaurantId=${restaurant.restaurantId}" class="btn btn-outline btn-sm"><i class="fa-solid fa-chair"></i> Khu vực &amp; Bàn</a>
-                <a href="${ctx}/admin/slots?restaurantId=${restaurant.restaurantId}" class="btn btn-outline btn-sm"><i class="fa-regular fa-clock"></i> Khung giờ &amp; Lịch trống</a>
+                <a href="${ctx}/admin/areas?restaurantId=${restaurant.restaurantId}" class="btn btn-outline btn-sm"><i class="fa-solid fa-chair"></i> Khu vực &amp; bàn</a>
+                <a href="${ctx}/admin/slots?restaurantId=${restaurant.restaurantId}" class="btn btn-outline btn-sm"><i class="fa-regular fa-clock"></i> Khung giờ &amp; lịch trống</a>
                 <a href="${ctx}/restaurants/detail?id=${restaurant.restaurantId}" class="btn btn-ghost btn-sm"><i class="fa-solid fa-eye"></i> Xem trang khách</a>
             </div>
         </div>
@@ -29,7 +29,7 @@
         <div id="restInfoPanel" class="grid grid-2 mb-3" style="align-items: start;">
             <!-- Basic Restaurant Info -->
             <div class="card">
-                <div class="card-header"><h3 class="mb-0">Thông tin Nhà hàng</h3></div>
+                <div class="card-header"><h3 class="mb-0">Thông tin nhà hàng</h3></div>
                 <div class="card-body">
                     <form method="post" action="${ctx}/admin/restaurants/detail" data-validate="true" novalidate>
                         <input type="hidden" name="action" value="updateRestaurant">
@@ -57,19 +57,19 @@
                         </div>
                         <div class="grid grid-2" style="gap: 12px;">
                             <div class="form-group">
-                                <label class="form-label" for="restCitySelect">Thành phố / Tỉnh</label>
+                                <label class="form-label" for="restCitySelect">Thành phố / tỉnh</label>
                                 <select id="restCitySelect" name="city" class="form-select" data-current="<c:out value='${restaurant.city}'/>" data-rules="required"></select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label" for="restDistrictSelect">Quận / Huyện</label>
+                                <label class="form-label" for="restDistrictSelect">Quận / huyện</label>
                                 <select id="restDistrictSelect" name="district" class="form-select" data-current="<c:out value='${restaurant.district}'/>" data-rules="required"></select>
                             </div>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Trạng thái hoạt động</label>
                             <select name="status" class="form-select">
-                                <option value="ACTIVE" ${restaurant.status == 'ACTIVE' ? 'selected' : ''}>ACTIVE (Đang mở nhận đặt bàn)</option>
-                                <option value="INACTIVE" ${restaurant.status == 'INACTIVE' ? 'selected' : ''}>INACTIVE (Tạm đóng — Ẩn chức năng khách)</option>
+                                <option value="ACTIVE" ${restaurant.status == 'ACTIVE' ? 'selected' : ''}>Đang mở nhận đặt bàn</option>
+                                <option value="INACTIVE" ${restaurant.status == 'INACTIVE' ? 'selected' : ''}>Tạm đóng — Ẩn chức năng khách</option>
                             </select>
                         </div>
                         <input type="hidden" name="romanticRating" value="${restaurant.romanticRating}">
@@ -80,7 +80,7 @@
 
             <!-- Restaurant Avatar / Cover Photo -->
             <div class="card">
-                <div class="card-header"><h3 class="mb-0">Ảnh đại diện Nhà hàng</h3></div>
+                <div class="card-header"><h3 class="mb-0">Ảnh đại diện nhà hàng</h3></div>
                 <div class="card-body">
                     <c:if test="${not empty restaurant.featuredImageUrl}">
                         <div class="mb-3" style="border-radius: 12px; overflow: hidden; border: 1px solid var(--color-border); height: 180px;">
@@ -101,7 +101,7 @@
                             <input name="mediaUrl" type="text" class="form-control" placeholder="Hoặc nhập URL ảnh...">
                             <input name="caption" type="text" class="form-control" placeholder="Mô tả ảnh (tùy chọn)">
                         </div>
-                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-upload"></i> Cập nhật Ảnh đại diện</button>
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-upload"></i> Cập nhật ảnh đại diện</button>
                     </form>
 
                     <div style="display: grid; gap: 8px;">
@@ -128,7 +128,7 @@
         <div id="restPolicyPanel" class="grid grid-2" style="align-items: start; display: none;">
             <!-- Policy Configuration -->
             <div class="card">
-                <div class="card-header"><h3 class="mb-0">Chính sách Đặt cọc, Hủy &amp; Hoàn tiền</h3></div>
+                <div class="card-header"><h3 class="mb-0">Chính sách đặt cọc, hủy &amp; hoàn tiền</h3></div>
                 <div class="card-body">
                     <form method="post" action="${ctx}/admin/restaurants/detail" data-validate="true" novalidate>
                         <input type="hidden" name="action" value="savePolicy">
@@ -172,7 +172,7 @@
 
             <!-- Service Fees -->
             <div class="card">
-                <div class="card-header"><h3 class="mb-0">Bảng Phụ phí Dịch vụ (${serviceFees.size()})</h3></div>
+                <div class="card-header"><h3 class="mb-0">Bảng phụ phí dịch vụ</h3></div>
                 <div class="card-body">
                     <form method="post" action="${ctx}/admin/restaurants/detail" class="grid grid-2 mb-3" style="gap: 10px; align-items: end;" data-validate="true" novalidate>
                         <input type="hidden" name="action" value="addServiceFee">

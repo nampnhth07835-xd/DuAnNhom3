@@ -51,10 +51,11 @@ public class PaymentCouponApiServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        User currentUser = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User currentUser = SessionKeys.resolvePortalUser(req);
         Integer bookingId = ValidationUtil.parseIntOrNull(req.getParameter("bookingId"));
         String paymentType = req.getParameter("paymentType");
-        String paymentMethod = req.getParameter("paymentMethod");
+        // Khach thanh toan online chi dung chuyen khoan quet QR cua quan
+        String paymentMethod = "QR";
 
         if (bookingId == null) {
             resp.sendRedirect(req.getContextPath() + "/booking/my-bookings");

@@ -12,7 +12,7 @@
                     <div class="feature-icon" style="margin: 0 auto 14px;">
                         <i class="fa-solid fa-shield-check"></i>
                     </div>
-                    <h2>Xác thực tài khoản (OTP)</h2>
+                    <h2>Xác thực tài khoản</h2>
                     <p class="text-muted mb-0" style="font-size: 0.9rem;">
                         Nhập mã xác thực 6 chữ số đã được gửi tới <strong>Email</strong> của bạn.
                     </p>
@@ -21,7 +21,7 @@
                 <div class="alert alert-info">
                     <i class="fa-solid fa-envelope-open-text"></i>
                     <div>
-                        Mã xác thực 6 chữ số đã được gửi tới email đăng ký của bạn. Vui lòng kiểm tra hộp thư đến hoặc thư mục Spam.
+                        Mã xác thực 6 chữ số đã được gửi tới email đăng ký của bạn. Vui lòng kiểm tra hộp thư đến hoặc thư mục spam.
                     </div>
                 </div>
 

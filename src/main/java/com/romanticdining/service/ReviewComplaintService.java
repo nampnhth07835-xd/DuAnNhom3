@@ -145,7 +145,11 @@ public class ReviewComplaintService {
         comp.setAmount(amount);
         comp.setVoucherCode(ValidationUtil.isBlank(voucherCode) ? null : voucherCode.trim().toUpperCase());
         comp.setResolutionNote(resolutionNote.trim());
-        dao.resolveWithCompensation(complaintId, comp, actorStaffId);
+        try {
+            dao.resolveWithCompensation(complaintId, comp, actorStaffId);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ex.getMessage(), ex);
+        }
     }
 
     private void validateRating(int value, String label) {

@@ -68,10 +68,10 @@
                 <i class="fa-solid fa-heart"></i> Sở thích người đi cùng (${preferences.size()})
             </a>
             <a href="${ctx}/account/profile?tab=history" class="btn btn-sm ${activeTab == 'history' ? 'btn-primary' : 'btn-ghost'}">
-                <i class="fa-solid fa-clock-rotate-left"></i> Lịch sử Đặt bàn &amp; Thanh toán
+                <i class="fa-solid fa-clock-rotate-left"></i> Lịch sử đặt bàn &amp; thanh toán
             </a>
             <a href="${ctx}/account/profile?tab=security" class="btn btn-sm ${activeTab == 'security' ? 'btn-primary' : 'btn-ghost'}">
-                <i class="fa-solid fa-shield-halved"></i> Mật khẩu &amp; Xác thực OTP
+                <i class="fa-solid fa-shield-halved"></i> Mật khẩu &amp; xác thực OTP
             </a>
         </div>
 
@@ -103,7 +103,7 @@
                                 <span class="form-hint">
                                     <c:choose>
                                         <c:when test="${emailVerified}">Email đã xác thực. Chỉ cần xác thực lại nếu đổi sang email mới.</c:when>
-                                        <c:otherwise>Vui lòng <a href="${ctx}/account/profile?tab=security">xác thực Email</a> trước khi đặt bàn.</c:otherwise>
+                                        <c:otherwise>Vui lòng <a href="${ctx}/account/profile?tab=security">xác thực email</a> trước khi đặt bàn.</c:otherwise>
                                     </c:choose>
                                 </span>
                             </div>
@@ -130,11 +130,11 @@
                         <div id="phoneOtpBox" style="display: none; padding: 14px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-bg); margin-bottom: 16px;">
                             <div class="flex-between flex-wrap gap-sm mb-2">
                                 <div style="font-weight: 600; font-size: 0.88rem; color: var(--color-primary);">
-                                    <i class="fa-solid fa-shield-halved"></i> Xác thực OTP qua Email để đổi SĐT
+                                    <i class="fa-solid fa-shield-halved"></i> Xác thực OTP qua email để đổi SĐT
                                 </div>
                                 <button type="button" id="btnSendPhoneOtp" class="btn btn-outline btn-sm"
                                         onclick="sendProfileOtp('EMAIL', 'btnSendPhoneOtp')">
-                                    <i class="fa-solid fa-paper-plane"></i> Gửi mã OTP về Email
+                                    <i class="fa-solid fa-paper-plane"></i> Gửi mã OTP về email
                                 </button>
                             </div>
                             <div class="form-group mb-0">
@@ -156,7 +156,7 @@
             <div class="grid grid-2" style="grid-template-columns: 1.25fr 0.75fr; align-items: start;">
                 <div class="card">
                     <div class="card-header">
-                        <h3 class="mb-0">Danh sách Ngày kỷ niệm Cặp đôi</h3>
+                        <h3 class="mb-0">Danh sách ngày kỷ niệm cặp đôi</h3>
                     </div>
                     <div class="card-body">
                         <c:choose>
@@ -214,7 +214,7 @@
                 <!-- Add / Edit Anniversary Form -->
                 <div class="card">
                     <div class="card-header">
-                        <h3 id="annFormTitle" class="mb-0">Thêm Ngày kỷ niệm</h3>
+                        <h3 id="annFormTitle" class="mb-0">Thêm ngày kỷ niệm</h3>
                         <button type="button" class="btn btn-ghost btn-sm" onclick="resetAnniversaryForm()">Làm mới</button>
                     </div>
                     <div class="card-body">
@@ -269,11 +269,11 @@
             <div class="grid grid-2" style="grid-template-columns: 1.25fr 0.75fr; align-items: start;">
                 <div class="card">
                     <div class="card-header">
-                        <h3 class="mb-0">Hồ sơ Sở thích &amp; Dị ứng người đi cùng</h3>
+                        <h3 class="mb-0">Hồ sơ sở thích &amp; dị ứng người đi cùng</h3>
                     </div>
                     <div class="card-body">
                         <p class="text-muted mb-2" style="font-size: 0.86rem;">
-                            Thông tin này được liên kết tự động với phân hệ <strong>Thực đơn &amp; Combo</strong> để cảnh báo món chứa thành phần dị ứng và gợi ý hoa/âm nhạc phù hợp.
+                            Thông tin này được liên kết tự động với phân hệ <strong>Thực đơn &amp; combo</strong> để cảnh báo món chứa thành phần dị ứng và gợi ý hoa/âm nhạc phù hợp.
                         </p>
                         <c:choose>
                             <c:when test="${empty preferences}">
@@ -328,7 +328,7 @@
                 <!-- Add / Edit Partner Preference Form -->
                 <div class="card">
                     <div class="card-header">
-                        <h3 id="prefFormTitle" class="mb-0">Thêm Sở thích</h3>
+                        <h3 id="prefFormTitle" class="mb-0">Thêm sở thích</h3>
                         <button type="button" class="btn btn-ghost btn-sm" onclick="resetPreferenceForm()">Làm mới</button>
                     </div>
                     <div class="card-body">
@@ -375,16 +375,16 @@
         <c:if test="${activeTab == 'history'}">
             <div class="flex flex-wrap gap-sm mb-3">
                 <button type="button" id="btnHistBooking" class="btn btn-sm btn-primary" onclick="switchHistoryPanel('booking')">
-                    <i class="fa-solid fa-calendar-check"></i> Lịch sử Đặt bàn (${bookingHistory.size()})
+                    <i class="fa-solid fa-calendar-check"></i> Lịch sử đặt bàn (${bookingHistory.size()})
                 </button>
                 <button type="button" id="btnHistPayment" class="btn btn-sm btn-outline" onclick="switchHistoryPanel('payment')">
-                    <i class="fa-solid fa-credit-card"></i> Lịch sử Thanh toán (${paymentHistory.size()})
+                    <i class="fa-solid fa-credit-card"></i> Lịch sử thanh toán (${paymentHistory.size()})
                 </button>
             </div>
 
             <div id="histBookingPanel" class="card mb-3">
                 <div class="card-header">
-                    <h3 class="mb-0">Lịch sử Đặt bàn của bạn</h3>
+                    <h3 class="mb-0">Lịch sử đặt bàn của bạn</h3>
                 </div>
                 <div class="table-responsive">
                     <table class="data-table">
@@ -392,8 +392,8 @@
                             <tr>
                                 <th>Mã đơn</th>
                                 <th>Nhà hàng</th>
-                                <th>Ngày &amp; Khung giờ</th>
-                                <th>Bàn / Khách</th>
+                                <th>Ngày &amp; khung giờ</th>
+                                <th>Bàn / khách</th>
                                 <th>Tổng chi phí</th>
                                 <th>Trạng thái</th>
                             </tr>
@@ -423,7 +423,7 @@
 
             <div id="histPaymentPanel" class="card" style="display: none;">
                 <div class="card-header">
-                    <h3 class="mb-0">Lịch sử Thanh toán</h3>
+                    <h3 class="mb-0">Lịch sử thanh toán</h3>
                 </div>
                 <div class="table-responsive">
                     <table class="data-table">
@@ -502,12 +502,12 @@
 
                 <div class="card">
                     <div class="card-header">
-                        <h3 class="mb-0">Xác thực OTP Email</h3>
+                        <h3 class="mb-0">Xác thực OTP email</h3>
                     </div>
                     <div class="card-body" style="display: grid; gap: 16px;">
                         <div class="flex-between" style="padding: 14px; border: 1px solid var(--color-border); border-radius: 10px;">
                             <div>
-                                <strong>Xác thực Email</strong>
+                                <strong>Xác thực email</strong>
                                 <div class="text-muted" style="font-size: 0.84rem;"><c:out value="${profileUser.email}"/></div>
                             </div>
                             <c:choose>

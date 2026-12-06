@@ -14,7 +14,7 @@ public class EventStaffAssignment implements Serializable {
     private int assignmentId;
     private int bookingId;
     private int staffId;
-    private String assignedRole; // TABLE_SERVER, DECORATOR, CHEF, PHOTOGRAPHER, EVENT_LEAD
+    private String assignedRole; // EVENT_LEAD (Phu trach chinh) | con lai = Nhan vien ho tro
     private LocalDateTime assignedAt;
 
     // Transient joined display fields
@@ -70,11 +70,8 @@ public class EventStaffAssignment implements Serializable {
     }
 
     public String getAssignedRoleLabel() {
-        if ("TABLE_SERVER".equals(assignedRole)) return "Phục vụ bàn";
-        if ("DECORATOR".equals(assignedRole)) return "Trang trí không gian";
-        if ("CHEF".equals(assignedRole)) return "Đầu bếp phụ trách";
-        if ("PHOTOGRAPHER".equals(assignedRole)) return "Nhiếp ảnh / Quay phim";
-        if ("EVENT_LEAD".equals(assignedRole)) return "Điều phối sự kiện";
-        return assignedRole != null ? assignedRole : "";
+        // He thong chi con 2 vai tro noi bo (ADMIN, STAFF): phan cong su kien chi chia Phu trach chinh / Ho tro
+        if ("EVENT_LEAD".equals(assignedRole)) return "Phụ trách chính";
+        return "Nhân viên hỗ trợ";
     }
 }

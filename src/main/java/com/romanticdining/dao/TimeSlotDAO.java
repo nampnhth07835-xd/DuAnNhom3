@@ -14,6 +14,7 @@ import java.sql.Statement;
 import java.sql.Time;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -31,6 +32,7 @@ public class TimeSlotDAO extends BaseDAO {
                 SELECT ts.*, r.[restaurant_name]
                 FROM [time_slots] ts
                 INNER JOIN [restaurants] r ON ts.[restaurant_id] = r.[restaurant_id]
+                WHERE ISNULL(ts.[is_deleted], 0) = 0
                 ORDER BY ts.[restaurant_id] ASC, ts.[start_time] ASC
                 """;
         List<TimeSlot> list = new ArrayList<>();
@@ -47,7 +49,7 @@ public class TimeSlotDAO extends BaseDAO {
                 SELECT ts.*, r.[restaurant_name]
                 FROM [time_slots] ts
                 INNER JOIN [restaurants] r ON ts.[restaurant_id] = r.[restaurant_id]
-                WHERE ts.[restaurant_id] = ?
+                WHERE ts.[restaurant_id] = ? AND ISNULL(ts.[is_deleted], 0) = 0
                 ORDER BY ts.[start_time] ASC
                 """;
         List<TimeSlot> list = new ArrayList<>();
@@ -122,25 +124,57 @@ public class TimeSlotDAO extends BaseDAO {
         });
     }
 
-    public boolean deleteTimeSlot(int slotId, int actorStaffId) throws SQLException {
+    /**
+     * Xoa khung gio.
+     * @return so don SAP TOI (hom nay tro di, chua huy / chua hoan tat) dang dung khung gio -> > 0 thi KHONG xoa;
+     *         0 = da xoa. Khung gio tung co don cu (da hoan tat / da huy / ngay da qua) duoc xoa mem (is_deleted = 1)
+     *         de giu lich su don & hoa don; khung gio chua tung dung thi xoa han.
+     */
+    public int deleteTimeSlot(int slotId, int actorStaffId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT COUNT(*) FROM [bookings]
+                    WHERE [slot_id] = ? AND [booking_date] >= CAST(GETDATE() AS DATE)
+                      AND [booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
+                    """)) {
+                ps.setInt(1, slotId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    int upcoming = rs.next() ? rs.getInt(1) : 0;
+                    if (upcoming > 0) return upcoming;
+                }
+            }
+            boolean usedBefore;
             try (PreparedStatement ps = conn.prepareStatement("SELECT TOP 1 1 FROM [bookings] WHERE [slot_id] = ?")) {
                 ps.setInt(1, slotId);
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) return false;
+                    usedBefore = rs.next();
                 }
             }
             try (PreparedStatement ps = conn.prepareStatement(
-                    "DELETE FROM [table_availability_slots] WHERE [slot_id] = ?")) {
+                    "DELETE FROM [table_availability_slots] WHERE [slot_id] = ? AND [booking_date] >= CAST(GETDATE() AS DATE)")) {
                 ps.setInt(1, slotId);
                 ps.executeUpdate();
             }
-            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [time_slots] WHERE [slot_id] = ?")) {
-                ps.setInt(1, slotId);
-                ps.executeUpdate();
+            if (usedBefore) {
+                try (PreparedStatement ps = conn.prepareStatement("UPDATE [time_slots] SET [is_deleted] = 1 WHERE [slot_id] = ?")) {
+                    ps.setInt(1, slotId);
+                    ps.executeUpdate();
+                }
+                logStaffAudit(conn, actorStaffId, "DELETE", "time_slots", slotId,
+                        "Xóa khung giờ #" + slotId + " (ẩn, giữ lịch sử các đơn cũ)");
+            } else {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "DELETE FROM [table_availability_slots] WHERE [slot_id] = ?")) {
+                    ps.setInt(1, slotId);
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [time_slots] WHERE [slot_id] = ?")) {
+                    ps.setInt(1, slotId);
+                    ps.executeUpdate();
+                }
+                logStaffAudit(conn, actorStaffId, "DELETE", "time_slots", slotId, "Xóa khung giờ #" + slotId);
             }
-            logStaffAudit(conn, actorStaffId, "DELETE", "time_slots", slotId, "Xóa khung giờ #" + slotId);
-            return true;
+            return 0;
         });
     }
 
@@ -148,12 +182,17 @@ public class TimeSlotDAO extends BaseDAO {
 
     public List<TableAvailabilitySlot> findAvailabilityMatrix(int restaurantId, LocalDate bookingDate, int slotId)
             throws SQLException {
+        // "Da dat" tinh theo don con hieu luc (PENDING/CONFIRMED/ARRIVED) trung gio voi khung gio,
+        // khong doc nhan BOOKED cu trong table_availability_slots (nhan nay khong duoc go khi don hoan tat/huy).
         String sql = """
                 SELECT ISNULL(tas.[availability_id], 0) AS availability_id,
                        t.[table_id], ? AS slot_id, ? AS booking_date,
                        CASE
-                           WHEN tas.[status] = 'HOLD_TEMPORARY' AND tas.[hold_expires_at] < GETDATE() THEN 'AVAILABLE'
-                           ELSE ISNULL(tas.[status], 'AVAILABLE')
+                           WHEN tas.[status] = 'BLOCKED' THEN 'BLOCKED'
+                           WHEN """ + " " + BookingDAO.activeOverlapSql("t.[table_id]") + """
+                                THEN 'BOOKED'
+                           WHEN tas.[status] = 'HOLD_TEMPORARY' AND tas.[hold_expires_at] >= GETDATE() THEN 'HOLD_TEMPORARY'
+                           ELSE 'AVAILABLE'
                        END AS status,
                        CASE
                            WHEN tas.[status] = 'HOLD_TEMPORARY' AND tas.[hold_expires_at] >= GETDATE() THEN tas.[hold_expires_at]
@@ -175,11 +214,17 @@ public class TimeSlotDAO extends BaseDAO {
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             Date sqlDate = Date.valueOf(bookingDate);
-            ps.setInt(1, slotId);
-            ps.setDate(2, sqlDate);
-            ps.setInt(3, slotId);
-            ps.setDate(4, sqlDate);
-            ps.setInt(5, restaurantId);
+            LocalTime[] w = BookingDAO.slotWindow(conn, slotId);
+            int[] win = (w != null && w[0] != null) ? BookingDAO.windowMinutes(w[0], w[1]) : new int[]{0, 1440};
+            int i = 1;
+            ps.setInt(i++, slotId);
+            ps.setDate(i++, sqlDate);
+            ps.setDate(i++, sqlDate);   // activeOverlapSql: ngay
+            ps.setInt(i++, win[1]);     // bat dau don < ket thuc khung
+            ps.setInt(i++, win[0]);     // ket thuc don > bat dau khung
+            ps.setInt(i++, slotId);
+            ps.setDate(i++, sqlDate);
+            ps.setInt(i, restaurantId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     TableAvailabilitySlot row = new TableAvailabilitySlot();
@@ -187,7 +232,7 @@ public class TimeSlotDAO extends BaseDAO {
                     row.setTableId(rs.getInt("table_id"));
                     row.setSlotId(rs.getInt("slot_id"));
                     row.setBookingDate(getLocalDate(rs, "booking_date"));
-                    row.setStatus(rs.getNString("status"));
+                    row.setStatus(rs.getString("status"));
                     row.setHoldExpiresAt(getLocalDateTime(rs, "hold_expires_at"));
                     row.setTableNumber(rs.getString("table_number"));
                     row.setAreaName(rs.getNString("area_name"));

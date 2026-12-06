@@ -12,14 +12,14 @@
         <div class="flex-between mb-3 flex-wrap gap-sm">
             <div class="flex gap-sm flex-wrap">
                 <button type="button" class="btn btn-primary btn-sm" onclick="openServiceModal()">
-                    <i class="fa-solid fa-plus"></i> Thêm Dịch vụ Trang trí
+                    <i class="fa-solid fa-plus"></i> Thêm dịch vụ trang trí
                 </button>
                 <button type="button" class="btn btn-gold btn-sm" onclick="openStyleModal()">
-                    <i class="fa-solid fa-plus"></i> Thêm Phong cách Trang trí
+                    <i class="fa-solid fa-plus"></i> Thêm phong cách trang trí
                 </button>
             </div>
             <div class="flex gap-sm">
-                <a href="${ctx}/admin/themes" class="btn btn-ghost btn-sm">&larr; Quản lý Chủ đề</a>
+                <a href="${ctx}/admin/themes" class="btn btn-ghost btn-sm">&larr; Quản lý chủ đề</a>
                 <a href="${ctx}/admin/decor/requests" class="btn btn-outline btn-sm">
                     <i class="fa-solid fa-wand-sparkles"></i> Duyệt yêu cầu trang trí &rarr;
                 </a>
@@ -29,13 +29,13 @@
         <!-- 1. Quản lý Phong cách Trang trí (decor_styles) -->
         <div class="card mb-3">
             <div class="card-header">
-                <h3 class="mb-0">Quản lý Phong cách Trang trí bàn (${decorStyles.size()})</h3>
+                <h3 class="mb-0">Quản lý phong cách trang trí bàn</h3>
             </div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Mã / Tên phong cách</th>
+                            <th>Mã / tên phong cách</th>
                             <th>Tông màu gợi ý</th>
                             <th>Phụ phí</th>
                             <th>Trạng thái</th>
@@ -47,7 +47,7 @@
                             <c:when test="${empty decorStyles}">
                                 <tr>
                                     <td colspan="5" style="text-align: center; padding: 20px;" class="text-muted">
-                                        Chưa có phong cách trang trí nào. Nhấn <strong>Thêm Phong cách Trang trí</strong> để tạo mới.
+                                        Chưa có phong cách trang trí nào. Nhấn <strong>Thêm phong cách trang trí</strong> để tạo mới.
                                     </td>
                                 </tr>
                             </c:when>
@@ -114,7 +114,7 @@
                             <option value="WALKWAY" ${categoryFilter == 'WALKWAY' ? 'selected' : ''}>Lối đi</option>
                             <option value="PRIVATE_ROOM" ${categoryFilter == 'PRIVATE_ROOM' ? 'selected' : ''}>Phòng riêng</option>
                             <option value="COLOR_TONE" ${categoryFilter == 'COLOR_TONE' ? 'selected' : ''}>Theo tông màu</option>
-                            <option value="BANNER" ${categoryFilter == 'BANNER' ? 'selected' : ''}>Banner / Bảng tên</option>
+                            <option value="BANNER" ${categoryFilter == 'BANNER' ? 'selected' : ''}>Banner / bảng tên</option>
                         </select>
                     </div>
                     <div class="flex gap-sm">
@@ -128,7 +128,7 @@
         <!-- 2. Danh mục Dịch vụ Trang trí -->
         <div class="card">
             <div class="card-header">
-                <h3 class="mb-0">Danh mục Dịch vụ Trang trí (${decorServices.size()})</h3>
+                <h3 class="mb-0">Danh mục dịch vụ trang trí</h3>
             </div>
             <div class="table-responsive">
                 <table class="data-table">
@@ -177,7 +177,7 @@
 <div id="serviceModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 520px;">
         <div class="modal-header">
-            <h3 id="serviceModalTitle" class="mb-0">Thêm Dịch vụ Trang trí</h3>
+            <h3 id="serviceModalTitle" class="mb-0">Thêm dịch vụ trang trí</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/decor" data-validate="true" novalidate>
@@ -202,7 +202,7 @@
                             <option value="WALKWAY">Lối đi (WALKWAY)</option>
                             <option value="PRIVATE_ROOM">Phòng riêng (PRIVATE_ROOM)</option>
                             <option value="COLOR_TONE">Theo tông màu (COLOR_TONE)</option>
-                            <option value="BANNER">Banner / Bảng tên (BANNER)</option>
+                            <option value="BANNER">Banner / bảng tên (BANNER)</option>
                         </select>
                     </div>
                 </div>
@@ -227,7 +227,7 @@
 <div id="styleModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 540px;">
         <div class="modal-header">
-            <h3 id="styleModalTitle" class="mb-0">Thêm Phong cách Trang trí</h3>
+            <h3 id="styleModalTitle" class="mb-0">Thêm phong cách trang trí</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/decor" enctype="multipart/form-data" data-validate="true" novalidate>

@@ -9,22 +9,22 @@
     <div class="container">
         <div class="section-header" style="margin-bottom: 22px;">
             <div>
-                <div class="section-eyebrow"><i class="fa-solid fa-cake-candles"></i> Ngọt ngào &amp; Tinh tế</div>
-                <h1 class="section-title mb-0">Bánh Sự kiện, Hoa tươi &amp; Quà tặng</h1>
-                <p class="section-subtitle">Chọn bánh kèm lời viết tay, loại nến, hẹn giờ mang bánh bất ngờ và đặt bó hoa tươi cùng thiệp chúc mừng.</p>
+                <div class="section-eyebrow"><i class="fa-solid fa-cake-candles"></i> Ngọt ngào &amp; tinh tế</div>
+                <h1 class="section-title mb-0">Bánh sự kiện, hoa tươi &amp; quà tặng</h1>
+                <p class="section-subtitle">Bánh, hoa tươi và thiệp cho buổi hẹn.</p>
             </div>
             <div class="flex flex-wrap gap-sm" style="align-items: center;">
                 <button type="button" id="btnTabCake" class="btn btn-primary btn-sm" onclick="switchCakeGiftTab('cake')">
                     <i class="fa-solid fa-cake-candles"></i> Bánh sự kiện (${cakes.size()})
                 </button>
                 <button type="button" id="btnTabGift" class="btn btn-outline btn-sm" onclick="switchCakeGiftTab('gift')">
-                    <i class="fa-solid fa-gift"></i> Hoa tươi &amp; Quà tặng (${gifts.size()})
+                    <i class="fa-solid fa-gift"></i> Hoa tươi &amp; quà tặng (${gifts.size()})
                 </button>
                 <c:if test="${draft.hasCakeSelection()}">
                     <span class="badge badge-success">Bánh: <fmt:formatNumber value="${draft.cakePrice}" type="number" groupingUsed="true"/> đ</span>
                 </c:if>
                 <c:if test="${draft.hasGiftSelection()}">
-                    <span class="badge badge-gold">Hoa/Quà: <fmt:formatNumber value="${draft.giftPrice}" type="number" groupingUsed="true"/> đ</span>
+                    <span class="badge badge-gold">Hoa/quà: <fmt:formatNumber value="${draft.giftPrice}" type="number" groupingUsed="true"/> đ</span>
                 </c:if>
             </div>
         </div>
@@ -37,10 +37,10 @@
                         <label class="form-label">Loại bánh</label>
                         <select name="cakeCategory" class="form-select">
                             <option value="">Tất cả loại bánh</option>
-                            <option value="ANNIVERSARY" ${cakeCategory == 'ANNIVERSARY' ? 'selected' : ''}>Kỷ niệm (ANNIVERSARY)</option>
+                            <option value="ANNIVERSARY" ${cakeCategory == 'ANNIVERSARY' ? 'selected' : ''}>Kỷ niệm</option>
                             <option value="VALENTINE" ${cakeCategory == 'VALENTINE' ? 'selected' : ''}>Valentine</option>
-                            <option value="BIRTHDAY" ${cakeCategory == 'BIRTHDAY' ? 'selected' : ''}>Sinh nhật (BIRTHDAY)</option>
-                            <option value="CUSTOM" ${cakeCategory == 'CUSTOM' ? 'selected' : ''}>Thiết kế riêng (CUSTOM)</option>
+                            <option value="BIRTHDAY" ${cakeCategory == 'BIRTHDAY' ? 'selected' : ''}>Sinh nhật</option>
+                            <option value="CUSTOM" ${cakeCategory == 'CUSTOM' ? 'selected' : ''}>Thiết kế riêng</option>
                         </select>
                     </div>
                     <div>
@@ -71,7 +71,7 @@
         <!-- SECTION 1: CAKES -->
         <div id="cakesTabPanel" class="grid grid-2 mb-3" style="grid-template-columns: 1.25fr 0.75fr; align-items: start;">
             <div>
-                <h2 class="mb-2" style="font-size: 1.45rem;">1. Danh mục Bánh sự kiện (${cakes.size()})</h2>
+                <h2 class="mb-2" style="font-size: 1.45rem;">1. Danh mục bánh sự kiện</h2>
                 <div class="grid grid-2" style="gap: 16px;">
                     <c:forEach var="c" items="${cakes}">
                         <div class="card card-hover" style="border-width: 2px; border-color: ${draft.cakeId == c.cakeId ? 'var(--color-primary)' : 'var(--color-border)'};">
@@ -103,7 +103,7 @@
 
             <!-- Cake Customization Form -->
             <div class="card">
-                <div class="card-header"><h3 class="mb-0">Tùy chỉnh Bánh bất ngờ</h3></div>
+                <div class="card-header"><h3 class="mb-0">Tùy chỉnh bánh bất ngờ</h3></div>
                 <div class="card-body">
                     <form method="post" action="${ctx}/cakes-gifts" enctype="multipart/form-data">
                         <input type="hidden" name="action" value="saveCake">
@@ -149,7 +149,7 @@
                         </div>
 
                         <button type="submit" class="btn btn-primary w-full">
-                            <i class="fa-solid fa-cake-candles"></i> Thêm Bánh vào Đơn đặt bàn
+                            <i class="fa-solid fa-cake-candles"></i> Thêm bánh vào đơn đặt bàn
                         </button>
                     </form>
 
@@ -166,7 +166,7 @@
         <!-- SECTION 2: FLOWERS & GIFTS -->
         <div id="giftsTabPanel" class="grid grid-2" style="grid-template-columns: 1.25fr 0.75fr; align-items: start; display: none;">
             <div>
-                <h2 class="mb-2" style="font-size: 1.45rem;">2. Hoa tươi &amp; Quà tặng đi kèm (${gifts.size()})</h2>
+                <h2 class="mb-2" style="font-size: 1.45rem;">2. Hoa tươi &amp; quà tặng đi kèm</h2>
                 <div class="grid grid-2" style="gap: 16px;">
                     <c:forEach var="g" items="${gifts}">
                         <div class="card card-hover" style="border-width: 2px; border-color: ${draft.giftId == g.giftId ? 'var(--color-primary)' : 'var(--color-border)'};">
@@ -188,13 +188,13 @@
 
             <!-- Gift Card & Delivery Spot Form -->
             <div class="card">
-                <div class="card-header"><h3 class="mb-0">Viết Thiệp &amp; Hẹn giờ trao quà</h3></div>
+                <div class="card-header"><h3 class="mb-0">Viết thiệp &amp; hẹn giờ trao quà</h3></div>
                 <div class="card-body">
                     <form method="post" action="${ctx}/cakes-gifts">
                         <input type="hidden" name="action" value="saveGift">
 
                         <div class="form-group">
-                            <label class="form-label">Hoa / Quà tặng chọn kèm <span class="required">*</span></label>
+                            <label class="form-label">Hoa / quà tặng chọn kèm <span class="required">*</span></label>
                             <select id="selGiftId" name="giftId" class="form-select" required>
                                 <option value="">-- Chọn hoa / quà tặng --</option>
                                 <c:forEach var="g" items="${gifts}">
@@ -218,10 +218,10 @@
 
                         <div style="display: grid; gap: 10px;">
                             <button type="submit" class="btn btn-primary w-full">
-                                <i class="fa-solid fa-gift"></i> Thêm Hoa/Quà vào Đơn đặt bàn
+                                <i class="fa-solid fa-gift"></i> Thêm hoa/quà vào đơn đặt bàn
                             </button>
                             <button type="submit" name="goCheckout" value="1" class="btn btn-gold w-full">
-                                Lưu &amp; Đi tới Đặt bàn ngay &rarr;
+                                Lưu &amp; đi tới đặt bàn ngay &rarr;
                             </button>
                         </div>
                     </form>

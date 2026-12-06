@@ -47,13 +47,13 @@ public class AccountProfileServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         FlashMessageUtil.consumeToRequest(req);
-        User sessionUser = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User sessionUser = SessionKeys.getCustomerUser(req);
         String activeTab = ValidationUtil.isBlank(req.getParameter("tab")) ? "info" : req.getParameter("tab");
 
         try {
             User freshUser = accountService.getFreshUser(sessionUser.getUserId());
             if (freshUser != null) {
-                req.getSession().setAttribute(SessionKeys.CURRENT_USER, freshUser);
+                req.getSession().setAttribute(SessionKeys.CUSTOMER_USER, freshUser);
             } else {
                 freshUser = sessionUser;
             }
@@ -66,7 +66,7 @@ public class AccountProfileServlet extends HttpServlet {
             req.setAttribute("bookingHistory", accountService.getBookingHistory(freshUser.getUserId()));
             req.setAttribute("paymentHistory", accountService.getPaymentHistory(freshUser.getUserId()));
             req.setAttribute("activeTab", activeTab);
-            req.setAttribute("pageTitle", "Hồ sơ cá nhân & Kỷ niệm cặp đôi | L'Amour Dining");
+            req.setAttribute("pageTitle", "Hồ sơ cá nhân & kỷ niệm cặp đôi | L'Amour Dining");
 
             req.getRequestDispatcher("/WEB-INF/views/account/profile.jsp").forward(req, resp);
         } catch (SQLException ex) {
@@ -79,7 +79,7 @@ public class AccountProfileServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         HttpSession session = req.getSession();
-        User currentUser = (User) session.getAttribute(SessionKeys.CURRENT_USER);
+        User currentUser = SessionKeys.getCustomerUser(req);
         String action = req.getParameter("action");
         String redirectTab = "info";
 
@@ -114,7 +114,7 @@ public class AccountProfileServlet extends HttpServlet {
                     authService.verifyOtp(currentUser.getUserId(), "EMAIL", phoneOtp);
                 }
                 User updated = accountService.updateProfile(currentUser.getUserId(), fullName, phoneNumber, dob);
-                session.setAttribute(SessionKeys.CURRENT_USER, updated);
+                session.setAttribute(SessionKeys.CUSTOMER_USER, updated);
                 FlashMessageUtil.setSuccess(req, "Cập nhật thông tin cá nhân thành công.");
 
             } else if ("updateAvatar".equals(action)) {
@@ -124,7 +124,7 @@ public class AccountProfileServlet extends HttpServlet {
                     throw new BusinessException("Vui lòng chọn tệp ảnh đại diện.");
                 }
                 User updated = accountService.updateAvatar(currentUser.getUserId(), savedPath);
-                session.setAttribute(SessionKeys.CURRENT_USER, updated);
+                session.setAttribute(SessionKeys.CUSTOMER_USER, updated);
                 FlashMessageUtil.setSuccess(req, "Cập nhật ảnh đại diện thành công.");
 
             } else if ("changePassword".equals(action)) {

@@ -31,6 +31,15 @@ public class AppContextListener implements ServletContextListener {
                 if (!folder.exists()) folder.mkdirs();
             }
         }
+        SchemaUpgrader.run();
+        try {
+            int removed = new com.romanticdining.dao.RoleDAO().normalizeLegacyRoles();
+            if (removed > 0) {
+                LOGGER.info("Da gop {} vai tro cu vao STAFF (chi con ADMIN / STAFF / CUSTOMER).", removed);
+            }
+        } catch (Exception ex) {
+            LOGGER.warn("Khong the chuan hoa vai tro cu: {}", ex.getMessage());
+        }
         ScheduledJobsManager.start();
         LOGGER.info("RomanticDiningStore started with background job scheduler.");
     }

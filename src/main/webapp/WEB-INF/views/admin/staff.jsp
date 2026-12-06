@@ -40,7 +40,7 @@
                         <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Lọc</button>
                         <a href="${ctx}/admin/staff" class="btn btn-ghost">Đặt lại</a>
                         <button type="button" class="btn btn-gold" onclick="App.openModal('createStaffModal')">
-                            <i class="fa-solid fa-user-plus"></i> Tạo Nhân viên
+                            <i class="fa-solid fa-user-plus"></i> Tạo nhân viên
                         </button>
                     </div>
                 </form>
@@ -50,7 +50,7 @@
         <!-- Staff Directory Table -->
         <div class="card">
             <div class="card-header">
-                <h3 class="mb-0">Danh sách Nhân sự Nhà hàng (${staffList.size()})</h3>
+                <h3 class="mb-0">Danh sách nhân sự nhà hàng</h3>
             </div>
             <div class="table-responsive">
                 <table class="data-table">
@@ -99,9 +99,9 @@
                                         </td>
                                         <td style="text-align: right; white-space: nowrap;">
                                             <a href="${ctx}/admin/staff/detail?id=${st.userId}" class="btn btn-ghost btn-sm">
-                                                <i class="fa-solid fa-sliders"></i> Hồ sơ &amp; Logs
+                                                <i class="fa-solid fa-sliders"></i> Hồ sơ &amp; logs
                                             </a>
-                                            <c:if test="${st.userId != sessionScope.currentUser.userId}">
+                                            <c:if test="${st.userId != requestScope.currentUser.userId}">
                                                 <c:choose>
                                                     <c:when test="${st.status == 'LOCKED'}">
                                                         <form method="post" action="${ctx}/admin/staff" style="display: inline;"
@@ -141,7 +141,7 @@
 <div id="createStaffModal" class="modal-backdrop">
     <div class="modal-dialog">
         <div class="modal-header">
-            <h3 class="mb-0">Tạo tài khoản Nhân sự mới</h3>
+            <h3 class="mb-0">Tạo tài khoản nhân sự mới</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/staff" data-validate="true" novalidate>

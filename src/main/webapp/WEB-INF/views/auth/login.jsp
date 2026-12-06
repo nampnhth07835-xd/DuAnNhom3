@@ -15,7 +15,7 @@
                     </div>
                     <h2 style="color: #FFF; font-size: 2rem; margin-bottom: 14px;">Chào mừng trở lại</h2>
                     <p style="color: rgba(255,245,240,0.84); font-size: 0.94rem;">
-                        Đăng nhập để quản lý đặt bàn hẹn hò, lưu ngày kỷ niệm của cặp đôi, cập nhật sở thích người thương hoặc truy cập Cổng Vận hành nếu bạn là nhân sự nhà hàng.
+                        Đăng nhập để quản lý đặt bàn hẹn hò, lưu ngày kỷ niệm của cặp đôi, cập nhật sở thích người thương hoặc truy cập cổng vận hành nếu bạn là nhân sự nhà hàng.
                     </p>
                 </div>
 
@@ -36,8 +36,8 @@
 
             <!-- Right Login Form -->
             <div class="card-body" style="padding: 40px 34px;">
-                <h2 style="margin-bottom: 6px;">Đăng nhập hệ thống</h2>
-                <p class="text-muted mb-3" style="font-size: 0.9rem;">Nhập email và mật khẩu tài khoản của bạn.</p>
+                <h2 style="margin-bottom: 6px;">Đăng nhập khách hàng</h2>
+                <p class="text-muted mb-3" style="font-size: 0.9rem;">Nhập email và mật khẩu tài khoản khách hàng của bạn.</p>
 
                 <c:if test="${not empty errorMessage}">
                     <div class="alert alert-danger">
@@ -50,7 +50,7 @@
                     <input type="hidden" name="returnUrl" value="<c:out value='${returnUrl}'/>">
 
                     <div class="form-group">
-                        <label class="form-label" for="loginEmail">Email / Tài khoản <span class="required">*</span></label>
+                        <label class="form-label" for="loginEmail">Email / tài khoản <span class="required">*</span></label>
                         <input id="loginEmail" name="email" type="text" class="form-control"
                                value="<c:out value='${emailValue}'/>"
                                placeholder="ban@example.com"

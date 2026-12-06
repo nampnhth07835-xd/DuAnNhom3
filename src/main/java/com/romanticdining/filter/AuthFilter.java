@@ -19,49 +19,23 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Base64;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Set;
 
+/**
+ * Multi-portal AuthFilter:
+ *   - Cong Quan ly (/admin/*, dang nhap tai /admin/login): chi ADMIN duoc phep truy cap (Staff bi chan 403).
+ *   - Cong Nhan vien (/staff/*, dang nhap tai /staff/login): STAFF va ADMIN deu co the truy cap.
+ *   - Cong Khach hang (cac URL con lai, dang nhap tai /auth/login): tach biet phien CUSTOMER de mo song song voi tab Admin.
+ */
 public class AuthFilter implements Filter {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-    private static final Map<String, Set<String>> ADMIN_RBAC_RULES = new LinkedHashMap<>();
-
-    static {
-        ADMIN_RBAC_RULES.put("/admin/roles", RoleConstants.ADMIN_ONLY);
-        ADMIN_RBAC_RULES.put("/admin/staff", RoleConstants.ADMIN_ONLY);
-        ADMIN_RBAC_RULES.put("/admin/users", RoleConstants.ADMIN_ONLY);
-        ADMIN_RBAC_RULES.put("/admin/customers", RoleConstants.BOOKING_OPERATIONS_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/audit-logs", RoleConstants.ADMIN_ONLY);
-        ADMIN_RBAC_RULES.put("/admin/restaurants", RoleConstants.SPACE_MANAGE_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/areas", RoleConstants.SPACE_MANAGE_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/tables", RoleConstants.SPACE_MANAGE_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/slots", RoleConstants.SPACE_MANAGE_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/themes", RoleConstants.DECOR_MANAGE_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/decor", RoleConstants.DECOR_MANAGE_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/cakes", RoleConstants.CAKE_GIFT_MANAGE_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/gifts", RoleConstants.CAKE_GIFT_MANAGE_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/menu", RoleConstants.MENU_MANAGE_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/combos", RoleConstants.MENU_MANAGE_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/surprises", RoleConstants.DECOR_MANAGE_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/bookings", RoleConstants.BOOKING_OPERATIONS_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/coupons", RoleConstants.BOOKING_OPERATIONS_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/payments", RoleConstants.FINANCE_MANAGE_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/refunds", RoleConstants.FINANCE_MANAGE_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/events", RoleConstants.ALL_STAFF_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/reviews", RoleConstants.REVIEW_COMPLAINT_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/complaints", RoleConstants.REVIEW_COMPLAINT_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/analytics", RoleConstants.ANALYTICS_ROLES);
-        ADMIN_RBAC_RULES.put("/admin/reports", RoleConstants.ANALYTICS_ROLES);
-        ADMIN_RBAC_RULES.put("/admin", RoleConstants.ALL_STAFF_ROLES);
-    }
 
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
             throws IOException, ServletException {
         HttpServletRequest req = (HttpServletRequest) request;
         HttpServletResponse resp = (HttpServletResponse) response;
-        String path = req.getRequestURI().substring(req.getContextPath().length());
+        String path = SessionKeys.extractRelativePath(req);
 
         if (isStaticResource(path)) {
             chain.doFilter(request, response);
@@ -73,17 +47,22 @@ public class AuthFilter implements Filter {
         req.setAttribute("brandName", com.romanticdining.service.RestaurantSpaceService.getPrimaryRestaurantName());
         req.setAttribute("brandImageUrl", com.romanticdining.service.RestaurantSpaceService.getPrimaryRestaurantFeaturedImage());
 
+        User portalUser = SessionKeys.resolvePortalUser(req);
+        req.setAttribute(SessionKeys.CURRENT_USER, portalUser);
+
+        // Danh dau cong dang truy cap de JSP dung chung (sidebar, link, form action) render dung theo tung cong
+        String portal = SessionKeys.resolvePortal(path);
+        req.setAttribute("portal", portal);
+        req.setAttribute("portalBase", "admin".equals(portal) ? "/admin" : ("staff".equals(portal) ? "/staff" : ""));
+
         if (isPublicPath(path)) {
             chain.doFilter(request, response);
             return;
         }
 
-        HttpSession session = req.getSession(false);
-        User currentUser = (session != null) ? (User) session.getAttribute(SessionKeys.CURRENT_USER) : null;
-
         boolean restaurantActive = com.romanticdining.service.RestaurantSpaceService.isPrimaryRestaurantActive();
         req.setAttribute("restaurantInactive", !restaurantActive);
-        if (!restaurantActive && (currentUser == null || !currentUser.isStaff()) && isCustomerFeaturePath(path)) {
+        if (!restaurantActive && isCustomerFeaturePath(path) && SessionKeys.getStaffUser(req) == null) {
             if (isAjaxOrApiRequest(req, path)) {
                 JsonResponseUtil.sendError(resp, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
                         "Nhà hàng hiện đang tạm ngừng hoạt động.");
@@ -94,46 +73,50 @@ public class AuthFilter implements Filter {
             return;
         }
 
+        // 1. Cong Quan tri (/admin/*) — Chi danh cho ADMIN, Nhan vien (STAFF) khong duoc vao
         if (path.equals("/admin") || path.startsWith("/admin/")) {
-            if (currentUser == null || !currentUser.isActive()) {
-                handleUnauthenticated(req, resp, path);
-                return;
-            }
-            if (!currentUser.hasAnyRole(resolveAdminAllowedRoles(path))) {
-                handleForbidden(req, resp, "Bạn không có quyền truy cập khu vực quản trị này.");
-                return;
-            }
-            chain.doFilter(request, response);
-            return;
-        }
-
-        if (path.equals("/staff") || path.startsWith("/staff/")) {
-            if (currentUser == null || !currentUser.isActive()) {
-                handleUnauthenticated(req, resp, path);
-                return;
-            }
-            if (!currentUser.isStaff()) {
-                handleForbidden(req, resp, "Khu vực này chỉ dành cho nhân sự nhà hàng.");
-                return;
-            }
-            chain.doFilter(request, response);
-            return;
-        }
-
-        if (requiresCustomerLogin(path)) {
-            if (currentUser == null || !currentUser.isActive()) {
-                handleUnauthenticated(req, resp, path);
-                return;
-            }
-            if (isCustomerBookingCreationPath(path) && currentUser.isStaff() && !currentUser.isAdmin()) {
-                if (isAjaxOrApiRequest(req, path)) {
-                    handleForbidden(req, resp, "Tài khoản quản trị / nhân viên không sử dụng chức năng đặt bàn của khách hàng.");
-                } else {
-                    FlashMessageUtil.setWarning(req, "Tài khoản quản trị / nhân viên không sử dụng chức năng đặt bàn của khách hàng.");
-                    resp.sendRedirect(req.getContextPath() + "/admin/dashboard");
+            User adminUser = SessionKeys.getAdminUser(req);
+            if (adminUser == null || !adminUser.isActive()) {
+                User staffOnly = SessionKeys.getStaffUser(req);
+                if (staffOnly != null && !staffOnly.isAdmin()) {
+                    handleForbidden(req, resp, "Tài khoản Nhân viên không có quyền truy cập trang Quản trị (Admin).");
+                    return;
                 }
+                handlePortalUnauthenticated(req, resp, path, "/admin/login");
                 return;
             }
+            if (!adminUser.isAdmin()) {
+                handleForbidden(req, resp, "Chỉ Quản trị viên (ADMIN) mới có quyền truy cập khu vực này.");
+                return;
+            }
+            req.setAttribute(SessionKeys.CURRENT_USER, adminUser);
+            chain.doFilter(request, response);
+            return;
+        }
+
+        // 2. Cong Nhan vien (/staff/*) — STAFF va ADMIN deu vao duoc (Admin dang nhap o Admin Portal co the vao thang Staff Portal)
+        if (path.equals("/staff") || path.startsWith("/staff/")) {
+            User staffUser = SessionKeys.getStaffUser(req);
+            if (staffUser == null || !staffUser.isActive()) {
+                handlePortalUnauthenticated(req, resp, path, "/staff/login");
+                return;
+            }
+            if (!staffUser.hasAnyRole(Set.of(RoleConstants.ADMIN, RoleConstants.STAFF))) {
+                handleForbidden(req, resp, "Khu vực này chỉ dành cho Nhân viên và Quản lý nhà hàng.");
+                return;
+            }
+            req.setAttribute(SessionKeys.CURRENT_USER, staffUser);
+            chain.doFilter(request, response);
+            return;
+        }
+
+        // 3. Cong Khach hang — Phien CUSTOMER tach biet hoan toan voi phien ADMIN / STAFF
+        if (requiresCustomerLogin(path)) {
+            if (portalUser == null || !portalUser.isActive()) {
+                handlePortalUnauthenticated(req, resp, path, "/auth/login");
+                return;
+            }
+            req.setAttribute(SessionKeys.CURRENT_USER, portalUser);
             chain.doFilter(request, response);
             return;
         }
@@ -143,12 +126,15 @@ public class AuthFilter implements Filter {
 
     private boolean isStaticResource(String path) {
         return path.startsWith("/assets/") || path.startsWith("/uploads/") || path.startsWith("/media/")
-                || path.startsWith("/proof/") || path.startsWith("/reviews/") || path.equals("/favicon.ico");
+                || path.startsWith("/proof/") || path.equals("/favicon.ico");
+        // Luu y: KHONG coi "/reviews/" la tai nguyen tinh -> /reviews/create phai qua kiem tra dang nhap
+        // (anh danh gia nam o /uploads/reviews/... da duoc bo qua o tren).
     }
 
     private boolean isPublicPath(String path) {
         return path.equals("/") || path.equals("/home") || path.equals("/access-denied")
                 || path.equals("/api/health") || path.startsWith("/auth/")
+                || path.equals("/admin/login") || path.equals("/staff/login")
                 || path.equals("/payments/qr-confirm") || path.equals("/api/payments/qr-status");
     }
 
@@ -162,11 +148,6 @@ public class AuthFilter implements Filter {
                 || path.startsWith("/api/favorites");
     }
 
-    private boolean isCustomerBookingCreationPath(String path) {
-        return path.startsWith("/booking/create") || path.startsWith("/booking/checkout")
-                || path.startsWith("/api/booking/hold");
-    }
-
     private boolean requiresCustomerLogin(String path) {
         return path.equals("/account") || path.startsWith("/account/") || path.startsWith("/profile/")
                 || path.startsWith("/favorites") || path.startsWith("/booking/create")
@@ -178,14 +159,6 @@ public class AuthFilter implements Filter {
                 || path.startsWith("/api/booking/hold") || path.startsWith("/api/favorites");
     }
 
-    private Set<String> resolveAdminAllowedRoles(String path) {
-        for (Map.Entry<String, Set<String>> entry : ADMIN_RBAC_RULES.entrySet()) {
-            String prefix = entry.getKey();
-            if (path.equals(prefix) || path.startsWith(prefix + "/")) return entry.getValue();
-        }
-        return RoleConstants.ALL_STAFF_ROLES;
-    }
-
     private boolean isAjaxOrApiRequest(HttpServletRequest req, String path) {
         String xhr = req.getHeader("X-Requested-With");
         String accept = req.getHeader("Accept");
@@ -193,7 +166,8 @@ public class AuthFilter implements Filter {
                 || (accept != null && accept.contains("application/json"));
     }
 
-    private void handleUnauthenticated(HttpServletRequest req, HttpServletResponse resp, String path) throws IOException {
+    private void handlePortalUnauthenticated(HttpServletRequest req, HttpServletResponse resp, String path, String loginPath)
+            throws IOException {
         if (isAjaxOrApiRequest(req, path)) {
             JsonResponseUtil.sendError(resp, HttpServletResponse.SC_UNAUTHORIZED, "Vui lòng đăng nhập để thực hiện chức năng này.");
             return;
@@ -201,12 +175,12 @@ public class AuthFilter implements Filter {
         String query = req.getQueryString();
         String target = path + (query != null ? "?" + query : "");
         FlashMessageUtil.setWarning(req, "Vui lòng đăng nhập để tiếp tục.");
-        resp.sendRedirect(req.getContextPath() + "/auth/login?returnUrl=" + URLEncoder.encode(target, StandardCharsets.UTF_8));
+        resp.sendRedirect(req.getContextPath() + loginPath + "?returnUrl=" + URLEncoder.encode(target, StandardCharsets.UTF_8));
     }
 
     private void handleForbidden(HttpServletRequest req, HttpServletResponse resp, String message)
             throws IOException, ServletException {
-        String path = req.getRequestURI().substring(req.getContextPath().length());
+        String path = SessionKeys.extractRelativePath(req);
         if (isAjaxOrApiRequest(req, path)) {
             JsonResponseUtil.sendError(resp, HttpServletResponse.SC_FORBIDDEN, message);
             return;

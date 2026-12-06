@@ -11,20 +11,20 @@
     <main class="admin-content">
         <div class="mb-3">
             <button type="button" class="btn btn-primary btn-sm" onclick="openScriptModal()">
-                <i class="fa-solid fa-plus"></i> Tạo mẫu Kịch bản Bất ngờ
+                <i class="fa-solid fa-plus"></i> Tạo mẫu kịch bản bất ngờ
             </button>
         </div>
 
         <!-- 1. Surprise Scripts Catalog -->
         <div class="card mb-3">
-            <div class="card-header"><h3 class="mb-0">Thư viện Kịch bản Bất ngờ (${scripts.size()})</h3></div>
+            <div class="card-header"><h3 class="mb-0">Thư viện kịch bản bất ngờ</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
                             <th>Kịch bản</th>
                             <th>Loại</th>
-                            <th>Hướng dẫn từng bước &amp; Phối hợp nhân sự</th>
+                            <th>Hướng dẫn từng bước &amp; phối hợp nhân sự</th>
                             <th style="text-align: right;">Thao tác</th>
                         </tr>
                     </thead>
@@ -61,15 +61,15 @@
 
         <!-- 2. Customer Surprise Executions Approval -->
         <div class="card">
-            <div class="card-header"><h3 class="mb-0">Kế hoạch Bất ngờ theo Đơn đặt bàn (${executions.size()})</h3></div>
+            <div class="card-header"><h3 class="mb-0">Kế hoạch bất ngờ theo đơn đặt bàn</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
                             <th>Booking</th>
-                            <th>Kịch bản &amp; Secret Passcode</th>
-                            <th>Nhạc / Video</th>
-                            <th>Chụp ảnh / Quay phim</th>
+                            <th>Kịch bản &amp; secret passcode</th>
+                            <th>Nhạc / video</th>
+                            <th>Chụp ảnh / quay phim</th>
                             <th>Trạng thái duyệt</th>
                             <th style="text-align: right;">Phê duyệt</th>
                         </tr>
@@ -131,7 +131,7 @@
 <div id="scriptModal" class="modal-backdrop">
     <div class="modal-dialog">
         <div class="modal-header">
-            <h3 id="scriptModalTitle" class="mb-0">Tạo mẫu Kịch bản Bất ngờ</h3>
+            <h3 id="scriptModalTitle" class="mb-0">Tạo mẫu kịch bản bất ngờ</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/surprises" data-validate="true" novalidate>
@@ -146,9 +146,9 @@
                     <div class="form-group">
                         <label class="form-label">Loại kịch bản</label>
                         <select id="mScriptType" name="scriptType" class="form-select">
-                            <option value="PROPOSAL">PROPOSAL (Cầu hôn)</option>
-                            <option value="CONFESSION">CONFESSION (Tỏ tình)</option>
-                            <option value="SURPRISE_PARTY">SURPRISE_PARTY (Kỷ niệm bất ngờ)</option>
+                            <option value="PROPOSAL">Cầu hôn</option>
+                            <option value="CONFESSION">Tỏ tình</option>
+                            <option value="SURPRISE_PARTY">Kỷ niệm bất ngờ</option>
                         </select>
                     </div>
                 </div>

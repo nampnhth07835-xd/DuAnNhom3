@@ -26,6 +26,8 @@ public class RestaurantArea implements Serializable {
     private String restaurantName;
     private int tableCount;
     private boolean lockedByBooking;
+    private int floorNumber = 1;
+    private String floorName;
     private List<DiningTable> tables = new ArrayList<>();
 
     public int getAreaId() { return areaId; }
@@ -65,4 +67,8 @@ public class RestaurantArea implements Serializable {
             default -> "Tiêu chuẩn";
         };
     }
+    public int getFloorNumber() { return floorNumber; }
+    public void setFloorNumber(int floorNumber) { this.floorNumber = floorNumber < 1 ? 1 : floorNumber; }
+    public String getFloorName() { return floorName != null && !floorName.isBlank() ? floorName : "Tầng " + floorNumber; }
+    public void setFloorName(String floorName) { this.floorName = floorName; }
 }

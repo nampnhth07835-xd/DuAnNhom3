@@ -14,6 +14,7 @@ import com.romanticdining.service.BusinessException;
 import com.romanticdining.service.PaymentCouponService;
 import com.romanticdining.service.RestaurantSpaceService;
 import com.romanticdining.util.FlashMessageUtil;
+import com.romanticdining.util.JsonResponseUtil;
 import com.romanticdining.util.ValidationUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -28,6 +29,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 /**
@@ -47,7 +49,7 @@ public class BookingCheckoutServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         FlashMessageUtil.consumeToRequest(req);
-        User currentUser = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User currentUser = SessionKeys.getCustomerUser(req);
         try {
             if (currentUser != null && !authService.isEmailVerified(currentUser.getUserId())) {
                 FlashMessageUtil.setWarning(req, "Vui lòng xác thực Email trước khi đặt bàn.");
@@ -59,18 +61,18 @@ public class BookingCheckoutServlet extends HttpServlet {
         }
         BookingDraft draft = getOrCreateDraft(req);
 
-        // Pre-populate draft from query params when arriving from /restaurants/detail floor plan
-        Integer qRestId = ValidationUtil.parseIntOrNull(req.getParameter("restaurantId"));
+        // Nhan san gia tri khi di tu so do ban (/restaurants/detail)
         Integer qTableId = ValidationUtil.parseIntOrNull(req.getParameter("tableId"));
-        Integer qSlotId = ValidationUtil.parseIntOrNull(req.getParameter("slotId"));
         LocalDate qDate = ValidationUtil.parseDateOrNull(req.getParameter("bookingDate"));
-
-        if (qRestId != null) draft.setRestaurantId(qRestId);
+        LocalTime qTime = ValidationUtil.parseTimeOrNull(req.getParameter("arrivalTime"));
+        Integer qSlotId = ValidationUtil.parseIntOrNull(req.getParameter("slotId"));
         if (qTableId != null) draft.setTableId(qTableId);
-        if (qSlotId != null) draft.setSlotId(qSlotId);
         if (qDate != null && !qDate.isBefore(LocalDate.now())) draft.setBookingDate(qDate);
-        if (draft.getBookingDate() == null || draft.getBookingDate().isBefore(LocalDate.now())) {
-            draft.setBookingDate(LocalDate.now().plusDays(1));
+        if (qTime != null) draft.setArrivalTime(qTime);
+
+        LocalDate today = LocalDate.now();
+        if (draft.getBookingDate() == null || draft.getBookingDate().isBefore(today)) {
+            draft.setBookingDate(today);
         }
 
         try {
@@ -79,40 +81,65 @@ public class BookingCheckoutServlet extends HttpServlet {
             Restaurant primary = spaceService.getRestaurantById(primaryId, null);
             req.setAttribute("restaurants", List.of(primary));
 
-            if (draft.getRestaurantId() != null) {
-                List<TimeSlot> slots = spaceService.getOpenTimeSlotsByRestaurantAndDate(draft.getRestaurantId(), draft.getBookingDate());
-                if ((draft.getSlotId() == null || slots.stream().noneMatch(s -> s.getSlotId() == draft.getSlotId()))
-                        && !slots.isEmpty()) {
-                    draft.setSlotId(slots.get(0).getSlotId());
+            List<TimeSlot> slots = spaceService.getOpenTimeSlotsByRestaurantAndDate(primaryId, draft.getBookingDate());
+            if (qSlotId != null && qTime == null) {
+                // Di tu so do ban theo ca -> mac dinh gio den = dau ca do neu gio dang chon khong thuoc ca
+                TimeSlot current = BookingService.resolveSlotForTime(slots, draft.getArrivalTime());
+                if (current == null || current.getSlotId() != qSlotId) {
+                    slots.stream().filter(t -> t.getSlotId() == qSlotId).findFirst()
+                            .ifPresent(t -> draft.setArrivalTime(t.getStartTime()));
                 }
-                List<DiningTable> tables = spaceService.getLiveTableMap(
-                        draft.getRestaurantId(), draft.getBookingDate(), draft.getSlotId(),
-                        null, null, null, null, null);
-                RestaurantPolicy policy = spaceService.getRestaurantPolicy(draft.getRestaurantId());
-
-                req.setAttribute("timeSlots", slots);
-                req.setAttribute("tables", tables);
-                req.setAttribute("policy", policy);
             }
-            req.setAttribute("activeCoupons", paymentCouponService.getActiveCoupons());
+            TimeSlot slot = BookingService.resolveSlotForTime(slots, draft.getArrivalTime());
+            if (slot == null && !slots.isEmpty()) {
+                // Gio chua chon / khong hop le -> goi y gio bat dau ca dau tien
+                slot = slots.get(0);
+                if (draft.getArrivalTime() == null) draft.setArrivalTime(slot.getStartTime());
+            }
+            draft.setSlotId(slot != null ? slot.getSlotId() : null);
+            List<DiningTable> tables = slot != null
+                    ? spaceService.getLiveTableMap(primaryId, draft.getBookingDate(), slot.getSlotId(),
+                    null, null, null, null, null)
+                    : List.of();
+            RestaurantPolicy policy = spaceService.getRestaurantPolicy(primaryId);
+
+            req.setAttribute("timeSlots", slots);
+            req.setAttribute("tables", tables);
+            req.setAttribute("policy", policy);
+            // Ma chung + voucher rieng cua khach (vd. voucher boi thuong khieu nai), ma giam nhieu nhat len dau
+            req.setAttribute("activeCoupons", currentUser != null
+                    ? paymentCouponService.getCouponsForCustomer(currentUser.getUserId())
+                    : paymentCouponService.getActiveCoupons());
         } catch (SQLException ex) {
             LOGGER.error("Error loading booking checkout page", ex);
             FlashMessageUtil.setError(req, "Không thể tải dữ liệu đặt bàn lúc này.");
         }
 
         req.setAttribute("draft", draft);
+        req.setAttribute("hasServices", draft.hasAnyServiceSelection());
         req.setAttribute("currentUser", currentUser);
-        LocalDate today = LocalDate.now();
         req.setAttribute("todayDate", today);
-        req.setAttribute("maxDate", today.plusDays(10));
-        req.setAttribute("pageTitle", "Hoàn tất Đặt bàn Hẹn hò | L'Amour Dining");
+        req.setAttribute("maxDate", today.plusDays(BookingService.maxAdvanceDays()));
+        req.setAttribute("depositMinutes", BookingService.depositPaymentMinutes());
+        req.setAttribute("maxAdvanceDays", BookingService.maxAdvanceDays());
+        req.setAttribute("maxStayHours", (double) BookingService.maxStayHours());
+        req.setAttribute("pageTitle", "Đặt bàn | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/booking/create.jsp").forward(req, resp);
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         HttpSession session = req.getSession();
-        User currentUser = (User) session.getAttribute(SessionKeys.CURRENT_USER);
+        BookingDraft draft = getOrCreateDraft(req);
+        bindDraft(req, draft);
+
+        // Luu tam lua chon (ngay, gio, so nguoi, ban) truoc khi khach di chon dich vu -> quay lai khong phai chon lai
+        if ("saveDraft".equals(req.getParameter("action"))) {
+            JsonResponseUtil.sendSuccess(resp, "Đã lưu lựa chọn", null);
+            return;
+        }
+
+        User currentUser = SessionKeys.getCustomerUser(req);
         try {
             if (currentUser != null && !authService.isEmailVerified(currentUser.getUserId())) {
                 FlashMessageUtil.setWarning(req, "Vui lòng xác thực Email trước khi đặt bàn.");
@@ -122,54 +149,71 @@ public class BookingCheckoutServlet extends HttpServlet {
         } catch (SQLException ex) {
             LOGGER.warn("Could not check email verification status", ex);
         }
-        BookingDraft draft = getOrCreateDraft(req);
-
-        // Bind latest form values into draft
-        draft.setRestaurantId(ValidationUtil.parseIntOrNull(req.getParameter("restaurantId")));
-        draft.setTableId(ValidationUtil.parseIntOrNull(req.getParameter("tableId")));
-        draft.setSlotId(ValidationUtil.parseIntOrNull(req.getParameter("slotId")));
-        draft.setBookingDate(ValidationUtil.parseDateOrNull(req.getParameter("bookingDate")));
-        draft.setGuestCount(ValidationUtil.parseIntOrDefault(req.getParameter("guestCount"), 2));
-        BigDecimal dur = ValidationUtil.parseBigDecimalOrNull(req.getParameter("durationHours"));
-        draft.setDurationHours(dur != null ? dur : new BigDecimal("2.0"));
 
         String bookerName = req.getParameter("bookerName");
         String bookerPhone = req.getParameter("bookerPhone");
         String partnerName = req.getParameter("partnerName");
         String specialNotes = req.getParameter("specialNotes");
         String couponCode = req.getParameter("couponCode");
-        String initialPayType = req.getParameter("initialPaymentType"); // NONE, DEPOSIT, FULL_PREPAY
-        String initialPayMethod = req.getParameter("initialPaymentMethod");
 
         try {
-            int bookingId = bookingService.createMasterBooking(
+            BookingService.OnlineBookingResult result = bookingService.createOnlineBooking(
                     currentUser.getUserId(), draft, bookerName, bookerPhone, partnerName, specialNotes, couponCode);
+            session.removeAttribute(SessionKeys.BOOKING_DRAFT);
 
-            // Optional immediate payment during checkout
-            if ("DEPOSIT".equalsIgnoreCase(initialPayType) || "FULL_PREPAY".equalsIgnoreCase(initialPayType)) {
-                int paymentId = paymentCouponService.processPayment(
-                        bookingId, currentUser.getUserId(), initialPayType, initialPayMethod, null, null);
-                session.removeAttribute(SessionKeys.BOOKING_DRAFT);
-                if (!"CASH".equalsIgnoreCase(initialPayMethod)) {
-                    FlashMessageUtil.setInfo(req, "Đơn đặt bàn đã được tạo. Quét mã QR bên dưới bằng điện thoại và bấm xác nhận để hoàn tất thanh toán.");
-                    resp.sendRedirect(req.getContextPath() + "/payments/qr?id=" + paymentId);
+            if (result.depositRequired()) {
+                // Dat online bat buoc chuyen khoan QR tien coc, co 10 phut truoc khi don tu huy
+                int paymentId;
+                try {
+                    paymentId = paymentCouponService.processPayment(
+                            result.bookingId(), currentUser.getUserId(), "DEPOSIT", "QR", null, null);
+                } catch (BusinessException | SQLException payEx) {
+                    // Don da tao thanh cong: dua khach toi chi tiet don de bam thanh toan coc lai, khong bao loi dat ban
+                    LOGGER.warn("Create deposit QR failed for booking {}", result.bookingId(), payEx);
+                    FlashMessageUtil.setWarning(req, "Đã giữ bàn nhưng chưa tạo được mã QR tiền cọc. Vui lòng bấm thanh toán cọc trong "
+                            + BookingService.depositPaymentMinutes() + " phút.");
+                    resp.sendRedirect(req.getContextPath() + "/booking/detail?id=" + result.bookingId());
                     return;
                 }
-                FlashMessageUtil.setSuccess(req, "Tạo đơn đặt bàn thành công! Vui lòng thanh toán tiền mặt khi đến nhà hàng.");
-            } else {
-                FlashMessageUtil.setSuccess(req, "Tạo đơn đặt bàn thành công! Vui lòng thanh toán cọc để xác nhận giữ bàn.");
+                FlashMessageUtil.setInfo(req, "Đã giữ bàn cho bạn. Vui lòng chuyển khoản tiền cọc trong "
+                        + BookingService.depositPaymentMinutes() + " phút, quá hạn đơn sẽ tự hủy.");
+                resp.sendRedirect(req.getContextPath() + "/payments/qr?id=" + paymentId);
+                return;
             }
 
-            // Clear draft after successful commit
-            session.removeAttribute(SessionKeys.BOOKING_DRAFT);
-            resp.sendRedirect(req.getContextPath() + "/booking/detail?id=" + bookingId);
+            bookingService.sendConfirmationEmailQuietly(result.bookingId());
+            FlashMessageUtil.setSuccess(req, "Đặt bàn thành công! Đơn không cần đặt cọc, bạn thanh toán khi dùng bữa tại nhà hàng.");
+            resp.sendRedirect(req.getContextPath() + "/booking/detail?id=" + result.bookingId());
         } catch (BusinessException ex) {
             FlashMessageUtil.setError(req, ex.getMessage());
-            resp.sendRedirect(req.getContextPath() + "/booking/create");
+            resp.sendRedirect(req.getContextPath() + "/booking/create#step-review");
         } catch (SQLException ex) {
             LOGGER.error("Master booking transaction error", ex);
-            FlashMessageUtil.setError(req, "Lỗi hệ thống khi tạo đơn đặt bàn. Toàn bộ giao dịch đã được hoàn tác an toàn.");
+            FlashMessageUtil.setError(req, "Lỗi hệ thống khi tạo đơn đặt bàn. Vui lòng thử lại.");
             resp.sendRedirect(req.getContextPath() + "/booking/create");
+        }
+    }
+
+    /** Chi ghi de cac truong co gui len (luu tam tung phan khong lam mat cac lua chon khac). */
+    private void bindDraft(HttpServletRequest req, BookingDraft draft) {
+        draft.setRestaurantId(AppConfig.getPrimaryRestaurantId());
+        if (req.getParameter("tableId") != null) {
+            draft.setTableId(ValidationUtil.parseIntOrNull(req.getParameter("tableId")));
+        }
+        if (req.getParameter("bookingDate") != null) {
+            LocalDate d = ValidationUtil.parseDateOrNull(req.getParameter("bookingDate"));
+            if (d != null) draft.setBookingDate(d);
+        }
+        if (req.getParameter("arrivalTime") != null) {
+            LocalTime t = ValidationUtil.parseTimeOrNull(req.getParameter("arrivalTime"));
+            if (t != null) draft.setArrivalTime(t);
+        }
+        if (req.getParameter("guestCount") != null) {
+            draft.setGuestCount(ValidationUtil.parseIntOrDefault(req.getParameter("guestCount"), 2));
+        }
+        if (req.getParameter("durationHours") != null) {
+            BigDecimal dur = ValidationUtil.parseBigDecimalOrNull(req.getParameter("durationHours"));
+            if (dur != null) draft.setDurationHours(dur);
         }
     }
 

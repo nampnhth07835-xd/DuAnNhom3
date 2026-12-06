@@ -298,6 +298,19 @@ public class EventOperationsDAO extends BaseDAO {
         });
     }
 
+    /** Chuyen yeu cau trang tri dang "Cho duyet" cua don sang "Da duyet" (dung trong transaction dang mo). */
+    public static void approvePendingDecor(Connection conn, int bookingId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("""
+                UPDATE r SET r.[status] = 'APPROVED'
+                FROM [booking_decor_requests] r
+                INNER JOIN [booking_service_links] l ON l.[decor_request_id] = r.[decor_request_id]
+                WHERE l.[booking_id] = ? AND r.[status] = 'PENDING'
+                """)) {
+            ps.setInt(1, bookingId);
+            ps.executeUpdate();
+        }
+    }
+
     public void toggleChecklistItem(int checklistId, boolean completed, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
             Integer bookingId = null;
@@ -336,6 +349,10 @@ public class EventOperationsDAO extends BaseDAO {
                     ps.setInt(1, bookingId);
                     ps.setNString(2, "Hoàn thành hạng mục: " + itemName);
                     ps.executeUpdate();
+                }
+                // Trang tri da lam xong tai ban -> mau trang tri coi nhu da duyet
+                if (itemName != null && itemName.toLowerCase().contains("trang trí")) {
+                    approvePendingDecor(conn, bookingId);
                 }
             }
             logStaffAudit(conn, actorStaffId, "UPDATE", "event_prep_checklists", checklistId,

@@ -24,11 +24,7 @@ import java.time.LocalTime;
 public abstract class BaseServlet extends HttpServlet {
 
     protected User getCurrentUser(HttpServletRequest req) {
-        HttpSession session = req.getSession(false);
-        if (session == null) {
-            return null;
-        }
-        return (User) session.getAttribute(SessionKeys.CURRENT_USER);
+        return SessionKeys.resolvePortalUser(req);
     }
 
     protected int getCurrentUserId(HttpServletRequest req) {

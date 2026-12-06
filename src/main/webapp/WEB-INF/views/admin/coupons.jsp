@@ -11,18 +11,18 @@
     <main class="admin-content">
         <div class="mb-3">
             <button type="button" class="btn btn-primary btn-sm" onclick="openCouponModal()">
-                <i class="fa-solid fa-plus"></i> Tạo Mã giảm giá mới
+                <i class="fa-solid fa-plus"></i> Tạo mã giảm giá mới
             </button>
         </div>
 
         <div class="card">
-            <div class="card-header"><h3 class="mb-0">Danh sách Mã giảm giá (${coupons.size()})</h3></div>
+            <div class="card-header"><h3 class="mb-0">Danh sách mã giảm giá</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Mã Code</th>
-                            <th>Loại &amp; Giá trị giảm</th>
+                            <th>Mã code</th>
+                            <th>Loại &amp; giá trị giảm</th>
                             <th>Đơn tối thiểu</th>
                             <th>Thời gian hiệu lực</th>
                             <th>Lượt còn lại</th>
@@ -64,8 +64,8 @@
                                                     data-id="${cp.couponId}"
                                                     data-code="<c:out value='${cp.code}'/>"
                                                     data-type="<c:out value='${cp.discountType}'/>"
-                                                    data-value="<fmt:formatNumber value='${cp.discountValue}' groupingUsed='false'/>"
-                                                    data-min="<fmt:formatNumber value='${cp.minOrderValue}' groupingUsed='false'/>"
+                                                    data-value="${cp.discountValue.stripTrailingZeros().toPlainString()}"
+                                                    data-min="${empty cp.minOrderValue ? 0 : cp.minOrderValue.stripTrailingZeros().toPlainString()}"
                                                     data-start="<c:out value='${cp.startDate}'/>"
                                                     data-end="<c:out value='${cp.endDate}'/>"
                                                     data-limit="${cp.usageLimit}"
@@ -95,7 +95,7 @@
 <div id="couponModal" class="modal-backdrop">
     <div class="modal-dialog">
         <div class="modal-header">
-            <h3 id="couponModalTitle" class="mb-0">Tạo Mã giảm giá mới</h3>
+            <h3 id="couponModalTitle" class="mb-0">Tạo mã giảm giá mới</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form id="couponForm" method="post" action="${ctx}/admin/coupons" data-validate="true" novalidate onsubmit="return validateCouponForm()">
@@ -103,7 +103,7 @@
             <div class="modal-body">
                 <div class="grid grid-2" style="gap: 10px;">
                     <div class="form-group">
-                        <label class="form-label">Mã Coupon <span class="required">*</span></label>
+                        <label class="form-label">Mã coupon <span class="required">*</span></label>
                         <input id="mCouponCode" name="code" type="text" class="form-control" data-rules="required"
                                style="text-transform: uppercase;" placeholder="VD: LOVE2026">
                     </div>
@@ -139,7 +139,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
-                <button type="submit" class="btn btn-primary">Lưu Mã giảm giá</button>
+                <button type="submit" class="btn btn-primary">Lưu mã giảm giá</button>
             </div>
         </form>
     </div>

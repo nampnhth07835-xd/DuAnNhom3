@@ -41,6 +41,11 @@ public class DiningTable implements Serializable {
     private String currentSlotStatus; // AVAILABLE, HOLD_TEMPORARY, BOOKED, BLOCKED
     private LocalDateTime holdExpiresAt;
     private boolean lockedByBooking;
+    private int floorNumber = 1;
+    private String floorName;
+    /** TWO_SEAT (2 nguoi), FOUR_SEAT (3-5 nguoi), SIX_PLUS (6+ nguoi) - tinh theo suc chua. */
+    private String tableType = "TWO_SEAT";
+    private String tableTypeLabel = "Bàn đôi 2 người";
 
     public DiningTable() {
         this.capacity = 2;
@@ -56,7 +61,11 @@ public class DiningTable implements Serializable {
     public String getTableNumber() { return tableNumber; }
     public void setTableNumber(String tableNumber) { this.tableNumber = tableNumber; }
     public int getCapacity() { return capacity; }
-    public void setCapacity(int capacity) { this.capacity = capacity; }
+    public void setCapacity(int capacity) {
+        this.capacity = capacity;
+        this.tableType = capacity >= 6 ? "SIX_PLUS" : (capacity >= 3 ? "FOUR_SEAT" : "TWO_SEAT");
+        this.tableTypeLabel = capacity >= 6 ? "Bàn nhóm 6+ người" : (capacity >= 3 ? "Bàn 4 người" : "Bàn đôi 2 người");
+    }
     public boolean isWindowSide() { return windowSide; }
     public void setWindowSide(boolean windowSide) { this.windowSide = windowSide; }
     public boolean isHasCityView() { return hasCityView; }
@@ -105,4 +114,10 @@ public class DiningTable implements Serializable {
         return "AVAILABLE".equalsIgnoreCase(this.status)
                 && "AVAILABLE".equalsIgnoreCase(this.currentSlotStatus);
     }
+    public int getFloorNumber() { return floorNumber; }
+    public void setFloorNumber(int floorNumber) { this.floorNumber = floorNumber < 1 ? 1 : floorNumber; }
+    public String getFloorName() { return floorName != null && !floorName.isBlank() ? floorName : "Tầng " + floorNumber; }
+    public void setFloorName(String floorName) { this.floorName = floorName; }
+    public String getTableType() { return tableType; }
+    public String getTableTypeLabel() { return tableTypeLabel; }
 }

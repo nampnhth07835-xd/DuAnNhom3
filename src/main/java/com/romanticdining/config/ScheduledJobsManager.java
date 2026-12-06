@@ -64,7 +64,19 @@ public final class ScheduledJobsManager {
         // 3. R280: Periodic email revenue report to ADMIN (initial delay 90s, then every 24 hours)
         executor.scheduleAtFixedRate(() -> runPeriodicEmailReportJob(null, "SCHEDULED_AUTO"), 90, 24 * 3600, TimeUnit.SECONDS);
 
-        LOGGER.info("ScheduledJobsManager started with 3 background jobs (R208, R279, R280).");
+        // 4. Tu huy don qua han chuyen khoan tien coc (10 phut) va tra ban ve trang thai trong (moi 30 giay)
+        executor.scheduleAtFixedRate(ScheduledJobsManager::runExpireUnpaidBookingsJob, 20, 30, TimeUnit.SECONDS);
+
+        LOGGER.info("ScheduledJobsManager started with 4 background jobs.");
+    }
+
+    public static void runExpireUnpaidBookingsJob() {
+        try {
+            int n = new com.romanticdining.service.BookingService().expireUnpaidBookings();
+            if (n > 0) LOGGER.info("Da tu huy {} don qua han chuyen khoan tien coc.", n);
+        } catch (Exception ex) {
+            LOGGER.warn("Expire unpaid bookings job failed: {}", ex.getMessage());
+        }
     }
 
     public static void stop() {

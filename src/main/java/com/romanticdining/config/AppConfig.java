@@ -177,4 +177,19 @@ public final class AppConfig {
     public static String getUploadDir() { return get("app.upload.dir", "APP_UPLOAD_DIR", "uploads"); }
     public static int getMaxFileSizeMb() { return getInt("app.upload.maxFileSizeMb", "APP_UPLOAD_MAX_MB", 10); }
     public static int getPrimaryRestaurantId() { return getInt("app.primaryRestaurantId", "APP_PRIMARY_RESTAURANT_ID", 1); }
+
+    // Tai khoan nhan chuyen khoan cua quan (hien duoi ma QR). Cau hinh trong db.properties hoac bien moi truong.
+    // Admin co the ghi de tai Quan ly tham so (nhom Thanh toan QR)
+    public static String getBankName() { return paramOr("bank_name", get("app.bank.name", "APP_BANK_NAME", "Vietcombank")); }
+    public static String getBankAccount() { return paramOr("bank_account", get("app.bank.account", "APP_BANK_ACCOUNT", "0123456789")); }
+    public static String getBankOwner() { return paramOr("bank_owner", get("app.bank.owner", "APP_BANK_OWNER", "NHA HANG L'AMOUR DINING")); }
+
+    private static String paramOr(String key, String fallback) {
+        try {
+            String v = com.romanticdining.dao.SystemParameterDAO.get(key);
+            return v != null ? v : fallback;
+        } catch (RuntimeException ex) {
+            return fallback;
+        }
+    }
 }

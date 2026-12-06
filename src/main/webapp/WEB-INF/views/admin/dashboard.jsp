@@ -65,28 +65,28 @@
             <a href="${ctx}/admin/bookings" class="card card-hover">
                 <div class="card-body">
                     <div class="feature-icon"><i class="fa-solid fa-calendar-check"></i></div>
-                    <h4 class="mb-0">Quản lý Đặt bàn</h4>
+                    <h4 class="mb-0">Quản lý đặt bàn</h4>
                     <p class="text-muted mt-1 mb-0" style="font-size: 0.84rem;">Xác nhận đơn, check-in ARRIVED, hoàn tất &amp; thu tiền tại quán.</p>
                 </div>
             </a>
             <a href="${ctx}/admin/events" class="card card-hover">
                 <div class="card-body">
                     <div class="feature-icon"><i class="fa-solid fa-champagne-glasses"></i></div>
-                    <h4 class="mb-0">Chuẩn bị Sự kiện</h4>
+                    <h4 class="mb-0">Chuẩn bị sự kiện</h4>
                     <p class="text-muted mt-1 mb-0" style="font-size: 0.84rem;">Phân công nhân sự, checklist, ảnh nghiệm thu &amp; tiến độ trực tiếp.</p>
                 </div>
             </a>
             <a href="${ctx}/admin/reviews" class="card card-hover">
                 <div class="card-body">
                     <div class="feature-icon"><i class="fa-solid fa-star"></i></div>
-                    <h4 class="mb-0">Đánh giá &amp; Khiếu nại</h4>
+                    <h4 class="mb-0">Đánh giá &amp; khiếu nại</h4>
                     <p class="text-muted mt-1 mb-0" style="font-size: 0.84rem;">Kiểm duyệt đánh giá 5 tiêu chí và xử lý bồi hoàn / voucher.</p>
                 </div>
             </a>
             <a href="${ctx}/admin/analytics" class="card card-hover">
                 <div class="card-body">
                     <div class="feature-icon"><i class="fa-solid fa-chart-line"></i></div>
-                    <h4 class="mb-0">Thống kê &amp; Báo cáo</h4>
+                    <h4 class="mb-0">Thống kê &amp; báo cáo</h4>
                     <p class="text-muted mt-1 mb-0" style="font-size: 0.84rem;">Biểu đồ doanh thu, tỷ lệ hủy, xu hướng chủ đề &amp; xuất Excel/CSV.</p>
                 </div>
             </a>
@@ -101,7 +101,7 @@
                     <p class="text-muted mt-1 mb-0" style="font-size: 0.84rem;">Tra cứu hồ sơ, kỷ niệm, lịch sử đặt bàn &amp; khóa tài khoản.</p>
                 </div>
             </a>
-            <c:if test="${sessionScope.currentUser.admin}">
+            <c:if test="${requestScope.currentUser.admin}">
                 <a href="${ctx}/admin/staff" class="card card-hover">
                     <div class="card-body">
                         <div class="feature-icon"><i class="fa-solid fa-user-gear"></i></div>
@@ -113,13 +113,13 @@
                     <div class="card-body">
                         <div class="feature-icon"><i class="fa-solid fa-shield-halved"></i></div>
                         <h4 class="mb-0">Phân quyền RBAC</h4>
-                        <p class="text-muted mt-1 mb-0" style="font-size: 0.84rem;">Gán &amp; thay đổi vai trò ADMIN, Lễ tân, Trang trí, Đầu bếp...</p>
+                        <p class="text-muted mt-1 mb-0" style="font-size: 0.84rem;">Gán &amp; thay đổi vai trò ADMIN, lễ tân, trang trí, đầu bếp...</p>
                     </div>
                 </a>
                 <a href="${ctx}/admin/audit-logs" class="card card-hover">
                     <div class="card-body">
                         <div class="feature-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
-                        <h4 class="mb-0">Audit Logs</h4>
+                        <h4 class="mb-0">Audit logs</h4>
                         <p class="text-muted mt-1 mb-0" style="font-size: 0.84rem;">Truy vết chi tiết toàn bộ thao tác quan trọng của nhân sự.</p>
                     </div>
                 </a>
@@ -130,7 +130,7 @@
         <div class="card">
             <div class="card-header">
                 <h3 class="mb-0">Hoạt động nhân sự gần nhất</h3>
-                <c:if test="${sessionScope.currentUser.admin}">
+                <c:if test="${requestScope.currentUser.admin}">
                     <a href="${ctx}/admin/audit-logs" class="btn btn-outline btn-sm">Xem tất cả &rarr;</a>
                 </c:if>
             </div>

@@ -10,12 +10,12 @@
         <div class="section-header" style="margin-bottom: 22px;">
             <div>
                 <div class="section-eyebrow"><i class="fa-solid fa-heart"></i> Đạo diễn khoảnh khắc đáng nhớ</div>
-                <h1 class="section-title mb-0">Kịch bản Bất ngờ, Nhạc/Video &amp; Chụp ảnh</h1>
-                <p class="section-subtitle">Lên kế hoạch cầu hôn, tỏ tình hoặc kỷ niệm bí mật với mã bảo mật riêng (secret passcode), phát video kỷ niệm trên máy chiếu và thuê nhiếp ảnh gia.</p>
+                <h1 class="section-title mb-0">Kịch bản bất ngờ, nhạc/video &amp; chụp ảnh</h1>
+                <p class="section-subtitle">Lên kế hoạch cầu hôn, kỷ niệm bất ngờ.</p>
             </div>
             <c:if test="${draft.hasSurpriseSelection()}">
                 <span class="badge badge-success" style="font-size: 0.88rem; padding: 8px 16px;">
-                    <i class="fa-solid fa-check"></i> Đã thiết lập kịch bản (Phí chụp ảnh: <fmt:formatNumber value="${draft.photographyFee}" type="number" groupingUsed="true"/> đ)
+                    <i class="fa-solid fa-check"></i> Đã thiết lập kịch bản (phí chụp ảnh: <fmt:formatNumber value="${draft.photographyFee}" type="number" groupingUsed="true"/> đ)
                 </span>
             </c:if>
         </div>
@@ -24,12 +24,12 @@
             <input type="hidden" name="action" value="saveSurprise">
 
             <!-- Step 1: Select Surprise Script -->
-            <h2 class="mb-2" style="font-size: 1.45rem;">1. Chọn Kịch bản Điều phối bất ngờ</h2>
+            <h2 class="mb-2" style="font-size: 1.45rem;">1. Chọn kịch bản điều phối bất ngờ</h2>
             <div class="grid grid-3 mb-3">
                 <label class="card" style="cursor: pointer; border-width: 2px; border-color: ${empty draft.scriptId ? 'var(--color-primary)' : 'var(--color-border)'};">
                     <div class="card-body">
                         <div class="flex-between mb-1">
-                            <span class="badge badge-neutral">TÙY CHỌN</span>
+                            <span class="badge badge-neutral">Tùy chọn</span>
                             <input type="radio" name="scriptId" value="" ${empty draft.scriptId ? 'checked' : ''}>
                         </div>
                         <h4>Không chọn kịch bản sẵn</h4>
@@ -59,7 +59,7 @@
             <!-- Step 2: Music/Video & Step 3: Photography + Secret Passcode -->
             <div class="grid grid-2" style="align-items: start;">
                 <div class="card">
-                    <div class="card-header"><h3 class="mb-0">2. Yêu cầu Phát Nhạc &amp; Video Kỷ niệm</h3></div>
+                    <div class="card-header"><h3 class="mb-0">2. Yêu cầu phát nhạc &amp; video kỷ niệm</h3></div>
                     <div class="card-body">
                         <div class="grid grid-2" style="gap: 12px;">
                             <div class="form-group">
@@ -67,7 +67,7 @@
                                 <input name="songTitle" type="text" class="form-control" value="<c:out value='${draft.songTitle}'/>" placeholder="VD: Perfect, A Thousand Years">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Ca sĩ / Bản phối</label>
+                                <label class="form-label">Ca sĩ / bản phối</label>
                                 <input name="artistName" type="text" class="form-control" value="<c:out value='${draft.artistName}'/>" placeholder="VD: Ed Sheeran (Acoustic)">
                             </div>
                         </div>
@@ -77,30 +77,30 @@
                                 <input name="playTimeSpot" type="time" class="form-control" value="<c:out value='${draft.playTimeSpot}'/>">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Tải lên Video / Ảnh kỷ niệm</label>
+                                <label class="form-label">Tải lên video / ảnh kỷ niệm</label>
                                 <input name="videoFile" type="file" accept="video/*,image/*" class="form-control" style="padding: 7px;">
                             </div>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Hoặc đường dẫn Video kỷ niệm</label>
+                            <label class="form-label">Hoặc đường dẫn video kỷ niệm</label>
                             <input name="customVideoUrl" type="text" class="form-control" value="<c:out value='${draft.customVideoUrl}'/>" placeholder="/media/video-couple.mp4">
                         </div>
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem;">
                             <input type="checkbox" name="useProjector" value="1" ${draft.useProjector ? 'checked' : ''}>
-                            <span>Yêu cầu nhà hàng bố trí <strong>Máy chiếu / Màn hình LED</strong> chiếu video kỷ niệm</span>
+                            <span>Yêu cầu nhà hàng bố trí <strong>Máy chiếu / màn hình LED</strong> chiếu video kỷ niệm</span>
                         </label>
                     </div>
                 </div>
 
                 <div class="card">
-                    <div class="card-header"><h3 class="mb-0">3. Dịch vụ Chụp ảnh &amp; Mã bảo mật</h3></div>
+                    <div class="card-header"><h3 class="mb-0">3. Dịch vụ chụp ảnh &amp; mã bảo mật</h3></div>
                     <div class="card-body">
                         <div class="grid grid-2" style="gap: 12px;">
                             <div class="form-group">
-                                <label class="form-label">Gói Chụp ảnh / Quay phim</label>
+                                <label class="form-label">Gói chụp ảnh / quay phim</label>
                                 <select name="photoServiceType" class="form-select">
                                     <option value="">Không đặt dịch vụ chụp ảnh</option>
-                                    <option value="STAFF_TAKE_PHOTO" ${draft.photoServiceType == 'STAFF_TAKE_PHOTO' ? 'selected' : ''}>Nhân viên hỗ trợ chụp (Miễn phí / 100.000đ)</option>
+                                    <option value="STAFF_TAKE_PHOTO" ${draft.photoServiceType == 'STAFF_TAKE_PHOTO' ? 'selected' : ''}>Nhân viên hỗ trợ chụp (miễn phí / 100.000đ)</option>
                                     <option value="PRO_PHOTOGRAPHER" ${draft.photoServiceType == 'PRO_PHOTOGRAPHER' ? 'selected' : ''}>Nhiếp ảnh gia chuyên nghiệp (500k - 800k)</option>
                                     <option value="PRO_VIDEOGRAPHER" ${draft.photoServiceType == 'PRO_VIDEOGRAPHER' ? 'selected' : ''}>Quay phim chuyên nghiệp (1.000k - 1.500k)</option>
                                 </select>
@@ -117,7 +117,7 @@
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Mã bảo mật kịch bản (Secret Passcode)</label>
+                            <label class="form-label">Mã bảo mật kịch bản (secret passcode)</label>
                             <input name="secretPasscode" type="text" maxlength="20" class="form-control"
                                    value="<c:out value='${draft.secretPasscode}'/>" placeholder="VD: LOVE2026 — Mật khẩu ra hiệu cho nhân viên">
                             <span class="form-hint">Nhân viên chỉ kích hoạt màn bất ngờ khi bạn đọc hoặc xác nhận đúng mã này.</span>
@@ -125,10 +125,10 @@
 
                         <div style="display: grid; gap: 10px;">
                             <button type="submit" class="btn btn-primary w-full">
-                                <i class="fa-solid fa-heart"></i> Lưu Kịch bản vào Đơn đặt bàn
+                                <i class="fa-solid fa-heart"></i> Lưu kịch bản vào đơn đặt bàn
                             </button>
                             <button type="submit" name="goCheckout" value="1" class="btn btn-gold w-full">
-                                Lưu &amp; Đi tới Đặt bàn ngay &rarr;
+                                Lưu &amp; đi tới đặt bàn ngay &rarr;
                             </button>
                         </div>
                     </div>

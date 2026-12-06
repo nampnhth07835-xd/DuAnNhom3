@@ -28,9 +28,9 @@
         <!-- Page Header & Quick Anchors -->
         <div class="section-header" style="margin-bottom: 18px;">
             <div>
-                <div class="section-eyebrow"><i class="fa-solid fa-utensils"></i> Ẩm thực tinh tế &amp; An toàn dị ứng</div>
-                <h1 class="section-title mb-0">Thực đơn, Combo Cặp đôi &amp; Khẩu vị</h1>
-                <p class="section-subtitle">Khám phá Combo ưu đãi theo khung giờ, xem giá từng món, đổi món linh hoạt, gọi thêm món lẻ, nhận cảnh báo dị ứng tự động &amp; gắn thẳng vào đơn đặt bàn.</p>
+                <div class="section-eyebrow"><i class="fa-solid fa-utensils"></i> Ẩm thực tinh tế &amp; an toàn dị ứng</div>
+                <h1 class="section-title mb-0">Thực đơn, combo cặp đôi &amp; khẩu vị</h1>
+                <p class="section-subtitle">Combo cặp đôi và món gọi thêm.</p>
             </div>
             <div class="flex flex-wrap gap-sm" style="align-items: center;">
                 <button type="button" id="btnMenuTabCombo" class="btn btn-primary btn-sm" onclick="switchMenuTab('combo')">
@@ -64,7 +64,7 @@
                     <c:forEach var="alg" items="${userAllergies}">
                         <span class="badge badge-danger" style="margin-left: 4px;"><c:out value="${alg}"/></span>
                     </c:forEach>
-                    — Các món và Combo chứa thành phần trùng khớp sẽ được cảnh báo đỏ ngay bên dưới.
+                    — Các món và combo chứa thành phần trùng khớp sẽ được cảnh báo đỏ ngay bên dưới.
                 </div>
             </div>
         </c:if>
@@ -74,12 +74,12 @@
         </div>
 
         <%-- [VŨ - R229 & R224] Hàng đôi hiển thị Gợi ý Combo thông minh (bên trái) và Combo/Món yêu thích đã lưu (bên phải) --%>
-        <c:if test="${not empty sessionScope.currentUser}">
+        <c:if test="${not empty requestScope.currentUser}">
             <div class="grid grid-2 mb-3" style="gap: 18px; align-items: start;">
                 <%-- [VŨ - R229] Gợi ý Combo thông minh theo ngân sách (budget) + sở thích ẩm thực + tự động loại Combo gây dị ứng --%>
                 <div class="card">
                     <div class="card-header flex-between flex-wrap gap-sm">
-                        <h4 class="mb-0"><i class="fa-solid fa-wand-sparkles" style="color: var(--color-accent-dark);"></i> Gợi ý Combo thông minh (Gu ẩm thực &amp; Dị ứng)</h4>
+                        <h4 class="mb-0"><i class="fa-solid fa-wand-sparkles" style="color: var(--color-accent-dark);"></i> Gợi ý combo thông minh · Gu ẩm thực &amp; dị ứng</h4>
                         <form method="get" action="${ctx}/menu" class="flex gap-sm" style="align-items: center;">
                             <input type="number" name="budget" step="100000" min="100000" class="form-control" style="width: 145px; padding: 5px 8px; font-size: 0.82rem;"
                                    value="<c:out value='${budgetFilter}'/>" placeholder="Ngân sách tối đa">
@@ -89,7 +89,7 @@
                     <div class="card-body" style="display: grid; gap: 10px;">
                         <c:choose>
                             <c:when test="${empty recommendedCombos}">
-                                <div class="text-muted" style="font-size: 0.86rem;">Không tìm thấy Combo phù hợp hoàn toàn với ngân sách hoặc hồ sơ dị ứng hiện tại. Hãy thử tăng mức ngân sách gợi ý.</div>
+                                <div class="text-muted" style="font-size: 0.86rem;">Không tìm thấy combo phù hợp hoàn toàn với ngân sách hoặc hồ sơ dị ứng hiện tại. Hãy thử tăng mức ngân sách gợi ý.</div>
                             </c:when>
                             <c:otherwise>
                                 <c:forEach var="rc" items="${recommendedCombos}">
@@ -121,13 +121,13 @@
                 <%-- [VŨ - R224] Danh sách Combo & Món ăn khách hàng đã bấm trái tim yêu thích --%>
                 <div id="favorites-section" class="card">
                     <div class="card-header flex-between">
-                        <h4 class="mb-0"><i class="fa-solid fa-heart" style="color: #B92B38;"></i> Combo &amp; Món yêu thích đã lưu (${not empty favoriteMenuItems ? favoriteMenuItems.size() : 0})</h4>
+                        <h4 class="mb-0"><i class="fa-solid fa-heart" style="color: #B92B38;"></i> Combo &amp; món yêu thích đã lưu</h4>
                         <a href="${ctx}/favorites" class="btn btn-ghost btn-sm">Quản lý tất cả</a>
                     </div>
                     <div class="card-body" style="display: grid; gap: 8px; max-height: 270px; overflow-y: auto;">
                         <c:choose>
                             <c:when test="${empty favoriteMenuItems}">
-                                <div class="text-muted" style="font-size: 0.86rem;">Bạn chưa lưu Combo hay món ăn yêu thích nào. Hãy bấm biểu tượng trái tim ♥ trên món hoặc combo để lưu cho lần hẹn sau.</div>
+                                <div class="text-muted" style="font-size: 0.86rem;">Bạn chưa lưu combo hay món ăn yêu thích nào. Hãy bấm biểu tượng trái tim ♥ trên món hoặc combo để lưu cho lần hẹn sau.</div>
                             </c:when>
                             <c:otherwise>
                                 <c:forEach var="fav" items="${favoriteMenuItems}">
@@ -170,14 +170,14 @@
                 <form method="get" action="${ctx}/menu" class="grid grid-4" style="gap: 12px; align-items: end;">
                     <input type="hidden" name="restaurantId" value="<c:out value='${restaurantId}'/>">
                     <div>
-                        <label class="form-label">Từ khóa món / Combo</label>
+                        <label class="form-label">Từ khóa món / combo</label>
                         <input name="keyword" type="text" class="form-control" value="<c:out value='${keyword}'/>" placeholder="Súp, Bò bít tết, Valentine...">
                     </div>
                     <div>
-                        <label class="form-label">Phân loại Combo &amp; Dịp đặc biệt</label>
+                        <label class="form-label">Phân loại combo &amp; dịp đặc biệt</label>
                         <div class="flex gap-sm">
                             <select name="comboType" class="form-select">
-                                <option value="">Mọi loại Combo</option>
+                                <option value="">Mọi loại combo</option>
                                 <option value="BASIC" ${comboTypeFilter == 'BASIC' ? 'selected' : ''}>Tiết kiệm</option>
                                 <option value="PREMIUM" ${comboTypeFilter == 'PREMIUM' ? 'selected' : ''}>Cao cấp</option>
                                 <option value="PROPOSAL" ${comboTypeFilter == 'PROPOSAL' ? 'selected' : ''}>Cầu hôn</option>
@@ -188,7 +188,7 @@
                         </div>
                     </div>
                     <div>
-                        <label class="form-label">Ẩm thực / Số món tối thiểu</label>
+                        <label class="form-label">Ẩm thực / số món tối thiểu</label>
                         <div class="flex gap-sm">
                             <select name="cuisine" class="form-select" style="min-width: 0; flex: 1;">
                                 <option value="">Mọi ẩm thực</option>
@@ -231,7 +231,7 @@
                         </label>
                         <div class="flex gap-sm">
                             <a href="${ctx}/menu" class="btn btn-ghost btn-sm">Đặt lại bộ lọc</a>
-                            <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Lọc &amp; Sắp xếp</button>
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Lọc &amp; sắp xếp</button>
                         </div>
                     </div>
                 </form>
@@ -246,17 +246,17 @@
                     <%-- [VŨ - R217 & R219] Panel 1: Thẻ Combo cặp đôi kèm giá gốc/giá KM, nút thả tim (R224), đổi món (R219) & nút mở Modal Chi tiết --%>
                     <div id="combosPanel">
                         <div id="combos-section" class="flex-between flex-wrap gap-sm mb-2">
-                            <h2 class="mb-0" style="font-size: 1.35rem;">1. Combo Cặp đôi (${combos.size()})</h2>
+                            <h2 class="mb-0" style="font-size: 1.35rem;">1. Combo cặp đôi</h2>
                             <span class="text-muted" style="font-size: 0.82rem;">Bấm <strong>Chi tiết</strong> để xem giá từng món &amp; tiết kiệm</span>
                         </div>
                         <div class="grid grid-2 mb-3">
                 <label class="card" style="cursor: pointer; border-width: 2px; border-color: ${empty draft.comboId ? 'var(--color-primary)' : 'var(--color-border)'};">
                     <div class="card-body">
                         <div class="flex-between mb-1">
-                            <span class="badge badge-neutral">TỰ CHỌN</span>
+                            <span class="badge badge-neutral">Tự chọn</span>
                             <input type="radio" class="combo-radio" name="comboId" value="" data-combo-name="" data-combo-price="0" ${empty draft.comboId ? 'checked' : ''}>
                         </div>
-                        <h4>Không chọn Combo (Chỉ gọi món lẻ)</h4>
+                        <h4>Không chọn combo · Chỉ gọi món lẻ</h4>
                         <p class="text-muted mb-0" style="font-size: 0.85rem;">Tự do lựa chọn các món khai vị, món chính, tráng miệng và đồ uống ở phần thực đơn món lẻ bên dưới.</p>
                     </div>
                 </label>
@@ -314,7 +314,7 @@
                             <!-- Combo Items & Optional Swap (R219) -->
                             <c:if test="${not empty cb.details}">
                                 <div style="font-size: 0.82rem; padding: 10px; background: var(--color-bg); border-radius: 8px; margin-bottom: 12px;">
-                                    <div style="font-weight: 600; margin-bottom: 6px;">Danh sách món &amp; Giá gốc từng món:</div>
+                                    <div style="font-weight: 600; margin-bottom: 6px;">Danh sách món &amp; giá gốc từng món:</div>
                                     <c:forEach var="cd" items="${cb.details}">
                                         <div style="margin-bottom: 6px;">
                                             <div class="flex-between">
@@ -372,14 +372,14 @@
                     <div id="itemsPanel" style="display: none;">
                         <div id="items-section" class="card">
                             <div class="card-header flex-between">
-                                <h3 class="mb-0">2. Thực đơn Món lẻ / Gọi thêm ngoài Combo (${menuItems.size()})</h3>
+                                <h3 class="mb-0">2. Thực đơn món lẻ / gọi thêm ngoài combo</h3>
                                 <span class="badge badge-info">Gọi thêm</span>
                             </div>
                             <div class="table-responsive">
                                 <table class="data-table">
                             <thead>
                                 <tr>
-                                    <th>Món ăn &amp; Cảnh báo dị ứng</th>
+                                    <th>Món ăn &amp; cảnh báo dị ứng</th>
                                     <th>Nhóm</th>
                                     <th>Đơn giá</th>
                                     <th style="width: 110px;">SL gọi thêm</th>
@@ -433,17 +433,17 @@
                 <%-- [VŨ - R221, R222, R223] Cột phải Sticky (luôn hiển thị ở cả 2 tab): Giỏ thực đơn tự tính tiền + Form dị ứng/lịch lên món + Nút gắn vào đơn --%>
                 <div class="card" style="position: sticky; top: 88px;">
                     <div class="card-header flex-between">
-                        <h3 class="mb-0">3. Giỏ món &amp; Yêu cầu phục vụ</h3>
+                        <h3 class="mb-0">3. Giỏ món &amp; yêu cầu phục vụ</h3>
                         <button type="submit" name="action" value="clearDraft" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">Làm trống</button>
                     </div>
                     <div class="card-body">
                         <!-- Live Cart Breakdown -->
                         <div style="padding: 12px; border-radius: 10px; background: var(--color-bg); border: 1px solid var(--color-border); margin-bottom: 14px;">
                             <div style="font-weight: 700; font-size: 0.88rem; margin-bottom: 6px;">
-                                <i class="fa-solid fa-cart-shopping" style="color: var(--color-primary);"></i> Tóm tắt Giỏ thực đơn (tự tính giá)
+                                <i class="fa-solid fa-cart-shopping" style="color: var(--color-primary);"></i> Tóm tắt giỏ thực đơn (tự tính giá)
                             </div>
                             <div id="liveCartLines" style="font-size: 0.82rem; display: grid; gap: 4px; margin-bottom: 8px;">
-                                <div class="text-muted">Chưa chọn Combo hoặc món lẻ nào.</div>
+                                <div class="text-muted">Chưa chọn combo hoặc món lẻ nào.</div>
                             </div>
                             <div class="flex-between" style="border-top: 1px dashed var(--color-border); padding-top: 8px;">
                                 <strong>Tổng dự kiến thực đơn:</strong>
@@ -470,7 +470,7 @@
                                    value="<c:out value='${draft.seasoningRequest}'/>" placeholder="VD: Bò chín vừa (Medium), ít cay, nêm nhạt">
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Lịch lên món / Ghi chú phục vụ</label>
+                            <label class="form-label">Lịch lên món / ghi chú phục vụ</label>
                             <textarea name="servingScheduleNote" rows="2" class="form-textarea"
                                       placeholder="VD: Lên món chính sau khai vị 15 phút, tráng miệng lúc 20:15"><c:out value="${draft.servingScheduleNote}"/></textarea>
                         </div>
@@ -481,10 +481,10 @@
 
                         <div style="display: grid; gap: 8px;">
                             <button type="submit" class="btn btn-primary w-full">
-                                <i class="fa-solid fa-floppy-disk"></i> Lưu vào Giỏ thực đơn
+                                <i class="fa-solid fa-floppy-disk"></i> Lưu vào giỏ thực đơn
                             </button>
                             <button type="submit" name="goCheckout" value="1" class="btn btn-gold w-full">
-                                Lưu &amp; Tạo Đơn đặt bàn mới &rarr;
+                                Lưu &amp; tạo đơn đặt bàn mới &rarr;
                             </button>
                         </div>
 
@@ -492,7 +492,7 @@
                         <c:if test="${not empty editableBookings and draft.hasMenuSelection()}">
                             <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--color-border);">
                                 <div style="font-size: 0.82rem; font-weight: 600; margin-bottom: 6px;">
-                                    <i class="fa-solid fa-link"></i> Hoặc gắn giỏ này vào Đơn đã đặt:
+                                    <i class="fa-solid fa-link"></i> Hoặc gắn giỏ này vào đơn đã đặt:
                                 </div>
                                 <div class="flex gap-sm">
                                     <select name="bookingId" class="form-select" style="font-size: 0.8rem;">
@@ -503,7 +503,7 @@
                                         </c:forEach>
                                     </select>
                                     <button type="submit" name="action" value="attachMenuToBooking" class="btn btn-success btn-sm" style="white-space: nowrap;">
-                                        Gắn &amp; Cập nhật
+                                        Gắn &amp; cập nhật
                                     </button>
                                 </div>
                             </div>
@@ -517,8 +517,8 @@
         <c:if test="${not empty editableBookings}">
             <div id="active-bookings-section" class="card mb-4">
                 <div class="card-header flex-between flex-wrap gap-sm">
-                    <h3 class="mb-0"><i class="fa-solid fa-clipboard-check" style="color: var(--color-primary);"></i> 4. Quản lý &amp; Xác nhận Thực đơn trên Đơn đặt bàn hiện có (${editableBookings.size()})</h3>
-                    <span class="text-muted" style="font-size: 0.82rem;">Đổi món Combo, thêm/xóa món lẻ, sửa khẩu vị &amp; xác nhận đồng bộ Hóa đơn ngay tại đây</span>
+                    <h3 class="mb-0"><i class="fa-solid fa-clipboard-check" style="color: var(--color-primary);"></i> 4. Quản lý &amp; xác nhận thực đơn trên đơn đặt bàn hiện có</h3>
+                    <span class="text-muted" style="font-size: 0.82rem;">Đổi món combo, thêm/xóa món lẻ, sửa khẩu vị &amp; xác nhận đồng bộ hóa đơn ngay tại đây</span>
                 </div>
                 <div class="card-body" style="display: grid; gap: 16px;">
                     <c:forEach var="eb" items="${editableBookings}">
@@ -540,7 +540,7 @@
                                             <input type="hidden" name="action" value="confirmBookingMenu">
                                             <input type="hidden" name="bookingId" value="${eb.bookingId}">
                                             <button type="submit" class="btn btn-success btn-sm">
-                                                <i class="fa-solid fa-check-double"></i> Xác nhận Thực đơn &amp; Hóa đơn
+                                                <i class="fa-solid fa-check-double"></i> Xác nhận thực đơn &amp; hóa đơn
                                             </button>
                                         </form>
                                     </c:if>
@@ -556,14 +556,14 @@
                                             <th>Nguồn</th>
                                             <th>SL</th>
                                             <th>Đơn giá</th>
-                                            <th>Tiến độ Bếp</th>
+                                            <th>Tiến độ bếp</th>
                                             <th style="text-align: right;">Tùy chỉnh trực tiếp</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <c:choose>
                                             <c:when test="${empty eb.items}">
-                                                <tr><td colspan="6" class="text-center text-muted">Đơn đặt bàn này chưa có món ăn nào. Hãy thêm món lẻ bên dưới hoặc gắn từ Giỏ thực đơn ở trên.</td></tr>
+                                                <tr><td colspan="6" class="text-center text-muted">Đơn đặt bàn này chưa có món ăn nào. Hãy thêm món lẻ bên dưới hoặc gắn từ giỏ thực đơn ở trên.</td></tr>
                                             </c:when>
                                             <c:otherwise>
                                                 <c:forEach var="it" items="${eb.items}">
@@ -611,7 +611,7 @@
                                 <form method="post" action="${ctx}/menu" class="flex flex-wrap gap-sm" style="align-items: center; background: #fff; padding: 10px; border-radius: 8px;">
                                     <input type="hidden" name="action" value="addBookingExtraItem">
                                     <input type="hidden" name="bookingId" value="${eb.bookingId}">
-                                    <strong style="font-size: 0.82rem; width: 100%;"><i class="fa-solid fa-plus-circle"></i> Gọi thêm món lẻ ngoài Combo:</strong>
+                                    <strong style="font-size: 0.82rem; width: 100%;"><i class="fa-solid fa-plus-circle"></i> Gọi thêm món lẻ ngoài combo:</strong>
                                     <select name="itemId" class="form-select" style="flex: 1; font-size: 0.8rem;">
                                         <c:forEach var="alt" items="${allAvailableMenuItems}">
                                             <option value="${alt.itemId}"><c:out value="${alt.itemName}"/> (<fmt:formatNumber value="${alt.unitPrice}" type="number" groupingUsed="true"/> đ)</option>
@@ -624,7 +624,7 @@
                                 <form method="post" action="${ctx}/menu" style="background: #fff; padding: 10px; border-radius: 8px;">
                                     <input type="hidden" name="action" value="updateBookingDietary">
                                     <input type="hidden" name="bookingId" value="${eb.bookingId}">
-                                    <div style="font-size: 0.82rem; font-weight: 700; margin-bottom: 6px;"><i class="fa-solid fa-sliders"></i> Chỉnh yêu cầu phục vụ &amp; Dị ứng cho Bếp:</div>
+                                    <div style="font-size: 0.82rem; font-weight: 700; margin-bottom: 6px;"><i class="fa-solid fa-sliders"></i> Chỉnh yêu cầu phục vụ &amp; dị ứng cho bếp:</div>
                                     <div class="grid grid-2" style="gap: 6px;">
                                         <input type="text" name="foodAllergies" class="form-control" style="font-size: 0.78rem; padding: 5px 8px;" value="<c:out value='${eb.foodAllergies}'/>" placeholder="Dị ứng (VD: Hải sản)">
                                         <input type="text" name="excludedIngredients" class="form-control" style="font-size: 0.78rem; padding: 5px 8px;" value="<c:out value='${eb.excludedIngredients}'/>" placeholder="Không ăn (VD: Không hành)">
@@ -644,10 +644,10 @@
         </c:if>
 
         <%-- [VŨ - R226 & R227] Khu vực 5: Lịch sử Combo & Món ăn đã đặt kèm nút Đặt lại nhanh 1-click (Re-order) --%>
-        <c:if test="${not empty sessionScope.currentUser}">
+        <c:if test="${not empty requestScope.currentUser}">
             <div id="history-section" class="card">
                 <div class="card-header flex-between flex-wrap gap-sm">
-                    <h3 class="mb-0"><i class="fa-solid fa-clock-rotate-left"></i> 5. Lịch sử Combo &amp; Món ăn đã đặt (${not empty pastMenuOrders ? pastMenuOrders.size() : 0})</h3>
+                    <h3 class="mb-0"><i class="fa-solid fa-clock-rotate-left"></i> 5. Lịch sử combo &amp; món ăn đã đặt</h3>
                     <form method="get" action="${ctx}/menu" class="flex gap-sm">
                         <input type="text" name="historyKeyword" class="form-control" style="width: 220px; padding: 5px 10px; font-size: 0.84rem;"
                                value="<c:out value='${historyKeyword}'/>" placeholder="Tìm mã đơn, nhà hàng, combo...">
@@ -711,13 +711,13 @@
 <div id="comboDetailModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 640px;">
         <div class="modal-header">
-            <h3 id="cdModalTitle" class="mb-0">Chi tiết Combo Cặp đôi</h3>
+            <h3 id="cdModalTitle" class="mb-0">Chi tiết combo cặp đôi</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <div id="cdModalBody" class="modal-body"></div>
         <div class="modal-footer">
             <button type="button" class="btn btn-ghost" data-modal-close>Đóng</button>
-            <button type="button" id="cdSelectBtn" class="btn btn-primary">Chọn Combo này vào Giỏ</button>
+            <button type="button" id="cdSelectBtn" class="btn btn-primary">Chọn combo này vào giỏ</button>
         </div>
     </div>
 </div>

@@ -20,15 +20,15 @@
         </div>
 
         <div class="card">
-            <div class="card-header"><h3 class="mb-0">Danh sách Yêu cầu Hủy bàn &amp; Hoàn cọc (${refunds.size()})</h3></div>
+            <div class="card-header"><h3 class="mb-0">Danh sách yêu cầu hủy bàn &amp; hoàn cọc</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Phiếu # / Đơn đặt bàn</th>
-                            <th>Khách hàng &amp; Nhà hàng</th>
+                            <th>Phiếu # / đơn đặt bàn</th>
+                            <th>Khách hàng &amp; nhà hàng</th>
                             <th>Lý do hủy</th>
-                            <th>Phí hủy / Tiền hoàn</th>
+                            <th>Phí hủy / tiền hoàn</th>
                             <th>Trạng thái</th>
                             <th style="text-align: right;">Xử lý hoàn cọc</th>
                         </tr>

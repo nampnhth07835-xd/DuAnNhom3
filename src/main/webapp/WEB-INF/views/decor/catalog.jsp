@@ -9,16 +9,16 @@
     <div class="container">
         <div class="section-header" style="margin-bottom: 20px;">
             <div>
-                <div class="section-eyebrow"><i class="fa-solid fa-wand-magic-sparkles"></i> Bước 2 · Cá nhân hóa Dịch vụ Trang trí</div>
-                <h1 class="section-title mb-0">Dịch vụ Trang trí Bàn &amp; Không gian</h1>
-                <p class="section-subtitle">Chọn phong cách trang trí bàn, tông màu theo chủ đề, dịch vụ hoa tươi, nến, bóng bay, đèn dây, đèn LED, khung ảnh, ảnh kỷ niệm, lối đi, phòng riêng và tải ảnh tham khảo.</p>
+                <div class="section-eyebrow"><i class="fa-solid fa-wand-magic-sparkles"></i> Bước 2 · Cá nhân hóa dịch vụ trang trí</div>
+                <h1 class="section-title mb-0">Dịch vụ trang trí bàn &amp; không gian</h1>
+                <p class="section-subtitle">Chọn phong cách trang trí cho bàn của bạn.</p>
             </div>
             <div class="flex flex-wrap gap-sm" style="align-items: center;">
                 <a href="${ctx}/themes" class="btn btn-outline btn-sm">
                     <i class="fa-solid fa-palette"></i>
                     <c:choose>
-                        <c:when test="${draft.hasThemeSelection()}">Đổi Chủ đề (<c:out value="${draft.themeName}"/>)</c:when>
-                        <c:otherwise>Chọn Chủ đề trước</c:otherwise>
+                        <c:when test="${draft.hasThemeSelection()}">Đổi chủ đề (<c:out value="${draft.themeName}"/>)</c:when>
+                        <c:otherwise>Chọn chủ đề trước</c:otherwise>
                     </c:choose>
                 </a>
                 <c:if test="${draft.decorConfirmed}">
@@ -42,7 +42,7 @@
             <a href="${ctx}/decor?category=WALKWAY#decor-services-list" class="btn btn-sm ${categoryFilter == 'WALKWAY' ? 'btn-primary' : 'btn-ghost'}">Lối đi</a>
             <a href="${ctx}/decor?category=PRIVATE_ROOM#decor-services-list" class="btn btn-sm ${categoryFilter == 'PRIVATE_ROOM' ? 'btn-primary' : 'btn-ghost'}">Phòng riêng</a>
             <a href="${ctx}/decor?category=COLOR_TONE#decor-services-list" class="btn btn-sm ${categoryFilter == 'COLOR_TONE' ? 'btn-primary' : 'btn-ghost'}">Theo tông màu</a>
-            <a href="${ctx}/decor?category=BANNER#decor-services-list" class="btn btn-sm ${categoryFilter == 'BANNER' ? 'btn-primary' : 'btn-ghost'}">Banner / Bảng tên</a>
+            <a href="${ctx}/decor?category=BANNER#decor-services-list" class="btn btn-sm ${categoryFilter == 'BANNER' ? 'btn-primary' : 'btn-ghost'}">Banner / bảng tên</a>
         </div>
 
         <!-- Search & Price Filter Bar -->
@@ -89,7 +89,7 @@
                     <!-- 1. Danh sách Dịch vụ Trang trí -->
                     <div id="decor-services-list" class="card">
                         <div class="card-header flex-between">
-                            <h3 class="mb-0">1. Danh sách Dịch vụ Trang trí (${decorServices.size()})</h3>
+                            <h3 class="mb-0">1. Danh sách dịch vụ trang trí</h3>
                             <span class="text-muted" style="font-size: 0.82rem;">Chọn số lượng cho từng hạng mục</span>
                         </div>
                         <div class="table-responsive">
@@ -143,13 +143,13 @@
                     <!-- 1. Chọn phong cách trang trí bàn -->
                     <div class="card">
                         <div class="card-header">
-                            <h3 class="mb-0">2. Chọn Phong cách Trang trí bàn (${decorStyles.size()})</h3>
+                            <h3 class="mb-0">2. Chọn phong cách trang trí bàn</h3>
                         </div>
                         <div class="card-body">
                             <div class="grid grid-2" style="gap: 12px;">
                                 <label style="display: block; padding: 12px; border-radius: 10px; cursor: pointer; border: 2px solid ${empty draft.decorStyleId ? 'var(--color-primary)' : 'var(--color-border)'}; background: var(--color-bg);">
                                     <div class="flex-between mb-1">
-                                        <strong>Tự do / Mặc định theo chủ đề</strong>
+                                        <strong>Tự do / mặc định theo chủ đề</strong>
                                         <input type="radio" name="decorStyleId" value="" data-style-price="0" data-style-name="Tự do theo chủ đề" class="style-radio" ${empty draft.decorStyleId ? 'checked' : ''}>
                                     </div>
                                     <div class="text-muted" style="font-size: 0.82rem;">Không phụ phí phong cách, tự phối các hạng mục bên dưới.</div>
@@ -185,7 +185,7 @@
                     <!-- 3. Yêu cầu trang trí theo hình ảnh mẫu & Tải hình ảnh tham khảo -->
                     <div class="card">
                         <div class="card-header">
-                            <h3 class="mb-0">3. Trang trí theo Hình ảnh mẫu &amp; Tải ảnh tham khảo</h3>
+                            <h3 class="mb-0">3. Trang trí theo hình ảnh mẫu &amp; tải ảnh tham khảo</h3>
                         </div>
                         <div class="card-body">
                             <div class="form-group">
@@ -202,7 +202,7 @@
 
                             <div class="form-group mb-0">
                                 <div class="flex-between mb-1">
-                                    <label class="form-label mb-0">Hoặc chọn Yêu cầu trang trí theo hình ảnh mẫu có sẵn:</label>
+                                    <label class="form-label mb-0">Hoặc chọn yêu cầu trang trí theo hình ảnh mẫu có sẵn:</label>
                                     <button type="button" class="btn btn-ghost btn-sm" onclick="clearSampleImage()" style="font-size: 0.78rem;">Bỏ chọn ảnh mẫu</button>
                                 </div>
                                 <c:choose>
@@ -235,12 +235,12 @@
                 <!-- RIGHT COLUMN: Sticky Personalization, Cost Breakdown & Confirmation -->
                 <div class="card" style="position: sticky; top: 90px;">
                     <div class="card-header">
-                        <h3 class="mb-0">Chi phí &amp; Xác nhận Trang trí</h3>
+                        <h3 class="mb-0">Chi phí &amp; xác nhận trang trí</h3>
                     </div>
                     <div class="card-body">
                         <!-- Tông màu trang trí -->
                         <div class="form-group">
-                            <label class="form-label">Màu sắc / Tông màu trang trí</label>
+                            <label class="form-label">Màu sắc / tông màu trang trí</label>
                             <input id="colorToneInput" name="colorTone" type="text" list="decorToneList" class="form-control"
                                    value="<c:out value='${not empty draft.colorTone ? draft.colorTone : draft.themeColorTone}'/>"
                                    placeholder="VD: Đỏ hoa hồng, Hồng Pastel, Vàng Champagne...">
@@ -315,7 +315,7 @@
                             </c:if>
 
                             <div class="flex-between" style="border-top: 1px solid var(--color-border); padding-top: 8px;">
-                                <strong>Tổng chi phí Chủ đề &amp; Trang trí:</strong>
+                                <strong>Tổng chi phí chủ đề &amp; trang trí:</strong>
                                 <strong id="decorTotalLabel" style="font-size: 1.15rem; color: var(--color-primary);">
                                     <fmt:formatNumber value="${draft.estimatedDecorCost}" type="number" groupingUsed="true"/> đ
                                 </strong>
@@ -330,7 +330,7 @@
                                 <i class="fa-solid fa-circle-check"></i> Xác nhận yêu cầu trang trí
                             </button>
                             <button type="button" class="btn btn-gold w-full" onclick="submitConfirmedAndCheckout()">
-                                Xác nhận &amp; Đi tới Đặt bàn &rarr;
+                                Xác nhận &amp; đi tới đặt bàn &rarr;
                             </button>
                         </div>
                     </div>
@@ -359,7 +359,7 @@
 <div id="confirmDecorModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 540px;">
         <div class="modal-header">
-            <h3 class="mb-0"><i class="fa-solid fa-circle-check" style="color: var(--color-primary);"></i> Xác nhận Yêu cầu Trang trí</h3>
+            <h3 class="mb-0"><i class="fa-solid fa-circle-check" style="color: var(--color-primary);"></i> Xác nhận yêu cầu trang trí</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <div class="modal-body">
@@ -368,7 +368,7 @@
                 <div><strong>Chủ đề hẹn hò:</strong> <c:out value="${not empty draft.themeName ? draft.themeName : 'Chưa chọn chủ đề (Trang trí riêng)'}"/></div>
                 <div><strong>Phong cách bàn:</strong> <span id="cfStyle">—</span></div>
                 <div><strong>Tông màu:</strong> <span id="cfTone">—</span></div>
-                <div><strong>Lời chúc / Banner:</strong> <span id="cfText">—</span></div>
+                <div><strong>Lời chúc / banner:</strong> <span id="cfText">—</span></div>
                 <div><strong>Hạng mục trang trí đã chọn:</strong> <span id="cfItems">—</span></div>
                 <div style="border-top: 1px solid var(--color-border); padding-top: 8px; margin-top: 4px;">
                     <strong>Tổng chi phí dự kiến:</strong> <strong id="cfTotal" style="color: var(--color-primary); font-size: 1.05rem;">0 đ</strong>
@@ -378,7 +378,7 @@
         <div class="modal-footer">
             <button type="button" class="btn btn-ghost" data-modal-close>Quay lại chỉnh sửa</button>
             <button type="button" class="btn btn-primary" onclick="submitConfirmedDecor(false)">Xác nhận yêu cầu</button>
-            <button type="button" class="btn btn-gold" onclick="submitConfirmedDecor(true)">Xác nhận &amp; Đặt bàn</button>
+            <button type="button" class="btn btn-gold" onclick="submitConfirmedDecor(true)">Xác nhận &amp; đặt bàn</button>
         </div>
     </div>
 </div>

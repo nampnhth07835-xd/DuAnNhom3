@@ -39,8 +39,8 @@ public class AdminCakeGiftServlet extends BaseAdminServlet {
         }
 
         forwardAdminView(req, resp, "/WEB-INF/views/admin/cakes-gifts.jsp", "cakes",
-                "Quản lý Bánh, Hoa & Quà tặng | L'Amour Ops",
-                "Quản lý Bánh sự kiện, Hoa & Quà tặng",
+                "Quản lý bánh, hoa & quà tặng | L'Amour Ops",
+                "Quản lý bánh sự kiện, hoa & quà tặng",
                 "Danh mục bánh kem, bó hoa/quà tặng và lịch phục vụ bất ngờ theo đơn đặt bàn");
     }
 

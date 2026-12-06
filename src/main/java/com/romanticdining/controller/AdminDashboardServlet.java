@@ -23,18 +23,6 @@ public class AdminDashboardServlet extends BaseAdminServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        prepareFlash(req);
-        try {
-            req.setAttribute("metrics", adminUserService.getDashboardMetrics());
-            req.setAttribute("recentLogs", adminUserService.getRecentAuditLogs(10));
-        } catch (SQLException ex) {
-            LOGGER.error("Failed loading admin dashboard KPIs", ex);
-            FlashMessageUtil.setError(req, "Không thể tải số liệu tổng quan từ SQL Server.");
-        }
-
-        forwardAdminView(req, resp, "/WEB-INF/views/admin/dashboard.jsp", "dashboard",
-                "Bảng điều khiển | L'Amour Ops",
-                "Bảng điều khiển Vận hành",
-                "Tổng quan khách hàng, nhân sự, đặt bàn và nhật ký hoạt động theo thời gian thực");
+        resp.sendRedirect(req.getContextPath() + "/admin/analytics");
     }
 }

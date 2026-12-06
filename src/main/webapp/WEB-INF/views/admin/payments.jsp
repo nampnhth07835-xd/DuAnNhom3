@@ -12,9 +12,10 @@
         <!-- Search & Date Filter -->
         <div class="card mb-3">
             <div class="card-body">
-                <form method="get" action="${ctx}/admin/payments" class="grid grid-4" style="gap: 12px; align-items: end;">
+                <form method="get" action="${ctx}${portalBase}/payments" class="grid grid-4" style="gap: 12px; align-items: end;">
+                    <c:if test="${portal == 'staff'}"><input type="hidden" name="history" value="1"></c:if>
                     <div>
-                        <label class="form-label" for="payKw">Mã GD / Mã đơn / Khách hàng</label>
+                        <label class="form-label" for="payKw">Mã GD / mã đơn / khách hàng</label>
                         <input id="payKw" name="keyword" type="text" class="form-control"
                                value="<c:out value='${keyword}'/>" placeholder="TXN..., BK..., Tên khách...">
                     </div>
@@ -22,9 +23,9 @@
                         <label class="form-label" for="payStatus">Trạng thái GD</label>
                         <select id="payStatus" name="status" class="form-select">
                             <option value="">Tất cả</option>
-                            <option value="PAID" ${statusFilter == 'PAID' ? 'selected' : ''}>PAID (Đã thanh toán)</option>
-                            <option value="PENDING" ${statusFilter == 'PENDING' ? 'selected' : ''}>PENDING (Chờ xác nhận)</option>
-                            <option value="FAILED" ${statusFilter == 'FAILED' ? 'selected' : ''}>FAILED (Thất bại)</option>
+                            <option value="PAID" ${statusFilter == 'PAID' ? 'selected' : ''}>Đã thanh toán</option>
+                            <option value="PENDING" ${statusFilter == 'PENDING' ? 'selected' : ''}>Chờ xác nhận</option>
+                            <option value="FAILED" ${statusFilter == 'FAILED' ? 'selected' : ''}>Thất bại</option>
                         </select>
                     </div>
                     <div>
@@ -36,7 +37,7 @@
                         <div style="display: flex; gap: 6px;">
                             <input id="payTo" name="toDate" type="date" class="form-control" value="<c:out value='${toDate}'/>">
                             <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i></button>
-                            <a href="${ctx}/admin/payments" class="btn btn-ghost">Reset</a>
+                            <a href="${ctx}${portalBase}/payments${portal == 'staff' ? '?history=1' : ''}" class="btn btn-ghost">Reset</a>
                         </div>
                     </div>
                 </form>
@@ -45,15 +46,15 @@
 
         <!-- Payments Ledger Table -->
         <div class="card">
-            <div class="card-header"><h3 class="mb-0">Lịch sử Giao dịch Thanh toán (${payments.size()})</h3></div>
+            <div class="card-header"><h3 class="mb-0">Lịch sử giao dịch thanh toán</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
                             <th>Mã giao dịch</th>
                             <th>Đơn đặt bàn</th>
-                            <th>Khách hàng &amp; Nhà hàng</th>
-                            <th>Loại &amp; Phương thức</th>
+                            <th>Khách hàng &amp; nhà hàng</th>
+                            <th>Loại &amp; phương thức</th>
                             <th>Số tiền</th>
                             <th>Trạng thái</th>
                             <th style="text-align: right;">Đối soát</th>
@@ -72,7 +73,7 @@
                                             <div class="text-muted" style="font-size: 0.76rem;"><c:out value="${p.paidAt}"/></div>
                                         </td>
                                         <td>
-                                            <a href="${ctx}/admin/bookings/detail?id=${p.bookingId}" style="font-weight: 700; color: var(--color-primary);">
+                                            <a href="${ctx}${portalBase}/bookings/detail?id=${p.bookingId}" style="font-weight: 700; color: var(--color-primary);">
                                                 <c:out value="${p.bookingCode}"/>
                                             </a>
                                         </td>
@@ -92,14 +93,14 @@
                                         </td>
                                         <td style="text-align: right; white-space: nowrap;">
                                             <c:if test="${p.paymentStatus != 'PAID'}">
-                                                <form method="post" action="${ctx}/admin/payments" style="display: inline;">
+                                                <form method="post" action="${ctx}${portalBase}/payments" style="display: inline;">
                                                     <input type="hidden" name="paymentId" value="${p.paymentId}">
                                                     <input type="hidden" name="paymentStatus" value="PAID">
                                                     <button type="submit" class="btn btn-success btn-sm">Xác nhận PAID</button>
                                                 </form>
                                             </c:if>
                                             <c:if test="${p.paymentStatus == 'PENDING'}">
-                                                <form method="post" action="${ctx}/admin/payments" style="display: inline;">
+                                                <form method="post" action="${ctx}${portalBase}/payments" style="display: inline;">
                                                     <input type="hidden" name="paymentId" value="${p.paymentId}">
                                                     <input type="hidden" name="paymentStatus" value="FAILED">
                                                     <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">Thất bại</button>

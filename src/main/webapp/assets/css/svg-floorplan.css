@@ -46,7 +46,7 @@
     font-weight: 700;
     color: var(--color-primary, #7B1E3B);
     margin-right: 4px;
-    text-transform: uppercase;
+    text-transform: none;
     letter-spacing: 0.03em;
 }
 
@@ -214,3 +214,12 @@
     background: #FEE2E2;
     color: #B91C1C;
 }
+
+/* ---------- So do ban truc tiep nhieu tang (floor-map.js) ---------- */
+.live-floor-map .lfm-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.live-floor-map .lfm-floor-tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.live-floor-map .lfm-type-select { width: auto; min-width: 180px; padding: 6px 10px; font-size: 0.85rem; }
+.live-floor-map .lfm-table { transition: opacity .15s ease; }
+.live-floor-map .lfm-table:hover { filter: brightness(1.12); }
+.live-floor-map .lfm-summary { margin-left: auto; font-size: 0.8rem; }
+.floor-tabs-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }

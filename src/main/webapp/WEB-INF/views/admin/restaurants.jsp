@@ -11,12 +11,12 @@
     <main class="admin-content">
         <div class="card">
             <div class="card-header">
-                <h3 class="mb-0">Thông tin Nhà hàng &amp; Chính sách</h3>
+                <h3 class="mb-0">Thông tin nhà hàng &amp; chính sách</h3>
                 <c:if test="${not empty restaurants}">
                     <c:set var="r" value="${restaurants[0]}"/>
                     <div class="flex flex-wrap gap-sm">
                         <a href="${ctx}/admin/restaurants/detail?id=${r.restaurantId}" class="btn btn-primary btn-sm">
-                            <i class="fa-solid fa-gear"></i> Chính sách &amp; Media
+                            <i class="fa-solid fa-gear"></i> Chính sách &amp; media
                         </a>
                         <a href="${ctx}/admin/areas?restaurantId=${r.restaurantId}" class="btn btn-ghost btn-sm">
                             <i class="fa-solid fa-chair"></i> Sơ đồ bàn
@@ -69,7 +69,7 @@
 <div id="createRestaurantModal" class="modal-backdrop">
     <div class="modal-dialog">
         <div class="modal-header">
-            <h3 class="mb-0">Thêm Nhà hàng mới</h3>
+            <h3 class="mb-0">Thêm nhà hàng mới</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/restaurants" data-validate="true" novalidate>
@@ -95,7 +95,7 @@
                 </div>
                 <div class="grid grid-2" style="gap: 14px;">
                     <div class="form-group">
-                        <label class="form-label">Quận / Huyện <span class="required">*</span></label>
+                        <label class="form-label">Quận / huyện <span class="required">*</span></label>
                         <input name="district" type="text" class="form-control" data-rules="required" placeholder="VD: Hoàn Kiếm">
                     </div>
                     <div class="form-group">

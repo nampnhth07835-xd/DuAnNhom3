@@ -43,8 +43,8 @@ public class AdminCustomerServlet extends BaseAdminServlet {
                 req.setAttribute("bookings", detail.bookings());
                 req.setAttribute("payments", detail.payments());
                 forwardAdminView(req, resp, "/WEB-INF/views/admin/customer-detail.jsp", "customers",
-                        "Chi tiết Khách hàng | L'Amour Ops",
-                        "Hồ sơ Khách hàng #" + customerId,
+                        "Chi tiết khách hàng | L'Amour Ops",
+                        "Hồ sơ khách hàng #" + customerId,
                         detail.customer().getFullName() + " · " + detail.customer().getEmail());
             } catch (Exception ex) {
                 handleWriteError(req, LOGGER, "Error loading customer detail", ex,
@@ -66,8 +66,8 @@ public class AdminCustomerServlet extends BaseAdminServlet {
         req.setAttribute("keyword", keyword);
         req.setAttribute("statusFilter", status);
         forwardAdminView(req, resp, "/WEB-INF/views/admin/customers.jsp", "customers",
-                "Quản lý Khách hàng | L'Amour Ops",
-                "Quản lý Tài khoản Khách hàng",
+                "Quản lý khách hàng | L'Amour Ops",
+                "Quản lý tài khoản khách hàng",
                 "Tra cứu hồ sơ cặp đôi, lịch sử đặt bàn/thanh toán và kiểm soát trạng thái tài khoản");
     }
 

@@ -43,7 +43,7 @@
                     <div class="alert alert-warning">
                         <i class="fa-solid fa-envelope-open-text"></i>
                         <div>
-                            <strong>Mã OTP khôi phục (Môi trường thử nghiệm):</strong>
+                            <strong>Mã OTP khôi phục (môi trường thử nghiệm):</strong>
                             <code style="font-size: 1.05rem; font-weight: 700; margin-left: 6px;"><c:out value="${demoRecoveryOtp}"/></code>
                         </div>
                     </div>
@@ -101,7 +101,7 @@
                 </c:choose>
 
                 <div class="text-center mt-3">
-                    <a href="${ctx}/auth/login" style="font-size: 0.9rem;">&larr; Quay lại trang Đăng nhập</a>
+                    <a href="${ctx}/auth/login" style="font-size: 0.9rem;">&larr; Quay lại trang đăng nhập</a>
                 </div>
             </div>
         </div>

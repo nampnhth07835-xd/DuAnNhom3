@@ -186,6 +186,24 @@ public class RestaurantSpaceService {
                 restaurantId, bookingDate, slotId, areaId, windowSide, cityView, curtain, quiet);
     }
 
+    /** Trang thai ban tai dung khoang gio khach ngoi [start, end) (ban da co don trung gio = BOOKED). */
+    public List<DiningTable> getLiveTableMap(int restaurantId, LocalDate bookingDate, Integer slotId, Integer areaId,
+                                             Boolean windowSide, Boolean cityView, Boolean curtain, Boolean quiet,
+                                             java.time.LocalTime start, java.time.LocalTime end) throws SQLException {
+        return areaTableDAO.findTablesByRestaurantWithAvailability(
+                restaurantId, bookingDate, slotId, areaId, windowSide, cityView, curtain, quiet, start, end);
+    }
+
+    /** Cua so [gio den, gio den + so gio ngoi); qua nua dem thi ket thuc 24:00 (tra ve MIDNIGHT). */
+    public static java.time.LocalTime[] stayWindow(java.time.LocalTime arrival, double hours) {
+        if (arrival == null) return new java.time.LocalTime[]{null, null};
+        double h = hours > 0 ? Math.min(hours, 12) : BookingService.defaultStayHours();
+        long endMin = arrival.toSecondOfDay() / 60 + Math.max(30, Math.round(h * 60));
+        java.time.LocalTime end = endMin >= 1440 ? java.time.LocalTime.MIDNIGHT
+                : java.time.LocalTime.ofSecondOfDay(endMin * 60);
+        return new java.time.LocalTime[]{arrival, end};
+    }
+
     public int countAvailableTables(int restaurantId, LocalDate bookingDate, int slotId) throws SQLException {
         return areaTableDAO.countAvailableTables(restaurantId, bookingDate, slotId);
     }
@@ -473,8 +491,10 @@ public class RestaurantSpaceService {
     }
 
     public void deleteTimeSlot(int slotId, int actorStaffId) throws SQLException {
-        if (!timeSlotDAO.deleteTimeSlot(slotId, actorStaffId)) {
-            throw new BusinessException("Không thể xóa khung giờ này vì đã có đơn đặt bàn sử dụng.");
+        int upcoming = timeSlotDAO.deleteTimeSlot(slotId, actorStaffId);
+        if (upcoming > 0) {
+            throw new BusinessException("Chưa thể xóa: khung giờ này còn " + upcoming
+                    + " đơn đặt bàn sắp tới (chờ xử lý / đã xác nhận / đang phục vụ). Hãy hủy hoặc hoàn tất các đơn đó trước.");
         }
     }
 
@@ -490,6 +510,9 @@ public class RestaurantSpaceService {
         }
         if (status == null || !VALID_SLOT_STATUS.contains(status.toUpperCase())) {
             throw new BusinessException("Trạng thái lịch bàn không hợp lệ.");
+        }
+        if ("BOOKED".equalsIgnoreCase(status)) {
+            throw new BusinessException("Trạng thái \"Đã đặt\" được tính tự động từ đơn đặt bàn, không đặt tay được.");
         }
         timeSlotDAO.upsertAvailabilityStatus(tableId, slotId, bookingDate, status.toUpperCase(), actorStaffId);
     }

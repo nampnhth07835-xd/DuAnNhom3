@@ -1340,6 +1340,129 @@ public class MenuComboDAO extends BaseDAO {
         });
     }
 
+    // ===================== GOI MON TAI BAN (NHAN VIEN / QUAN LY) =====================
+
+    /** Danh sach mon da goi cua don (de nhan vien xem & len mon). */
+    public List<Map<String, Object>> findBookingMenuLines(int bookingId) throws SQLException {
+        String sql = """
+                SELECT d.[menu_item_detail_id], d.[quantity], d.[unit_price], d.[item_source], d.[prep_status],
+                       mi.[item_name]
+                FROM [booking_service_links] l
+                INNER JOIN [booking_menu_item_details] d ON d.[menu_order_id] = l.[menu_order_id]
+                INNER JOIN [menu_items] mi ON d.[item_id] = mi.[item_id]
+                WHERE l.[booking_id] = ?
+                ORDER BY d.[menu_item_detail_id] ASC
+                """;
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("detailId", rs.getInt("menu_item_detail_id"));
+                    m.put("itemName", rs.getNString("item_name"));
+                    m.put("quantity", rs.getInt("quantity"));
+                    m.put("unitPrice", getBigDecimalOrZero(rs, "unit_price"));
+                    m.put("lineTotal", getBigDecimalOrZero(rs, "unit_price").multiply(BigDecimal.valueOf(rs.getInt("quantity"))));
+                    m.put("itemSource", rs.getString("item_source"));
+                    m.put("prepStatus", rs.getString("prep_status"));
+                    list.add(m);
+                }
+            }
+        }
+        return list;
+    }
+
+    /** Nhan vien goi them mon cho ban dang phuc vu (don CONFIRMED / ARRIVED). */
+    public BigDecimal addExtraItemByStaff(int bookingId, int itemId, int quantity, int actorStaffId) throws SQLException {
+        if (quantity < 1 || quantity > 50) throw new IllegalArgumentException("Số lượng món không hợp lệ.");
+        return DBContext.executeInTransaction(conn -> {
+            verifyServingBooking(conn, bookingId);
+            BigDecimal unitPrice;
+            String itemName;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [item_name], [unit_price] FROM [menu_items] WHERE [item_id] = ? AND [status] = 'AVAILABLE'")) {
+                ps.setInt(1, itemId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("Món ăn không tồn tại hoặc đang hết hàng.");
+                    itemName = rs.getNString("item_name");
+                    unitPrice = getBigDecimalOrZero(rs, "unit_price");
+                }
+            }
+            int menuOrderId = ensureBookingHasMenuOrder(conn, bookingId);
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    INSERT INTO [booking_menu_item_details]
+                        ([menu_order_id], [item_id], [quantity], [unit_price], [item_source], [prep_status])
+                    VALUES (?, ?, ?, ?, 'EXTRA_ITEM', 'PENDING')
+                    """)) {
+                ps.setInt(1, menuOrderId);
+                ps.setInt(2, itemId);
+                ps.setInt(3, quantity);
+                ps.setBigDecimal(4, unitPrice);
+                ps.executeUpdate();
+            }
+            BigDecimal total = recalculateMenuOrderAndSyncBill(conn, bookingId, menuOrderId);
+            insertProgressLog(conn, bookingId, "MENU_EXTRA_ADDED",
+                    "Nhân viên gọi thêm " + quantity + "x " + itemName + " tại bàn.");
+            logStaffAudit(conn, actorStaffId, "ADD_MENU_ITEM", "bookings", bookingId,
+                    "Gọi thêm " + quantity + "x " + itemName + " cho đơn #" + bookingId);
+            return total;
+        });
+    }
+
+    /** Nhan vien xoa mon goi them khi bep chua che bien. */
+    public BigDecimal removeExtraItemByStaff(int bookingId, int detailId, int actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            verifyServingBooking(conn, bookingId);
+            Integer menuOrderId = null;
+            String itemSource = null;
+            String prepStatus = null;
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT d.[menu_order_id], d.[item_source], d.[prep_status]
+                    FROM [booking_menu_item_details] d
+                    INNER JOIN [booking_service_links] l ON d.[menu_order_id] = l.[menu_order_id]
+                    WHERE d.[menu_item_detail_id] = ? AND l.[booking_id] = ?
+                    """)) {
+                ps.setInt(1, detailId);
+                ps.setInt(2, bookingId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        menuOrderId = rs.getInt("menu_order_id");
+                        itemSource = rs.getString("item_source");
+                        prepStatus = rs.getString("prep_status");
+                    }
+                }
+            }
+            if (menuOrderId == null) throw new IllegalArgumentException("Không tìm thấy món cần xóa.");
+            if (!"EXTRA_ITEM".equalsIgnoreCase(itemSource)) {
+                throw new IllegalArgumentException("Không thể xóa món thuộc Combo.");
+            }
+            if (!"PENDING".equalsIgnoreCase(prepStatus)) {
+                throw new IllegalArgumentException("Bếp đã chế biến món này, không thể xóa.");
+            }
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [booking_menu_item_details] WHERE [menu_item_detail_id] = ?")) {
+                ps.setInt(1, detailId);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "REMOVE_MENU_ITEM", "bookings", bookingId, "Xóa món gọi thêm #" + detailId);
+            return recalculateMenuOrderAndSyncBill(conn, bookingId, menuOrderId);
+        });
+    }
+
+    private void verifyServingBooking(Connection conn, int bookingId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT [booking_status] FROM [bookings] WHERE [booking_id] = ?")) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy đơn đặt bàn.");
+                String st = rs.getNString("booking_status");
+                if (!"CONFIRMED".equalsIgnoreCase(st) && !"ARRIVED".equalsIgnoreCase(st)) {
+                    throw new IllegalArgumentException("Chỉ gọi món cho bàn đã xác nhận hoặc đang phục vụ.");
+                }
+            }
+        }
+    }
+
     private void verifyEditableBookingOwner(Connection conn, int userId, int bookingId) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
                 "SELECT [booking_status] FROM [bookings] WHERE [booking_id] = ? AND [user_id] = ?")) {
@@ -1493,7 +1616,18 @@ public class MenuComboDAO extends BaseDAO {
                 if (rs.next()) newTotal = getBigDecimalOrZero(rs, "total_amount");
             }
         }
-        BigDecimal newDeposit = newTotal.multiply(depositPercent).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP);
+        BigDecimal currentDeposit = BigDecimal.ZERO;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT [deposit_amount] FROM [booking_bill_summaries] WHERE [booking_id] = ?")) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) currentDeposit = getBigDecimalOrZero(rs, "deposit_amount");
+            }
+        }
+        // Don khong yeu cau coc (dat trong ngay / tai quay) thi giu tien coc = 0 khi goi them mon
+        BigDecimal newDeposit = currentDeposit.signum() == 0
+                ? BigDecimal.ZERO
+                : newTotal.multiply(depositPercent).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP);
         BigDecimal newRemaining = newTotal.subtract(paidTotal).max(BigDecimal.ZERO);
 
         try (PreparedStatement ps = conn.prepareStatement(

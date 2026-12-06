@@ -22,6 +22,7 @@ public class BookingDraft implements Serializable {
     private Integer slotId;
     private LocalDate bookingDate;
     private int guestCount = 2;
+    private LocalTime arrivalTime; // Gio den khach tu chon (khong co dinh theo ca)
     private BigDecimal durationHours = new BigDecimal("2.0");
 
     // 2A. Romantic Theme Selection (Separated from Decor Services)
@@ -162,6 +163,15 @@ public class BookingDraft implements Serializable {
                 || (customVideoUrl != null && !customVideoUrl.isBlank())
                 || (photoServiceType != null && !photoServiceType.isBlank());
     }
+
+    /** Khach co chon it nhat 1 dich vu (trang tri, banh, qua, thuc don, bat ngo) hay khong. */
+    public boolean hasAnyServiceSelection() {
+        return hasDecorSelection() || hasCakeSelection() || hasGiftSelection()
+                || hasMenuSelection() || hasSurpriseSelection();
+    }
+
+    public LocalTime getArrivalTime() { return arrivalTime; }
+    public void setArrivalTime(LocalTime arrivalTime) { this.arrivalTime = arrivalTime; }
 
     private BigDecimal safe(BigDecimal v) {
         return v != null ? v : BigDecimal.ZERO;

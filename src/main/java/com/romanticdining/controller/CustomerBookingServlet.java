@@ -40,7 +40,7 @@ public class CustomerBookingServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         FlashMessageUtil.consumeToRequest(req);
-        User currentUser = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User currentUser = SessionKeys.resolvePortalUser(req);
         String path = req.getServletPath();
 
         if ("/booking/my-bookings".equals(path)) {
@@ -66,7 +66,9 @@ public class CustomerBookingServlet extends HttpServlet {
         }
 
         // Staff may view any invoice/detail; customers may only view their own
-        Integer ownerGuard = currentUser.isStaff() ? null : currentUser.getUserId();
+        Integer ownerGuard = (currentUser != null && currentUser.isStaff()
+                && (SessionKeys.getCustomerUser(req) == null || "staff".equalsIgnoreCase(req.getParameter("portal")) || "admin".equalsIgnoreCase(req.getParameter("portal"))))
+                ? null : currentUser.getUserId();
         try {
             BookingService.BookingDetailBundle bundle = bookingService.getBookingDetail(bookingId, ownerGuard);
             req.setAttribute("booking", bundle.booking());
@@ -76,6 +78,13 @@ public class CustomerBookingServlet extends HttpServlet {
             req.setAttribute("refunds", bundle.refunds());
 
             if ("/booking/invoice".equals(path)) {
+                // Hoa don chi tiet: liet ke tung mon da goi
+                try {
+                    req.setAttribute("menuLines", new com.romanticdining.dao.MenuComboDAO().findBookingMenuLines(bookingId));
+                    try { req.setAttribute("extraTables", new com.romanticdining.dao.TableOpsDAO().findExtraTables(bookingId)); } catch (java.sql.SQLException ignoredExtra) { /* chua co bang ban gop */ }
+                } catch (Exception ignored) {
+                    // khong chan in hoa don neu khong doc duoc chi tiet mon
+                }
                 req.setAttribute("pageTitle", "Hóa đơn " + bundle.booking().getBookingCode() + " | L'Amour Dining");
                 req.getRequestDispatcher("/WEB-INF/views/booking/invoice.jsp").forward(req, resp);
                 return;
@@ -89,6 +98,7 @@ public class CustomerBookingServlet extends HttpServlet {
                     restId, bundle.booking().getBookingDate(), bundle.booking().getSlotId(),
                     null, null, null, null, null));
             req.setAttribute("todayDate", LocalDate.now());
+            req.setAttribute("maxDate", LocalDate.now().plusDays(com.romanticdining.service.BookingService.maxAdvanceDays()));
             req.setAttribute("pageTitle", "Chi tiết đơn " + bundle.booking().getBookingCode() + " | L'Amour Dining");
             req.getRequestDispatcher("/WEB-INF/views/booking/detail.jsp").forward(req, resp);
         } catch (BusinessException ex) {
@@ -103,7 +113,7 @@ public class CustomerBookingServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        User currentUser = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User currentUser = SessionKeys.getCustomerUser(req);
         String path = req.getServletPath();
         Integer bookingId = ValidationUtil.parseIntOrNull(req.getParameter("bookingId"));
 

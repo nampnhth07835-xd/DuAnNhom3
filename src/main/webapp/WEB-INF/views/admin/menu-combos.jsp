@@ -63,7 +63,7 @@
             <div class="card mb-3" style="border: 2px solid var(--color-danger);">
                 <div class="card-header flex-between" style="background: #FDECEC;">
                     <h4 class="mb-0" style="color: var(--color-danger);">
-                        <i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo Combo đang có món tạm ngưng phục vụ (${affectedCombos.size()}) — Xử lý nhanh
+                        <i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo combo đang có món tạm ngưng phục vụ (${affectedCombos.size()}) — Xử lý nhanh
                     </h4>
                     <form method="post" action="${ctx}/admin/menu" style="display: inline;">
                         <input type="hidden" name="action" value="restoreAllStock">
@@ -115,7 +115,7 @@
                                             <input type="hidden" name="action" value="toggleComboStatus">
                                             <input type="hidden" name="comboId" value="${ac.comboId}">
                                             <input type="hidden" name="status" value="INACTIVE">
-                                            <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">Ẩn Combo</button>
+                                            <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">Ẩn combo</button>
                                         </form>
                                     </td>
                                 </tr>
@@ -148,7 +148,7 @@
                         <option value="OUT_OF_STOCK" ${stockFilter == 'OUT_OF_STOCK' ? 'selected' : ''}>Tạm ngưng phục vụ</option>
                     </select>
                     <select name="promoStatus" class="form-select" style="width: 170px;">
-                        <option value="">Mọi ưu đãi Combo</option>
+                        <option value="">Mọi ưu đãi combo</option>
                         <option value="ACTIVE_PROMO" ${promoFilter == 'ACTIVE_PROMO' ? 'selected' : ''}>Đang khuyến mãi</option>
                         <option value="EXPIRED_PROMO" ${promoFilter == 'EXPIRED_PROMO' ? 'selected' : ''}>Ưu đãi hết hạn</option>
                         <option value="NO_PROMO" ${promoFilter == 'NO_PROMO' ? 'selected' : ''}>Chưa có ưu đãi</option>
@@ -158,9 +158,9 @@
                 </form>
 
                 <div class="flex flex-wrap gap-sm" style="padding-top: 10px; border-top: 1px solid var(--color-border);">
-                    <button type="button" class="btn btn-primary btn-sm" onclick="openMenuModal()"><i class="fa-solid fa-plus"></i> Thêm Món ăn</button>
-                    <button type="button" class="btn btn-gold btn-sm" onclick="openComboModal()"><i class="fa-solid fa-plus"></i> Tạo Combo &amp; Ưu đãi</button>
-                    <button type="button" class="btn btn-outline btn-sm" onclick="openSlotModal()"><i class="fa-regular fa-clock"></i> Thêm Khung giờ</button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="openMenuModal()"><i class="fa-solid fa-plus"></i> Thêm món ăn</button>
+                    <button type="button" class="btn btn-gold btn-sm" onclick="openComboModal()"><i class="fa-solid fa-plus"></i> Tạo combo &amp; ưu đãi</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="openSlotModal()"><i class="fa-regular fa-clock"></i> Thêm khung giờ</button>
 
                     <!-- R211: Daily Bulk Availability Reset -->
                     <form method="post" action="${ctx}/admin/menu" style="display: inline;" onsubmit="return confirm('Bật phục vụ lại cho toàn bộ món đang tạm ngưng vào đầu ngày mới?');">
@@ -172,7 +172,7 @@
                     <!-- R208: Background Combo Maintenance Job Manual Trigger -->
                     <form method="post" action="${ctx}/admin/menu" style="display: inline;">
                         <input type="hidden" name="action" value="runComboJob">
-                        <button type="submit" class="btn btn-outline btn-sm" title="Gỡ ưu đãi quá hạn & kiểm tra trạng thái món trong Combo"><i class="fa-solid fa-robot"></i> Chạy Job Combo</button>
+                        <button type="submit" class="btn btn-outline btn-sm" title="Gỡ ưu đãi quá hạn & kiểm tra trạng thái món trong Combo"><i class="fa-solid fa-robot"></i> Chạy job combo</button>
                     </form>
 
                     <!-- R212: Export Excel / PDF / Print -->
@@ -188,7 +188,7 @@
 
                     <!-- R215: Import Excel + Template -->
                     <button type="button" class="btn btn-outline btn-sm" onclick="App.openModal('importExcelModal')">
-                        <i class="fa-solid fa-file-import"></i> Nhập Excel (Món + Combo)
+                        <i class="fa-solid fa-file-import"></i> Nhập Excel (món + combo)
                     </button>
                 </div>
             </div>
@@ -197,14 +197,14 @@
         <%-- [VŨ - R207 & R211] Khu vực 1: Bảng danh mục Món ăn lẻ (CRUD món ăn + nút bấm 1-click Đang phục vụ / Tạm ngưng) --%>
         <div class="card mb-3">
             <div class="card-header flex-between">
-                <h3 class="mb-0">1. Danh mục Món ăn lẻ &amp; Bật/Tắt phục vụ theo ngày (${menuItems.size()})</h3>
+                <h3 class="mb-0">1. Danh mục món ăn lẻ &amp; bật/tắt phục vụ theo ngày</h3>
                 <span class="text-muted" style="font-size: 0.8rem;">Không cần quản lý tồn kho — chỉ bấm trực tiếp vào nhãn trạng thái để bật/tắt món trong ngày</span>
             </div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Món ăn &amp; Dị ứng</th>
+                            <th>Món ăn &amp; dị ứng</th>
                             <th>Nhóm</th>
                             <th>Đơn giá</th>
                             <th>Trạng thái phục vụ</th>
@@ -257,17 +257,17 @@
         <%-- [VŨ - R208 & R213] Khu vực 2: Bảng Combo cặp đôi, thiết lập ưu đãi/khuyến mãi, quản lý món thành phần & bật/tắt quyền đổi món --%>
         <div class="card mb-3">
             <div class="card-header flex-between flex-wrap gap-sm">
-                <h3 class="mb-0">2. Combo Cặp đôi, Món tùy chọn đổi &amp; Ưu đãi theo Dịp / Khung giờ (${combos.size()})</h3>
-                <span class="text-muted" style="font-size: 0.8rem;">Hỗ trợ sửa/xóa Combo, gỡ khuyến mãi, bật/tắt quyền đổi món &amp; tự đồng bộ tổng số món</span>
+                <h3 class="mb-0">2. Combo cặp đôi, món tùy chọn đổi &amp; ưu đãi theo dịp / khung giờ</h3>
+                <span class="text-muted" style="font-size: 0.8rem;">Hỗ trợ sửa/xóa combo, gỡ khuyến mãi, bật/tắt quyền đổi món &amp; tự đồng bộ tổng số món</span>
             </div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Combo, Trạng thái &amp; Dịp ưu đãi</th>
-                            <th>Giá gốc / Khuyến mãi &amp; Khung giờ</th>
+                            <th>Combo, trạng thái &amp; dịp ưu đãi</th>
+                            <th>Giá gốc / khuyến mãi &amp; khung giờ</th>
                             <th>Chi tiết món (bấm nhãn để bật/tắt đổi món)</th>
-                            <th style="text-align: right;">Thêm món &amp; Thao tác</th>
+                            <th style="text-align: right;">Thêm món &amp; thao tác</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -348,7 +348,7 @@
                                                 data-desc="<c:out value='${cb.description}'/>"
                                                 data-status="<c:out value='${cb.status}'/>"
                                                 onclick="editComboFromBtn(this)">
-                                            <i class="fa-solid fa-pen"></i> Sửa / Ưu đãi
+                                            <i class="fa-solid fa-pen"></i> Sửa / ưu đãi
                                         </button>
                                         <c:if test="${not empty cb.promotionalPrice}">
                                             <form method="post" action="${ctx}/admin/menu" style="display: inline;">
@@ -391,9 +391,9 @@
         <%-- [VŨ - R210] Khu vực 3: Bảng quản lý Khung giờ & phụ thu khung giờ phục vụ (Thêm/Sửa/Xóa trực tiếp) --%>
         <div class="card mb-3">
             <div class="card-header flex-between flex-wrap gap-sm">
-                <h3 class="mb-0">3. Quản lý Khung giờ &amp; Thời gian phục vụ (${allTimeSlots.size()})</h3>
+                <h3 class="mb-0">3. Quản lý khung giờ &amp; thời gian phục vụ</h3>
                 <div class="flex gap-sm">
-                    <button type="button" class="btn btn-primary btn-sm" onclick="openSlotModal()"><i class="fa-solid fa-plus"></i> Thêm Khung giờ</button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="openSlotModal()"><i class="fa-solid fa-plus"></i> Thêm khung giờ</button>
                     <a href="${ctx}/admin/slots" class="btn btn-outline btn-sm"><i class="fa-solid fa-table-cells"></i> Ma trận lịch bàn trống</a>
                 </div>
             </div>
@@ -439,7 +439,7 @@
         <%-- [VŨ - R209] Khu vực 4: Hàng đợi Tiếp nhận & Chế biến Bếp (lọc theo từ khóa/trạng thái, xem dị ứng khách & cập nhật PENDING/PREPARING/COMPLETED) --%>
         <div class="card">
             <div class="card-header flex-between flex-wrap gap-sm">
-                <h3 class="mb-0">4. Hàng đợi Tiếp nhận &amp; Chế biến Bếp (${kitchenQueue.size()})</h3>
+                <h3 class="mb-0">4. Hàng đợi tiếp nhận &amp; chế biến bếp</h3>
                 <form method="get" action="${ctx}/admin/menu" class="flex flex-wrap gap-sm">
                     <c:if test="${not empty restaurantId}"><input type="hidden" name="restaurantId" value="${restaurantId}"></c:if>
                     <input type="text" name="kitchenKeyword" class="form-control" style="width: 190px; padding: 5px 10px; font-size: 0.82rem;"
@@ -450,17 +450,17 @@
                         <option value="PREPARING" ${prepFilter == 'PREPARING' ? 'selected' : ''}>Đang nấu</option>
                         <option value="COMPLETED" ${prepFilter == 'COMPLETED' ? 'selected' : ''}>Hoàn tất</option>
                     </select>
-                    <button type="submit" class="btn btn-primary btn-sm">Lọc Bếp</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Lọc bếp</button>
                 </form>
             </div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Booking &amp; Nhà hàng</th>
-                            <th>Món ăn &amp; Nguồn</th>
-                            <th>Dị ứng / Yêu cầu chế biến</th>
-                            <th>Tiến độ Bếp</th>
+                            <th>Booking &amp; nhà hàng</th>
+                            <th>Món ăn &amp; nguồn</th>
+                            <th>Dị ứng / yêu cầu chế biến</th>
+                            <th>Tiến độ bếp</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -517,7 +517,7 @@
 <div id="menuModal" class="modal-backdrop">
     <div class="modal-dialog">
         <div class="modal-header">
-            <h3 id="menuModalTitle" class="mb-0">Thêm Món ăn</h3>
+            <h3 id="menuModalTitle" class="mb-0">Thêm món ăn</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/menu" data-validate="true" novalidate>
@@ -571,7 +571,7 @@
 <div id="comboModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 620px;">
         <div class="modal-header">
-            <h3 id="comboModalTitle" class="mb-0">Tạo Combo Cặp đôi mới</h3>
+            <h3 id="comboModalTitle" class="mb-0">Tạo combo cặp đôi mới</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/menu" data-validate="true" novalidate>
@@ -582,7 +582,7 @@
             <div class="modal-body">
                 <div class="grid grid-2" style="gap: 10px;">
                     <div class="form-group">
-                        <label class="form-label">Phân loại Combo</label>
+                        <label class="form-label">Phân loại combo</label>
                         <select id="cType" name="comboType" class="form-select">
                             <option value="BASIC">Tiết kiệm</option>
                             <option value="PREMIUM">Cao cấp</option>
@@ -600,7 +600,7 @@
                     </div>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Tên Combo <span class="required">*</span></label>
+                    <label class="form-label">Tên combo <span class="required">*</span></label>
                     <input id="cName" name="comboName" type="text" class="form-control" data-rules="required">
                 </div>
                 <div class="grid grid-3" style="gap: 10px;">
@@ -645,13 +645,13 @@
                     </div>
                 </div>
                 <div class="form-group mb-0">
-                    <label class="form-label">Mô tả Combo</label>
+                    <label class="form-label">Mô tả combo</label>
                     <textarea id="cDesc" name="description" rows="2" class="form-textarea"></textarea>
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
-                <button type="submit" class="btn btn-primary">Lưu Combo &amp; Ưu đãi</button>
+                <button type="submit" class="btn btn-primary">Lưu combo &amp; ưu đãi</button>
             </div>
         </form>
     </div>
@@ -661,7 +661,7 @@
 <div id="slotModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 480px;">
         <div class="modal-header">
-            <h3 id="slotModalTitle" class="mb-0">Thêm Khung giờ phục vụ</h3>
+            <h3 id="slotModalTitle" class="mb-0">Thêm khung giờ phục vụ</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/menu">
@@ -701,7 +701,7 @@
 <div id="importExcelModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 540px;">
         <div class="modal-header">
-            <h3 class="mb-0">Nhập hàng loạt Món ăn &amp; Combo từ Excel (.xlsx)</h3>
+            <h3 class="mb-0">Nhập hàng loạt món ăn &amp; combo từ Excel</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/menu" enctype="multipart/form-data">
@@ -710,9 +710,9 @@
             <div class="modal-body">
                 <div class="alert alert-info" style="font-size: 0.82rem;">
                     <div>
-                        <strong>Hỗ trợ nhập đồng thời 2 Sheet (tự động Thêm mới hoặc Cập nhật giá nếu trùng tên/ID):</strong><br>
-                        • <strong>Sheet 1 (Thuc_Don_Mon_Le):</strong> Tên món | Nhóm | Đơn giá | Chay (1/0) | Dị ứng | Trạng thái<br>
-                        • <strong>Sheet 2 (Combo_Cap_Doi):</strong> Combo ID (tùy chọn) | Tên Combo | Loại | Giá gốc | Giá KM | Dịp | Số món | Mô tả
+                        <strong>Hỗ trợ nhập đồng thời 2 sheet (tự động thêm mới hoặc cập nhật giá nếu trùng tên/ID):</strong><br>
+                        • <strong>Sheet 1 (thuc_don_mon_le):</strong> Tên món | Nhóm | Đơn giá | Chay (1/0) | Dị ứng | Trạng thái<br>
+                        • <strong>Sheet 2 (combo_cap_doi):</strong> Combo ID (tùy chọn) | Tên combo | Loại | Giá gốc | Giá KM | Dịp | Số món | Mô tả
                     </div>
                 </div>
                 <div class="mb-3">
@@ -728,7 +728,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
-                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-file-import"></i> Import Món &amp; Combo ngay</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-file-import"></i> Import món &amp; combo ngay</button>
             </div>
         </form>
     </div>

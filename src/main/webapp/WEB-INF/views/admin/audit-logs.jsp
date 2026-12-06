@@ -72,7 +72,7 @@
         <!-- Audit Log Table -->
         <div class="card">
             <div class="card-header">
-                <h3 class="mb-0">Lịch sử thao tác nhân viên (${logs.size()} bản ghi)</h3>
+                <h3 class="mb-0">Lịch sử thao tác nhân viên</h3>
             </div>
             <div class="table-responsive">
                 <table class="data-table">
@@ -82,7 +82,7 @@
                             <th>Thời gian</th>
                             <th>Nhân sự thực hiện</th>
                             <th>Hành động</th>
-                            <th>Bảng &amp; Đối tượng</th>
+                            <th>Bảng &amp; đối tượng</th>
                             <th>Mô tả chi tiết</th>
                         </tr>
                     </thead>

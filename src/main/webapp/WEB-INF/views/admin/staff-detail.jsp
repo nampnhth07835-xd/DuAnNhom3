@@ -12,7 +12,7 @@
             <a href="${ctx}/admin/staff" class="btn btn-ghost btn-sm">
                 <i class="fa-solid fa-arrow-left"></i> Quay lại danh sách nhân sự
             </a>
-            <c:if test="${staff.userId != sessionScope.currentUser.userId}">
+            <c:if test="${staff.userId != requestScope.currentUser.userId}">
                 <form method="post" action="${ctx}/admin/staff"
                       onsubmit="return confirm('Xác nhận thay đổi trạng thái tài khoản nhân sự này?');">
                     <input type="hidden" name="action" value="${staff.status == 'LOCKED' ? 'unlock' : 'lock'}">
@@ -72,7 +72,7 @@
             <!-- Update RBAC Roles for this Staff -->
             <div class="card">
                 <div class="card-header">
-                    <h3 class="mb-0">Phân quyền Vai trò (RBAC)</h3>
+                    <h3 class="mb-0">Phân quyền vai trò</h3>
                 </div>
                 <div class="card-body">
                     <form method="post" action="${ctx}/admin/roles">
@@ -109,7 +109,7 @@
         <!-- Staff Personal Audit Logs -->
         <div class="card">
             <div class="card-header">
-                <h3 class="mb-0">Lịch sử thao tác của nhân viên (${recentLogs.size()} gần nhất)</h3>
+                <h3 class="mb-0">Lịch sử thao tác của nhân viên</h3>
             </div>
             <div class="table-responsive">
                 <table class="data-table">

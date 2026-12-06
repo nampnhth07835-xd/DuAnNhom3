@@ -12,10 +12,10 @@
         <!-- Tab Switcher -->
         <div class="flex flex-wrap gap-sm mb-3">
             <a href="${ctx}/admin/reviews?tab=reviews" class="btn btn-sm ${activeTab != 'complaints' ? 'btn-primary' : 'btn-outline'}">
-                <i class="fa-solid fa-star"></i> Đánh giá 5 Tiêu chí (${reviews.size()})
+                <i class="fa-solid fa-star"></i> Đánh giá 5 tiêu chí (${reviews.size()})
             </a>
             <a href="${ctx}/admin/reviews?tab=complaints" class="btn btn-sm ${activeTab == 'complaints' ? 'btn-primary' : 'btn-outline'}">
-                <i class="fa-solid fa-triangle-exclamation"></i> Khiếu nại &amp; Bồi hoàn (${complaints.size()})
+                <i class="fa-solid fa-triangle-exclamation"></i> Khiếu nại &amp; bồi hoàn (${complaints.size()})
             </a>
         </div>
 
@@ -30,10 +30,10 @@
                                 <label class="form-label">Trạng thái xử lý</label>
                                 <select name="complaintStatus" class="form-select">
                                     <option value="">Tất cả trạng thái</option>
-                                    <option value="OPEN" ${complaintStatusFilter == 'OPEN' ? 'selected' : ''}>OPEN (Mới tiếp nhận)</option>
-                                    <option value="INVESTIGATING" ${complaintStatusFilter == 'INVESTIGATING' ? 'selected' : ''}>INVESTIGATING (Đang xác minh)</option>
-                                    <option value="RESOLVED" ${complaintStatusFilter == 'RESOLVED' ? 'selected' : ''}>RESOLVED (Đã bồi hoàn)</option>
-                                    <option value="REJECTED" ${complaintStatusFilter == 'REJECTED' ? 'selected' : ''}>REJECTED (Từ chối)</option>
+                                    <option value="OPEN" ${complaintStatusFilter == 'OPEN' ? 'selected' : ''}>Mới tiếp nhận</option>
+                                    <option value="INVESTIGATING" ${complaintStatusFilter == 'INVESTIGATING' ? 'selected' : ''}>Đang xác minh</option>
+                                    <option value="RESOLVED" ${complaintStatusFilter == 'RESOLVED' ? 'selected' : ''}>Đã bồi hoàn</option>
+                                    <option value="REJECTED" ${complaintStatusFilter == 'REJECTED' ? 'selected' : ''}>Từ chối</option>
                                 </select>
                             </div>
                             <div>
@@ -41,7 +41,7 @@
                                 <select name="complaintType" class="form-select">
                                     <option value="">Tất cả loại</option>
                                     <option value="WRONG_DECOR" ${complaintTypeFilter == 'WRONG_DECOR' ? 'selected' : ''}>Trang trí sai cam kết</option>
-                                    <option value="LATE_CAKE" ${complaintTypeFilter == 'LATE_CAKE' ? 'selected' : ''}>Bánh / Quà trễ giờ</option>
+                                    <option value="LATE_CAKE" ${complaintTypeFilter == 'LATE_CAKE' ? 'selected' : ''}>Bánh / quà trễ giờ</option>
                                     <option value="NO_PRIVACY" ${complaintTypeFilter == 'NO_PRIVACY' ? 'selected' : ''}>Không riêng tư</option>
                                     <option value="BAD_SERVICE" ${complaintTypeFilter == 'BAD_SERVICE' ? 'selected' : ''}>Phục vụ kém</option>
                                     <option value="OTHER" ${complaintTypeFilter == 'OTHER' ? 'selected' : ''}>Khác</option>
@@ -57,15 +57,15 @@
 
                 <!-- COMPLAINTS TABLE -->
                 <div class="card">
-                    <div class="card-header"><h3 class="mb-0">Danh sách Khiếu nại &amp; Đề xuất Bồi hoàn (${complaints.size()})</h3></div>
+                    <div class="card-header"><h3 class="mb-0">Danh sách khiếu nại &amp; đề xuất bồi hoàn</h3></div>
                     <div class="table-responsive">
                         <table class="data-table">
                             <thead>
                                 <tr>
-                                    <th>Mã / Đơn đặt bàn</th>
-                                    <th>Khách hàng &amp; Loại</th>
+                                    <th>Mã / đơn đặt bàn</th>
+                                    <th>Khách hàng &amp; loại</th>
                                     <th>Nội dung sự cố</th>
-                                    <th>Trạng thái &amp; Bồi hoàn</th>
+                                    <th>Trạng thái &amp; bồi hoàn</th>
                                     <th style="text-align: right;">Xử lý</th>
                                 </tr>
                             </thead>
@@ -179,7 +179,7 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="form-label">Từ khóa / Mã đơn</label>
+                                <label class="form-label">Từ khóa / mã đơn</label>
                                 <input name="keyword" type="text" class="form-control" value="<c:out value='${keyword}'/>" placeholder="BK..., nhận xét...">
                             </div>
                             <div style="display: flex; gap: 8px;">
@@ -192,14 +192,14 @@
 
                 <!-- REVIEWS TABLE -->
                 <div class="card">
-                    <div class="card-header"><h3 class="mb-0">Đánh giá Khách hàng (5 Tiêu chí) (${reviews.size()})</h3></div>
+                    <div class="card-header"><h3 class="mb-0">Đánh giá khách hàng · 5 Tiêu chí</h3></div>
                     <div class="table-responsive">
                         <table class="data-table">
                             <thead>
                                 <tr>
-                                    <th>Đơn &amp; Khách hàng</th>
+                                    <th>Đơn &amp; khách hàng</th>
                                     <th>5 Tiêu chí chấm điểm</th>
-                                    <th>Nhận xét &amp; Ảnh</th>
+                                    <th>Nhận xét &amp; ảnh</th>
                                     <th style="text-align: right;">Kiểm duyệt</th>
                                 </tr>
                             </thead>
@@ -258,7 +258,7 @@
 <div id="compensationModal" class="modal-backdrop">
     <div class="modal-dialog">
         <div class="modal-header">
-            <h3 id="compModalTitle" class="mb-0">Đề xuất &amp; Xử lý Bồi hoàn</h3>
+            <h3 id="compModalTitle" class="mb-0">Đề xuất &amp; xử lý bồi hoàn</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/complaints" data-validate="true" novalidate>
@@ -268,18 +268,18 @@
                 <div class="form-group">
                     <label class="form-label">Hình thức bồi hoàn <span class="required">*</span></label>
                     <select id="mCompType" name="compensationType" class="form-select">
-                        <option value="VOUCHER">Tặng mã Voucher (tự tạo Coupon sử dụng 1 lần)</option>
+                        <option value="VOUCHER">Tặng mã voucher (tự tạo coupon sử dụng 1 lần)</option>
                         <option value="REFUND_PARTIAL">Hoàn tiền một phần (REFUND_PARTIAL)</option>
                         <option value="FREE_DECOR_NEXT_TIME">Miễn phí trang trí lần sau (FREE_DECOR_NEXT_TIME)</option>
                     </select>
                 </div>
                 <div class="grid grid-2" style="gap: 10px;">
                     <div class="form-group">
-                        <label class="form-label">Giá trị tiền / Voucher (VNĐ)</label>
+                        <label class="form-label">Giá trị tiền / voucher (VNĐ)</label>
                         <input id="mCompAmount" name="amount" type="number" min="0" step="10000" class="form-control" placeholder="VD: 200000">
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Mã Voucher (nếu tặng voucher)</label>
+                        <label class="form-label">Mã voucher (nếu tặng voucher)</label>
                         <input id="mCompVoucher" name="voucherCode" type="text" class="form-control" style="text-transform: uppercase;" placeholder="VD: SORRY200">
                     </div>
                 </div>
@@ -291,7 +291,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-ghost" data-modal-close>Đóng</button>
-                <button type="submit" class="btn btn-success"><i class="fa-solid fa-check"></i> Lưu bồi hoàn &amp; Đóng khiếu nại</button>
+                <button type="submit" class="btn btn-success"><i class="fa-solid fa-check"></i> Lưu bồi hoàn &amp; đóng khiếu nại</button>
             </div>
         </form>
     </div>

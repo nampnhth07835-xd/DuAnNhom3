@@ -67,18 +67,70 @@ public class PaymentRefundDAO extends BaseDAO {
     }
 
     /**
+     * Huy cac giao dich dang cho (PENDING) cua don, vi du ma QR cu khi thu ngan doi sang tien mat
+     * hoac tao ma QR moi; tranh truong hop khach quet ma cu sau do va bi thu tien 2 lan.
+     */
+    public int failPendingPayments(int bookingId) throws SQLException {
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "UPDATE [booking_payments] SET [payment_status] = 'FAILED' WHERE [booking_id] = ? AND [payment_status] = 'PENDING'")) {
+            ps.setInt(1, bookingId);
+            return ps.executeUpdate();
+        }
+    }
+
+    /** Luu so tien khach dua & tien thoi (thanh toan tien mat tai quay). */
+    public void saveCashDetails(int paymentId, BigDecimal cashReceived, BigDecimal changeAmount) {
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "UPDATE [booking_payments] SET [cash_received] = ?, [change_amount] = ? WHERE [payment_id] = ?")) {
+            ps.setBigDecimal(1, cashReceived);
+            ps.setBigDecimal(2, changeAmount);
+            ps.setInt(3, paymentId);
+            ps.executeUpdate();
+        } catch (SQLException ignored) {
+            // CSDL chua co cot -> bo qua, khong anh huong giao dich
+        }
+    }
+
+    /**
      * Updates an existing payment's status (PENDING -> PAID / FAILED) and syncs bill + booking status.
      */
     public void updatePaymentStatus(int paymentId, String newStatus, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
             Integer bookingId = null;
-            try (PreparedStatement ps = conn.prepareStatement("SELECT [booking_id] FROM [booking_payments] WHERE [payment_id] = ?")) {
+            String oldStatus = null;
+            String bookingStatus = null;
+            BigDecimal amount = BigDecimal.ZERO;
+            BigDecimal remaining = BigDecimal.ZERO;
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT bp.[booking_id], bp.[payment_status], bp.[amount], b.[booking_status],
+                           ISNULL(bs.[remaining_amount], 0) AS remaining_amount
+                    FROM [booking_payments] bp WITH (UPDLOCK, ROWLOCK)
+                    INNER JOIN [bookings] b ON b.[booking_id] = bp.[booking_id]
+                    LEFT JOIN [booking_bill_summaries] bs ON bs.[booking_id] = bp.[booking_id]
+                    WHERE bp.[payment_id] = ?
+                    """)) {
                 ps.setInt(1, paymentId);
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) bookingId = rs.getInt("booking_id");
+                    if (rs.next()) {
+                        bookingId = rs.getInt("booking_id");
+                        oldStatus = rs.getString("payment_status");
+                        bookingStatus = rs.getNString("booking_status");
+                        amount = getBigDecimalOrZero(rs, "amount");
+                        remaining = getBigDecimalOrZero(rs, "remaining_amount");
+                    }
                 }
             }
             if (bookingId == null) throw new IllegalArgumentException("Không tìm thấy giao dịch thanh toán #" + paymentId);
+            if (newStatus.equalsIgnoreCase(oldStatus)) return;
+            if (BookingStatus.CANCELLED.equalsIgnoreCase(bookingStatus)) {
+                throw new IllegalArgumentException("Đơn đã hủy, không thể đổi trạng thái giao dịch. Hãy xử lý qua phiếu hoàn tiền.");
+            }
+            if (BookingStatus.PAYMENT_PAID.equalsIgnoreCase(newStatus) && amount.compareTo(remaining) > 0) {
+                throw new IllegalArgumentException("Giao dịch " + amount.longValue() + "đ lớn hơn số tiền đơn còn phải trả ("
+                        + remaining.longValue() + "đ), không thể xác nhận đã thu.");
+            }
 
             String updSql = """
                     UPDATE [booking_payments]
@@ -136,11 +188,22 @@ public class PaymentRefundDAO extends BaseDAO {
     }
 
     public BookingPayment confirmQrPaymentByCode(String txnCode) throws SQLException {
-        return DBContext.executeInTransaction(conn -> {
+        Integer confirmedId = DBContext.executeInTransaction(conn -> {
             Integer paymentId = null;
             Integer bookingId = null;
             String currentStatus = null;
-            String sel = "SELECT [payment_id], [booking_id], [payment_status] FROM [booking_payments] WHERE [transaction_code] = ?";
+            String bookingStatus = null;
+            java.sql.Timestamp deadline = null;
+            BigDecimal remaining = BigDecimal.ZERO;
+            // Khoa dong giao dich + don de tranh xac nhan trung / dua voi job tu huy don qua han
+            String sel = """
+                    SELECT bp.[payment_id], bp.[booking_id], bp.[payment_status],
+                           b.[booking_status], b.[payment_deadline], ISNULL(bs.[remaining_amount], 0) AS remaining_amount
+                    FROM [booking_payments] bp WITH (UPDLOCK, ROWLOCK)
+                    INNER JOIN [bookings] b WITH (UPDLOCK) ON b.[booking_id] = bp.[booking_id]
+                    LEFT JOIN [booking_bill_summaries] bs ON bs.[booking_id] = bp.[booking_id]
+                    WHERE bp.[transaction_code] = ?
+                    """;
             try (PreparedStatement ps = conn.prepareStatement(sel)) {
                 ps.setNString(1, txnCode);
                 try (ResultSet rs = ps.executeQuery()) {
@@ -148,11 +211,27 @@ public class PaymentRefundDAO extends BaseDAO {
                         paymentId = rs.getInt("payment_id");
                         bookingId = rs.getInt("booking_id");
                         currentStatus = rs.getString("payment_status");
+                        bookingStatus = rs.getNString("booking_status");
+                        deadline = rs.getTimestamp("payment_deadline");
+                        remaining = getBigDecimalOrZero(rs, "remaining_amount");
                     }
                 }
             }
             if (paymentId == null || bookingId == null) return null;
+            if (BookingStatus.PAYMENT_FAILED.equalsIgnoreCase(currentStatus)) {
+                throw new IllegalArgumentException("Giao dịch đã hết hạn hoặc đã bị hủy, không thể xác nhận.");
+            }
             if (!BookingStatus.PAYMENT_PAID.equalsIgnoreCase(currentStatus)) {
+                if (BookingStatus.CANCELLED.equalsIgnoreCase(bookingStatus)) {
+                    throw new IllegalArgumentException("Đơn đặt bàn đã bị hủy nên không thể xác nhận thanh toán.");
+                }
+                if (BookingStatus.PENDING.equalsIgnoreCase(bookingStatus) && deadline != null
+                        && deadline.toLocalDateTime().isBefore(java.time.LocalDateTime.now())) {
+                    throw new IllegalArgumentException("Đã quá hạn chuyển khoản tiền cọc. Đơn sẽ tự hủy, vui lòng đặt bàn lại.");
+                }
+                if (remaining.signum() <= 0) {
+                    throw new IllegalArgumentException("Đơn đã được thanh toán đủ bằng hình thức khác, giao dịch QR này không còn hiệu lực.");
+                }
                 String upd = "UPDATE [booking_payments] SET [payment_status] = 'PAID', [paid_at] = GETDATE() WHERE [payment_id] = ?";
                 try (PreparedStatement ps = conn.prepareStatement(upd)) {
                     ps.setInt(1, paymentId);
@@ -160,8 +239,10 @@ public class PaymentRefundDAO extends BaseDAO {
                 }
                 syncBillAndConfirmBooking(conn, bookingId);
             }
-            return findPaymentByTransactionCode(txnCode);
+            return paymentId;
         });
+        // Doc lai sau khi commit (doc bang ket noi khac ben trong giao dich se bi khoa cho)
+        return confirmedId != null ? findPaymentById(confirmedId) : null;
     }
 
     public List<BookingPayment> findPaymentsByBookingId(int bookingId) throws SQLException {
@@ -279,16 +360,22 @@ public class PaymentRefundDAO extends BaseDAO {
     }
 
     public void updateRefundStatus(int refundId, String newStatus, int actorStaffId) throws SQLException {
+        if (BookingStatus.REFUND_PENDING.equalsIgnoreCase(newStatus)) {
+            throw new IllegalArgumentException("Chỉ có thể chuyển phiếu hoàn tiền sang Đã hoàn hoặc Từ chối.");
+        }
         DBContext.executeInTransactionVoid(conn -> {
+            // Chi xu ly phieu dang cho: tranh doi phieu da hoan tien sang tu choi (lam sai so lieu thuc thu)
             String sql = """
                     UPDATE [booking_refunds]
                     SET [refund_status] = ?, [processed_at] = GETDATE()
-                    WHERE [refund_id] = ?
+                    WHERE [refund_id] = ? AND [refund_status] = 'PENDING'
                     """;
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setNString(1, newStatus);
                 ps.setInt(2, refundId);
-                ps.executeUpdate();
+                if (ps.executeUpdate() == 0) {
+                    throw new IllegalArgumentException("Phiếu hoàn tiền #" + refundId + " không tồn tại hoặc đã được xử lý trước đó.");
+                }
             }
             logStaffAudit(conn, actorStaffId, "UPDATE_REFUND", "booking_refunds", refundId,
                     "Xử lý yêu cầu hoàn tiền cọc #" + refundId + " -> " + newStatus);
@@ -354,6 +441,12 @@ public class PaymentRefundDAO extends BaseDAO {
         p.setAmount(getBigDecimalOrZero(rs, "amount"));
         p.setPaymentStatus(rs.getString("payment_status"));
         p.setPaidAt(getLocalDateTime(rs, "paid_at"));
+        try {
+            p.setCashReceived(rs.getBigDecimal("cash_received"));
+            p.setChangeAmount(rs.getBigDecimal("change_amount"));
+        } catch (SQLException ignored) {
+            // cot chua ton tai hoac query khong chon cot nay
+        }
         p.setBookingCode(rs.getString("booking_code"));
         p.setCustomerName(rs.getNString("customer_name"));
         p.setRestaurantName(rs.getNString("restaurant_name"));

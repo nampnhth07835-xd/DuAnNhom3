@@ -6,7 +6,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Xác nhận Thanh toán QR</title>
+    <title>Xác nhận thanh toán QR</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <style>
         body { font-family: system-ui, -apple-system, sans-serif; background: #FDF8F5; color: #2B1B21; margin: 0; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
@@ -36,7 +36,7 @@
         </c:when>
         <c:otherwise>
             <div style="font-size: 2.4rem; color: #7B1E3B; margin-bottom: 8px;"><i class="fa-solid fa-shield-halved"></i></div>
-            <h2 style="margin: 0 0 6px;">Xác nhận Thanh toán</h2>
+            <h2 style="margin: 0 0 6px;">Xác nhận thanh toán</h2>
             <div style="color: #6B575E; font-size: 0.9rem;">
                 Đơn: <strong><c:out value="${payment.bookingCode}"/></strong> · <c:out value="${payment.paymentMethod}"/>
             </div>

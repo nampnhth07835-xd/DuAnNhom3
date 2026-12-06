@@ -49,8 +49,8 @@ public class AdminAuditLogServlet extends BaseAdminServlet {
         req.setAttribute("filterFromDate", req.getParameter("fromDate"));
         req.setAttribute("filterToDate", req.getParameter("toDate"));
         forwardAdminView(req, resp, "/WEB-INF/views/admin/audit-logs.jsp", "audit",
-                "Nhật ký Thao tác Nhân viên | L'Amour Ops",
-                "Nhật ký Thao tác (Audit Logs)",
+                "Nhật ký thao tác nhân viên | L'Amour Ops",
+                "Nhật ký thao tác",
                 "Truy vết toàn bộ thay đổi quan trọng của nhân sự trên hệ thống RomanticDiningStore");
     }
 }

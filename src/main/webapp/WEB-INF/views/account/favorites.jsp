@@ -10,20 +10,20 @@
         <div class="section-header" style="margin-bottom: 24px;">
             <div>
                 <div class="section-eyebrow"><i class="fa-solid fa-heart"></i> Bộ sưu tập cá nhân</div>
-                <h1 class="section-title mb-0">Combo &amp; Thực đơn Yêu thích</h1>
-                <p class="section-subtitle">Lưu nhanh các combo và món ăn ưng ý cho các dịp kỷ niệm sắp tới.</p>
+                <h1 class="section-title mb-0">Combo &amp; thực đơn yêu thích</h1>
+                <p class="section-subtitle">Combo và món ăn bạn đã lưu.</p>
             </div>
             <div class="flex gap-sm">
-                <a href="${ctx}/restaurants" class="btn btn-outline btn-sm">Xem Sơ đồ bàn</a>
-                <a href="${ctx}/menu" class="btn btn-primary btn-sm">Xem Thực đơn &amp; Combo</a>
+                <a href="${ctx}/restaurants" class="btn btn-outline btn-sm">Xem sơ đồ bàn</a>
+                <a href="${ctx}/menu" class="btn btn-primary btn-sm">Xem thực đơn &amp; combo</a>
             </div>
         </div>
 
         <!-- Favorite Combos & Menu Items -->
-        <h2 class="mb-2" style="font-size: 1.4rem;">Combo &amp; Món ăn Yêu thích (${favoriteMenus.size()})</h2>
+        <h2 class="mb-2" style="font-size: 1.4rem;">Combo &amp; món ăn yêu thích</h2>
         <c:choose>
             <c:when test="${empty favoriteMenus}">
-                <div class="card"><div class="card-body text-muted text-center">Chưa lưu Combo hoặc Món ăn yêu thích nào.</div></div>
+                <div class="card"><div class="card-body text-muted text-center">Chưa lưu combo hoặc món ăn yêu thích nào.</div></div>
             </c:when>
             <c:otherwise>
                 <div class="grid grid-3">

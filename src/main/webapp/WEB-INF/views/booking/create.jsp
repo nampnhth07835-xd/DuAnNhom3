@@ -5,110 +5,121 @@
 <body>
 <%@ include file="/WEB-INF/views/layout/header.jspf" %>
 
+<style>
+    .bk-steps { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+    .bk-step-tab { flex: 1; min-width: 160px; display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+        border: 1px solid var(--color-border); border-radius: 12px; background: #FFF; color: var(--color-text-light);
+        font-weight: 600; cursor: pointer; }
+    .bk-step-tab .num { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center;
+        justify-content: center; background: var(--color-bg); font-size: 0.9rem; }
+    .bk-step-tab.active { border-color: var(--color-primary); color: var(--color-primary); }
+    .bk-step-tab.active .num, .bk-step-tab.done .num { background: var(--color-primary); color: #FFF; }
+    .bk-panel { display: none; }
+    .bk-panel.active { display: grid; gap: 20px; }
+    .bk-review-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0;
+        border-bottom: 1px dashed var(--color-border); font-size: 0.92rem; }
+    .bk-review-row span:first-child { color: var(--color-text-light); }
+    .bk-nav { display: flex; justify-content: space-between; gap: 10px; }
+</style>
+
 <main class="section-sm">
     <div class="container">
         <div class="flex-between flex-wrap gap-sm mb-3">
-            <div>
-                <span class="badge badge-gold mb-1"><i class="fa-solid fa-ring"></i> Master Booking Flow</span>
-                <h1 class="mb-0" style="font-size: 2rem;">Hoàn tất Đặt bàn &amp; Dịch vụ Hẹn hò</h1>
-                <p class="text-muted mb-0">Liên kết đồng bộ bàn trống, trang trí, bánh, hoa quà, thực đơn &amp; kịch bản bất ngờ trong một hóa đơn duy nhất.</p>
-            </div>
+            <h1 class="mb-0" style="font-size: 1.9rem;">Đặt bàn</h1>
             <a href="${ctx}/booking/my-bookings" class="btn btn-outline btn-sm">
-                <i class="fa-solid fa-receipt"></i> Đơn đặt bàn của tôi
+                <i class="fa-solid fa-receipt"></i> Đơn của tôi
             </a>
         </div>
 
-        <form id="masterBookingForm" method="post" action="${ctx}/booking/create" data-validate="true" novalidate>
+        <div class="bk-steps">
+            <div class="bk-step-tab" data-step="1" onclick="goStep(1)"><span class="num">1</span> Chọn bàn</div>
+            <div class="bk-step-tab" data-step="2" onclick="goStep(2)"><span class="num">2</span> Dịch vụ &amp; liên hệ</div>
+            <div class="bk-step-tab" data-step="3" onclick="goStep(3)"><span class="num">3</span> Xem lại &amp; xác nhận</div>
+        </div>
+
+        <form id="masterBookingForm" method="post" action="${ctx}/booking/create" novalidate>
+            <input type="hidden" id="bkRestaurant" name="restaurantId" value="${restaurants[0].restaurantId}">
             <div style="display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 24px; align-items: start;" class="hero-grid">
-                <!-- LEFT COLUMN: SPACE, SERVICES SUMMARY, CONTACT & PAYMENT -->
-                <div style="display: grid; gap: 20px;">
-
-                    <!-- STEP 1: RESTAURANT, DATE, SLOT & TABLE -->
-                    <div class="card">
-                        <div class="card-header">
-                            <h3 class="mb-0"><i class="fa-solid fa-utensils" style="color: var(--color-primary);"></i> 1. Chọn Nhà hàng, Khung giờ &amp; Bàn</h3>
-                            <span class="badge badge-info">Khóa bàn tự động (Transaction)</span>
-                        </div>
-                        <div class="card-body">
-                            <div class="grid grid-2" style="gap: 14px;">
-                                <div class="form-group">
-                                    <label class="form-label">Nhà hàng</label>
-                                    <input type="hidden" id="bkRestaurant" name="restaurantId" value="${restaurants[0].restaurantId}">
-                                    <div class="form-control" style="background: var(--color-bg-soft); display: flex; align-items: center; gap: 8px; font-weight: 600;">
-                                        <i class="fa-solid fa-store" style="color: var(--color-primary);"></i>
-                                        <span><c:out value="${restaurants[0].restaurantName}"/> <c:if test="${not empty restaurants[0].district}">(<c:out value="${restaurants[0].district}"/>)</c:if></span>
+                <div>
+                    <!-- ===== BUOC 1: SO NGUOI, NGAY, GIO, BAN ===== -->
+                    <section class="bk-panel" id="panel1">
+                        <div class="card">
+                            <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-utensils" style="color: var(--color-primary);"></i> Chọn số người, ngày, giờ &amp; bàn</h3></div>
+                            <div class="card-body">
+                                <div class="grid grid-2" style="gap: 14px;">
+                                    <div class="form-group">
+                                        <label class="form-label" for="bkGuests">Số người <span class="required">*</span></label>
+                                        <input id="bkGuests" name="guestCount" type="number" min="1" max="20" class="form-control"
+                                               value="${draft.guestCount > 0 ? draft.guestCount : 2}">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="bkDate">Ngày <span class="required">*</span></label>
+                                        <input id="bkDate" name="bookingDate" type="date" class="form-control"
+                                               min="<c:out value='${todayDate}'/>" max="<c:out value='${maxDate}'/>" value="<c:out value='${draft.bookingDate}'/>">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="bkTime">Giờ đến <span class="required">*</span></label>
+                                        <input id="bkTime" name="arrivalTime" type="time" step="300" class="form-control"
+                                               value="<c:out value='${draft.arrivalTime}'/>">
+                                        <div class="text-muted mt-1" style="font-size: 0.8rem;">
+                                            Giờ mở cửa:
+                                            <c:forEach var="ts" items="${timeSlots}" varStatus="st">
+                                                <c:out value="${ts.timeRangeLabel}"/><c:if test="${!st.last}">, </c:if>
+                                            </c:forEach>
+                                            <c:if test="${empty timeSlots}"><strong style="color: var(--color-danger);">Ngày này nhà hàng nghỉ</strong></c:if>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="bkDuration">Thời gian dùng bữa</label>
+                                        <select id="bkDuration" name="durationHours" class="form-select">
+                                            <c:forEach var="h" items="1.0,1.5,2.0,2.5,3.0,4.0,5.0,6.0,8.0,10.0,12.0"><c:if test="${h <= maxStayHours}">
+                                                <option value="${h}" ${draft.durationHours == h ? 'selected' : ''}>${h} giờ</option></c:if>
+                                            </c:forEach>
+                                        </select>
                                     </div>
                                 </div>
-
-                                <div class="form-group">
-                                    <label class="form-label" for="bkDate">Ngày hẹn hò <span class="required">*</span></label>
-                                    <input id="bkDate" name="bookingDate" type="date" class="form-control" required
-                                           min="<c:out value='${todayDate}'/>" max="<c:out value='${maxDate}'/>" value="<c:out value='${draft.bookingDate}'/>"
-                                           onchange="refreshLiveTables()">
-                                </div>
-
-                                <div class="form-group">
-                                    <label class="form-label" for="bkSlot">Khung giờ / Ca phục vụ <span class="required">*</span></label>
-                                    <select id="bkSlot" name="slotId" class="form-select" required onchange="refreshLiveTables()">
-                                        <c:forEach var="ts" items="${timeSlots}">
-                                            <option value="${ts.slotId}" data-surcharge="${ts.slotSurcharge}" ${draft.slotId == ts.slotId ? 'selected' : ''}>
-                                                <c:out value="${ts.slotName}"/> (<c:out value="${ts.timeRangeLabel}"/>)
-                                                <c:if test="${ts.slotSurcharge > 0}"> · +<fmt:formatNumber value="${ts.slotSurcharge}" type="number" groupingUsed="true"/>đ</c:if>
-                                            </option>
-                                        </c:forEach>
-                                    </select>
-                                </div>
-
-                                <div class="form-group">
-                                    <label class="form-label" for="bkTable">Vị trí bàn <span class="required">*</span></label>
-                                    <select id="bkTable" name="tableId" class="form-select" required onchange="recalcBillSummary()">
-                                        <option value="" data-surcharge="0">-- Chọn bàn còn trống --</option>
+                                <div class="form-group mb-0">
+                                    <label class="form-label" for="bkTable">Bàn <span class="required">*</span></label>
+                                    <select id="bkTable" name="tableId" class="form-select">
+                                        <option value="" data-surcharge="0" data-capacity="0">-- Chọn bàn còn trống --</option>
                                         <c:forEach var="t" items="${tables}">
-                                            <c:set var="isBookedOrBlocked" value="${t.currentSlotStatus == 'BOOKED' or t.currentSlotStatus == 'BLOCKED' or t.status != 'AVAILABLE'}"/>
-                                            <option value="${t.tableId}" data-surcharge="${t.surcharge}"
-                                                    ${draft.tableId == t.tableId ? 'selected' : ''}
-                                                    ${isBookedOrBlocked ? 'disabled' : ''}>
-                                                Bàn <c:out value="${t.tableNumber}"/> - <c:out value="${t.areaName}"/> (${t.capacity} khách)
-                                                <c:if test="${t.surcharge > 0}"> · +<fmt:formatNumber value="${t.surcharge}" type="number" groupingUsed="true"/>đ</c:if>
-                                                <c:choose>
-                                                    <c:when test="${t.currentSlotStatus == 'HOLD_TEMPORARY'}"> [ĐANG GIỮ CHỖ]</c:when>
-                                                    <c:when test="${isBookedOrBlocked}"> [ĐÃ ĐẶT / KÍN]</c:when>
-                                                </c:choose>
+                                            <c:set var="isLocked" value="${t.currentSlotStatus == 'BOOKED' or t.currentSlotStatus == 'BLOCKED' or t.status != 'AVAILABLE'}"/>
+                                            <option value="${t.tableId}" data-surcharge="${t.surcharge}" data-capacity="${t.capacity}"
+                                                    data-locked="${isLocked}" data-label="Bàn ${t.tableNumber} · ${t.areaName} · ${t.capacity} người"
+                                                    ${draft.tableId == t.tableId ? 'selected' : ''}>
+                                                Bàn <c:out value="${t.tableNumber}"/> · <c:out value="${t.areaName}"/> · ${t.capacity} người
                                             </option>
                                         </c:forEach>
                                     </select>
-                                    <div id="liveTableStatusHint" class="text-muted mt-1" style="font-size: 0.78rem;">
-                                        Bạn cũng có thể chọn trực quan trên <a href="${ctx}/restaurants/detail?id=${draft.restaurantId}">Sơ đồ bàn nhà hàng</a>.
+                                    <div id="liveTableStatusHint" class="text-muted mt-1" style="font-size: 0.8rem;">
+                                        Xem vị trí trên <a href="${ctx}/restaurants/detail?id=${draft.restaurantId}" class="js-service-link">sơ đồ bàn</a>.
                                     </div>
-                                </div>
-
-                                <div class="form-group mb-0">
-                                    <label class="form-label" for="bkGuests">Số lượng khách</label>
-                                    <input id="bkGuests" name="guestCount" type="number" min="1" max="20" class="form-control"
-                                           value="${draft.guestCount > 0 ? draft.guestCount : 2}">
-                                </div>
-
-                                <div class="form-group mb-0">
-                                    <label class="form-label" for="bkDuration">Thời lượng dự kiến (giờ)</label>
-                                    <input id="bkDuration" name="durationHours" type="number" step="0.5" min="1" max="6" class="form-control"
-                                           value="${not empty draft.durationHours ? draft.durationHours : '2.0'}">
                                 </div>
                             </div>
+                            <div class="mt-3">
+                                <label class="form-label"><i class="fa-solid fa-map-location-dot"></i> Sơ đồ bàn theo tầng: bấm vào bàn màu xanh để chọn</label>
+                                <div id="guestLiveFloorMap"><div class="text-muted" style="font-size: 0.85rem;">Chọn ngày và giờ để xem bàn trống.</div></div>
+                            </div>
                         </div>
-                    </div>
+                        <div class="bk-nav">
+                            <span></span>
+                            <button type="button" class="btn btn-primary" onclick="goStep(2)">Tiếp tục <i class="fa-solid fa-arrow-right"></i></button>
+                        </div>
+                    </section>
 
-                    <!-- STEP 2: ALL 5 LINKED ROMANTIC SERVICES FROM DRAFT -->
-                    <div class="card">
-                        <div class="card-header">
-                            <h3 class="mb-0"><i class="fa-solid fa-wand-magic-sparkles" style="color: var(--color-primary);"></i> 2. Dịch vụ Hẹn hò đi kèm (Liên kết Booking)</h3>
-                            <span class="badge badge-gold">Tùy chọn linh hoạt</span>
-                        </div>
-                        <div class="card-body" style="display: grid; gap: 12px;">
+                    <!-- ===== BUOC 2: DICH VU & THONG TIN LIEN HE ===== -->
+                    <section class="bk-panel" id="panel2">
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="mb-0"><i class="fa-solid fa-wand-magic-sparkles" style="color: var(--color-primary);"></i> Dịch vụ đi kèm</h3>
+                                <span class="text-muted" style="font-size: 0.85rem;">Không bắt buộc</span>
+                            </div>
+                            <div class="card-body" style="display: grid; gap: 12px;">
                             <!-- 2.1 Theme & Decor -->
                             <div style="padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-bg);">
                                 <div class="flex-between flex-wrap gap-sm">
                                     <div>
-                                        <strong><i class="fa-solid fa-palette" style="color: var(--color-primary);"></i> Chủ đề &amp; Trang trí bàn</strong>
+                                        <strong><i class="fa-solid fa-palette" style="color: var(--color-primary);"></i> Chủ đề &amp; trang trí bàn</strong>
                                         <div class="text-muted" style="font-size: 0.84rem;">
                                             <c:choose>
                                                 <c:when test="${draft.hasDecorSelection()}">
@@ -127,7 +138,7 @@
                                         <div style="font-weight: 700; color: var(--color-primary);">
                                             <fmt:formatNumber value="${draft.estimatedDecorCost}" type="number" groupingUsed="true"/> đ
                                         </div>
-                                        <a href="${ctx}/themes" class="btn btn-ghost btn-sm">${draft.hasDecorSelection() ? 'Chỉnh sửa' : '+ Chọn trang trí'}</a>
+                                        <a href="${ctx}/themes" class="btn btn-ghost btn-sm js-service-link">${draft.hasDecorSelection() ? 'Chỉnh sửa' : '+ Chọn trang trí'}</a>
                                     </div>
                                 </div>
                             </div>
@@ -153,7 +164,7 @@
                                         <div style="font-weight: 700; color: var(--color-primary);">
                                             <fmt:formatNumber value="${draft.cakePrice}" type="number" groupingUsed="true"/> đ
                                         </div>
-                                        <a href="${ctx}/cakes-gifts" class="btn btn-ghost btn-sm">${draft.hasCakeSelection() ? 'Chỉnh sửa' : '+ Chọn bánh'}</a>
+                                        <a href="${ctx}/cakes-gifts" class="btn btn-ghost btn-sm js-service-link">${draft.hasCakeSelection() ? 'Chỉnh sửa' : '+ Chọn bánh'}</a>
                                     </div>
                                 </div>
                             </div>
@@ -162,7 +173,7 @@
                             <div style="padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-bg);">
                                 <div class="flex-between flex-wrap gap-sm">
                                     <div>
-                                        <strong><i class="fa-solid fa-gift" style="color: var(--color-primary);"></i> Hoa tươi &amp; Quà tặng</strong>
+                                        <strong><i class="fa-solid fa-gift" style="color: var(--color-primary);"></i> Hoa tươi &amp; quà tặng</strong>
                                         <div class="text-muted" style="font-size: 0.84rem;">
                                             <c:choose>
                                                 <c:when test="${draft.hasGiftSelection()}">
@@ -178,7 +189,7 @@
                                         <div style="font-weight: 700; color: var(--color-primary);">
                                             <fmt:formatNumber value="${draft.giftPrice}" type="number" groupingUsed="true"/> đ
                                         </div>
-                                        <a href="${ctx}/cakes-gifts" class="btn btn-ghost btn-sm">${draft.hasGiftSelection() ? 'Chỉnh sửa' : '+ Chọn hoa/quà'}</a>
+                                        <a href="${ctx}/cakes-gifts" class="btn btn-ghost btn-sm js-service-link">${draft.hasGiftSelection() ? 'Chỉnh sửa' : '+ Chọn hoa/quà'}</a>
                                     </div>
                                 </div>
                             </div>
@@ -187,7 +198,7 @@
                             <div style="padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-bg);">
                                 <div class="flex-between flex-wrap gap-sm">
                                     <div>
-                                        <strong><i class="fa-solid fa-wine-glass" style="color: var(--color-primary);"></i> Thực đơn, Combo Cặp đôi &amp; Dị ứng</strong>
+                                        <strong><i class="fa-solid fa-wine-glass" style="color: var(--color-primary);"></i> Thực đơn, combo cặp đôi &amp; dị ứng</strong>
                                         <div class="text-muted" style="font-size: 0.84rem;">
                                             <c:choose>
                                                 <c:when test="${draft.hasMenuSelection()}">
@@ -196,7 +207,7 @@
                                                     <c:if test="${not empty draft.foodAllergies}">
                                                         <div class="mt-1" style="color: var(--color-danger);"><i class="fa-solid fa-triangle-exclamation"></i> Dị ứng: <c:out value="${draft.foodAllergies}"/></div>
                                                     </c:if>
-                                                    <c:if test="${draft.vegetarian}"><span class="badge badge-success">Thực đơn Chay</span></c:if>
+                                                    <c:if test="${draft.vegetarian}"><span class="badge badge-success">Thực đơn chay</span></c:if>
                                                 </c:when>
                                                 <c:otherwise>Chưa đặt trước combo/món lẻ (có thể gọi món tại quán).</c:otherwise>
                                             </c:choose>
@@ -206,7 +217,7 @@
                                         <div style="font-weight: 700; color: var(--color-primary);">
                                             <fmt:formatNumber value="${draft.estimatedMenuCost}" type="number" groupingUsed="true"/> đ
                                         </div>
-                                        <a href="${ctx}/menu" class="btn btn-ghost btn-sm">${draft.hasMenuSelection() ? 'Chỉnh sửa' : '+ Chọn thực đơn'}</a>
+                                        <a href="${ctx}/menu" class="btn btn-ghost btn-sm js-service-link">${draft.hasMenuSelection() ? 'Chỉnh sửa' : '+ Chọn thực đơn'}</a>
                                     </div>
                                 </div>
                             </div>
@@ -215,13 +226,13 @@
                             <div style="padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-bg);">
                                 <div class="flex-between flex-wrap gap-sm">
                                     <div>
-                                        <strong><i class="fa-solid fa-heart" style="color: var(--color-primary);"></i> Kịch bản Bất ngờ, Nhạc/Video &amp; Chụp ảnh</strong>
+                                        <strong><i class="fa-solid fa-heart" style="color: var(--color-primary);"></i> Kịch bản bất ngờ, nhạc/video &amp; chụp ảnh</strong>
                                         <div class="text-muted" style="font-size: 0.84rem;">
                                             <c:choose>
                                                 <c:when test="${draft.hasSurpriseSelection()}">
                                                     <c:if test="${not empty draft.scriptTitle}">Kịch bản: <strong><c:out value="${draft.scriptTitle}"/></strong></c:if>
                                                     <c:if test="${not empty draft.songTitle}"> · Nhạc: <c:out value="${draft.songTitle}"/></c:if>
-                                                    <c:if test="${not empty draft.photoServiceType}"> · Quay/Chụp: <span class="badge badge-info"><c:out value="${draft.photoServiceType}"/></span></c:if>
+                                                    <c:if test="${not empty draft.photoServiceType}"> · Quay/chụp: <span class="badge badge-info"><c:out value="${draft.photoServiceType}"/></span></c:if>
                                                     <c:if test="${not empty draft.secretPasscode}"> · Mật mã bí mật: <code><c:out value="${draft.secretPasscode}"/></code></c:if>
                                                 </c:when>
                                                 <c:otherwise>Chưa đăng ký kịch bản bất ngờ / nhiếp ảnh.</c:otherwise>
@@ -232,177 +243,137 @@
                                         <div style="font-weight: 700; color: var(--color-primary);">
                                             <fmt:formatNumber value="${draft.photographyFee}" type="number" groupingUsed="true"/> đ
                                         </div>
-                                        <a href="${ctx}/surprises" class="btn btn-ghost btn-sm">${draft.hasSurpriseSelection() ? 'Chỉnh sửa' : '+ Lên kịch bản'}</a>
+                                        <a href="${ctx}/surprises" class="btn btn-ghost btn-sm js-service-link">${draft.hasSurpriseSelection() ? 'Chỉnh sửa' : '+ Lên kịch bản'}</a>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                    </div>
-
-                    <!-- STEP 3: BOOKER & PARTNER INFORMATION -->
-                    <div class="card">
-                        <div class="card-header">
-                            <h3 class="mb-0"><i class="fa-regular fa-address-card" style="color: var(--color-primary);"></i> 3. Thông tin Người đặt &amp; Người thương</h3>
-                        </div>
-                        <div class="card-body">
-                            <div class="grid grid-2" style="gap: 14px;">
-                                <div class="form-group">
-                                    <label class="form-label" for="bookerName">Họ tên người đặt <span class="required">*</span></label>
-                                    <input id="bookerName" name="bookerName" type="text" class="form-control" data-rules="required"
-                                           value="<c:out value='${currentUser.fullName}'/>" placeholder="Nguyễn Văn A">
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label" for="bookerPhone">Số điện thoại liên hệ <span class="required">*</span></label>
-                                    <input id="bookerPhone" name="bookerPhone" type="tel" class="form-control" data-rules="required|phone"
-                                           value="<c:out value='${currentUser.phoneNumber}'/>" placeholder="090xxxxxxx">
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label" for="partnerName">Tên người thương (tùy chọn)</label>
-                                    <input id="partnerName" name="partnerName" type="text" class="form-control"
-                                           placeholder="Dùng để chào đón, ghi thiệp hoặc giữ bí mật">
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label" for="budgetLimitInput">Ngân sách dự kiến của bạn (VNĐ - cảnh báo nhanh)</label>
-                                    <input id="budgetLimitInput" type="number" min="0" step="100000" class="form-control"
-                                           placeholder="VD: 3000000" oninput="checkBudgetWarning()">
-                                </div>
-                            </div>
-                            <div class="form-group mb-0">
-                                <label class="form-label" for="specialNotes">Ghi chú đặc biệt cho nhà hàng</label>
-                                <textarea id="specialNotes" name="specialNotes" rows="3" class="form-textarea"
-                                          placeholder="VD: Không gọi điện xác nhận vào buổi tối để giữ bí mật cầu hôn, ưu tiên ánh nến ấm..."></textarea>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- STEP 4: INITIAL PAYMENT PREFERENCE -->
-                    <div class="card">
-                        <div class="card-header">
-                            <h3 class="mb-0"><i class="fa-solid fa-credit-card" style="color: var(--color-primary);"></i> 4. Thanh toán Cọc &amp; Xác nhận đơn</h3>
-                        </div>
-                        <div class="card-body">
-                            <div class="grid grid-2" style="gap: 14px;">
+                        <div class="card">
+                            <div class="card-header"><h3 class="mb-0"><i class="fa-regular fa-address-card" style="color: var(--color-primary);"></i> Thông tin liên hệ</h3></div>
+                            <div class="card-body">
+                                <div class="grid grid-2" style="gap: 14px;">
+                                    <div class="form-group">
+                                        <label class="form-label" for="bookerName">Họ tên <span class="required">*</span></label>
+                                        <input id="bookerName" name="bookerName" type="text" class="form-control js-remember"
+                                               value="<c:out value='${currentUser.fullName}'/>" placeholder="Nguyễn Văn A">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="bookerPhone">Số điện thoại <span class="required">*</span></label>
+                                        <input id="bookerPhone" name="bookerPhone" type="tel" class="form-control js-remember"
+                                               value="<c:out value='${currentUser.phoneNumber}'/>" placeholder="090xxxxxxx">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="partnerName">Người đi cùng</label>
+                                        <input id="partnerName" name="partnerName" type="text" class="form-control js-remember" placeholder="Không bắt buộc">
+                                    </div>
+                                </div>
                                 <div class="form-group mb-0">
-                                    <label class="form-label" for="initialPaymentType">Hình thức thanh toán ngay</label>
-                                    <select id="initialPaymentType" name="initialPaymentType" class="form-select" onchange="togglePaymentMethodBox()">
-                                        <option value="DEPOSIT">Thanh toán tiền cọc ngay (Xác nhận CONFIRMED lập tức)</option>
-                                        <option value="FULL_PREPAY">Thanh toán toàn bộ 100% trước</option>
-                                        <option value="NONE">Tạo đơn giữ bàn trước, thanh toán sau (PENDING)</option>
-                                    </select>
-                                </div>
-                                <div id="paymentMethodWrap" class="form-group mb-0">
-                                    <label class="form-label" for="initialPaymentMethod">Cổng thanh toán</label>
-                                    <select id="initialPaymentMethod" name="initialPaymentMethod" class="form-select">
-                                        <option value="VNPAY">VNPAY QR / Ngân hàng nội địa</option>
-                                        <option value="MOMO">Ví điện tử MoMo</option>
-                                        <option value="ZALOPAY">Ví điện tử ZaloPay</option>
-                                        <option value="CREDIT_CARD">Thẻ quốc tế Visa / Mastercard</option>
-                                        <option value="CASH">Tiền mặt (Đăng ký thanh toán trực tiếp)</option>
-                                    </select>
+                                    <label class="form-label" for="specialNotes">Ghi chú cho nhà hàng</label>
+                                    <textarea id="specialNotes" name="specialNotes" rows="3" class="form-textarea js-remember"
+                                              placeholder="VD: Ưu tiên bàn yên tĩnh, có người dị ứng hải sản..."></textarea>
                                 </div>
                             </div>
                         </div>
-                    </div>
+                        <div class="bk-nav">
+                            <button type="button" class="btn btn-ghost" onclick="goStep(1)"><i class="fa-solid fa-arrow-left"></i> Quay lại</button>
+                            <button type="button" class="btn btn-primary" onclick="goStep(3)">Xem lại đơn <i class="fa-solid fa-arrow-right"></i></button>
+                        </div>
+                    </section>
+
+                    <!-- ===== BUOC 3: XEM LAI & XAC NHAN ===== -->
+                    <section class="bk-panel" id="panel3">
+                        <div class="card">
+                            <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-clipboard-check" style="color: var(--color-primary);"></i> Xem lại thông tin</h3></div>
+                            <div class="card-body">
+                                <div class="bk-review-row"><span>Số người</span><strong id="rvGuests"></strong></div>
+                                <div class="bk-review-row"><span>Ngày</span><strong id="rvDate"></strong></div>
+                                <div class="bk-review-row"><span>Giờ đến</span><strong id="rvTime"></strong></div>
+                                <div class="bk-review-row"><span>Bàn</span><strong id="rvTable"></strong></div>
+                                <div class="bk-review-row"><span>Dịch vụ</span><strong>
+                                    <c:choose>
+                                        <c:when test="${hasServices}">
+                                            <c:if test="${draft.hasDecorSelection()}">Trang trí · </c:if>
+                                            <c:if test="${draft.hasCakeSelection()}">Bánh · </c:if>
+                                            <c:if test="${draft.hasGiftSelection()}">Hoa/quà · </c:if>
+                                            <c:if test="${draft.hasMenuSelection()}">Thực đơn · </c:if>
+                                            <c:if test="${draft.hasSurpriseSelection()}">Bất ngờ</c:if>
+                                        </c:when>
+                                        <c:otherwise>Không chọn</c:otherwise>
+                                    </c:choose>
+                                </strong></div>
+                                <div class="bk-review-row"><span>Người đặt</span><strong id="rvName"></strong></div>
+                                <div class="bk-review-row"><span>Số điện thoại</span><strong id="rvPhone"></strong></div>
+                                <div class="bk-review-row" id="rvPartnerRow"><span>Người đi cùng</span><strong id="rvPartner"></strong></div>
+                                <div class="bk-review-row" id="rvNotesRow" style="border-bottom: 0;"><span>Ghi chú</span><strong id="rvNotes" style="text-align: right;"></strong></div>
+
+                                <div id="depositNotice" class="alert mt-3 mb-0" style="font-size: 0.88rem;"></div>
+                            </div>
+                        </div>
+                        <div class="bk-nav">
+                            <button type="button" class="btn btn-ghost" onclick="goStep(2)"><i class="fa-solid fa-arrow-left"></i> Quay lại</button>
+                            <button type="submit" id="submitBookingBtn" class="btn btn-primary" style="padding: 12px 22px;">
+                                <i class="fa-solid fa-check-double"></i> <span id="submitBookingLabel">Xác nhận đặt bàn</span>
+                            </button>
+                        </div>
+                    </section>
                 </div>
 
-                <!-- RIGHT COLUMN: STICKY BILL SUMMARY & COUPON -->
+                <!-- ===== TOM TAT HOA DON ===== -->
                 <aside style="position: sticky; top: 88px;">
                     <div class="card">
                         <div class="card-header" style="background: linear-gradient(135deg, #3A0D1D, #7B1E3B); color: #FFF;">
-                            <h3 class="mb-0" style="color: #FFF;"><i class="fa-solid fa-file-invoice-dollar"></i> Tóm tắt Hóa đơn</h3>
+                            <h3 class="mb-0" style="color: #FFF;"><i class="fa-solid fa-file-invoice-dollar"></i> Tạm tính</h3>
                         </div>
                         <div class="card-body">
-                            <!-- Coupon Input -->
                             <div class="form-group">
-                                <label class="form-label" for="couponCodeInput">Mã giảm giá (Coupon Cặp đôi)</label>
+                                <label class="form-label" for="couponCodeInput">Mã giảm giá</label>
                                 <div style="display: flex; gap: 8px;">
                                     <input id="couponCodeInput" name="couponCode" type="text" class="form-control"
                                            placeholder="VD: LOVE2026" style="text-transform: uppercase;">
-                                    <button type="button" class="btn btn-outline btn-sm" onclick="applyCouponAjax()" style="white-space: nowrap;">
-                                        Áp dụng
-                                    </button>
+                                    <button type="button" class="btn btn-outline btn-sm" onclick="applyCouponAjax()" style="white-space: nowrap;">Áp dụng</button>
                                 </div>
                                 <div id="couponFeedback" class="mt-1" style="font-size: 0.82rem;"></div>
-
                                 <c:if test="${not empty activeCoupons}">
                                     <div class="flex flex-wrap gap-sm mt-2">
                                         <c:forEach var="cp" items="${activeCoupons}">
                                             <button type="button" class="badge badge-gold" style="border: 1px dashed var(--color-accent); cursor: pointer;"
                                                     data-code="<c:out value='${cp.code}'/>" onclick="pickCouponFromBadge(this)">
                                                 <i class="fa-solid fa-ticket"></i> <c:out value="${cp.code}"/>
-                                                (<c:choose>
-                                                    <c:when test="${cp.discountType == 'PERCENT'}">-<fmt:formatNumber value="${cp.discountValue}" maxFractionDigits="0"/>%</c:when>
-                                                    <c:otherwise>-<fmt:formatNumber value="${cp.discountValue}" type="number" groupingUsed="true"/>đ</c:otherwise>
-                                                </c:choose>)
                                             </button>
                                         </c:forEach>
                                     </div>
                                 </c:if>
                             </div>
 
-                            <hr style="border: 0; border-top: 1px solid var(--color-border); margin: 14px 0;">
-
-                            <!-- Itemized Bill Lines -->
                             <div style="display: grid; gap: 9px; font-size: 0.92rem;">
-                                <div class="flex-between">
-                                    <span class="text-muted">Phụ thu bàn &amp; khung giờ</span>
-                                    <strong id="billTableSurcharge">0 đ</strong>
-                                </div>
-                                <div class="flex-between">
-                                    <span class="text-muted">Trang trí &amp; Chủ đề</span>
-                                    <strong><fmt:formatNumber value="${draft.estimatedDecorCost}" type="number" groupingUsed="true"/> đ</strong>
-                                </div>
-                                <div class="flex-between">
-                                    <span class="text-muted">Bánh sự kiện</span>
-                                    <strong><fmt:formatNumber value="${draft.cakePrice}" type="number" groupingUsed="true"/> đ</strong>
-                                </div>
-                                <div class="flex-between">
-                                    <span class="text-muted">Hoa &amp; Quà tặng</span>
-                                    <strong><fmt:formatNumber value="${draft.giftPrice}" type="number" groupingUsed="true"/> đ</strong>
-                                </div>
-                                <div class="flex-between">
-                                    <span class="text-muted">Thực đơn &amp; Combo</span>
-                                    <strong><fmt:formatNumber value="${draft.estimatedMenuCost}" type="number" groupingUsed="true"/> đ</strong>
-                                </div>
-                                <div class="flex-between">
-                                    <span class="text-muted">Nhiếp ảnh / Quay phim</span>
-                                    <strong><fmt:formatNumber value="${draft.photographyFee}" type="number" groupingUsed="true"/> đ</strong>
-                                </div>
-                                <div class="flex-between" style="color: var(--color-success);">
-                                    <span>Giảm giá Coupon</span>
-                                    <strong id="billDiscount">-0 đ</strong>
-                                </div>
+                                <div class="flex-between"><span class="text-muted">Phụ thu bàn &amp; giờ</span><strong id="billTableSurcharge">0 đ</strong></div>
+                                <c:if test="${draft.estimatedDecorCost > 0}"><div class="flex-between"><span class="text-muted">Trang trí</span><strong><fmt:formatNumber value="${draft.estimatedDecorCost}" type="number" groupingUsed="true"/> đ</strong></div></c:if>
+                                <c:if test="${draft.cakePrice > 0}"><div class="flex-between"><span class="text-muted">Bánh</span><strong><fmt:formatNumber value="${draft.cakePrice}" type="number" groupingUsed="true"/> đ</strong></div></c:if>
+                                <c:if test="${draft.giftPrice > 0}"><div class="flex-between"><span class="text-muted">Hoa &amp; quà</span><strong><fmt:formatNumber value="${draft.giftPrice}" type="number" groupingUsed="true"/> đ</strong></div></c:if>
+                                <c:if test="${draft.estimatedMenuCost > 0}"><div class="flex-between"><span class="text-muted">Thực đơn</span><strong><fmt:formatNumber value="${draft.estimatedMenuCost}" type="number" groupingUsed="true"/> đ</strong></div></c:if>
+                                <c:if test="${draft.photographyFee > 0}"><div class="flex-between"><span class="text-muted">Chụp ảnh / quay phim</span><strong><fmt:formatNumber value="${draft.photographyFee}" type="number" groupingUsed="true"/> đ</strong></div></c:if>
+                                <div class="flex-between" style="color: var(--color-success);"><span>Giảm giá</span><strong id="billDiscount">-0 đ</strong></div>
                             </div>
-
                             <hr style="border: 0; border-top: 1px dashed var(--color-border); margin: 14px 0;">
-
-                            <div class="flex-between mb-2" style="font-size: 1.15rem;">
-                                <strong>Tổng thanh toán</strong>
-                                <strong id="billGrandTotal" style="color: var(--color-primary); font-size: 1.3rem;">0 đ</strong>
+                            <div class="flex-between mb-2" style="font-size: 1.1rem;">
+                                <strong>Tổng cộng</strong>
+                                <strong id="billGrandTotal" style="color: var(--color-primary); font-size: 1.25rem;">0 đ</strong>
                             </div>
                             <div class="flex-between mb-1" style="font-size: 0.88rem;">
-                                <span class="text-muted">Tiền cọc giữ bàn (<c:out value="${not empty policy ? policy.depositRequirementPercent : 30}"/>%)</span>
+                                <span class="text-muted">Tiền cọc</span>
                                 <strong id="billDeposit" style="color: #8A5A00;">0 đ</strong>
                             </div>
-                            <div class="flex-between mb-2" style="font-size: 0.88rem;">
-                                <span class="text-muted">Còn lại thanh toán tại quán</span>
+                            <div class="flex-between" style="font-size: 0.88rem;">
+                                <span class="text-muted">Thanh toán tại quán</span>
                                 <strong id="billRemaining">0 đ</strong>
                             </div>
-
-                            <div id="budgetAlertBox" class="alert alert-warning mb-2" style="display: none; font-size: 0.82rem; padding: 10px 12px;">
-                                <i class="fa-solid fa-triangle-exclamation"></i> Tổng hóa đơn hiện vượt quá ngân sách dự kiến của bạn!
-                            </div>
-
                             <c:if test="${not empty policy}">
-                                <div class="mb-3" style="padding: 10px 12px; background: var(--color-bg); border-radius: 10px; font-size: 0.8rem; color: var(--color-text-light);">
-                                    <div><i class="fa-solid fa-shield-halved" style="color: var(--color-primary);"></i> <strong>Chính sách hủy &amp; hoàn cọc:</strong></div>
-                                    <div>Hủy trước <strong>${policy.cancellationLeadHours} giờ</strong> được hoàn <strong><fmt:formatNumber value="${policy.refundPercentage}" maxFractionDigits="0"/>%</strong> tiền cọc đã thanh toán.</div>
+                                <div class="mt-3" style="padding: 10px 12px; background: var(--color-bg); border-radius: 10px; font-size: 0.8rem; color: var(--color-text-light);">
+                                    Hủy trước ${policy.cancellationLeadHours} giờ được hoàn <fmt:formatNumber value="${policy.refundPercentage}" maxFractionDigits="0"/>% tiền cọc.
                                 </div>
                             </c:if>
-
-                            <button type="submit" class="btn btn-primary w-full" style="padding: 13px 18px; font-size: 1rem;">
-                                <i class="fa-solid fa-check-double"></i> Xác nhận Đặt bàn Hẹn hò
-                            </button>
                         </div>
                     </div>
                 </aside>
@@ -411,148 +382,335 @@
     </div>
 </main>
 
+<script src="${ctx}/assets/js/floor-map.js?v=20261206a"></script>
 <script>
 const CTX = '${ctx}';
-const DRAFT_DECOR = Number('${draft.estimatedDecorCost != null ? draft.estimatedDecorCost : 0}');
-const DRAFT_CAKE = Number('${draft.cakePrice != null ? draft.cakePrice : 0}');
-const DRAFT_GIFT = Number('${draft.giftPrice != null ? draft.giftPrice : 0}');
-const DRAFT_MENU = Number('${draft.estimatedMenuCost != null ? draft.estimatedMenuCost : 0}');
-const DRAFT_PHOTO = Number('${draft.photographyFee != null ? draft.photographyFee : 0}');
+const TODAY = '<c:out value="${todayDate}"/>';
+const HAS_SERVICES = ${hasServices ? 'true' : 'false'};
 const DEPOSIT_PERCENT = Number('${not empty policy ? policy.depositRequirementPercent : 30}');
+const DEPOSIT_MINUTES = Number('${depositMinutes}');
+const MAX_ADVANCE_DAYS = Number('${maxAdvanceDays}') || 10;
+const MAX_STAY_HOURS = Number('${maxStayHours}') || 4;
+const SERVICES_TOTAL = Number('${draft.estimatedDecorCost != null ? draft.estimatedDecorCost : 0}')
+    + Number('${draft.cakePrice != null ? draft.cakePrice : 0}')
+    + Number('${draft.giftPrice != null ? draft.giftPrice : 0}')
+    + Number('${draft.estimatedMenuCost != null ? draft.estimatedMenuCost : 0}')
+    + Number('${draft.photographyFee != null ? draft.photographyFee : 0}');
+const SLOTS = [
+    <c:forEach var="ts" items="${timeSlots}" varStatus="st">
+    { id: ${ts.slotId}, start: '<c:out value="${ts.startTime}"/>'.substring(0, 5), end: '<c:out value="${ts.endTime}"/>'.substring(0, 5), surcharge: Number('${ts.slotSurcharge != null ? ts.slotSurcharge : 0}') }<c:if test="${!st.last}">,</c:if>
+    </c:forEach>
+];
 let appliedDiscount = 0;
+let currentStep = 1;
 
-function fmtVnd(n) {
-    return Math.round(n).toLocaleString('vi-VN') + ' đ';
+const $ = (id) => document.getElementById(id);
+function fmtVnd(n) { return Math.round(n).toLocaleString('vi-VN') + ' đ'; }
+function fmtDate(iso) { if (!iso) return ''; const p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+
+function findSlot(time) {
+    if (!time) return null;
+    return SLOTS.find(s => s.end > s.start ? (time >= s.start && time < s.end) : (time >= s.start || time < s.end)) || null;
 }
 
-function getCurrentSubtotal() {
-    const slotSel = document.getElementById('bkSlot');
-    const tableSel = document.getElementById('bkTable');
-    const slotFee = slotSel && slotSel.selectedOptions[0] ? Number(slotSel.selectedOptions[0].dataset.surcharge || 0) : 0;
-    const tableFee = tableSel && tableSel.selectedOptions[0] ? Number(tableSel.selectedOptions[0].dataset.surcharge || 0) : 0;
-    return slotFee + tableFee + DRAFT_DECOR + DRAFT_CAKE + DRAFT_GIFT + DRAFT_MENU + DRAFT_PHOTO;
+/* ---------- Luu tam lua chon de khong phai chon lai khi di chon dich vu ---------- */
+function saveDraft() {
+    const body = new URLSearchParams({
+        action: 'saveDraft',
+        bookingDate: $('bkDate').value,
+        arrivalTime: $('bkTime').value,
+        guestCount: $('bkGuests').value,
+        durationHours: $('bkDuration').value,
+        tableId: $('bkTable').value
+    });
+    return fetch(CTX + '/booking/create', { method: 'POST', body: body, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .catch(() => {});
+}
+function rememberContact() {
+    document.querySelectorAll('.js-remember').forEach(el => { try { sessionStorage.setItem('bk_' + el.id, el.value); } catch (e) {} });
+}
+function restoreContact() {
+    document.querySelectorAll('.js-remember').forEach(el => {
+        try { const v = sessionStorage.getItem('bk_' + el.id); if (v !== null && v !== '') el.value = v; } catch (e) {}
+    });
 }
 
-function recalcBillSummary() {
-    const slotSel = document.getElementById('bkSlot');
-    const tableSel = document.getElementById('bkTable');
-    const slotFee = slotSel && slotSel.selectedOptions[0] ? Number(slotSel.selectedOptions[0].dataset.surcharge || 0) : 0;
-    const tableFee = tableSel && tableSel.selectedOptions[0] ? Number(tableSel.selectedOptions[0].dataset.surcharge || 0) : 0;
-    const subtotal = slotFee + tableFee + DRAFT_DECOR + DRAFT_CAKE + DRAFT_GIFT + DRAFT_MENU + DRAFT_PHOTO;
-    const total = Math.max(0, subtotal - appliedDiscount);
-    const deposit = Math.round(total * (DEPOSIT_PERCENT / 100));
-    const remaining = Math.max(0, total - deposit);
-
-    document.getElementById('billTableSurcharge').textContent = fmtVnd(slotFee + tableFee);
-    document.getElementById('billDiscount').textContent = '-' + fmtVnd(appliedDiscount);
-    document.getElementById('billGrandTotal').textContent = fmtVnd(total);
-    document.getElementById('billDeposit').textContent = fmtVnd(deposit);
-    document.getElementById('billRemaining').textContent = fmtVnd(remaining);
-    checkBudgetWarning(total);
+/* ---------- Ban trong theo gio + loc theo so nguoi ---------- */
+// Ly do khong cho chon ban luc nay (gio da qua, ngoai gio mo cua, loi tai du lieu); rong = duoc chon
+let tableLockReason = '';
+function nowHHMM() {
+    const n = new Date();
+    return String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
 }
-
-function checkBudgetWarning(totalArg) {
-    const limitVal = Number(document.getElementById('budgetLimitInput').value || 0);
-    const total = typeof totalArg === 'number' ? totalArg : Math.max(0, getCurrentSubtotal() - appliedDiscount);
-    const box = document.getElementById('budgetAlertBox');
-    box.style.display = (limitVal > 0 && total > limitVal) ? 'block' : 'none';
+function arrivalIssue() {
+    const d = $('bkDate').value, t = $('bkTime').value;
+    if (!d || !t) return 'Vui lòng chọn ngày và giờ đến để xem bàn trống.';
+    if (d < TODAY) return 'Ngày đã chọn đã qua.';
+    if (d === TODAY && t <= nowHHMM()) return 'Giờ đến ' + t + ' đã qua. Vui lòng chọn giờ sau ' + nowHHMM() + '.';
+    if (!findSlot(t)) return 'Giờ đã chọn nằm ngoài giờ mở cửa.';
+    return '';
 }
-
-function togglePaymentMethodBox() {
-    const t = document.getElementById('initialPaymentType').value;
-    document.getElementById('paymentMethodWrap').style.opacity = (t === 'NONE') ? '0.45' : '1';
-    document.getElementById('initialPaymentMethod').disabled = (t === 'NONE');
+function lockAllTables(reason) {
+    tableLockReason = reason;
+    const sel = $('bkTable');
+    Array.from(sel.options).forEach(o => { if (o.value) { o.disabled = true; o.textContent = o.dataset.label || o.textContent; } });
+    sel.value = '';
+    $('liveTableStatusHint').textContent = reason;
+    recalcBillSummary();
 }
-
-function reloadBookingContext() {
-    const restId = document.getElementById('bkRestaurant').value;
-    const dateVal = document.getElementById('bkDate').value;
-    window.location.href = CTX + '/booking/create?restaurantId=' + encodeURIComponent(restId)
-        + '&bookingDate=' + encodeURIComponent(dateVal);
+function applyTableFilter() {
+    if (tableLockReason) { lockAllTables(tableLockReason); return; }
+    const guests = Number($('bkGuests').value || 1);
+    const sel = $('bkTable');
+    let available = 0;
+    Array.from(sel.options).forEach(opt => {
+        if (!opt.value) return;
+        const cap = Number(opt.dataset.capacity || 0);
+        const locked = opt.dataset.locked === 'true';
+        const tooSmall = cap > 0 && cap < guests;
+        opt.disabled = locked || tooSmall;
+        opt.textContent = opt.dataset.label + (locked ? ' (đã có khách)' : (tooSmall ? ' (không đủ chỗ)' : ''));
+        if (!opt.disabled) available++;
+    });
+    if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) sel.value = '';
+    $('liveTableStatusHint').textContent = available > 0
+        ? 'Còn ' + available + ' bàn phù hợp cho ' + guests + ' người.'
+        : 'Không còn bàn phù hợp, vui lòng đổi giờ hoặc số người.';
+    recalcBillSummary();
 }
 
 async function refreshLiveTables() {
-    const restId = document.getElementById('bkRestaurant').value;
-    const dateVal = document.getElementById('bkDate').value;
-    const slotId = document.getElementById('bkSlot').value;
-    const tableSel = document.getElementById('bkTable');
-    const prevSelected = tableSel.value;
-
-    if (!restId || !dateVal || !slotId) {
-        recalcBillSummary();
-        return;
-    }
-
+    const issue = arrivalIssue();
+    if (issue) { lockAllTables(issue); return; }
+    const slot = findSlot($('bkTime').value);
     try {
-        const url = CTX + '/api/tables/availability?restaurantId=' + encodeURIComponent(restId)
-            + '&bookingDate=' + encodeURIComponent(dateVal)
-            + '&slotId=' + encodeURIComponent(slotId);
-        const res = await fetch(url);
-        const json = await res.json();
-        if (!json.success || !json.data) return;
-
-        tableSel.innerHTML = '<option value="" data-surcharge="0">-- Chọn bàn còn trống --</option>';
-        const list = json.data.tables || [];
-        list.forEach(function(t) {
+        const url = CTX + '/api/tables/availability?withLayout=1&restaurantId=' + encodeURIComponent($('bkRestaurant').value)
+            + '&bookingDate=' + encodeURIComponent($('bkDate').value) + '&slotId=' + slot.id
+            + '&arrivalTime=' + encodeURIComponent($('bkTime').value) + '&durationHours=' + encodeURIComponent($('bkDuration').value);
+        const json = await (await fetch(url)).json();
+        if (!json.success || !json.data) { lockAllTables(json.message || 'Không tải được danh sách bàn, vui lòng thử lại.'); return; }
+        tableLockReason = '';
+        const sel = $('bkTable');
+        const prev = sel.value;
+        sel.innerHTML = '<option value="" data-surcharge="0" data-capacity="0">-- Chọn bàn còn trống --</option>';
+        (json.data.tables || []).forEach(t => {
             const opt = document.createElement('option');
             opt.value = t.tableId;
             opt.dataset.surcharge = t.surcharge || 0;
-            const locked = (t.currentSlotStatus === 'BOOKED' || t.currentSlotStatus === 'BLOCKED' || t.status !== 'AVAILABLE');
-            opt.disabled = locked;
-            let label = 'Bàn ' + t.tableNumber + ' - ' + (t.areaName || '') + ' (' + t.capacity + ' khách)';
-            if (Number(t.surcharge) > 0) label += ' · +' + fmtVnd(Number(t.surcharge));
-            if (t.currentSlotStatus === 'HOLD_TEMPORARY') label += ' [ĐANG GIỮ CHỖ]';
-            else if (locked) label += ' [ĐÃ ĐẶT / KÍN]';
-            opt.textContent = label;
-            if (!locked && String(t.tableId) === String(prevSelected)) opt.selected = true;
-            tableSel.appendChild(opt);
+            opt.dataset.capacity = t.capacity || 0;
+            opt.dataset.locked = String(t.currentSlotStatus === 'BOOKED' || t.currentSlotStatus === 'BLOCKED' || t.status !== 'AVAILABLE');
+            opt.dataset.label = 'Bàn ' + t.tableNumber + ' · ' + (t.floorName || ('Tầng ' + (t.floorNumber || 1))) + ' · ' + (t.areaName || '') + ' · ' + (t.tableTypeLabel || (t.capacity + ' người'));
+            if (String(t.tableId) === String(prev)) opt.selected = true;
+            sel.appendChild(opt);
         });
-        document.getElementById('liveTableStatusHint').textContent = 'Hiện còn ' + json.data.availableCount + ' bàn sẵn sàng trong khung giờ này.';
-        recalcBillSummary();
+        applyTableFilter();
+        renderGuestFloorMap(json.data);
     } catch (e) {
         recalcBillSummary();
     }
 }
 
-function pickCouponFromBadge(btn) {
-    document.getElementById('couponCodeInput').value = btn.dataset.code || '';
-    applyCouponAjax();
+/* ---------- So do ban nhieu tang: khach xem tang, trang thai ban va bam de chon ---------- */
+let guestFloorMap = null;
+function renderGuestFloorMap(data) {
+    const box = $('guestLiveFloorMap');
+    if (!box || !window.LiveFloorMap || !data) return;
+    guestFloorMap = LiveFloorMap.render(box, data, {
+        selectedTableId: $('bkTable').value,
+        guestCount: Number($('bkGuests').value || 0),
+        onTableClick: function (t, status) {
+            const opt = Array.from($('bkTable').options).find(o => String(o.value) === String(t.tableId));
+            const issue = tableLockReason || arrivalIssue();
+            if (issue) { lockAllTables(issue); return false; }
+            if (status !== 'AVAILABLE' || !opt || opt.disabled) {
+                $('liveTableStatusHint').textContent = 'Bàn ' + t.tableNumber + ' ('
+                    + (t.tableTypeLabel || '') + ') hiện không thể chọn: '
+                    + (status !== 'AVAILABLE' ? (LiveFloorMap.STATUS[status] || {}).label : 'không đủ chỗ cho số người đã nhập') + '.';
+                return false;
+            }
+            $('bkTable').value = String(t.tableId);
+            $('liveTableStatusHint').textContent = 'Đã chọn bàn ' + t.tableNumber + ' · ' + (t.floorName || '') + ' · ' + (t.tableTypeLabel || '');
+            recalcBillSummary();
+            saveDraft();
+            return true;
+        }
+    });
 }
 
-async function applyCouponAjax() {
-    const code = (document.getElementById('couponCodeInput').value || '').trim();
-    const feedback = document.getElementById('couponFeedback');
-    if (!code) {
-        appliedDiscount = 0;
-        feedback.innerHTML = '';
-        recalcBillSummary();
-        return;
+/* ---------- Tien coc ---------- */
+function depositRequired() {
+    return HAS_SERVICES;
+}
+function getSubtotal() {
+    const slot = findSlot($('bkTime').value);
+    const tableOpt = $('bkTable').selectedOptions[0];
+    const tableFee = tableOpt ? Number(tableOpt.dataset.surcharge || 0) : 0;
+    return (slot ? slot.surcharge : 0) + tableFee + SERVICES_TOTAL;
+}
+function recalcBillSummary() {
+    const slot = findSlot($('bkTime').value);
+    const tableOpt = $('bkTable').selectedOptions[0];
+    const fees = (slot ? slot.surcharge : 0) + (tableOpt ? Number(tableOpt.dataset.surcharge || 0) : 0);
+    const total = Math.max(0, getSubtotal() - appliedDiscount);
+    const deposit = depositRequired() ? Math.round(total * DEPOSIT_PERCENT / 100) : 0;
+    $('billTableSurcharge').textContent = fmtVnd(fees);
+    $('billDiscount').textContent = '-' + fmtVnd(appliedDiscount);
+    $('billGrandTotal').textContent = fmtVnd(total);
+    $('billDeposit').textContent = deposit > 0 ? fmtVnd(deposit) : 'Không cần cọc';
+    $('billRemaining').textContent = fmtVnd(Math.max(0, total - deposit));
+
+    const notice = $('depositNotice');
+    if (deposit > 0) {
+        notice.className = 'alert alert-warning mt-3 mb-0';
+        notice.innerHTML = '<i class="fa-solid fa-qrcode"></i> Cần đặt cọc <strong>' + fmtVnd(deposit) + '</strong> ('
+            + DEPOSIT_PERCENT + '%) bằng chuyển khoản QR. Sau khi xác nhận bạn có <strong>' + DEPOSIT_MINUTES
+            + ' phút</strong> để chuyển khoản, quá hạn đơn sẽ tự hủy.';
+        $('submitBookingLabel').textContent = 'Xác nhận & chuyển khoản cọc';
+    } else {
+        notice.className = 'alert alert-success mt-3 mb-0';
+        notice.innerHTML = '<i class="fa-solid fa-circle-check"></i> Không cần đặt cọc. '
+            + 'Bạn chỉ đặt bàn (không chọn dịch vụ) nên '
+            + 'chỉ cần thanh toán tại nhà hàng.';
+        $('submitBookingLabel').textContent = 'Xác nhận đặt bàn';
     }
-    const subtotal = getCurrentSubtotal();
+}
+
+/* ---------- Kiem tra tung buoc ---------- */
+function validateStep(step) {
+    if (step >= 2) {
+        const d = $('bkDate').value, t = $('bkTime').value;
+        if (!d) return fail('Vui lòng chọn ngày.', 1, 'bkDate');
+        if (d < TODAY) return fail('Ngày đặt bàn không được là ngày trong quá khứ.', 1, 'bkDate');
+        if (d > $('bkDate').max) return fail('Chỉ được đặt trước tối đa ' + MAX_ADVANCE_DAYS + ' ngày.', 1, 'bkDate');
+        const g = Number($('bkGuests').value);
+        if (!g || g < 1 || g > 20) return fail('Số người phải từ 1 đến 20.', 1, 'bkGuests');
+        if (!t) return fail('Vui lòng chọn giờ đến.', 1, 'bkTime');
+        if (!findSlot(t)) return fail('Giờ ' + t + ' nằm ngoài giờ mở cửa.', 1, 'bkTime');
+        if (d === TODAY) {
+            const now = new Date();
+            const nowStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+            if (t <= nowStr) return fail('Giờ đến phải sau thời điểm hiện tại.', 1, 'bkTime');
+        }
+        if (Number($('bkDuration').value) > MAX_STAY_HOURS) return fail('Thời gian dùng bữa tối đa ' + MAX_STAY_HOURS + ' giờ.', 1, 'bkDuration');
+        if (!$('bkTable').value) return fail('Vui lòng chọn bàn.', 1, 'bkTable');
+    }
+    if (step >= 3) {
+        if ($('bookerName').value.trim().length < 2) return fail('Vui lòng nhập họ tên.', 2, 'bookerName');
+        if (!/^0\d{9}$/.test($('bookerPhone').value.replace(/\s+/g, ''))) return fail('Số điện thoại không hợp lệ (VD: 0901234567).', 2, 'bookerPhone');
+    }
+    return true;
+}
+function fail(msg, step, fieldId) {
+    showStep(step);
+    if (typeof App !== 'undefined' && App.toast) App.toast(msg, 'error'); else alert(msg);
+    const el = $(fieldId); if (el) el.focus();
+    return false;
+}
+
+function fillReview() {
+    const tableOpt = $('bkTable').selectedOptions[0];
+    $('rvGuests').textContent = $('bkGuests').value + ' người';
+    $('rvDate').textContent = fmtDate($('bkDate').value);
+    $('rvTime').textContent = $('bkTime').value + ' (' + $('bkDuration').value + ' giờ)';
+    $('rvTable').textContent = tableOpt && tableOpt.value ? tableOpt.dataset.label : '';
+    $('rvName').textContent = $('bookerName').value;
+    $('rvPhone').textContent = $('bookerPhone').value;
+    $('rvPartner').textContent = $('partnerName').value;
+    $('rvPartnerRow').style.display = $('partnerName').value ? '' : 'none';
+    $('rvNotes').textContent = $('specialNotes').value;
+    $('rvNotesRow').style.display = $('specialNotes').value ? '' : 'none';
+}
+
+function showStep(step) {
+    currentStep = step;
+    document.querySelectorAll('.bk-panel').forEach(p => p.classList.toggle('active', p.id === 'panel' + step));
+    document.querySelectorAll('.bk-step-tab').forEach(t => {
+        const n = Number(t.dataset.step);
+        t.classList.toggle('active', n === step);
+        t.classList.toggle('done', n < step);
+    });
+    if (step === 3) fillReview();
+    try { sessionStorage.setItem('bk_step', String(step)); } catch (e) {}
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function goStep(step) {
+    if (step > currentStep && !validateStep(step)) return;
+    if (step > 1) saveDraft();
+    rememberContact();
+    showStep(step);
+}
+
+/* ---------- Ma giam gia ---------- */
+function pickCouponFromBadge(btn) { $('couponCodeInput').value = btn.dataset.code || ''; applyCouponAjax(); }
+async function applyCouponAjax() {
+    const code = ($('couponCodeInput').value || '').trim();
+    const feedback = $('couponFeedback');
+    appliedDiscount = 0;
+    if (!code) { feedback.innerHTML = ''; recalcBillSummary(); return; }
     try {
-        const res = await fetch(CTX + '/api/coupons/validate?code=' + encodeURIComponent(code) + '&subtotal=' + encodeURIComponent(subtotal));
+        const res = await fetch(CTX + '/api/coupons/validate?code=' + encodeURIComponent(code) + '&subtotal=' + encodeURIComponent(getSubtotal()));
         const json = await res.json();
         if (json.success && json.data) {
             appliedDiscount = Number(json.data.discountAmount || 0);
             feedback.style.color = 'var(--color-success)';
-            feedback.textContent = 'Áp dụng thành công mã ' + json.data.code + ': giảm ' + fmtVnd(appliedDiscount);
+            feedback.textContent = 'Đã áp dụng ' + json.data.code + ': giảm ' + fmtVnd(appliedDiscount);
         } else {
-            appliedDiscount = 0;
             feedback.style.color = 'var(--color-danger)';
             feedback.textContent = json.message || 'Mã giảm giá không hợp lệ.';
         }
     } catch (err) {
-        appliedDiscount = 0;
         feedback.style.color = 'var(--color-danger)';
         feedback.textContent = 'Không thể kiểm tra mã giảm giá lúc này.';
     }
     recalcBillSummary();
 }
 
-document.addEventListener('DOMContentLoaded', function() {
-    togglePaymentMethodBox();
-    recalcBillSummary();
+document.addEventListener('DOMContentLoaded', function () {
+    restoreContact();
+
+    // Doi ngay -> tai lai trang de lay gio mo cua cua ngay moi (giu nguyen cac lua chon khac)
+    $('bkDate').addEventListener('change', async function () {
+        if (this.value && this.value < TODAY) { fail('Ngày đặt bàn không được là ngày trong quá khứ.', 1, 'bkDate'); this.value = TODAY; return; }
+        rememberContact();
+        await saveDraft();
+        try { sessionStorage.setItem('bk_step', '1'); } catch (e) {}
+        window.location.href = CTX + '/booking/create';
+    });
+    $('bkTime').addEventListener('change', function () { refreshLiveTables(); saveDraft(); });
+    $('bkGuests').addEventListener('input', function () { applyTableFilter(); if (guestFloorMap) guestFloorMap.setGuestCount(Number($('bkGuests').value || 0)); });
+    $('bkGuests').addEventListener('change', saveDraft);
+    $('bkDuration').addEventListener('change', function () { refreshLiveTables(); saveDraft(); });
+    $('bkTable').addEventListener('change', function () { recalcBillSummary(); saveDraft(); if (guestFloorMap) guestFloorMap.select($('bkTable').value); });
+
+    // Di chon dich vu: luu lai ngay/gio/ban/lien he truoc khi chuyen trang, quay lai mo dung buoc 2
+    document.querySelectorAll('.js-service-link').forEach(a => a.addEventListener('click', async function (e) {
+        e.preventDefault();
+        rememberContact();
+        try { sessionStorage.setItem('bk_step', currentStep === 1 ? '1' : '2'); } catch (err) {}
+        await saveDraft();
+        window.location.href = this.href;
+    }));
+
+    $('masterBookingForm').addEventListener('submit', function (e) {
+        if (!validateStep(3)) { e.preventDefault(); return; }
+        rememberContact();
+        $('submitBookingBtn').disabled = true;
+        try { sessionStorage.removeItem('bk_step'); } catch (err) {}
+    });
+
+    // Ngay luu tu lan truoc da qua -> dua ve hom nay, khong cho chon ngay qua khu
+    if ($('bkDate').value && $('bkDate').value < TODAY) { $('bkDate').value = TODAY; }
+    applyTableFilter();
+    refreshLiveTables(); // ve so do ban theo tang ngay khi mo trang (chua chon gio / gio da qua -> khoa chon ban)
+    // De trang mo lau ma gio den troi qua thi khoa lai, khong de giu ban da chon
+    setInterval(function () {
+        const issue = arrivalIssue();
+        if (issue && issue !== tableLockReason) lockAllTables(issue);
+    }, 30000);
+    let start = 1;
+    try { start = Number(sessionStorage.getItem('bk_step') || (location.hash === '#step-review' ? 3 : 1)); } catch (e) {}
+    if (location.hash === '#step-review') start = 3;
+    showStep(start >= 1 && start <= 3 ? start : 1);
 });
 </script>
-
 <%@ include file="/WEB-INF/views/layout/footer.jspf" %>

@@ -23,124 +23,186 @@
     <%@ include file="/WEB-INF/views/layout/topbar-admin.jspf" %>
 
     <main class="admin-content">
-        <%-- [VŨ - R274, R275, R277] 4 thẻ KPI tổng quan thực tế (Doanh thu đặt bàn & Thực thu, Chi tiêu TB/cặp, Tỷ lệ hủy, Điểm hài lòng TB) --%>
-        <div class="grid grid-4 mb-3">
-            <div class="kpi-card">
-                <div>
-                    <div class="kpi-label">Tổng doanh thu đặt bàn</div>
-                    <div class="kpi-value" style="font-size: 1.25rem;">
-                        <fmt:formatNumber value="${not empty kpis.grossBookedRevenue ? kpis.grossBookedRevenue : 0}" type="number" groupingUsed="true"/> đ
-                    </div>
-                    <div class="text-muted" style="font-size: 0.76rem;">
-                        Thực thu: <strong><fmt:formatNumber value="${not empty kpis.collectedRevenue ? kpis.collectedRevenue : 0}" type="number" groupingUsed="true"/> đ</strong> (${not empty kpis.paidTxCount ? kpis.paidTxCount : 0} GD)
-                    </div>
-                </div>
-                <span class="kpi-icon" style="background: var(--color-success-bg); color: var(--color-success);"><i class="fa-solid fa-sack-dollar"></i></span>
-            </div>
-
-            <div class="kpi-card">
-                <div>
-                    <div class="kpi-label">Chi tiêu TB / Cặp đôi</div>
-                    <div class="kpi-value" style="font-size: 1.25rem; color: var(--color-primary);">
-                        <fmt:formatNumber value="${not empty kpis.avgSpendingPerCouple ? kpis.avgSpendingPerCouple : 0}" type="number" groupingUsed="true"/> đ
-                    </div>
-                    <div class="text-muted" style="font-size: 0.76rem;">
-                        Tổng đơn: <strong>${not empty kpis.totalBookings ? kpis.totalBookings : 0}</strong> · Hoàn tất: <strong style="color: var(--color-success);">${not empty kpis.completedBookings ? kpis.completedBookings : 0}</strong>
-                    </div>
-                </div>
-                <span class="kpi-icon" style="background: var(--color-info-bg); color: var(--color-info);"><i class="fa-solid fa-heart-circle-check"></i></span>
-            </div>
-
-            <div class="kpi-card">
-                <div>
-                    <div class="kpi-label">Tỷ lệ hủy bàn</div>
-                    <div class="kpi-value" style="color: var(--color-danger);">${not empty kpis.cancellationRate ? kpis.cancellationRate : 0}%</div>
-                    <div class="text-muted" style="font-size: 0.76rem;">
-                        Số đơn hủy: <strong>${not empty kpis.cancelledBookings ? kpis.cancelledBookings : 0}</strong>
-                    </div>
-                </div>
-                <span class="kpi-icon" style="background: #FDECEC; color: var(--color-danger);"><i class="fa-solid fa-ban"></i></span>
-            </div>
-
-            <div class="kpi-card">
-                <div>
-                    <div class="kpi-label">Điểm hài lòng TB</div>
-                    <div class="kpi-value"><fmt:formatNumber value="${not empty kpis.avgRating ? kpis.avgRating : 0}" maxFractionDigits="2"/> ★</div>
-                    <div class="text-muted" style="font-size: 0.76rem;">
-                        ${not empty kpis.totalReviews ? kpis.totalReviews : 0} đánh giá · ${not empty kpis.openComplaints ? kpis.openComplaints : 0} khiếu nại mở
-                    </div>
-                </div>
-                <span class="kpi-icon" style="background: var(--color-accent-soft); color: var(--color-accent-dark);"><i class="fa-solid fa-star"></i></span>
-            </div>
-        </div>
-
-        <%-- [VŨ - R278, R279, R280] Thanh lọc khoảng ngày + Nút chạy Đồng bộ (R279), Gửi Email báo cáo (R280), Chạy Job & Xuất Excel/PDF/In/CSV (R278) --%>
+        <%-- Thanh loc khoang ngay + xuat bao cao --%>
         <div class="card mb-3">
-            <div class="card-body">
-                <form method="get" action="${ctx}/admin/analytics" class="flex flex-wrap gap-sm mb-2" style="align-items: end;">
+            <div class="card-body an-toolbar">
+                <form method="get" action="${ctx}/admin/analytics" class="an-filter">
                     <input type="hidden" name="restaurantId" value="${restaurantIdFilter}">
-                    <div>
-                        <label class="form-label">Nhà hàng áp dụng</label>
-                        <div class="form-control" style="background: var(--color-bg); font-weight: 600;">
-                            <i class="fa-solid fa-store" style="color: var(--color-primary);"></i>
-                            <c:out value="${not empty primaryRestaurant ? primaryRestaurant.restaurantName : 'La Vie en Rose'}"/>
-                        </div>
-                    </div>
-                    <div>
-                        <label class="form-label">Từ ngày</label>
-                        <input name="fromDate" type="date" class="form-control" value="<c:out value='${fromDate}'/>">
-                    </div>
-                    <div>
-                        <label class="form-label">Đến ngày</label>
-                        <input name="toDate" type="date" class="form-control" value="<c:out value='${toDate}'/>">
-                    </div>
-                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-filter"></i> Lọc dữ liệu</button>
+                    <span class="an-store"><i class="fa-solid fa-store"></i>
+                        <c:out value="${not empty primaryRestaurant ? primaryRestaurant.restaurantName : 'Nhà hàng'}"/></span>
+                    <label class="an-field">Từ <input name="fromDate" type="date" class="form-control" value="<c:out value='${fromDate}'/>"></label>
+                    <label class="an-field">Đến <input name="toDate" type="date" class="form-control" value="<c:out value='${toDate}'/>"></label>
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-filter"></i> Lọc</button>
                     <a href="${ctx}/admin/analytics" class="btn btn-ghost btn-sm">Đặt lại</a>
                 </form>
-
-                <div class="flex flex-wrap gap-sm" style="padding-top: 10px; border-top: 1px solid var(--color-border);">
-                    <form method="post" action="${ctx}/admin/analytics" style="display: inline;">
-                        <input type="hidden" name="action" value="sync">
-                        <button type="submit" class="btn btn-primary btn-sm">
-                            <i class="fa-solid fa-arrows-rotate"></i> Đồng bộ dữ liệu thực tế
-                        </button>
-                    </form>
-                    <form method="post" action="${ctx}/admin/analytics" style="display: inline;">
-                        <input type="hidden" name="action" value="sendEmailReport">
-                        <button type="submit" class="btn btn-gold btn-sm">
-                            <i class="fa-solid fa-envelope-open-text"></i> Gửi Email Báo cáo cho Quản lý
-                        </button>
-                    </form>
-                    <form method="post" action="${ctx}/admin/analytics" style="display: inline;">
-                        <input type="hidden" name="action" value="runAllJobs">
-                        <button type="submit" class="btn btn-outline btn-sm">
-                            <i class="fa-solid fa-robot"></i> Chạy tất cả Job ngầm
-                        </button>
-                    </form>
-                    <a href="${ctx}/admin/reports?format=xlsx&amp;restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}" class="btn btn-success btn-sm">
-                        <i class="fa-solid fa-file-excel"></i> Xuất Excel 5-Sheet (.xlsx)
-                    </a>
-                    <a href="${ctx}/admin/reports?format=pdf&amp;restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}" class="btn btn-outline btn-sm">
-                        <i class="fa-solid fa-file-pdf"></i> Xuất PDF (.pdf)
-                    </a>
-                    <a href="${ctx}/admin/reports?format=print&amp;restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}" target="_blank" class="btn btn-ghost btn-sm">
-                        <i class="fa-solid fa-print"></i> Bản in PDF
-                    </a>
-                    <a href="${ctx}/admin/reports?format=csv&amp;restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}" class="btn btn-ghost btn-sm">
-                        <i class="fa-solid fa-file-csv"></i> Xuất CSV
-                    </a>
+                <div class="an-export">
+                    <a href="${ctx}/admin/reports?format=xlsx&amp;restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}" class="btn btn-success btn-sm"><i class="fa-solid fa-file-excel"></i> Excel</a>
+                    <a href="${ctx}/admin/reports?format=pdf&amp;restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}" class="btn btn-outline btn-sm"><i class="fa-solid fa-file-pdf"></i> PDF</a>
+                    <a href="${ctx}/admin/reports?format=print&amp;restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}" target="_blank" class="btn btn-ghost btn-sm"><i class="fa-solid fa-print"></i> In</a>
+                    <a href="${ctx}/admin/reports?format=csv&amp;restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}" class="btn btn-ghost btn-sm"><i class="fa-solid fa-file-csv"></i> CSV</a>
                 </div>
             </div>
         </div>
+
+        <%-- Tong quan theo ky: chon ky -> 6 chi so chinh --%>
+        <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="mb-0"><i class="fa-solid fa-chart-simple"></i> Tổng quan</h3>
+                <div class="an-tabs" role="tablist">
+                    <c:forEach var="ps" items="${periodSummaries}">
+                        <button type="button" class="an-tab ${ps.key == (not empty fromDate ? 'custom' : 'today') ? 'active' : ''}"
+                                data-period="${ps.key}" onclick="selectPeriod('${ps.key}')"><c:out value="${ps.label}"/></button>
+                    </c:forEach>
+                </div>
+            </div>
+            <div class="card-body">
+                <c:forEach var="ps" items="${periodSummaries}">
+                    <div class="an-panel" data-period="${ps.key}" ${ps.key == (not empty fromDate ? 'custom' : 'today') ? '' : 'hidden'}>
+                        <div class="an-range"><i class="fa-regular fa-calendar"></i> <c:out value="${ps.range}"/></div>
+                        <div class="stat-grid">
+                            <div class="stat-tile">
+                                <span class="stat-icon" style="background: var(--color-primary-soft); color: var(--color-primary);"><i class="fa-solid fa-sack-dollar"></i></span>
+                                <div>
+                                    <div class="stat-label">Doanh thu</div>
+                                    <div class="stat-value"><fmt:formatNumber value="${ps.revenue}" type="number" groupingUsed="true"/> đ</div>
+                                </div>
+                            </div>
+                            <div class="stat-tile">
+                                <span class="stat-icon" style="background: var(--color-success-bg); color: var(--color-success);"><i class="fa-solid fa-wallet"></i></span>
+                                <div>
+                                    <div class="stat-label">Thực thu</div>
+                                    <div class="stat-value" style="color: var(--color-success);"><fmt:formatNumber value="${ps.netCollected}" type="number" groupingUsed="true"/> đ</div>
+                                    <c:if test="${ps.refunded > 0}"><div class="stat-sub">Đã hoàn <fmt:formatNumber value="${ps.refunded}" type="number" groupingUsed="true"/> đ</div></c:if>
+                                </div>
+                            </div>
+                            <div class="stat-tile">
+                                <span class="stat-icon" style="background: var(--color-warning-bg); color: var(--color-warning);"><i class="fa-solid fa-hourglass-half"></i></span>
+                                <div>
+                                    <div class="stat-label">Chưa thanh toán</div>
+                                    <div class="stat-value" style="color: var(--color-warning);"><fmt:formatNumber value="${ps.unpaid}" type="number" groupingUsed="true"/> đ</div>
+                                </div>
+                            </div>
+                            <div class="stat-tile">
+                                <span class="stat-icon" style="background: var(--color-info-bg); color: var(--color-info);"><i class="fa-solid fa-piggy-bank"></i></span>
+                                <div>
+                                    <div class="stat-label">Tiền cọc đã nhận</div>
+                                    <div class="stat-value"><fmt:formatNumber value="${ps.deposits}" type="number" groupingUsed="true"/> đ</div>
+                                </div>
+                            </div>
+                            <div class="stat-tile">
+                                <span class="stat-icon" style="background: var(--color-accent-soft); color: var(--color-accent-dark);"><i class="fa-solid fa-calendar-check"></i></span>
+                                <div>
+                                    <div class="stat-label">Số đơn</div>
+                                    <div class="stat-value">${ps.bookings}</div>
+                                    <div class="stat-sub"><span style="color: var(--color-success);">${ps.completed} hoàn tất</span> · <span style="color: var(--color-danger);">${ps.cancelled} hủy</span></div>
+                                </div>
+                            </div>
+                            <div class="stat-tile">
+                                <span class="stat-icon" style="background: var(--color-surface-alt); color: var(--color-text-muted);"><i class="fa-solid fa-user-group"></i></span>
+                                <div>
+                                    <div class="stat-label">Số khách</div>
+                                    <div class="stat-value">${ps.guests}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </c:forEach>
+
+                <div class="an-quality">
+                    <div><span class="text-muted">Chi tiêu TB / cặp</span>
+                        <strong><fmt:formatNumber value="${not empty kpis.avgSpendingPerCouple ? kpis.avgSpendingPerCouple : 0}" type="number" groupingUsed="true"/> đ</strong></div>
+                    <div><span class="text-muted">Tỷ lệ hủy</span>
+                        <strong style="color: var(--color-danger);">${not empty kpis.cancellationRate ? kpis.cancellationRate : 0}%</strong></div>
+                    <div><span class="text-muted">Điểm hài lòng</span>
+                        <strong><fmt:formatNumber value="${not empty kpis.avgRating ? kpis.avgRating : 0}" maxFractionDigits="2"/> ★</strong></div>
+                    <div><span class="text-muted">Khiếu nại đang mở</span>
+                        <strong>${not empty kpis.openComplaints ? kpis.openComplaints : 0}</strong></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="an-stack mb-3">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="mb-0"><i class="fa-solid fa-calendar-day"></i> Đơn hôm nay</h3>
+                    <a href="${ctx}/admin/bookings?bookingDate=${todayDate}" class="btn btn-ghost btn-sm">Mở quản lý đặt bàn</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Mã đơn</th><th>Giờ</th><th>Khách</th><th>Bàn</th><th>Trạng thái</th>
+                                <th style="text-align: right;">Tổng</th><th style="text-align: right;">Tiền cọc</th><th style="text-align: right;">Đã trả</th><th style="text-align: right;">Chưa thanh toán</th></tr>
+                        </thead>
+                        <tbody>
+                            <c:if test="${empty todayBookings}">
+                                <tr><td colspan="9" class="text-center text-muted" style="padding: 18px;">Hôm nay chưa có đơn nào.</td></tr>
+                            </c:if>
+                            <c:forEach var="tb" items="${todayBookings}">
+                                <tr style="${tb.bookingStatus == 'CANCELLED' ? 'opacity: 0.55;' : ''}">
+                                    <td><a href="${ctx}/admin/bookings/detail?id=${tb.bookingId}"><c:out value="${tb.bookingCode}"/></a></td>
+                                    <td><c:out value="${tb.displayTime}"/></td>
+                                    <td><c:out value="${tb.bookerName}"/></td>
+                                    <td>Bàn <c:out value="${tb.tableNumber}"/></td>
+                                    <td><c:choose><c:when test="${tb.bookingStatus == 'CONFIRMED'}"><span class="badge badge-info">Đã xác nhận</span></c:when><c:when test="${tb.bookingStatus == 'ARRIVED'}"><span class="badge badge-gold">Đang phục vụ</span></c:when><c:when test="${tb.bookingStatus == 'COMPLETED'}"><span class="badge badge-success">Hoàn tất</span></c:when><c:when test="${tb.bookingStatus == 'CANCELLED'}"><span class="badge badge-danger">Đã hủy</span></c:when><c:otherwise><span class="badge badge-warning">Chờ cọc</span></c:otherwise></c:choose></td>
+                                    <td style="text-align: right;"><fmt:formatNumber value="${tb.totalAmount}" type="number" groupingUsed="true"/></td>
+                                    <td style="text-align: right;"><fmt:formatNumber value="${tb.depositAmount}" type="number" groupingUsed="true"/></td>
+                                    <td style="text-align: right; color: var(--color-success);"><fmt:formatNumber value="${tb.totalPaid}" type="number" groupingUsed="true"/></td>
+                                    <td style="text-align: right; color: #8A5A00;"><strong><fmt:formatNumber value="${tb.bookingStatus == 'CANCELLED' ? 0 : tb.remainingAmount}" type="number" groupingUsed="true"/></strong></td>
+                                </tr>
+                            </c:forEach>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="mb-0"><i class="fa-solid fa-calendar-week"></i> So sánh các kỳ</h3>
+                    <span class="text-muted" style="font-size: 0.78rem;" title="Doanh thu: hóa đơn các đơn không hủy theo ngày hẹn + phí hủy giữ lại. Thực thu: tiền nhận trong kỳ trừ tiền đã hoàn."><i class="fa-regular fa-circle-question"></i> Cách tính</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Kỳ</th>
+                                <th style="text-align: right;">Số đơn</th>
+                                <th style="text-align: right;">Hoàn tất / hủy</th>
+                                <th style="text-align: right;">Doanh thu</th>
+                                <th style="text-align: right;">Đã nhận</th>
+                                <th style="text-align: right;">Trong đó cọc</th>
+                                <th style="text-align: right;">Đã hoàn</th>
+                                <th style="text-align: right;">Thực thu</th>
+                                <th style="text-align: right;">Chưa thanh toán</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <c:forEach var="ps" items="${periodSummaries}">
+                                <tr style="${ps.key == 'today' or ps.key == 'custom' ? 'background: var(--color-bg-soft);' : ''}">
+                                    <td><strong><c:out value="${ps.label}"/></strong><div class="text-muted" style="font-size: 0.74rem;"><c:out value="${ps.range}"/></div></td>
+                                    <td style="text-align: right;">${ps.bookings}<div class="text-muted" style="font-size: 0.72rem;">${ps.guests} khách</div></td>
+                                    <td style="text-align: right;"><span style="color: var(--color-success);">${ps.completed}</span> / <span style="color: var(--color-danger);">${ps.cancelled}</span></td>
+                                    <td style="text-align: right;"><strong><fmt:formatNumber value="${ps.revenue}" type="number" groupingUsed="true"/></strong></td>
+                                    <td style="text-align: right;"><fmt:formatNumber value="${ps.collected}" type="number" groupingUsed="true"/><div class="text-muted" style="font-size: 0.72rem;">${ps.txCount} GD</div></td>
+                                    <td style="text-align: right;"><fmt:formatNumber value="${ps.deposits}" type="number" groupingUsed="true"/></td>
+                                    <td style="text-align: right; color: var(--color-danger);"><fmt:formatNumber value="${ps.refunded}" type="number" groupingUsed="true"/></td>
+                                    <td style="text-align: right; color: var(--color-success);"><strong><fmt:formatNumber value="${ps.netCollected}" type="number" groupingUsed="true"/></strong></td>
+                                    <td style="text-align: right; color: #8A5A00;"><fmt:formatNumber value="${ps.unpaid}" type="number" groupingUsed="true"/></td>
+                                </tr>
+                            </c:forEach>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
 
         <%-- [VŨ - R275 & R283] Hàng biểu đồ Chart.js 1: Doanh thu theo ngày xếp chồng dịch vụ (R275) & Tăng trưởng Doanh thu/Lượt đặt theo kỳ (R283) --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;">
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-column"></i> Biểu đồ Doanh thu theo Dịch vụ</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-column"></i> Biểu đồ doanh thu theo dịch vụ</h3></div>
                 <div class="card-body"><canvas id="dailyRevenueChart" height="210"></canvas></div>
             </div>
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-arrow-trend-up"></i> So sánh Tăng trưởng Doanh thu &amp; Lượt đặt theo Kỳ</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-arrow-trend-up"></i> So sánh tăng trưởng doanh thu &amp; lượt đặt theo kỳ</h3></div>
                 <div class="card-body"><canvas id="periodGrowthChart" height="210"></canvas></div>
             </div>
         </div>
@@ -148,17 +210,17 @@
         <%-- [VŨ - R274 & R277] Hàng 2: Tỷ lệ Trạng thái đơn đặt bàn (R274) và Điểm hài lòng khách hàng 5 tiêu chí (R277) --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;">
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-pie"></i> Tỷ lệ Trạng thái Đơn đặt bàn theo Nhà hàng</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-pie"></i> Tỷ lệ trạng thái đơn đặt bàn theo nhà hàng</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
                         <thead>
                             <tr>
                                 <th>Nhà hàng</th>
                                 <th>Tổng</th>
-                                <th>Chờ / XN / Đến</th>
+                                <th>Chờ / XN / đến</th>
                                 <th>Hoàn tất</th>
                                 <th>Hủy</th>
-                                <th>Tỷ lệ HT / Hủy</th>
+                                <th>Tỷ lệ HT / hủy</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -181,7 +243,7 @@
             </div>
 
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-face-smile-beam" style="color: var(--color-accent-dark);"></i> Mức độ Hài lòng Khách hàng theo Nhà hàng</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-face-smile-beam" style="color: var(--color-accent-dark);"></i> Mức độ hài lòng khách hàng theo nhà hàng</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
                         <thead>
@@ -216,12 +278,12 @@
         <%-- [VŨ - R281 & R282] Hàng 3: Top 10 Combo & Món bán chạy (R281) và Top 10 Món lẻ gọi thêm EXTRA_ITEM (R282) --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;">
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-trophy" style="color: var(--color-accent-dark);"></i> Top 10 Combo &amp; Món ăn Bán chạy nhất</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-trophy" style="color: var(--color-accent-dark);"></i> Top 10 combo &amp; món ăn bán chạy nhất</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th>Nhà hàng / Combo</th>
+                                <th>Nhà hàng / combo</th>
                                 <th>Món nổi bật</th>
                                 <th>Lượt đặt</th>
                                 <th style="text-align: right;">Doanh thu</th>
@@ -259,7 +321,7 @@
             </div>
 
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-bowl-food" style="color: var(--color-primary);"></i> Top 10 Món ăn lẻ gọi thêm phổ biến</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-bowl-food" style="color: var(--color-primary);"></i> Top 10 món ăn lẻ gọi thêm phổ biến</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
                         <thead>
@@ -298,12 +360,12 @@
         <%-- [VŨ - R276] Hàng 4: Xu hướng Cầu hôn / Kỷ niệm / Chủ đề Hot theo tháng & Hiệu quả Mã giảm giá Coupon --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;">
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-line"></i> Xu hướng Cầu hôn, Kỷ niệm &amp; Chủ đề Hot</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-line"></i> Xu hướng cầu hôn, kỷ niệm &amp; chủ đề hot</h3></div>
                 <div class="card-body">
                     <canvas id="monthlyTrendChart" height="175"></canvas>
                     <div class="table-responsive mt-3">
                         <table class="data-table">
-                            <thead><tr><th>Tháng</th><th>Chủ đề Hot</th><th>Combo Hot</th><th>Cầu hôn</th><th>Kỷ niệm</th></tr></thead>
+                            <thead><tr><th>Tháng</th><th>Chủ đề hot</th><th>Combo hot</th><th>Cầu hôn</th><th>Kỷ niệm</th></tr></thead>
                             <tbody>
                                 <c:forEach var="tr" items="${monthlyTrends}">
                                     <tr>
@@ -321,7 +383,7 @@
             </div>
 
             <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-ticket" style="color: var(--color-primary);"></i> Hiệu quả Khuyến mãi &amp; Mã giảm giá</h3></div>
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-ticket" style="color: var(--color-primary);"></i> Hiệu quả khuyến mãi &amp; mã giảm giá</h3></div>
                 <div class="card-body">
                     <div class="grid grid-2 mb-2" style="gap: 10px;">
                         <div style="padding: 10px; border-radius: 8px; background: var(--color-bg);">
@@ -334,14 +396,14 @@
                         <div style="padding: 10px; border-radius: 8px; background: var(--color-bg);">
                             <div class="text-muted" style="font-size: 0.76rem;">Chương trình đang hiệu lực</div>
                             <strong style="color: var(--color-success); font-size: 1.05rem;">
-                                ${not empty promoStats.activeCouponsCount ? promoStats.activeCouponsCount : 0} Coupon · ${not empty promoStats.activePromoCombos ? promoStats.activePromoCombos : 0} Combo KM
+                                ${not empty promoStats.activeCouponsCount ? promoStats.activeCouponsCount : 0} coupon · ${not empty promoStats.activePromoCombos ? promoStats.activePromoCombos : 0} combo KM
                             </strong>
                             <div class="text-muted" style="font-size: 0.74rem;">Đang hoạt động trên hệ thống</div>
                         </div>
                     </div>
                     <div class="table-responsive">
                         <table class="data-table">
-                            <thead><tr><th>Mã Coupon</th><th>Mức giảm</th><th>Đơn tối thiểu</th><th>Còn lượt</th><th>Trạng thái</th></tr></thead>
+                            <thead><tr><th>Mã coupon</th><th>Mức giảm</th><th>Đơn tối thiểu</th><th>Còn lượt</th><th>Trạng thái</th></tr></thead>
                             <tbody>
                                 <c:forEach var="cp" items="${promoStats.coupons}">
                                     <tr>
@@ -366,7 +428,7 @@
 
         <%-- [VŨ - R283] Hàng 5: Bảng so sánh Tăng trưởng Doanh thu & Lượt đặt theo từng kỳ Năm-Tháng (% MoM) --%>
         <div class="card mb-3">
-            <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-calendar-days"></i> Bảng So sánh Tăng trưởng Doanh thu &amp; Lượt đặt theo Kỳ Năm / Tháng</h3></div>
+            <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-calendar-days"></i> Bảng so sánh tăng trưởng doanh thu &amp; lượt đặt theo kỳ năm / tháng</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
@@ -374,11 +436,11 @@
                             <th>Nhà hàng</th>
                             <th>Kỳ</th>
                             <th>Tổng lượt đặt</th>
-                            <th>Hoàn tất / Hủy</th>
+                            <th>Hoàn tất / hủy</th>
                             <th>Tổng doanh thu</th>
                             <th>TB hóa đơn</th>
                             <th>Tăng trưởng DT</th>
-                            <th>Tăng trưởng Đơn</th>
+                            <th>Tăng trưởng đơn</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -420,21 +482,21 @@
 
         <%-- [VŨ - R275] Hàng 6: Bảng báo cáo Doanh thu chi tiết theo Ngày (phân rã Trang trí, Bánh & Quà, Combo, TB/Cặp đôi) --%>
         <div class="card mb-3">
-            <div class="card-header"><h3 class="mb-0">Báo cáo Doanh thu Chi tiết theo Ngày &amp; Nhà hàng (${dailyStats.size()})</h3></div>
+            <div class="card-header"><h3 class="mb-0">Báo cáo doanh thu chi tiết theo ngày &amp; nhà hàng</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
                             <th>Ngày</th>
                             <th>Nhà hàng</th>
-                            <th>Đơn (Tổng/HT/Hủy)</th>
+                            <th>Đơn (tổng/HT/hủy)</th>
                             <th>Tỷ lệ hủy</th>
                             <th>Phòng riêng</th>
-                            <th>DT Trang trí</th>
-                            <th>DT Bánh &amp; Quà</th>
-                            <th>DT Combo</th>
-                            <th>Tổng Doanh thu</th>
-                            <th>TB / Cặp đôi</th>
+                            <th>DT trang trí</th>
+                            <th>DT bánh &amp; quà</th>
+                            <th>DT combo</th>
+                            <th>Tổng doanh thu</th>
+                            <th>TB / cặp đôi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -464,150 +526,176 @@
             </div>
         </div>
 
-        <%-- [VŨ - R208, R279, R280] Hàng 7: Bảng trạng thái 3 Job ngầm tự động (trái) & Form cấu hình SMTP gửi Email thật + Nhật ký gửi (phải) --%>
-        <div class="grid grid-2" style="gap: 20px;">
-            <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-gears"></i> Trạng thái Các Job Ngầm Tự động</h3></div>
-                <div class="table-responsive">
-                    <table class="data-table">
-                        <thead><tr><th>Mã Job</th><th>Nhiệm vụ</th><th>Chu kỳ</th><th>Lần chạy cuối &amp; Kết quả</th></tr></thead>
-                        <tbody>
-                            <c:forEach var="jb" items="${scheduledJobs}">
-                                <tr>
-                                    <td><span class="badge badge-primary"><c:out value="${jb.code}"/></span></td>
-                                    <td><strong><c:out value="${jb.name}"/></strong></td>
-                                    <td style="white-space: nowrap;"><c:out value="${jb.schedule}"/></td>
-                                    <td style="font-size: 0.8rem;">
-                                        <div><span class="badge ${jb.active ? 'badge-success' : 'badge-neutral'}">${jb.active ? 'RUNNING' : 'STOPPED'}</span> <c:out value="${jb.lastRun}"/></div>
-                                        <div class="text-muted"><c:out value="${jb.lastStatus}"/></div>
-                                    </td>
-                                </tr>
-                            </c:forEach>
-                        </tbody>
-                    </table>
+        <%-- Cong cu he thong: dong bo, email bao cao, job ngam, SMTP --%>
+        <details class="card an-tools">
+            <summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-screwdriver-wrench"></i> Công cụ hệ thống</h3><i class="fa-solid fa-chevron-down"></i></summary>
+            <div class="card-body">
+                <div class="flex flex-wrap gap-sm mb-2">
+            <form method="post" action="${ctx}/admin/analytics" style="display: inline;">
+                <input type="hidden" name="action" value="sync">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-arrows-rotate"></i> Đồng bộ dữ liệu thực tế
+                </button>
+            </form>
+            <form method="post" action="${ctx}/admin/analytics" style="display: inline;">
+                <input type="hidden" name="action" value="sendEmailReport">
+                <button type="submit" class="btn btn-gold btn-sm">
+                    <i class="fa-solid fa-envelope-open-text"></i> Gửi email báo cáo cho quản lý
+                </button>
+            </form>
+            <form method="post" action="${ctx}/admin/analytics" style="display: inline;">
+                <input type="hidden" name="action" value="runAllJobs">
+                <button type="submit" class="btn btn-outline btn-sm">
+                    <i class="fa-solid fa-robot"></i> Chạy tất cả job ngầm
+                </button>
+            </form>
                 </div>
-            </div>
-
-            <div class="card">
-                <div class="card-header flex-between flex-wrap gap-sm">
-                    <h3 class="mb-0"><i class="fa-solid fa-envelope"></i> Cấu hình SMTP thật &amp; Nhật ký Email Báo cáo</h3>
-                    <div class="flex gap-sm">
-                        <span class="badge ${mailConfig.ready ? 'badge-success' : 'badge-warning'}">
-                            <c:choose>
-                                <c:when test="${mailConfig.ready}">SMTP Sẵn sàng (<c:out value="${mailConfig.host}"/>:${mailConfig.port} · <c:out value="${mailConfig.security}"/>)</c:when>
-                                <c:otherwise>Chưa nhập tài khoản / App Password SMTP</c:otherwise>
-                            </c:choose>
-                        </span>
-                        <span class="badge badge-info">${adminRecipients.size()} ADMIN</span>
+                <%-- [VŨ - R208, R279, R280] Hàng 7: Bảng trạng thái 3 Job ngầm tự động (trái) & Form cấu hình SMTP gửi Email thật + Nhật ký gửi (phải) --%>
+                <div class="grid grid-2" style="gap: 20px;">
+                    <div class="card">
+                        <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-gears"></i> Trạng thái các job ngầm tự động</h3></div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead><tr><th>Mã job</th><th>Nhiệm vụ</th><th>Chu kỳ</th><th>Lần chạy cuối &amp; kết quả</th></tr></thead>
+                                <tbody>
+                                    <c:forEach var="jb" items="${scheduledJobs}">
+                                        <tr>
+                                            <td><span class="badge badge-primary"><c:out value="${jb.code}"/></span></td>
+                                            <td><strong><c:out value="${jb.name}"/></strong></td>
+                                            <td style="white-space: nowrap;"><c:out value="${jb.schedule}"/></td>
+                                            <td style="font-size: 0.8rem;">
+                                                <div><span class="badge ${jb.active ? 'badge-success' : 'badge-neutral'}">${jb.active ? 'RUNNING' : 'STOPPED'}</span> <c:out value="${jb.lastRun}"/></div>
+                                                <div class="text-muted"><c:out value="${jb.lastStatus}"/></div>
+                                            </td>
+                                        </tr>
+                                    </c:forEach>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
-                </div>
-                <div class="card-body">
-                    <!-- Quick SMTP Provider Presets & Live Configuration Form -->
-                    <form method="post" action="${ctx}/admin/analytics" style="padding: 12px; border-radius: 10px; background: var(--color-bg); border: 1px solid var(--color-border); margin-bottom: 14px;">
-                        <input type="hidden" name="action" value="saveSmtpConfig">
-                        <div class="flex-between flex-wrap gap-sm mb-2">
-                            <strong style="font-size: 0.86rem;"><i class="fa-solid fa-server"></i> Thiết lập máy chủ SMTP gửi Email HTML thật:</strong>
-                            <div class="flex flex-wrap gap-sm">
-                                <button type="button" class="btn btn-ghost btn-sm" style="padding: 2px 8px; font-size: 0.74rem;" onclick="applySmtpPreset('smtp.gmail.com', 587, 'STARTTLS')">Gmail (587 STARTTLS)</button>
-                                <button type="button" class="btn btn-ghost btn-sm" style="padding: 2px 8px; font-size: 0.74rem;" onclick="applySmtpPreset('smtp.gmail.com', 465, 'SSL')">Gmail (465 SSL)</button>
-                                <button type="button" class="btn btn-ghost btn-sm" style="padding: 2px 8px; font-size: 0.74rem;" onclick="applySmtpPreset('smtp.office365.com', 587, 'STARTTLS')">Outlook (587)</button>
-                                <button type="button" class="btn btn-ghost btn-sm" style="padding: 2px 8px; font-size: 0.74rem;" onclick="applySmtpPreset('sandbox.smtp.mailtrap.io', 587, 'STARTTLS')">Mailtrap</button>
-                            </div>
-                        </div>
-
-                        <c:set var="smtpHostVal" value="${not empty mailConfig.host ? mailConfig.host : 'smtp.gmail.com'}"/>
-                        <c:set var="smtpPortVal" value="${not empty mailConfig.port and mailConfig.port > 0 ? mailConfig.port : 587}"/>
-                        <div class="grid grid-3 mb-2" style="gap: 8px;">
-                            <div>
-                                <label class="form-label" style="font-size: 0.76rem;">SMTP Host (VD: smtp.gmail.com)</label>
-                                <input id="smtpHostInput" name="smtpHost" type="text" autocomplete="off" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="<c:out value='${smtpHostVal}'/>" placeholder="smtp.gmail.com" required>
-                            </div>
-                            <div>
-                                <label class="form-label" style="font-size: 0.76rem;">Port (587 hoặc 465)</label>
-                                <input id="smtpPortInput" name="smtpPort" type="number" min="1" max="65535" autocomplete="off" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="${smtpPortVal}" required>
-                            </div>
-                            <div>
-                                <label class="form-label" style="font-size: 0.76rem;">Bảo mật (TLS/SSL)</label>
-                                <select id="smtpSecInput" name="smtpSecurity" class="form-select" style="padding: 5px 8px; font-size: 0.82rem;">
-                                    <option value="STARTTLS" ${mailConfig.security == 'STARTTLS' ? 'selected' : ''}>STARTTLS (Khuyên dùng - 587)</option>
-                                    <option value="SSL" ${mailConfig.security == 'SSL' ? 'selected' : ''}>SSL / SMTPS (465)</option>
-                                    <option value="NONE" ${mailConfig.security == 'NONE' ? 'selected' : ''}>NONE (Local relay 25/1025)</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-2 mb-2" style="gap: 8px;">
-                            <div>
-                                <label class="form-label" style="font-size: 0.76rem;">Email gửi</label>
-                                <input name="smtpUsername" type="email" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="<c:out value='${mailConfig.username}'/>" placeholder="tenban@gmail.com">
-                            </div>
-                            <div>
-                                <label class="form-label" style="font-size: 0.76rem;">App Password 16 ký tự ${mailConfig.hasPassword ? '(Đã lưu — để trống nếu giữ nguyên)' : ''}</label>
-                                <input name="smtpPassword" type="password" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" placeholder="xxxx xxxx xxxx xxxx" autocomplete="new-password">
-                            </div>
-                        </div>
-
-                        <div class="grid grid-2 mb-2" style="gap: 8px;">
-                            <div>
-                                <label class="form-label" style="font-size: 0.76rem;">Email nhận cố định (tùy chọn)</label>
-                                <input name="smtpOverrideRecipient" type="text" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="<c:out value='${mailConfig.overrideRecipient}'/>" placeholder="Để trống = gửi tới tất cả Quản lý">
-                            </div>
-                            <div>
-                                <label class="form-label" style="font-size: 0.76rem;">Email gửi thử ngay</label>
-                                <input name="testEmail" type="email" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="<c:out value='${mailConfig.username}'/>" placeholder="email-cua-ban@gmail.com">
-                            </div>
-                        </div>
-
-                        <div class="flex-between flex-wrap gap-sm">
-                            <span class="text-muted" style="font-size: 0.74rem;">
-                                Gmail cần bật Xác minh 2 bước &amp; tạo App Password tại <code>myaccount.google.com/apppasswords</code>.
-                            </span>
+        
+                    <div class="card">
+                        <div class="card-header flex-between flex-wrap gap-sm">
+                            <h3 class="mb-0"><i class="fa-solid fa-envelope"></i> Cấu hình SMTP thật &amp; Nhật ký email báo cáo</h3>
                             <div class="flex gap-sm">
-                                <button type="submit" class="btn btn-outline btn-sm">Lưu cấu hình</button>
-                                <button type="submit" name="sendTestNow" value="1" class="btn btn-primary btn-sm">
-                                    <i class="fa-solid fa-paper-plane"></i> Lưu &amp; Gửi thử Email thật
-                                </button>
+                                <span class="badge ${mailConfig.ready ? 'badge-success' : 'badge-warning'}">
+                                    <c:choose>
+                                        <c:when test="${mailConfig.ready}">SMTP sẵn sàng (<c:out value="${mailConfig.host}"/>:${mailConfig.port} · <c:out value="${mailConfig.security}"/>)</c:when>
+                                        <c:otherwise>Chưa nhập tài khoản / app password SMTP</c:otherwise>
+                                    </c:choose>
+                                </span>
+                                <span class="badge badge-info">${adminRecipients.size()} ADMIN</span>
                             </div>
                         </div>
-                    </form>
-
-                    <div class="mb-2" style="font-size: 0.82rem;">
-                        <strong>Danh sách Quản lý nhận báo cáo:</strong>
-                        <div class="flex flex-wrap gap-sm mt-1">
-                            <c:forEach var="adm" items="${adminRecipients}">
-                                <span class="badge badge-neutral"><c:out value="${adm.fullName}"/> (&lt;<c:out value="${adm.email}"/>&gt;)</span>
-                            </c:forEach>
+                        <div class="card-body">
+                            <!-- Quick SMTP Provider Presets & Live Configuration Form -->
+                            <form method="post" action="${ctx}/admin/analytics" style="padding: 12px; border-radius: 10px; background: var(--color-bg); border: 1px solid var(--color-border); margin-bottom: 14px;">
+                                <input type="hidden" name="action" value="saveSmtpConfig">
+                                <div class="flex-between flex-wrap gap-sm mb-2">
+                                    <strong style="font-size: 0.86rem;"><i class="fa-solid fa-server"></i> Thiết lập máy chủ SMTP gửi email HTML thật:</strong>
+                                    <div class="flex flex-wrap gap-sm">
+                                        <button type="button" class="btn btn-ghost btn-sm" style="padding: 2px 8px; font-size: 0.74rem;" onclick="applySmtpPreset('smtp.gmail.com', 587, 'STARTTLS')">Gmail (587 STARTTLS)</button>
+                                        <button type="button" class="btn btn-ghost btn-sm" style="padding: 2px 8px; font-size: 0.74rem;" onclick="applySmtpPreset('smtp.gmail.com', 465, 'SSL')">Gmail (465 SSL)</button>
+                                        <button type="button" class="btn btn-ghost btn-sm" style="padding: 2px 8px; font-size: 0.74rem;" onclick="applySmtpPreset('smtp.office365.com', 587, 'STARTTLS')">Outlook (587)</button>
+                                        <button type="button" class="btn btn-ghost btn-sm" style="padding: 2px 8px; font-size: 0.74rem;" onclick="applySmtpPreset('sandbox.smtp.mailtrap.io', 587, 'STARTTLS')">Mailtrap</button>
+                                    </div>
+                                </div>
+        
+                                <c:set var="smtpHostVal" value="${not empty mailConfig.host ? mailConfig.host : 'smtp.gmail.com'}"/>
+                                <c:set var="smtpPortVal" value="${not empty mailConfig.port and mailConfig.port > 0 ? mailConfig.port : 587}"/>
+                                <div class="grid grid-3 mb-2" style="gap: 8px;">
+                                    <div>
+                                        <label class="form-label" style="font-size: 0.76rem;">SMTP host (VD: smtp.gmail.com)</label>
+                                        <input id="smtpHostInput" name="smtpHost" type="text" autocomplete="off" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="<c:out value='${smtpHostVal}'/>" placeholder="smtp.gmail.com" required>
+                                    </div>
+                                    <div>
+                                        <label class="form-label" style="font-size: 0.76rem;">Port (587 hoặc 465)</label>
+                                        <input id="smtpPortInput" name="smtpPort" type="number" min="1" max="65535" autocomplete="off" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="${smtpPortVal}" required>
+                                    </div>
+                                    <div>
+                                        <label class="form-label" style="font-size: 0.76rem;">Bảo mật (TLS/SSL)</label>
+                                        <select id="smtpSecInput" name="smtpSecurity" class="form-select" style="padding: 5px 8px; font-size: 0.82rem;">
+                                            <option value="STARTTLS" ${mailConfig.security == 'STARTTLS' ? 'selected' : ''}>STARTTLS (khuyên dùng - 587)</option>
+                                            <option value="SSL" ${mailConfig.security == 'SSL' ? 'selected' : ''}>SSL / SMTPS (465)</option>
+                                            <option value="NONE" ${mailConfig.security == 'NONE' ? 'selected' : ''}>NONE (local relay 25/1025)</option>
+                                        </select>
+                                    </div>
+                                </div>
+        
+                                <div class="grid grid-2 mb-2" style="gap: 8px;">
+                                    <div>
+                                        <label class="form-label" style="font-size: 0.76rem;">Email gửi</label>
+                                        <input name="smtpUsername" type="email" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="<c:out value='${mailConfig.username}'/>" placeholder="tenban@gmail.com">
+                                    </div>
+                                    <div>
+                                        <label class="form-label" style="font-size: 0.76rem;">App password 16 ký tự ${mailConfig.hasPassword ? '(Đã lưu — để trống nếu giữ nguyên)' : ''}</label>
+                                        <input name="smtpPassword" type="password" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" placeholder="xxxx xxxx xxxx xxxx" autocomplete="new-password">
+                                    </div>
+                                </div>
+        
+                                <div class="grid grid-2 mb-2" style="gap: 8px;">
+                                    <div>
+                                        <label class="form-label" style="font-size: 0.76rem;">Email nhận cố định (tùy chọn)</label>
+                                        <input name="smtpOverrideRecipient" type="text" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="<c:out value='${mailConfig.overrideRecipient}'/>" placeholder="Để trống = gửi tới tất cả Quản lý">
+                                    </div>
+                                    <div>
+                                        <label class="form-label" style="font-size: 0.76rem;">Email gửi thử ngay</label>
+                                        <input name="testEmail" type="email" class="form-control" style="padding: 5px 8px; font-size: 0.82rem;" value="<c:out value='${mailConfig.username}'/>" placeholder="email-cua-ban@gmail.com">
+                                    </div>
+                                </div>
+        
+                                <div class="flex-between flex-wrap gap-sm">
+                                    <span class="text-muted" style="font-size: 0.74rem;">
+                                        Gmail cần bật xác minh 2 bước &amp; tạo app password tại <code>myaccount.google.com/apppasswords</code>.
+                                    </span>
+                                    <div class="flex gap-sm">
+                                        <button type="submit" class="btn btn-outline btn-sm">Lưu cấu hình</button>
+                                        <button type="submit" name="sendTestNow" value="1" class="btn btn-primary btn-sm">
+                                            <i class="fa-solid fa-paper-plane"></i> Lưu &amp; gửi thử email thật
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+        
+                            <div class="mb-2" style="font-size: 0.82rem;">
+                                <strong>Danh sách quản lý nhận báo cáo:</strong>
+                                <div class="flex flex-wrap gap-sm mt-1">
+                                    <c:forEach var="adm" items="${adminRecipients}">
+                                        <span class="badge badge-neutral"><c:out value="${adm.fullName}"/> (&lt;<c:out value="${adm.email}"/>&gt;)</span>
+                                    </c:forEach>
+                                </div>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead><tr><th>Thời gian</th><th>Nguồn</th><th>Chế độ &amp; kết quả</th></tr></thead>
+                                    <tbody>
+                                        <c:choose>
+                                            <c:when test="${empty emailDispatchHistory}">
+                                                <tr><td colspan="3" class="text-center text-muted">Chưa có đợt gửi nào trong phiên này. Hãy nhập Gmail + app password rồi bấm <strong>Lưu &amp; gửi thử email thật</strong>.</td></tr>
+                                            </c:when>
+                                            <c:otherwise>
+                                                <c:forEach var="em" items="${emailDispatchHistory}">
+                                                    <tr>
+                                                        <td style="white-space: nowrap; font-size: 0.78rem;"><c:out value="${em.sentAt}"/></td>
+                                                        <td>
+                                                            <span class="badge ${em.success ? 'badge-success' : 'badge-danger'}"><c:out value="${em.triggerSource}"/></span>
+                                                        </td>
+                                                        <td style="font-size: 0.78rem;">
+                                                            <strong><c:out value="${em.deliveryMode}"/></strong>
+                                                            <div class="text-muted"><c:out value="${em.statusNote}"/></div>
+                                                        </td>
+                                                    </tr>
+                                                </c:forEach>
+                                            </c:otherwise>
+                                        </c:choose>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
-                    </div>
-                    <div class="table-responsive">
-                        <table class="data-table">
-                            <thead><tr><th>Thời gian</th><th>Nguồn</th><th>Chế độ &amp; Kết quả</th></tr></thead>
-                            <tbody>
-                                <c:choose>
-                                    <c:when test="${empty emailDispatchHistory}">
-                                        <tr><td colspan="3" class="text-center text-muted">Chưa có đợt gửi nào trong phiên này. Hãy nhập Gmail + App Password rồi bấm <strong>Lưu &amp; Gửi thử Email thật</strong>.</td></tr>
-                                    </c:when>
-                                    <c:otherwise>
-                                        <c:forEach var="em" items="${emailDispatchHistory}">
-                                            <tr>
-                                                <td style="white-space: nowrap; font-size: 0.78rem;"><c:out value="${em.sentAt}"/></td>
-                                                <td>
-                                                    <span class="badge ${em.success ? 'badge-success' : 'badge-danger'}"><c:out value="${em.triggerSource}"/></span>
-                                                </td>
-                                                <td style="font-size: 0.78rem;">
-                                                    <strong><c:out value="${em.deliveryMode}"/></strong>
-                                                    <div class="text-muted"><c:out value="${em.statusNote}"/></div>
-                                                </td>
-                                            </tr>
-                                        </c:forEach>
-                                    </c:otherwise>
-                                </c:choose>
-                            </tbody>
-                        </table>
                     </div>
                 </div>
             </div>
-        </div>
+        </details>
     </main>
 </div>
 
@@ -617,6 +705,12 @@
 const DAILY_DATA = <c:out value="${not empty dailyChartJson ? dailyChartJson : '[]'}" escapeXml="false"/>;
 const TREND_DATA = <c:out value="${not empty trendChartJson ? trendChartJson : '[]'}" escapeXml="false"/>;
 const GROWTH_DATA = <c:out value="${not empty growthChartJson ? growthChartJson : '[]'}" escapeXml="false"/>;
+
+// Chon ky o the "Tong quan": doi bo chi so hien thi
+function selectPeriod(key) {
+    document.querySelectorAll('.an-tab').forEach(function (b) { b.classList.toggle('active', b.dataset.period === key); });
+    document.querySelectorAll('.an-panel').forEach(function (p) { p.hidden = p.dataset.period !== key; });
+}
 
 // [VŨ - R280] Điền nhanh cấu hình mẫu SMTP (Gmail 587 STARTTLS, Gmail 465 SSL, Outlook, Mailtrap)
 function applySmtpPreset(host, port, security) {

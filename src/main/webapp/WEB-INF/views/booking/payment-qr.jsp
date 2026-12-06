@@ -9,7 +9,7 @@
     <div class="container" style="max-width: 620px;">
         <div class="card">
             <div class="card-header">
-                <h3 class="mb-0"><i class="fa-solid fa-qrcode" style="color: var(--color-primary);"></i> Quét mã QR để Thanh toán</h3>
+                <h3 class="mb-0"><i class="fa-solid fa-qrcode" style="color: var(--color-primary);"></i> Quét mã QR để thanh toán</h3>
                 <span class="badge badge-warning"><c:out value="${payment.paymentMethod}"/> · PENDING</span>
             </div>
             <div class="card-body text-center" style="padding: 32px 28px;">
@@ -19,6 +19,11 @@
 
                 <div style="display: inline-block; padding: 14px; background: #FFF; border: 2px solid var(--color-border); border-radius: 16px; margin: 12px 0;">
                     <img src="${qrImageUrl}" alt="QR Thanh toán" width="240" height="240" style="display: block;">
+                </div>
+
+                <div class="mb-3" style="font-size: 0.88rem; line-height: 1.7;">
+                    <div>Ngân hàng: <strong><c:out value="${bankName}"/></strong> · STK: <strong><c:out value="${bankAccount}"/></strong></div>
+                    <div>Chủ tài khoản: <strong><c:out value="${bankOwner}"/></strong></div>
                 </div>
 
                 <div class="mb-3">
@@ -31,6 +36,13 @@
                     </div>
                 </div>
 
+                <c:if test="${not empty paymentDeadlineMs}">
+                    <div id="qrCountdownBox" class="alert alert-warning mb-3" style="justify-content: center;">
+                        <i class="fa-regular fa-clock"></i>
+                        <span>Thời gian chuyển khoản còn lại: <strong id="qrCountdown">--:--</strong>. Quá hạn đơn sẽ tự hủy và bàn được trả lại.</span>
+                    </div>
+                </c:if>
+
                 <div id="qrPollStatus" class="alert alert-info mb-3" style="justify-content: center;">
                     <i class="fa-solid fa-spinner fa-spin"></i>
                     <span>Đang chờ xác nhận từ điện thoại...</span>
@@ -41,13 +53,6 @@
                 </div>
 
                 <div class="flex-center flex-wrap gap-sm">
-                    <form method="post" action="${ctx}/payments/qr-confirm" style="display: inline;">
-                        <input type="hidden" name="code" value="<c:out value='${payment.transactionCode}'/>">
-                        <input type="hidden" name="source" value="desktop">
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fa-solid fa-check-circle"></i> Xác nhận ngay trên máy tính
-                        </button>
-                    </form>
                     <a href="${ctx}/booking/detail?id=${payment.bookingId}" class="btn btn-outline">
                         Xem chi tiết đơn
                     </a>
@@ -62,17 +67,55 @@
     const code = "<c:out value='${payment.transactionCode}'/>";
     const statusUrl = "${ctx}/api/payments/qr-status?code=" + encodeURIComponent(code);
     const redirectTarget = "${ctx}/booking/detail?id=${payment.bookingId}";
+    const deadlineMs = Number('${not empty paymentDeadlineMs ? paymentDeadlineMs : 0}');
+    const statusBox = document.getElementById('qrPollStatus');
+    let finished = false;
+
+    function showStatus(cls, icon, text) {
+        statusBox.className = 'alert ' + cls + ' mb-3';
+        statusBox.innerHTML = '<i class="fa-solid ' + icon + '"></i> <span>' + text + '</span>';
+    }
+
+    function finish() {
+        finished = true;
+        clearInterval(timer);
+        if (countdownTimer) clearInterval(countdownTimer);
+        const cd = document.getElementById('qrCountdownBox');
+        if (cd) cd.style.display = 'none';
+    }
+
     const timer = setInterval(function () {
+        if (finished) return;
         fetch(statusUrl)
             .then(r => r.json())
             .then(res => {
-                if (res && res.success && res.data && res.data.status === 'PAID') {
-                    clearInterval(timer);
-                    window.location.href = redirectTarget;
+                if (!res || !res.success || !res.data) return;
+                if (res.data.status === 'PAID') {
+                    finish();
+                    showStatus('alert-success', 'fa-circle-check', 'Đã nhận được tiền. Đơn đặt bàn đã được xác nhận, đang chuyển trang...');
+                    setTimeout(function () { window.location.href = redirectTarget; }, 2500);
+                } else if (res.data.status === 'FAILED') {
+                    finish();
+                    showStatus('alert-danger', 'fa-circle-xmark', 'Đã quá hạn chuyển khoản. Đơn đặt bàn đã tự hủy.');
                 }
             })
             .catch(() => {});
     }, 2000);
+
+    let countdownTimer = null;
+    if (deadlineMs > 0) {
+        const el = document.getElementById('qrCountdown');
+        const tick = function () {
+            const left = Math.max(0, Math.floor((deadlineMs - Date.now()) / 1000));
+            el.textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+            if (left <= 0 && !finished) {
+                finish();
+                showStatus('alert-danger', 'fa-circle-xmark', 'Đã quá hạn chuyển khoản. Đơn đặt bàn sẽ tự hủy và bàn được trả lại.');
+            }
+        };
+        tick();
+        countdownTimer = setInterval(tick, 1000);
+    }
 })();
 </script>
 

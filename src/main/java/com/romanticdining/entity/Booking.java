@@ -43,6 +43,11 @@ public class Booking implements Serializable {
     private BigDecimal remainingAmount = BigDecimal.ZERO;
     private BigDecimal totalPaid = BigDecimal.ZERO;
 
+    // Luong dat ban moi: gio den tu chon, han chuyen khoan coc, kenh dat (ONLINE / WALK_IN / ADMIN)
+    private LocalTime arrivalTime;
+    private LocalDateTime paymentDeadline;
+    private String bookingChannel;
+
     public int getBookingId() { return bookingId; }
     public void setBookingId(int bookingId) { this.bookingId = bookingId; }
     public String getBookingCode() { return bookingCode; }
@@ -105,5 +110,32 @@ public class Booking implements Serializable {
 
     public boolean isReviewable() {
         return "COMPLETED".equalsIgnoreCase(bookingStatus);
+    }
+
+    public LocalTime getArrivalTime() { return arrivalTime; }
+    public void setArrivalTime(LocalTime arrivalTime) { this.arrivalTime = arrivalTime; }
+    public LocalDateTime getPaymentDeadline() { return paymentDeadline; }
+    public void setPaymentDeadline(LocalDateTime paymentDeadline) { this.paymentDeadline = paymentDeadline; }
+    public String getBookingChannel() { return bookingChannel; }
+    public void setBookingChannel(String bookingChannel) { this.bookingChannel = bookingChannel; }
+
+    /** Gio hien thi: uu tien gio khach tu chon, neu khong co thi lay gio bat dau ca. */
+    public LocalTime getDisplayTime() { return arrivalTime != null ? arrivalTime : slotStartTime; }
+
+    public String getBookingChannelLabel() {
+        if ("WALK_IN".equalsIgnoreCase(bookingChannel)) return "Tại quầy";
+        if ("ADMIN".equalsIgnoreCase(bookingChannel)) return "Quản lý đặt hộ";
+        return "Online";
+    }
+
+    /** Don dang cho chuyen khoan coc va con han. */
+    public boolean isAwaitingDeposit() {
+        return "PENDING".equalsIgnoreCase(bookingStatus) && paymentDeadline != null
+                && paymentDeadline.isAfter(LocalDateTime.now());
+    }
+
+    public long getPaymentDeadlineEpochMs() {
+        return paymentDeadline == null ? 0
+                : paymentDeadline.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 }

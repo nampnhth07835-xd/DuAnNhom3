@@ -28,9 +28,9 @@
                             </span>
                         </c:when>
                         <c:otherwise>
-                            <a href="${ctx}/booking/create" class="btn btn-gold btn-lg"><i class="fa-regular fa-calendar-check"></i> Bắt đầu Đặt bàn</a>
+                            <a href="${ctx}/booking/create" class="btn btn-gold btn-lg"><i class="fa-regular fa-calendar-check"></i> Bắt đầu đặt bàn</a>
                             <a href="${ctx}/restaurants" class="btn btn-lg" style="background: rgba(255,255,255,0.12); color: #FFF; border-color: rgba(255,255,255,0.28);">
-                                <i class="fa-solid fa-magnifying-glass"></i> Khám phá Không gian
+                                <i class="fa-solid fa-magnifying-glass"></i> Khám phá không gian
                             </a>
                         </c:otherwise>
                     </c:choose>
@@ -78,10 +78,10 @@
                 <c:if test="${not restaurantInactive}">
                 <div class="grid grid-2" style="gap: 10px;">
                     <a href="${ctx}/themes" class="btn btn-sm" style="background: rgba(255,255,255,0.12); color: #FFF; border-color: rgba(255,255,255,0.24);">
-                        <i class="fa-solid fa-wand-magic-sparkles"></i> Chọn Chủ đề
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Chọn chủ đề
                     </a>
                     <a href="${ctx}/menu" class="btn btn-sm" style="background: rgba(255,255,255,0.12); color: #FFF; border-color: rgba(255,255,255,0.24);">
-                        <i class="fa-solid fa-wine-glass"></i> Xem Thực đơn
+                        <i class="fa-solid fa-wine-glass"></i> Xem thực đơn
                     </a>
                 </div>
                 </c:if>
@@ -123,12 +123,12 @@
                 </div>
             </div>
             <div class="grid grid-3">
-                <div class="card card-hover"><div class="card-body"><div class="feature-icon"><i class="fa-solid fa-chair"></i></div><h3>Không gian &amp; Sơ đồ bàn thực tế</h3><p class="text-muted mb-0">Lọc phòng riêng VIP, ban công view thành phố, bàn cạnh cửa sổ, kiểm tra lịch trống và giữ chỗ tạm thời ngay lập tức.</p></div></div>
-                <div class="card card-hover"><div class="card-body"><div class="feature-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div><h3>Chủ đề &amp; Trang trí cá nhân hóa</h3><p class="text-muted mb-0">Chọn chủ đề Valentine, Cầu hôn, Kỷ niệm; tùy chỉnh tông màu, hoa tươi, nến, lối đi LED và duyệt mẫu thiết kế trực tiếp.</p></div></div>
-                <div class="card card-hover"><div class="card-body"><div class="feature-icon"><i class="fa-solid fa-cake-candles"></i></div><h3>Bánh sự kiện, Hoa &amp; Quà tặng</h3><p class="text-muted mb-0">Đặt bánh thiết kế riêng kèm lời chúc, loại nến, hẹn giờ mang bánh bất ngờ cùng bó hoa tươi và thiệp viết tay.</p></div></div>
-                <div class="card card-hover"><div class="card-body"><div class="feature-icon"><i class="fa-solid fa-utensils"></i></div><h3>Thực đơn, Combo &amp; Cảnh báo dị ứng</h3><p class="text-muted mb-0">Đặt combo cặp đôi ưu đãi theo khung giờ, đổi món linh hoạt, gọi thêm món lẻ và tự động cảnh báo dị ứng theo hồ sơ cặp đôi.</p></div></div>
-                <div class="card card-hover"><div class="card-body"><div class="feature-icon"><i class="fa-solid fa-film"></i></div><h3>Kịch bản bất ngờ, Nhạc &amp; Chụp ảnh</h3><p class="text-muted mb-0">Lên kịch bản cầu hôn/tỏ tình với mã bảo mật riêng, phát nhạc &amp; video kỷ niệm trên máy chiếu và đặt nhiếp ảnh gia.</p></div></div>
-                <div class="card card-hover"><div class="card-body"><div class="feature-icon"><i class="fa-solid fa-shield-heart"></i></div><h3>Minh bạch hóa đơn &amp; Hoàn cọc</h3><p class="text-muted mb-0">Tổng hợp chi phí tự động, áp dụng mã giảm giá cặp đôi, thanh toán VNPAY / MoMo / ZaloPay / Thẻ và hoàn cọc minh bạch.</p></div></div>
+                <div class="card card-hover"><div class="card-body"><div class="feature-icon"><i class="fa-solid fa-chair"></i></div><h3>Không gian &amp; sơ đồ bàn thực tế</h3><p class="text-muted mb-0">Lọc phòng riêng VIP, ban công view thành phố, bàn cạnh cửa sổ, kiểm tra lịch trống và giữ chỗ tạm thời ngay lập tức.</p></div></div>
+                <div class="card card-hover"><div class="card-body"><div class="feature-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div><h3>Chủ đề &amp; trang trí cá nhân hóa</h3><p class="text-muted mb-0">Chọn chủ đề Valentine, cầu hôn, kỷ niệm; tùy chỉnh tông màu, hoa tươi, nến, lối đi LED và duyệt mẫu thiết kế trực tiếp.</p></div></div>
+                <div class="card card-hover"><div class="card-body"><div class="feature-icon"><i class="fa-solid fa-cake-candles"></i></div><h3>Bánh sự kiện, hoa &amp; quà tặng</h3><p class="text-muted mb-0">Đặt bánh thiết kế riêng kèm lời chúc, loại nến, hẹn giờ mang bánh bất ngờ cùng bó hoa tươi và thiệp viết tay.</p></div></div>
+                <div class="card card-hover"><div class="card-body"><div class="feature-icon"><i class="fa-solid fa-utensils"></i></div><h3>Thực đơn, combo &amp; cảnh báo dị ứng</h3><p class="text-muted mb-0">Đặt combo cặp đôi ưu đãi theo khung giờ, đổi món linh hoạt, gọi thêm món lẻ và tự động cảnh báo dị ứng theo hồ sơ cặp đôi.</p></div></div>
+                <div class="card card-hover"><div class="card-body"><div class="feature-icon"><i class="fa-solid fa-film"></i></div><h3>Kịch bản bất ngờ, nhạc &amp; chụp ảnh</h3><p class="text-muted mb-0">Lên kịch bản cầu hôn/tỏ tình với mã bảo mật riêng, phát nhạc &amp; video kỷ niệm trên máy chiếu và đặt nhiếp ảnh gia.</p></div></div>
+                <div class="card card-hover"><div class="card-body"><div class="feature-icon"><i class="fa-solid fa-shield-heart"></i></div><h3>Minh bạch hóa đơn &amp; hoàn cọc</h3><p class="text-muted mb-0">Tổng hợp chi phí tự động, áp dụng mã giảm giá cặp đôi, thanh toán VNPAY / MoMo / ZaloPay / thẻ và hoàn cọc minh bạch.</p></div></div>
             </div>
         </div>
     </section>

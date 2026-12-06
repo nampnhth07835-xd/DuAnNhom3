@@ -54,8 +54,8 @@ public class AdminReviewComplaintServlet extends BaseAdminServlet {
         req.setAttribute("complaintStatusFilter", complaintStatus);
         req.setAttribute("complaintTypeFilter", complaintType);
         forwardAdminView(req, resp, "/WEB-INF/views/admin/reviews-complaints.jsp", "reviews",
-                "Đánh giá & Khiếu nại | L'Amour Ops",
-                "Quản lý Đánh giá 5 Tiêu chí & Xử lý Khiếu nại",
+                "Đánh giá & khiếu nại | L'Amour Ops",
+                "Quản lý đánh giá 5 tiêu chí & xử lý khiếu nại",
                 "Kiểm duyệt phản hồi khách hàng, theo dõi sự cố và cấp bồi hoàn / voucher xin lỗi");
     }
 

@@ -47,7 +47,7 @@ public class SurpriseServlet extends HttpServlet {
 
         req.setAttribute("typeFilter", typeFilter);
         req.setAttribute("draft", getOrCreateDraft(req));
-        req.setAttribute("pageTitle", "Kịch bản Bất ngờ, Nhạc/Video & Chụp ảnh | L'Amour Dining");
+        req.setAttribute("pageTitle", "Kịch bản bất ngờ, nhạc/video & chụp ảnh | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/surprises/catalog.jsp").forward(req, resp);
     }
 

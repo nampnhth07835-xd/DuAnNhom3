@@ -37,7 +37,7 @@
                         </button>
                     </form>
                     <button type="button" class="btn btn-gold btn-sm" onclick="openSlotModal()">
-                        <i class="fa-solid fa-plus"></i> Thêm Khung giờ
+                        <i class="fa-solid fa-plus"></i> Thêm khung giờ
                     </button>
                 </div>
             </div>
@@ -54,10 +54,10 @@
                 <input type="hidden" name="toDate" value="<c:out value='${scheduleEndDate}'/>">
                 <div class="card-header flex-between flex-wrap gap-sm">
                     <div>
-                        <h3 class="mb-0"><i class="fa-regular fa-calendar-check" style="color: var(--color-primary);"></i> Sơ đồ Ngày phục vụ (${bookingDate} &rarr; ${scheduleEndDate})</h3>
-                        <div class="text-muted" style="font-size: 0.8rem;">Mặc định mỗi ngày mở đủ <strong>Sáng · Chiều · Tối</strong>. Bỏ tích những ca bận / tạm nghỉ trong tương lai rồi bấm Lưu.</div>
+                        <h3 class="mb-0"><i class="fa-regular fa-calendar-check" style="color: var(--color-primary);"></i> Sơ đồ ngày phục vụ</h3>
+                        <div class="text-muted" style="font-size: 0.8rem;">Mặc định mỗi ngày mở đủ <strong>Sáng · Chiều · Tối</strong>. Bỏ tích những ca bận / tạm nghỉ trong tương lai rồi bấm lưu.</div>
                     </div>
-                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i> Lưu Lịch Ngày</button>
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i> Lưu lịch ngày</button>
                 </div>
                 <div class="table-responsive">
                     <table class="data-table">
@@ -100,7 +100,7 @@
         <div class="grid grid-2" style="grid-template-columns: 0.9fr 1.1fr; align-items: start;">
             <!-- Time Slots Master -->
             <div class="card">
-                <div class="card-header"><h3 class="mb-0">Khung giờ phục vụ (${timeSlots.size()})</h3></div>
+                <div class="card-header"><h3 class="mb-0">Khung giờ phục vụ</h3></div>
                 <div class="table-responsive">
                     <table class="data-table">
                         <thead>
@@ -145,13 +145,13 @@
             <!-- Live Table Availability Matrix -->
             <div class="card">
                 <div class="card-header">
-                    <h3 class="mb-0">Tình trạng Bàn ngày <c:out value="${bookingDate}"/></h3>
+                    <h3 class="mb-0">Tình trạng bàn ngày <c:out value="${bookingDate}"/></h3>
                 </div>
                 <div class="table-responsive">
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th>Bàn / Khu vực</th>
+                                <th>Bàn / khu vực</th>
                                 <th>Trạng thái hiện tại</th>
                                 <th>Cập nhật nhanh</th>
                             </tr>
@@ -170,13 +170,19 @@
                                             </td>
                                             <td>
                                                 <span class="badge ${row.status == 'AVAILABLE' ? 'badge-success' : (row.status == 'HOLD_TEMPORARY' ? 'badge-warning' : (row.status == 'BOOKED' ? 'badge-primary' : 'badge-neutral'))}">
-                                                    <c:out value="${row.status}"/>
+                                                    ${row.status == 'AVAILABLE' ? 'Trống' : (row.status == 'HOLD_TEMPORARY' ? 'Đang giữ chỗ' : (row.status == 'BOOKED' ? 'Có đơn trùng giờ' : 'Bảo trì'))}
                                                 </span>
                                                 <c:if test="${not empty row.holdExpiresAt}">
                                                     <div class="text-muted" style="font-size: 0.72rem;">Hết giữ: <c:out value="${row.holdExpiresAt}"/></div>
                                                 </c:if>
                                             </td>
                                             <td>
+                                                <c:choose>
+                                                <c:when test="${row.status == 'BOOKED'}">
+                                                    <a class="btn btn-secondary btn-sm"
+                                                       href="${ctx}/admin/checkin?date=<c:out value='${bookingDate}'/>">Xem trên sơ đồ check-in</a>
+                                                </c:when>
+                                                <c:otherwise>
                                                 <form method="post" action="${ctx}/admin/slots" class="flex gap-sm">
                                                     <input type="hidden" name="action" value="updateAvailability">
                                                     <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
@@ -184,13 +190,14 @@
                                                     <input type="hidden" name="slotId" value="${selectedSlotId}">
                                                     <input type="hidden" name="tableId" value="${row.tableId}">
                                                     <select name="status" class="form-select" style="padding: 6px 10px; font-size: 0.82rem;">
-                                                        <option value="AVAILABLE" ${row.status == 'AVAILABLE' ? 'selected' : ''}>AVAILABLE (Trống)</option>
-                                                        <option value="HOLD_TEMPORARY" ${row.status == 'HOLD_TEMPORARY' ? 'selected' : ''}>HOLD_TEMPORARY (Giữ chỗ)</option>
-                                                        <option value="BOOKED" ${row.status == 'BOOKED' ? 'selected' : ''}>BOOKED (Đã đặt)</option>
-                                                        <option value="BLOCKED" ${row.status == 'BLOCKED' ? 'selected' : ''}>BLOCKED (Bảo trì)</option>
+                                                        <option value="AVAILABLE" ${row.status == 'AVAILABLE' ? 'selected' : ''}>Trống</option>
+                                                        <option value="HOLD_TEMPORARY" ${row.status == 'HOLD_TEMPORARY' ? 'selected' : ''}>Giữ chỗ</option>
+                                                        <option value="BLOCKED" ${row.status == 'BLOCKED' ? 'selected' : ''}>Bảo trì</option>
                                                     </select>
                                                     <button type="submit" class="btn btn-primary btn-sm">Lưu</button>
                                                 </form>
+                                                </c:otherwise>
+                                                </c:choose>
                                             </td>
                                         </tr>
                                     </c:forEach>
@@ -208,7 +215,7 @@
 <div id="slotModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 480px;">
         <div class="modal-header">
-            <h3 id="slotModalTitle" class="mb-0">Thêm Khung giờ phục vụ</h3>
+            <h3 id="slotModalTitle" class="mb-0">Thêm khung giờ phục vụ</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/slots" data-validate="true" novalidate>

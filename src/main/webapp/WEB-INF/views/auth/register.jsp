@@ -12,7 +12,7 @@
                     <div class="section-eyebrow" style="justify-content: center;">
                         <i class="fa-solid fa-heart"></i> Thành viên <c:choose><c:when test="${not empty brandName}"><c:out value="${brandName}"/></c:when><c:otherwise>L'Amour Dining</c:otherwise></c:choose>
                     </div>
-                    <h2 style="margin-bottom: 6px;">Tạo tài khoản Khách hàng</h2>
+                    <h2 style="margin-bottom: 6px;">Tạo tài khoản khách hàng</h2>
                     <p class="text-muted mb-0" style="font-size: 0.9rem;">
                         Tài khoản mới được tự động cấp vai trò <strong>Khách hàng (CUSTOMER)</strong> kèm mã OTP xác thực email.
                     </p>
@@ -79,7 +79,7 @@
                     </div>
 
                     <button type="submit" class="btn btn-primary w-full btn-lg mt-3">
-                        <i class="fa-solid fa-user-plus"></i> Đăng ký &amp; Nhận mã OTP
+                        <i class="fa-solid fa-user-plus"></i> Đăng ký &amp; nhận mã OTP
                     </button>
                 </form>
 

@@ -209,6 +209,139 @@ public class ScheduledReportEmailService {
         }
     }
 
+    /**
+     * Gui email xac nhan dat ban cho khach (khi Quan ly / Nhan vien dat ho hoac khach dat online thanh cong).
+     * Noi dung day du: thong tin khach, ban, ngay gio, so khach, dich vu da chon, chi phi va tien coc.
+     */
+    @SuppressWarnings("unchecked")
+    public boolean sendBookingConfirmationEmail(com.romanticdining.entity.Booking b,
+                                                com.romanticdining.entity.BookingBillSummary bill,
+                                                Map<String, Object> services) {
+        return sendBookingConfirmationEmail(b, bill, services, null);
+    }
+
+    public boolean sendBookingConfirmationEmail(com.romanticdining.entity.Booking b,
+                                                com.romanticdining.entity.BookingBillSummary bill,
+                                                Map<String, Object> services,
+                                                String depositPaymentLink) {
+        if (b == null || b.getCustomerEmail() == null || b.getCustomerEmail().isBlank()
+                || b.getCustomerEmail().endsWith("@guest.lamour.local")) {
+            return false;
+        }
+        String host = AppConfig.getMail("mail.smtp.host", "MAIL_SMTP_HOST", "");
+        int port = AppConfig.getMailInt("mail.smtp.port", "MAIL_SMTP_PORT", 587);
+        String security = AppConfig.getMail("mail.smtp.security", "MAIL_SMTP_SECURITY", "STARTTLS");
+        String user = AppConfig.getMail("mail.smtp.username", "MAIL_SMTP_USER", "");
+        String pass = AppConfig.getMail("mail.smtp.password", "MAIL_SMTP_PASSWORD", "").replaceAll("\\s+", "");
+        String fromEmail = AppConfig.getMail("mail.from", "MAIL_FROM", user);
+        String fromName = AppConfig.getMail("mail.from.name", "MAIL_FROM_NAME", "L'Amour Dining");
+        if (host.isBlank() || user.isBlank() || pass.isBlank()) {
+            LOGGER.warn("Chua cau hinh SMTP, khong gui duoc email xac nhan dat ban {}", b.getBookingCode());
+            return false;
+        }
+        NumberFormat nf = NumberFormat.getInstance(new Locale("vi", "VN"));
+        DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        String timeLabel = b.getDisplayTime() != null ? b.getDisplayTime().toString() : "";
+
+        StringBuilder rows = new StringBuilder();
+        rows.append(row("Mã đơn", b.getBookingCode()));
+        rows.append(row("Khách hàng", b.getBookerName()));
+        rows.append(row("Số điện thoại", b.getBookerPhone()));
+        rows.append(row("Email", b.getCustomerEmail()));
+        if (b.getPartnerName() != null && !b.getPartnerName().isBlank()) rows.append(row("Người đi cùng", b.getPartnerName()));
+        rows.append(row("Nhà hàng", b.getRestaurantName() + (b.getRestaurantAddress() != null ? " - " + b.getRestaurantAddress() : "")));
+        rows.append(row("Bàn", "Bàn " + b.getTableNumber() + (b.getAreaName() != null ? " · " + b.getAreaName() : "")));
+        rows.append(row("Ngày", b.getBookingDate() != null ? b.getBookingDate().format(dateFmt) : ""));
+        if (b.getDisplayTime() != null && b.getDurationHours() != null && b.getDurationHours().signum() > 0) {
+            java.time.LocalTime end = b.getDisplayTime().plusMinutes(b.getDurationHours().multiply(java.math.BigDecimal.valueOf(60)).longValue());
+            timeLabel = timeLabel + " - " + end + " (" + b.getDurationHours().stripTrailingZeros().toPlainString() + " giờ)";
+        }
+        rows.append(row("Thời gian", timeLabel));
+        rows.append(row("Số khách", String.valueOf(b.getGuestCount())));
+        if (b.getSpecialNotes() != null && !b.getSpecialNotes().isBlank()) rows.append(row("Ghi chú", b.getSpecialNotes()));
+
+        StringBuilder svc = new StringBuilder();
+        if (services != null) {
+            Map<String, Object> decor = (Map<String, Object>) services.get("decor");
+            if (decor != null) svc.append("<li>Trang trí: ").append(escapeHtml(strOr(decor.get("themeName"), "Thiết kế riêng"))).append("</li>");
+            Map<String, Object> cake = (Map<String, Object>) services.get("cake");
+            if (cake != null) svc.append("<li>Bánh: ").append(escapeHtml(strOr(cake.get("cakeName"), "Bánh kỷ niệm"))).append("</li>");
+            Map<String, Object> gift = (Map<String, Object>) services.get("gift");
+            if (gift != null) svc.append("<li>Hoa / Quà: ").append(escapeHtml(strOr(gift.get("giftName"), "Quà tặng"))).append("</li>");
+            Map<String, Object> menu = (Map<String, Object>) services.get("menu");
+            if (menu != null) {
+                Object combo = menu.get("comboName");
+                svc.append("<li>Thực đơn: ").append(escapeHtml(combo != null ? String.valueOf(combo) : "Món gọi trước")).append("</li>");
+            }
+            // Chi tiet tung mon: so luong x ten mon = thanh tien
+            Object linesObj = services.get("menuLines");
+            if (linesObj instanceof java.util.List<?> lines && !lines.isEmpty()) {
+                if (menu == null) svc.append("<li>Thực đơn:</li>");
+                svc.append("<ul style=\"margin:4px 0 6px 0;\">");
+                for (Object o : lines) {
+                    if (!(o instanceof Map<?, ?> line)) continue;
+                    Object total = line.get("lineTotal");
+                    svc.append("<li>").append(escapeHtml(String.valueOf(line.get("quantity")))).append(" × ")
+                            .append(escapeHtml(String.valueOf(line.get("itemName"))));
+                    if (total instanceof java.math.BigDecimal bd) svc.append(" — ").append(nf.format(bd)).append(" đ");
+                    svc.append("</li>");
+                }
+                svc.append("</ul>");
+            }
+            Map<String, Object> surprise = (Map<String, Object>) services.get("surprise");
+            if (surprise != null) {
+                Object title = surprise.get("scriptTitle");
+                svc.append("<li>Kịch bản bất ngờ: ").append(escapeHtml(title != null ? String.valueOf(title) : "Theo yêu cầu")).append("</li>");
+            }
+        }
+        if (svc.length() == 0) svc.append("<li>Không chọn dịch vụ đi kèm</li>");
+
+        StringBuilder money = new StringBuilder();
+        if (bill != null) {
+            money.append(row("Tổng tiền", nf.format(bill.getTotalAmount()) + " đ"));
+            if (bill.getDiscountAmount() != null && bill.getDiscountAmount().signum() > 0) {
+                money.append(row("Giảm giá", "-" + nf.format(bill.getDiscountAmount()) + " đ"));
+            }
+            money.append(row("Tiền cọc", nf.format(bill.getDepositAmount()) + " đ"));
+            money.append(row("Đã thanh toán", nf.format(b.getTotalPaid()) + " đ"));
+            money.append(row("Còn lại", nf.format(bill.getRemainingAmount()) + " đ"));
+        }
+
+        String html = "<div style=\"font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e8ddd6;border-radius:12px;\">"
+                + "<h2 style=\"color:#7B1E3B;margin-top:0;\">Đặt bàn thành công</h2>"
+                + "<p>Xin chào <strong>" + escapeHtml(b.getBookerName()) + "</strong>, L'Amour Dining đã giữ bàn cho bạn với thông tin sau:</p>"
+                + "<table style=\"width:100%;border-collapse:collapse;font-size:14px;\">" + rows + "</table>"
+                + "<h3 style=\"color:#7B1E3B;margin-bottom:6px;\">Dịch vụ đã chọn</h3><ul style=\"margin-top:0;\">" + svc + "</ul>"
+                + "<h3 style=\"color:#7B1E3B;margin-bottom:6px;\">Chi phí</h3>"
+                + "<table style=\"width:100%;border-collapse:collapse;font-size:14px;\">" + money + "</table>"
+                + (depositPaymentLink != null && bill != null && bill.getDepositAmount() != null && bill.getDepositAmount().signum() > 0
+                    ? "<div style=\"margin-top:16px;padding:14px;border-radius:10px;background:#FFF6E5;border:1px solid #F0D9A8;\">"
+                      + "<strong>Vui lòng chuyển khoản tiền cọc " + nf.format(bill.getDepositAmount()) + " đ trong 10 phút</strong>"
+                      + " để giữ bàn, quá hạn đơn sẽ tự hủy.<br>"
+                      + "<a href=\"" + escapeHtml(depositPaymentLink) + "\" style=\"display:inline-block;margin-top:10px;padding:10px 18px;"
+                      + "background:#7B1E3B;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;\">Thanh toán tiền cọc</a></div>"
+                    : "")
+                + "<p style=\"color:#665B60;font-size:13px;margin-top:18px;\">Vui lòng đọc số điện thoại hoặc mã đơn tại quầy khi đến để check-in.</p>"
+                + "</div>";
+        try {
+            sendSmtpHtmlEmail(host, port, security, user, pass, fromEmail, fromName,
+                    b.getCustomerEmail().trim(), "[L'Amour Dining] Xác nhận đặt bàn " + b.getBookingCode(), html);
+            return true;
+        } catch (Exception ex) {
+            LOGGER.warn("Could not send booking email to {}: {}", b.getCustomerEmail(), ex.getMessage());
+            return false;
+        }
+    }
+
+    private static String strOr(Object v, String fallback) {
+        return (v == null || String.valueOf(v).isBlank()) ? fallback : String.valueOf(v);
+    }
+
+    private static String row(String label, String value) {
+        return "<tr><td style=\"padding:6px 8px;border-bottom:1px solid #f0e6e0;color:#665B60;width:38%;\">" + escapeHtml(label)
+                + "</td><td style=\"padding:6px 8px;border-bottom:1px solid #f0e6e0;font-weight:600;\">" + escapeHtml(value) + "</td></tr>";
+    }
+
     private static String escapeHtml(String s) {
         if (s == null) return "";
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");

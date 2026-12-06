@@ -11,7 +11,7 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>Bảng giá Thực đơn &amp; Combo Cặp đôi | L'Amour Dining</title>
+    <title>Bảng giá thực đơn &amp; combo cặp đôi | L'Amour Dining</title>
     <style>
         body { font-family: 'Segoe UI', Arial, sans-serif; color: #261C20; margin: 24px; background: #fff; }
         .hdr { background: #7B1E3B; color: #fff; padding: 18px 24px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; }
@@ -33,30 +33,30 @@
 <body>
 <div class="hdr">
     <div>
-        <h1>BẢNG GIÁ THỰC ĐƠN &amp; COMBO CẶP ĐÔI — L'AMOUR DINING</h1>
+        <h1>Bảng giá thực đơn &amp; combo cặp đôi — L'Amour Dining</h1>
         <small>Ngày xuất bảng giá: <c:out value="${printedDate}"/> · Hỗ trợ in trực tiếp sang PDF tiếng Việt có dấu</small>
     </div>
     <div class="no-print">
-        <button type="button" class="btn btn-outline" onclick="window.print()">In / Lưu PDF</button>
+        <button type="button" class="btn btn-outline" onclick="window.print()">In / lưu PDF</button>
     </div>
 </div>
 
 <div class="actions no-print">
-    <a href="${ctx}/admin/menu" class="btn btn-outline">&larr; Quay lại Quản lý Thực đơn</a>
+    <a href="${ctx}/admin/menu" class="btn btn-outline">&larr; Quay lại quản lý thực đơn</a>
     <a href="${ctx}/admin/menu?action=exportPdf<c:if test='${not empty restaurantId}'>&amp;restaurantId=${restaurantId}</c:if>" class="btn btn-primary">Tải file PDF (.pdf)</a>
     <a href="${ctx}/admin/menu?action=exportExcel<c:if test='${not empty restaurantId}'>&amp;restaurantId=${restaurantId}</c:if>" class="btn btn-outline">Tải file Excel (.xlsx)</a>
 </div>
 
-<h2>1. BẢNG GIÁ COMBO CẶP ĐÔI (${combos.size()})</h2>
+<h2>1. Bảng giá combo cặp đôi</h2>
 <table>
     <thead>
         <tr>
             <th>#</th>
             <th>Nhà hàng</th>
-            <th>Tên Combo</th>
+            <th>Tên combo</th>
             <th>Loại</th>
-            <th>Dịp &amp; Khung giờ</th>
-            <th>Món trong Combo</th>
+            <th>Dịp &amp; khung giờ</th>
+            <th>Món trong combo</th>
             <th style="text-align: right;">Giá gốc</th>
             <th style="text-align: right;">Giá ưu đãi</th>
             <th>Trạng thái</th>
@@ -88,7 +88,7 @@
     </tbody>
 </table>
 
-<h2>2. DANH MỤC THỰC ĐƠN MÓN LẺ (${menuItems.size()})</h2>
+<h2>2. Danh mục thực đơn món lẻ</h2>
 <table>
     <thead>
         <tr>

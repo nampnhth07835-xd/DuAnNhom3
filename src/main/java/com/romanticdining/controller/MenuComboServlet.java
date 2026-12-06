@@ -67,8 +67,7 @@ public class MenuComboServlet extends HttpServlet {
         FlashMessageUtil.consumeToRequest(req);
         req.setAttribute("activeNav", "menu");
 
-        HttpSession session = req.getSession(false);
-        User currentUser = (session != null) ? (User) session.getAttribute(SessionKeys.CURRENT_USER) : null;
+        User currentUser = SessionKeys.getCustomerUser(req);
         Integer userId = currentUser != null ? currentUser.getUserId() : null;
         BookingDraft draft = getOrCreateDraft(req);
 
@@ -184,15 +183,14 @@ public class MenuComboServlet extends HttpServlet {
         req.setAttribute("sortBy", sortBy);
         req.setAttribute("historyKeyword", historyKeyword);
         req.setAttribute("draft", draft);
-        req.setAttribute("pageTitle", "Thực đơn, Combo Cặp đôi & Cảnh báo Dị ứng | L'Amour Dining");
+        req.setAttribute("pageTitle", "Thực đơn, combo cặp đôi & cảnh báo dị ứng | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/menu/catalog.jsp").forward(req, resp);
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         BookingDraft draft = getOrCreateDraft(req);
-        HttpSession session = req.getSession(false);
-        User currentUser = (session != null) ? (User) session.getAttribute(SessionKeys.CURRENT_USER) : null;
+        User currentUser = SessionKeys.getCustomerUser(req);
         String action = req.getParameter("action");
         NumberFormat nf = NumberFormat.getIntegerInstance(Locale.US);
 

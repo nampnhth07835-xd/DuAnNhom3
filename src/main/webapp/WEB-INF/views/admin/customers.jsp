@@ -40,7 +40,7 @@
         <!-- Customer Table -->
         <div class="card">
             <div class="card-header">
-                <h3 class="mb-0">Danh sách Tài khoản Khách hàng (${customers.size()})</h3>
+                <h3 class="mb-0">Danh sách tài khoản khách hàng</h3>
             </div>
             <div class="table-responsive">
                 <table class="data-table">
@@ -60,7 +60,7 @@
                             <c:when test="${empty customers}">
                                 <tr>
                                     <td colspan="7" class="text-center text-muted" style="padding: 36px;">
-                                        Không tìm thấy khách hàng nào phù hợp. (Khách đăng ký mới tại <code>/auth/register</code> sẽ tự động xuất hiện tại đây.)
+                                        Không tìm thấy khách hàng nào phù hợp. (khách đăng ký mới tại <code>/auth/register</code> sẽ tự động xuất hiện tại đây.)
                                     </td>
                                 </tr>
                             </c:when>

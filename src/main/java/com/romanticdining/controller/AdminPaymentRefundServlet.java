@@ -16,7 +16,7 @@ import java.time.LocalDate;
 /**
  * Admin / Cashier Payments & Refunds Ledger Controller (/admin/payments, /admin/refunds).
  */
-@WebServlet(name = "AdminPaymentRefundServlet", urlPatterns = {"/admin/payments", "/admin/refunds"})
+@WebServlet(name = "AdminPaymentRefundServlet", urlPatterns = {"/admin/payments", "/admin/refunds", "/staff/payments"})
 public class AdminPaymentRefundServlet extends BaseAdminServlet {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AdminPaymentRefundServlet.class);
@@ -36,9 +36,44 @@ public class AdminPaymentRefundServlet extends BaseAdminServlet {
             }
             req.setAttribute("statusFilter", statusFilter);
             forwardAdminView(req, resp, "/WEB-INF/views/admin/refunds.jsp", "refunds",
-                    "Hủy bàn & Hoàn cọc | L'Amour Ops",
-                    "Quản lý Hủy bàn & Xử lý Hoàn cọc",
+                    "Hủy bàn & hoàn cọc | L'Amour Ops",
+                    "Quản lý hủy bàn & xử lý hoàn cọc",
                     "Duyệt hoàn tiền cọc (PROCESSED) hoặc từ chối (REJECTED) theo chính sách nhà hàng");
+            return;
+        }
+
+        // Thu ngan (Nhan vien): ban dang cho thanh toan + giao dich hom nay; ?history=1 de tra cuu nhat ky cu
+        if ("/staff/payments".equals(req.getServletPath()) && req.getParameter("history") == null) {
+            LocalDate today = LocalDate.now();
+            try {
+                java.util.List<com.romanticdining.entity.Booking> waiting = new com.romanticdining.service.BookingService()
+                        .findAllAdminBookings(null, "ARRIVED", null).stream()
+                        .filter(b -> b.getRemainingAmount() != null && b.getRemainingAmount().signum() > 0)
+                        .sorted(java.util.Comparator.comparing(com.romanticdining.entity.Booking::getBookingDate)
+                                .thenComparing(com.romanticdining.entity.Booking::getDisplayTime,
+                                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                        .toList();
+                java.util.List<com.romanticdining.entity.BookingPayment> dayPayments = service.searchPayments(null, null, today, today);
+                java.math.BigDecimal collected = java.math.BigDecimal.ZERO, cash = java.math.BigDecimal.ZERO, transfer = java.math.BigDecimal.ZERO;
+                for (com.romanticdining.entity.BookingPayment p : dayPayments) {
+                    if (!"PAID".equalsIgnoreCase(p.getPaymentStatus()) || p.getAmount() == null) continue;
+                    collected = collected.add(p.getAmount());
+                    if ("CASH".equalsIgnoreCase(p.getPaymentMethod())) cash = cash.add(p.getAmount());
+                    else transfer = transfer.add(p.getAmount());
+                }
+                req.setAttribute("waitingBills", waiting);
+                req.setAttribute("dayPayments", dayPayments);
+                req.setAttribute("collected", collected);
+                req.setAttribute("collectedCash", cash);
+                req.setAttribute("collectedTransfer", transfer);
+            } catch (SQLException ex) {
+                LOGGER.error("Cashier load error", ex);
+                FlashMessageUtil.setError(req, "Không thể tải dữ liệu thu ngân.");
+            }
+            req.setAttribute("todayDate", today);
+            forwardAdminView(req, resp, "/WEB-INF/views/admin/cashier.jsp", "staff-payments",
+                    "Thu ngân | L'Amour Staff", "Thu ngân",
+                    "Bàn đang chờ thanh toán và các khoản đã thu trong ca hôm nay");
             return;
         }
 
@@ -58,10 +93,11 @@ public class AdminPaymentRefundServlet extends BaseAdminServlet {
         req.setAttribute("statusFilter", status);
         req.setAttribute("fromDate", req.getParameter("fromDate"));
         req.setAttribute("toDate", req.getParameter("toDate"));
-        forwardAdminView(req, resp, "/WEB-INF/views/admin/payments.jsp", "payments",
-                "Thanh toán & Hóa đơn | L'Amour Ops",
-                "Nhật ký Thanh toán & Đối soát Hóa đơn",
-                "Tra cứu giao dịch VNPAY, MoMo, ZaloPay, Thẻ, Tiền mặt và xác nhận thanh toán");
+        boolean staffPortal = req.getServletPath().startsWith("/staff");
+        forwardAdminView(req, resp, "/WEB-INF/views/admin/payments.jsp", staffPortal ? "staff-payments" : "payments",
+                staffPortal ? "Thu ngân | L'Amour Staff" : "Thanh toán & hóa đơn | L'Amour Ops",
+                "Nhật ký thanh toán & đối soát hóa đơn",
+                "Tra cứu giao dịch VNPAY, MoMo, ZaloPay, thẻ, tiền mặt và xác nhận thanh toán");
     }
 
     @Override

@@ -45,8 +45,8 @@ public class AdminStaffServlet extends BaseAdminServlet {
                 req.setAttribute("allStaffRoles", detail.allStaffRoles());
                 req.setAttribute("recentLogs", detail.recentLogs());
                 forwardAdminView(req, resp, "/WEB-INF/views/admin/staff-detail.jsp", "staff",
-                        "Chi tiết Nhân sự | L'Amour Ops",
-                        "Hồ sơ Nhân sự #" + staffId,
+                        "Chi tiết nhân sự | L'Amour Ops",
+                        "Hồ sơ nhân sự #" + staffId,
                         detail.staff().getFullName() + " · Lịch sử thao tác và phân quyền");
             } catch (Exception ex) {
                 handleWriteError(req, LOGGER, "Failed loading staff detail", ex,
@@ -72,8 +72,8 @@ public class AdminStaffServlet extends BaseAdminServlet {
         req.setAttribute("roleCodeFilter", roleCode);
         req.setAttribute("statusFilter", status);
         forwardAdminView(req, resp, "/WEB-INF/views/admin/staff.jsp", "staff",
-                "Quản lý Nhân sự | L'Amour Ops",
-                "Quản lý Nhân sự Nhà hàng",
+                "Quản lý nhân sự | L'Amour Ops",
+                "Quản lý nhân sự nhà hàng",
                 "Tạo tài khoản nhân viên, cập nhật thông tin, khóa/mở khóa và theo dõi hoạt động");
     }
 

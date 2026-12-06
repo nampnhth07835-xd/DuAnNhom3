@@ -33,8 +33,8 @@ public class AdminCouponServlet extends BaseAdminServlet {
             FlashMessageUtil.setError(req, "Không thể tải danh sách mã giảm giá.");
         }
         forwardAdminView(req, resp, "/WEB-INF/views/admin/coupons.jsp", "coupons",
-                "Quản lý Mã giảm giá | L'Amour Ops",
-                "Quản lý Mã giảm giá & Ưu đãi Cặp đôi",
+                "Quản lý mã giảm giá | L'Amour Ops",
+                "Quản lý mã giảm giá & ưu đãi cặp đôi",
                 "Tạo, điều chỉnh điều kiện tối thiểu, hạn sử dụng và số lượt áp dụng coupon");
     }
 

@@ -36,6 +36,68 @@
     var initialSnapshotKey = '';
     var isDirty = false;
     var isSubmittingLayout = false;
+    var currentFloor = 1;
+    var floorNames = {};
+
+    /* ---------- Nhieu tang: moi tang hien thi rieng khu vuc / tuong / ban ---------- */
+    function isOnCurrentFloor(el) {
+        if (!el || !el.dataset) return true;
+        var stage = document.getElementById('admin-floor-stage');
+        if (!stage || !stage.contains(el)) return true;
+        return parseInt(el.dataset.floor || '1', 10) === currentFloor;
+    }
+
+    function collectFloors() {
+        var floors = {};
+        Object.keys(floorNames).forEach(function (k) { floors[k] = true; });
+        var stage = document.getElementById('admin-floor-stage');
+        if (stage) {
+            stage.querySelectorAll('.draggable-item').forEach(function (el) {
+                floors[String(parseInt(el.dataset.floor || '1', 10))] = true;
+            });
+        }
+        floors[String(currentFloor)] = true;
+        return Object.keys(floors).map(function (k) { return parseInt(k, 10); }).sort(function (a, b) { return a - b; });
+    }
+
+    function renderFloorTabs() {
+        var box = document.getElementById('svg-floor-tabs');
+        if (!box) return;
+        box.innerHTML = '';
+        collectFloors().forEach(function (f) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-sm ' + (f === currentFloor ? 'btn-primary' : 'btn-outline');
+            b.textContent = floorNames[String(f)] || ('Tầng ' + f);
+            b.onclick = function () { window.SvgFloorPlan.selectFloor(f); };
+            box.appendChild(b);
+        });
+    }
+
+    function applyFloorFilter() {
+        var stage = document.getElementById('admin-floor-stage');
+        if (!stage) return;
+        stage.querySelectorAll('.draggable-item').forEach(function (el) {
+            el.style.display = isOnCurrentFloor(el) ? '' : 'none';
+        });
+        if (selectedSvgGroup && !isOnCurrentFloor(selectedSvgGroup)) {
+            selectedSvgGroup = null;
+            renderAdminInspector();
+        }
+        renderFloorTabs();
+    }
+
+    function initFloorsFromStage() {
+        var stage = document.getElementById('admin-floor-stage');
+        if (!stage) return;
+        stage.querySelectorAll('g[data-item-type="A"]').forEach(function (a) {
+            var f = String(parseInt(a.dataset.floor || '1', 10));
+            if (a.dataset.floorName && !floorNames[f]) floorNames[f] = a.dataset.floorName;
+        });
+        var floors = collectFloors();
+        currentFloor = floors.length ? floors[0] : 1;
+        applyFloorFilter();
+    }
 
     function setDirtyState(dirty) {
         isDirty = !!dirty;
@@ -87,6 +149,7 @@
             currentFloorPolygon = parseFloorPolygon(snap.polygon);
             isPolygonEditMode = !!snap.editMode;
             layer.innerHTML = snap.itemsHtml;
+            applyFloorFilter();
             selectedSvgGroup = null;
             hideObjContextMenu();
             updatePresetButtonsUI();
@@ -219,6 +282,7 @@
         var areas = svg.querySelectorAll('g[data-item-type="A"]');
         for (var i = areas.length - 1; i >= 0; i--) {
             var a = areas[i];
+            if (!isOnCurrentFloor(a)) continue;
             var ax = parseInt(a.dataset.posX || '0', 10);
             var ay = parseInt(a.dataset.posY || '0', 10);
             var aw = parseInt(a.dataset.width || '0', 10);
@@ -236,7 +300,7 @@
         var tables = svg.querySelectorAll('g[data-item-type="T"]');
         for (var i = 0; i < tables.length; i++) {
             var other = tables[i];
-            if (other === targetG) continue;
+            if (other === targetG || !isOnCurrentFloor(other)) continue;
             var ox = parseInt(other.dataset.posX || '0', 10);
             var oy = parseInt(other.dataset.posY || '0', 10);
             var ow = parseInt(other.dataset.width || '72', 10);
@@ -394,6 +458,8 @@
         g.dataset.width = String(item.w != null ? item.w : 72);
         g.dataset.height = String(item.h != null ? item.h : 72);
         g.dataset.rotation = String(item.r != null ? item.r : 0);
+        g.dataset.floor = String(item.floor || currentFloor);
+        if (item.type === 'A') g.dataset.floorName = floorNames[g.dataset.floor] || ('Tầng ' + g.dataset.floor);
 
         if (item.type === 'A') {
             g.dataset.color = item.color || '#FCE4EC';
@@ -802,11 +868,13 @@
                 y: parseInt(d.posY || '0', 10),
                 w: parseInt(d.width || '60', 10),
                 h: parseInt(d.height || '60', 10),
-                r: parseInt(d.rotation || '0', 10)
+                r: parseInt(d.rotation || '0', 10),
+                floor: parseInt(d.floor || '1', 10)
             };
             if (d.itemType === 'A') {
                 base.color = d.color || '#FCE4EC';
                 base.privacy = d.privacy || 'HIGH';
+                base.floorName = floorNames[String(base.floor)] || d.floorName || ('Tầng ' + base.floor);
                 areas.push(base);
             } else if (d.itemType === 'W') {
                 base.wallType = d.wallType || 'SOLID_WALL';
@@ -853,6 +921,7 @@
         });
         updatePresetButtonsUI();
         renderFloorPolygonOnStage('admin-floor-stage', true);
+        initFloorsFromStage();
         renderAdminInspector();
         serializeFloorPlanJson();
         undoStack = [];
@@ -1187,6 +1256,37 @@
             var next = redoStack.pop();
             undoStack.push(next);
             restoreSnapshot(next);
+        },
+        selectFloor: function (f) {
+            currentFloor = parseInt(f, 10) || 1;
+            hideObjContextMenu();
+            applyFloorFilter();
+        },
+        addFloor: function () {
+            var floors = collectFloors();
+            var next = (floors.length ? floors[floors.length - 1] : 0) + 1;
+            var name = window.prompt('Tên tầng mới:', 'Tầng ' + next);
+            if (name === null) return;
+            floorNames[String(next)] = (name || '').trim() || ('Tầng ' + next);
+            currentFloor = next;
+            applyFloorFilter();
+            // Moi tang can it nhat 1 khu vuc de gan ban
+            window.SvgFloorPlan.quickAdd('area');
+        },
+        renameFloor: function () {
+            var key = String(currentFloor);
+            var name = window.prompt('Đổi tên tầng:', floorNames[key] || ('Tầng ' + currentFloor));
+            if (name === null) return;
+            floorNames[key] = (name || '').trim() || ('Tầng ' + currentFloor);
+            var stage = document.getElementById('admin-floor-stage');
+            if (stage) {
+                stage.querySelectorAll('g[data-item-type="A"]').forEach(function (a) {
+                    if (parseInt(a.dataset.floor || '1', 10) === currentFloor) a.dataset.floorName = floorNames[key];
+                });
+            }
+            renderFloorTabs();
+            serializeFloorPlanJson();
+            pushHistory();
         },
         submitLayoutForm: function () {
             isSubmittingLayout = true;

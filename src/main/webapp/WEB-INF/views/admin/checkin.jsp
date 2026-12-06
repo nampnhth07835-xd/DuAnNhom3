@@ -1,0 +1,297 @@
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ include file="/WEB-INF/views/layout/head.jspf" %>
+<body class="dashboard-body">
+<%@ include file="/WEB-INF/views/layout/sidebar-admin.jspf" %>
+
+<div class="admin-main">
+    <%@ include file="/WEB-INF/views/layout/topbar-admin.jspf" %>
+
+    <main class="admin-content">
+        <c:set var="mdStr"><c:out value="${mapDate}"/></c:set>
+        <c:set var="mapDateLabel" value="${fn:length(mdStr) == 10 ? fn:substring(mdStr, 8, 10).concat('/').concat(fn:substring(mdStr, 5, 7)) : mdStr}"/>
+
+        <%-- 1. Tim khach den + dat ban moi --%>
+        <div class="card">
+            <div class="card-body ck-toolbar">
+                <form method="get" action="${ctx}${bookingListPath}" class="ck-search">
+                    <label class="form-label" for="ckKeyword">Khách đến quầy: tìm theo số điện thoại hoặc mã đơn</label>
+                    <div class="ck-search-row">
+                        <input id="ckKeyword" name="keyword" type="search" class="form-control" autocomplete="off" autofocus
+                               value="<c:out value='${keyword}'/>" placeholder="VD: 0901234567 hoặc BK2612...">
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Tìm</button>
+                        <c:if test="${not empty keyword}">
+                            <a href="${ctx}${bookingListPath}" class="btn btn-ghost" title="Bỏ tìm"><i class="fa-solid fa-xmark"></i></a>
+                        </c:if>
+                    </div>
+                </form>
+                <a href="${ctx}${portalBase}/bookings/new" class="btn btn-primary">
+                    <i class="fa-solid fa-plus"></i> ${portal == 'staff' ? 'Khách vãng lai: đặt bàn nhanh' : 'Đặt bàn cho khách'}
+                </a>
+            </div>
+        </div>
+
+        <%-- 2. Ket qua tim kiem --%>
+        <c:if test="${not empty keyword}">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="mb-0"><i class="fa-solid fa-magnifying-glass"></i> Kết quả cho “<c:out value="${keyword}"/>”</h3>
+                    <span class="text-muted" style="font-size: 0.85rem;">Đơn hôm nay, sắp tới và bàn đang ngồi</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table" data-no-paging>
+                        <thead><tr><th>Giờ hẹn</th><th>Khách</th><th>Bàn</th><th>Trạng thái</th><th style="text-align: right;">Thao tác</th></tr></thead>
+                        <tbody>
+                        <c:if test="${empty searchResults}">
+                            <tr><td colspan="5" class="text-center text-muted" style="padding: 24px;">
+                                Không tìm thấy đơn còn hiệu lực. Nếu khách chưa đặt trước, bấm
+                                <a href="${ctx}${portalBase}/bookings/new">${portal == 'staff' ? 'Đặt bàn nhanh' : 'Đặt bàn cho khách'}</a>.
+                            </td></tr>
+                        </c:if>
+                        <c:forEach var="b" items="${searchResults}">
+                            <c:set var="bdStr"><c:out value="${b.bookingDate}"/></c:set>
+                            <tr>
+                                <td>
+                                    <strong><c:out value="${b.displayTime}"/></strong>
+                                    <div class="cell-sub">${b.bookingDate == todayDate ? 'Hôm nay' : fn:substring(bdStr, 8, 10).concat('/').concat(fn:substring(bdStr, 5, 7))}</div>
+                                </td>
+                                <td>
+                                    <div class="cell-title"><c:out value="${b.bookerName}"/></div>
+                                    <div class="cell-sub"><c:out value="${b.bookerPhone}"/> · <c:out value="${b.bookingCode}"/></div>
+                                </td>
+                                <td><div class="cell-title">Bàn <c:out value="${b.tableNumber}"/></div><div class="cell-sub">${b.guestCount} khách</div></td>
+                                <td><%@ include file="/WEB-INF/views/admin/checkin-status.jspf" %></td>
+                                <td><%@ include file="/WEB-INF/views/admin/checkin-actions.jspf" %></td>
+                            </tr>
+                        </c:forEach>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </c:if>
+
+        <%-- 3. So do ban truc tiep --%>
+        <div class="ck-layout">
+            <div class="card">
+                <div class="card-header ck-map-head">
+                    <h3 class="mb-0"><i class="fa-solid fa-map-location-dot"></i> Sơ đồ bàn
+                        <span class="text-muted" style="font-weight: 500; font-size: 0.85rem;">${isToday ? 'lúc' : 'ngày '.concat(mapDateLabel).concat(' lúc')} ${mapTime}</span>
+                    </h3>
+                    <form method="get" action="${ctx}${bookingListPath}" class="ck-map-form">
+                        <input name="date" type="date" class="form-control" value="${mapDate}" aria-label="Ngày">
+                        <input name="time" type="time" step="300" class="form-control" value="${mapTime}" aria-label="Giờ">
+                        <button type="submit" class="btn btn-outline btn-sm">Xem</button>
+                        <a href="${ctx}${bookingListPath}" class="btn btn-ghost btn-sm">Bây giờ</a>
+                    </form>
+                </div>
+                <div class="card-body">
+                    <div class="ck-legend">
+                        <span class="badge badge-success">Trống ${countFree}</span>
+                        <span class="badge" style="background: #DBEAFE; color: #1E40AF;">Khách đang ngồi ${countOccupied}</span>
+                        <span class="badge badge-primary">Đã đặt ${countBooked}</span>
+                        <span class="badge badge-warning">Chờ cọc / xác nhận ${countPending}</span>
+                        <span class="text-muted" style="font-size: 0.82rem;">/ ${countTables} bàn<c:if test="${not empty slotName}"> · ca <c:out value="${slotName}"/></c:if></span>
+                    </div>
+                    <div id="staffFloorMap"></div>
+                </div>
+            </div>
+            <div class="card ck-panel">
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chair"></i> Thông tin bàn</h3></div>
+                <div class="card-body" id="fmPanel">
+                    <p class="text-muted mb-0">Bấm vào một bàn trên sơ đồ để xem khách, check-in, đặt bàn trống hoặc gộp / tách bàn.</p>
+                </div>
+            </div>
+        </div>
+
+        <%-- 4. Khach sap den & ban dang phuc vu --%>
+        <div class="ck-lists">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="mb-0"><i class="fa-solid fa-door-open"></i> Khách sắp đến ${isToday ? 'hôm nay' : 'ngày '.concat(mapDateLabel)}</h3>
+                    <span class="badge badge-info">${fn:length(arrivals)} đơn</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table" data-no-paging>
+                        <thead><tr><th>Giờ</th><th>Khách</th><th>Bàn</th><th>Trạng thái</th><th style="text-align: right;">Thao tác</th></tr></thead>
+                        <tbody>
+                        <c:if test="${empty arrivals}">
+                            <tr><td colspan="5" class="text-center text-muted" style="padding: 24px;">Không còn khách nào chờ đến.</td></tr>
+                        </c:if>
+                        <c:forEach var="b" items="${arrivals}">
+                            <tr>
+                                <td><strong><c:out value="${b.displayTime}"/></strong></td>
+                                <td>
+                                    <div class="cell-title"><c:out value="${b.bookerName}"/></div>
+                                    <div class="cell-sub"><c:out value="${b.bookerPhone}"/> · <c:out value="${b.bookingCode}"/></div>
+                                    <c:if test="${pendingDecor[b.bookingId] > 0}">
+                                        <div class="cell-sub" style="color: var(--color-warning);"><i class="fa-solid fa-triangle-exclamation"></i> Trang trí bàn chưa xong</div>
+                                    </c:if>
+                                </td>
+                                <td><div class="cell-title">Bàn <c:out value="${b.tableNumber}"/></div><div class="cell-sub">${b.guestCount} khách</div></td>
+                                <td><%@ include file="/WEB-INF/views/admin/checkin-status.jspf" %></td>
+                                <td><%@ include file="/WEB-INF/views/admin/checkin-actions.jspf" %></td>
+                            </tr>
+                        </c:forEach>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="mb-0"><i class="fa-solid fa-utensils"></i> Bàn đang phục vụ</h3>
+                    <span class="badge badge-gold">${fn:length(serving)} bàn</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table" data-no-paging>
+                        <thead><tr><th>Bàn</th><th>Khách</th><th>Món / dịch vụ</th><th class="num">Còn phải thu</th><th style="text-align: right;">Thao tác</th></tr></thead>
+                        <tbody>
+                        <c:if test="${empty serving}">
+                            <tr><td colspan="5" class="text-center text-muted" style="padding: 24px;">Chưa có bàn nào có khách.</td></tr>
+                        </c:if>
+                        <c:forEach var="b" items="${serving}">
+                            <tr>
+                                <td>
+                                    <div class="cell-title">Bàn <c:out value="${b.tableNumber}"/></div>
+                                    <div class="cell-sub">Vào <c:out value="${b.displayTime}"/><c:if test="${b.bookingDate != todayDate}"> · <span style="color: var(--color-danger);">từ hôm trước</span></c:if></div>
+                                </td>
+                                <td>
+                                    <div class="cell-title"><c:out value="${b.bookerName}"/></div>
+                                    <div class="cell-sub">${b.guestCount} khách · <c:out value="${b.bookingCode}"/></div>
+                                </td>
+                                <td>
+                                    <c:choose>
+                                        <c:when test="${pendingServices[b.bookingId] > 0}">
+                                            <span class="badge badge-warning">Còn ${pendingServices[b.bookingId]} mục chưa lên</span>
+                                        </c:when>
+                                        <c:otherwise><span class="badge badge-success">Đã lên đủ</span></c:otherwise>
+                                    </c:choose>
+                                </td>
+                                <td class="num">
+                                    <c:choose>
+                                        <c:when test="${b.remainingAmount > 0}"><strong style="color: var(--color-warning);"><fmt:formatNumber value="${b.remainingAmount}" type="number" groupingUsed="true"/> đ</strong></c:when>
+                                        <c:otherwise><span style="color: var(--color-success);"><i class="fa-solid fa-check"></i> Đã trả đủ</span></c:otherwise>
+                                    </c:choose>
+                                </td>
+                                <td><%@ include file="/WEB-INF/views/admin/checkin-actions.jspf" %></td>
+                            </tr>
+                        </c:forEach>
+                        </tbody>
+                    </table>
+                </div>
+                <c:if test="${doneCount > 0}">
+                    <div class="card-body text-muted" style="font-size: 0.84rem; padding-top: 8px;">
+                        <i class="fa-solid fa-flag-checkered"></i> Đã hoàn tất ${doneCount} đơn ${isToday ? 'hôm nay' : 'trong ngày'}.
+                    </div>
+                </c:if>
+            </div>
+        </div>
+    </main>
+</div>
+
+<style>
+    .ck-toolbar { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+    .ck-search { flex: 1 1 420px; max-width: 640px; }
+    .ck-search-row { display: flex; gap: 8px; }
+    .ck-search-row .form-control { flex: 1; font-size: 1rem; }
+    .ck-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+    .ck-panel { position: sticky; top: 80px; }
+    .ck-map-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .ck-map-form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .ck-map-form .form-control { width: auto; min-height: 34px; padding: 4px 8px; }
+    .ck-legend { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    .ck-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+    .ck-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+    .ck-actions form { display: inline-flex; gap: 4px; margin: 0; }
+    .ck-checkin .form-control { width: 118px; min-height: 32px; padding: 4px 8px; font-size: 0.82rem; }
+    .fm-row { display: flex; justify-content: space-between; gap: 8px; font-size: 0.86rem; padding: 3px 0; }
+    .fm-sched { border-top: 1px dashed var(--color-border); margin-top: 10px; padding-top: 8px; font-size: 0.82rem; }
+    .fm-sched div { padding: 3px 0; }
+    @media (max-width: 1280px) { .ck-lists { grid-template-columns: 1fr; } }
+    @media (max-width: 1100px) { .ck-layout { grid-template-columns: 1fr; } .ck-panel { position: static; } }
+</style>
+
+<script src="${ctx}/assets/js/floor-map.js?v=20261206a"></script>
+<script>
+(function () {
+    const CTX = '${ctx}';
+    const BASE = CTX + '${portalBase}';
+    const LIST = CTX + '${bookingListPath}';
+    const DETAIL = '${opsDetailUrl}';
+    const MAP_DATE = '${mapDate}';
+    const MAP_TIME = '${mapTime}';
+    const IS_TODAY = ${isToday ? 'true' : 'false'};
+    const DATA = ${floorMapJson};
+    const STATUS_VI = { PENDING: 'Chờ cọc / chờ xác nhận', CONFIRMED: 'Đã xác nhận', ARRIVED: 'Khách đang ngồi', COMPLETED: 'Đã hoàn tất' };
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function vnd(n) { return Number(n || 0).toLocaleString('vi-VN') + ' đ'; }
+    function row(label, value) { return '<div class="fm-row"><span class="text-muted">' + label + '</span><strong>' + value + '</strong></div>'; }
+    function hidden(name, value) { return '<input type="hidden" name="' + name + '" value="' + esc(value) + '">'; }
+
+    function showPanel(t, status) {
+        const st = LiveFloorMap.STATUS[status] || {};
+        let html = '<div style="font-size: 1.15rem; font-weight: 800; color: var(--color-primary);">Bàn ' + esc(t.tableNumber) + '</div>'
+            + '<div class="mb-2"><span class="badge" style="background:' + st.fill + '; color:#fff;">' + esc(st.label || status) + '</span></div>'
+            + row('Tầng / khu vực', esc(t.floorName) + ' · ' + esc(t.areaName))
+            + row('Loại bàn', esc(t.tableTypeLabel) + ' (' + t.capacity + ' chỗ)')
+            + row('Phụ phí bàn', vnd(t.surcharge));
+
+        const b = t.booking;
+        if (b) {
+            html += '<hr style="margin: 10px 0;">'
+                + row('Đơn', '<a href="' + DETAIL + '?id=' + b.bookingId + '">' + esc(b.bookingCode) + '</a>')
+                + row('Khách', esc(b.bookerName))
+                + row('SĐT', esc(b.bookerPhone))
+                + row('Số khách', b.guestCount + ' người')
+                + row('Giờ', esc(b.time))
+                + row('Trạng thái', esc(b.awaitingDeposit ? 'Đang chờ chuyển khoản cọc' : (STATUS_VI[b.status] || b.status)) + (b.extra ? ' · bàn gộp' : ''))
+                + row('Còn phải trả', vnd(b.remaining));
+            const canCheckin = IS_TODAY && !b.awaitingDeposit && (b.status === 'CONFIRMED' || b.status === 'PENDING');
+            if (canCheckin) {
+                html += '<form method="post" action="' + LIST + '" class="mt-2" style="display: grid; gap: 6px;">'
+                    + hidden('action', 'updateStatus') + hidden('bookingId', b.bookingId) + hidden('bookingStatus', 'ARRIVED')
+                    + hidden('returnTo', 'floormap') + hidden('mapDate', MAP_DATE) + hidden('mapTime', MAP_TIME)
+                    + (b.channel === 'WALK_IN' ? '' : '<input type="tel" name="confirmPhone" class="form-control" required placeholder="Nhập SĐT khách để đối chiếu">')
+                    + '<button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-check"></i> Check-in khách vào bàn</button>'
+                    + '</form>';
+            }
+            html += '<div style="display: grid; gap: 6px; margin-top: 8px;">';
+            if (b.status === 'ARRIVED' && b.remaining > 0) {
+                html += '<a class="btn btn-success btn-sm" href="' + BASE + '/bookings/checkout?id=' + b.bookingId + '"><i class="fa-solid fa-cash-register"></i> Thanh toán</a>';
+            }
+            if (b.status === 'ARRIVED') {
+                html += '<a class="btn btn-outline btn-sm" href="' + DETAIL + '?id=' + b.bookingId + '#service-checklist"><i class="fa-solid fa-bell-concierge"></i> Gọi thêm món / lên đồ</a>';
+            }
+            if (b.status === 'CONFIRMED' || b.status === 'ARRIVED') {
+                html += '<a class="btn btn-outline btn-sm" href="' + DETAIL + '?id=' + b.bookingId + '#table-ops"><i class="fa-solid fa-object-group"></i> Gộp / tách bàn</a>';
+            }
+            html += '<a class="btn btn-ghost btn-sm" href="' + DETAIL + '?id=' + b.bookingId + '">Xem chi tiết đơn</a></div>';
+        } else if (status === 'AVAILABLE') {
+            html += '<a class="btn btn-primary btn-sm w-full mt-2" href="' + BASE + '/bookings/new?tableId=' + t.tableId
+                + (IS_TODAY ? '' : '&date=' + MAP_DATE) + '">'
+                + '<i class="fa-solid fa-plus"></i> ' + ('${portal}' === 'staff' ? 'Xếp khách vãng lai vào bàn này' : 'Đặt bàn cho khách tại bàn này') + '</a>';
+        }
+
+        const sched = (t.schedule || []).filter(s => s.status !== 'CANCELLED');
+        html += '<div class="fm-sched"><strong>Lịch trong ngày</strong>';
+        if (!sched.length) html += '<div class="text-muted">Chưa có đơn nào.</div>';
+        sched.forEach(s => {
+            html += '<div><a href="' + DETAIL + '?id=' + s.bookingId + '">' + esc(s.time) + ' · ' + esc(s.bookingCode)
+                + '</a> · ' + esc(s.bookerName) + ' · ' + esc(STATUS_VI[s.status] || s.status) + '</div>';
+        });
+        html += '</div>';
+        document.getElementById('fmPanel').innerHTML = html;
+    }
+
+    LiveFloorMap.render(document.getElementById('staffFloorMap'), DATA, {
+        staffMode: true,
+        onTableClick: function (t, status) { showPanel(t, status); return true; }
+    });
+})();
+</script>
+
+<%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

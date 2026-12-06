@@ -54,7 +54,7 @@ public class ThemeServlet extends HttpServlet {
         req.setAttribute("themeCategory", themeCategory);
         req.setAttribute("sortBy", sortBy);
         req.setAttribute("draft", getOrCreateDraft(req));
-        req.setAttribute("pageTitle", "Chủ đề Hẹn hò | L'Amour Dining");
+        req.setAttribute("pageTitle", "Chủ đề hẹn hò | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/themes/catalog.jsp").forward(req, resp);
     }
 

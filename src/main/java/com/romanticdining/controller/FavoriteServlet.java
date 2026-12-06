@@ -36,7 +36,7 @@ public class FavoriteServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         FlashMessageUtil.consumeToRequest(req);
-        User currentUser = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User currentUser = SessionKeys.getCustomerUser(req);
         try {
             req.setAttribute("favoriteRestaurants", spaceService.getFavoriteRestaurants(currentUser.getUserId()));
             req.setAttribute("favoriteMenus", menuService.getFavoriteMenuByUser(currentUser.getUserId()));
@@ -44,13 +44,13 @@ public class FavoriteServlet extends HttpServlet {
             LOGGER.error("Error loading favorites", ex);
             FlashMessageUtil.setError(req, "Không thể tải danh sách yêu thích.");
         }
-        req.setAttribute("pageTitle", "Nhà hàng & Thực đơn Yêu thích | L'Amour Dining");
+        req.setAttribute("pageTitle", "Nhà hàng & thực đơn yêu thích | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/account/favorites.jsp").forward(req, resp);
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        User currentUser = (User) req.getSession().getAttribute(SessionKeys.CURRENT_USER);
+        User currentUser = SessionKeys.getCustomerUser(req);
         String servletPath = req.getServletPath();
 
         // [VŨ - R224] Xử lý bấm nút trái tim lưu/bỏ lưu Món ăn hoặc Combo yêu thích (bảng user_favorite_menu_items)

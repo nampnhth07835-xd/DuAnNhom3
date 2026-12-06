@@ -155,6 +155,62 @@ public class UserDAO extends BaseDAO {
     /**
      * Registers a CUSTOMER account signed up via Google OAuth with EMAIL already verified.
      */
+    /** Tim tai khoan theo so dien thoai (dung khi dat ban tai quay / check-in). */
+    public User findByPhone(String phone) throws SQLException {
+        String sql = "SELECT TOP 1 * FROM [users] WHERE [phone_number] = ? ORDER BY [user_id] ASC";
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, phone);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    User user = mapUser(rs);
+                    user.setRoles(roleDAO.findRolesByUserId(conn, user.getUserId()));
+                    return user;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Tao nhanh tai khoan khach hang khi Quan ly / Nhan vien dat ban ho (khach chua co tai khoan).
+     * Email da duoc xac thuc san de khach co the dang nhap bang "Quen mat khau" ve sau.
+     */
+    public int createQuickCustomer(String fullName, String email, String phone, String passwordHash) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            int newUserId;
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    INSERT INTO [users] ([email], [phone_number], [password_hash], [full_name], [dob], [status])
+                    VALUES (?, ?, ?, ?, NULL, 'ACTIVE')
+                    """, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setNString(1, email);
+                ps.setString(2, phone);
+                ps.setNString(3, passwordHash);
+                ps.setNString(4, fullName);
+                ps.executeUpdate();
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("Failed to retrieve generated user_id.");
+                    newUserId = keys.getInt(1);
+                }
+            }
+            int customerRoleId = roleDAO.ensureRoleExists(conn, RoleConstants.CUSTOMER, "Khách hàng",
+                    "Khách hàng đặt bàn và sử dụng dịch vụ hẹn hò");
+            try (PreparedStatement ps = conn.prepareStatement("INSERT INTO [user_roles] ([user_id], [role_id]) VALUES (?, ?)")) {
+                ps.setInt(1, newUserId);
+                ps.setInt(2, customerRoleId);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    INSERT INTO [user_verifications] ([user_id], [type], [code], [is_verified], [expires_at])
+                    VALUES (?, 'EMAIL', 'COUNTER', 1, DATEADD(YEAR, 10, GETDATE()))
+                    """)) {
+                ps.setInt(1, newUserId);
+                ps.executeUpdate();
+            }
+            return newUserId;
+        });
+    }
+
     public int registerGoogleCustomer(User user) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
             String insertUserSql = """
@@ -520,5 +576,58 @@ public class UserDAO extends BaseDAO {
         u.setCreatedAt(getLocalDateTime(rs, "created_at"));
         u.setUpdatedAt(getLocalDateTime(rs, "updated_at"));
         return u;
+    }
+
+    /**
+     * Goi y tai khoan khach (dat ban ho): tim theo mot phan email / so dien thoai / ho ten.
+     * Tai khoan chua luu SDT (vd. dang ky bang Google) -> lay SDT cua lan dat ban gan nhat.
+     */
+    public List<java.util.Map<String, Object>> suggestCustomers(String q, int limit) throws SQLException {
+        List<java.util.Map<String, Object>> list = new ArrayList<>();
+        if (q == null || q.isBlank()) return list;
+        String kw = q.trim();
+        String digits = kw.replaceAll("[\s.]", "");
+        String sql = """
+                SELECT TOP (?) u.[user_id], u.[full_name], u.[email],
+                       COALESCE(NULLIF(LTRIM(RTRIM(u.[phone_number])), ''),
+                                (SELECT TOP 1 b.[booker_phone] FROM [bookings] b
+                                 WHERE b.[user_id] = u.[user_id] AND b.[booker_phone] IS NOT NULL
+                                 ORDER BY b.[booking_id] DESC)) AS phone
+                FROM [users] u
+                WHERE u.[status] = 'ACTIVE'
+                  AND (u.[email] IS NULL OR u.[email] NOT LIKE N'%@guest.lamour.local')
+                  AND EXISTS (SELECT 1 FROM [user_roles] ur INNER JOIN [roles] r ON r.[role_id] = ur.[role_id]
+                              WHERE ur.[user_id] = u.[user_id] AND r.[role_code] = 'CUSTOMER')
+                  AND (u.[email] LIKE ? OR u.[full_name] LIKE ? OR u.[phone_number] LIKE ?)
+                ORDER BY CASE WHEN u.[email] = ? OR u.[phone_number] = ? THEN 0
+                              WHEN u.[email] LIKE ? OR u.[phone_number] LIKE ? THEN 1 ELSE 2 END,
+                         u.[full_name]
+                """;
+        String like = "%" + kw.replace("[", "[[]").replace("%", "[%]").replace("_", "[_]") + "%";
+        String prefix = kw.replace("[", "[[]").replace("%", "[%]").replace("_", "[_]") + "%";
+        // Chi so khop SDT khi tu khoa la day so (tranh "%%" khop moi tai khoan)
+        String digitLike = digits.matches("\\d{3,}") ? "%" + digits + "%" : like;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, Math.max(1, Math.min(limit, 20)));
+            ps.setNString(2, like);
+            ps.setNString(3, like);
+            ps.setNString(4, digitLike);
+            ps.setNString(5, kw);
+            ps.setNString(6, digits);
+            ps.setNString(7, prefix);
+            ps.setNString(8, prefix);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    m.put("userId", rs.getInt("user_id"));
+                    m.put("fullName", rs.getString("full_name"));
+                    m.put("email", rs.getString("email"));
+                    m.put("phone", rs.getString("phone"));
+                    list.add(m);
+                }
+            }
+        }
+        return list;
     }
 }

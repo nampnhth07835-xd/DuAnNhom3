@@ -34,8 +34,8 @@ public class AdminSurpriseServlet extends BaseAdminServlet {
         }
 
         forwardAdminView(req, resp, "/WEB-INF/views/admin/surprises.jsp", "surprises",
-                "Quản lý Kịch bản Bất ngờ | L'Amour Ops",
-                "Quản lý Kịch bản Bất ngờ, Nhạc/Video & Chụp ảnh",
+                "Quản lý kịch bản bất ngờ | L'Amour Ops",
+                "Quản lý kịch bản bất ngờ, nhạc/video & chụp ảnh",
                 "Xây dựng mẫu kịch bản cầu hôn/tỏ tình và phê duyệt kế hoạch bất ngờ của khách");
     }
 

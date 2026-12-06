@@ -1,6 +1,6 @@
 <%@ page pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
-<c:set var="currentUser" value="${sessionScope.currentUser}"/>
+<c:set var="currentUser" value="${not empty requestScope.currentUser ? requestScope.currentUser : sessionScope.customerUser}"/>
 
 <header class="site-header">
     <div class="container header-inner">
@@ -15,7 +15,7 @@
         <c:if test="${not restaurantInactive or (not empty currentUser and currentUser.staff)}">
         <nav class="main-nav" aria-label="Điều hướng chính">
             <a href="${ctx}/restaurants" class="nav-link ${activeNav == 'restaurants' ? 'active' : ''}">
-                <i class="fa-solid fa-utensils"></i> Không gian &amp; Bàn
+                <i class="fa-solid fa-utensils"></i> Không gian &amp; bàn
             </a>
             <a href="${ctx}/themes" class="nav-link ${activeNav == 'themes' ? 'active' : ''}">
                 <i class="fa-solid fa-palette"></i> Chủ đề
@@ -24,32 +24,23 @@
                 <i class="fa-solid fa-wand-magic-sparkles"></i> Trang trí
             </a>
             <a href="${ctx}/cakes-gifts" class="nav-link ${activeNav == 'cakes' ? 'active' : ''}">
-                <i class="fa-solid fa-cake-candles"></i> Bánh &amp; Quà tặng
+                <i class="fa-solid fa-cake-candles"></i> Bánh &amp; quà tặng
             </a>
             <a href="${ctx}/menu" class="nav-link ${activeNav == 'menu' ? 'active' : ''}">
-                <i class="fa-solid fa-wine-glass"></i> Thực đơn &amp; Combo
+                <i class="fa-solid fa-wine-glass"></i> Thực đơn &amp; combo
             </a>
             <a href="${ctx}/surprises" class="nav-link ${activeNav == 'surprises' ? 'active' : ''}">
-                <i class="fa-solid fa-heart"></i> Kịch bản Bất ngờ
+                <i class="fa-solid fa-heart"></i> Kịch bản bất ngờ
             </a>
         </nav>
         </c:if>
 
         <div class="header-actions">
-            <c:choose>
-                <c:when test="${not empty currentUser and currentUser.staff}">
-                    <a href="${ctx}/admin/dashboard" class="btn btn-primary btn-sm">
-                        <i class="fa-solid fa-gauge-high"></i> Cổng Quản trị
-                    </a>
-                </c:when>
-                <c:otherwise>
-                    <c:if test="${not restaurantInactive}">
-                        <a href="${ctx}/booking/create" class="btn btn-primary btn-sm">
-                            <i class="fa-regular fa-calendar-check"></i> Đặt bàn ngay
-                        </a>
-                    </c:if>
-                </c:otherwise>
-            </c:choose>
+            <c:if test="${not restaurantInactive}">
+                <a href="${ctx}/booking/create" class="btn btn-primary btn-sm">
+                    <i class="fa-regular fa-calendar-check"></i> Đặt bàn ngay
+                </a>
+            </c:if>
 
             <c:choose>
                 <c:when test="${not empty currentUser}">
@@ -73,28 +64,20 @@
                                 <div class="text-muted" style="font-size: 0.78rem;"><c:out value="${currentUser.email}"/></div>
                                 <span class="badge badge-gold mt-1"><c:out value="${currentUser.primaryRoleName}"/></span>
                             </div>
-                            <c:if test="${currentUser.staff}">
-                                <a href="${ctx}/admin/dashboard" class="dropdown-item">
-                                    <i class="fa-solid fa-gauge-high"></i> Cổng Quản trị &amp; Vận hành
-                                </a>
-                                <c:if test="${not currentUser.admin}">
-                                    <a href="${ctx}/staff/assignments" class="dropdown-item">
-                                        <i class="fa-solid fa-clipboard-check"></i> Việc được phân công
-                                    </a>
-                                </c:if>
-                                <div class="dropdown-divider"></div>
-                            </c:if>
                             <a href="${ctx}/account/profile" class="dropdown-item">
-                                <i class="fa-regular fa-user"></i> Hồ sơ &amp; Ngày kỷ niệm
+                                <i class="fa-regular fa-user"></i> Hồ sơ &amp; ngày kỷ niệm
                             </a>
                             <a href="${ctx}/booking/my-bookings" class="dropdown-item">
                                 <i class="fa-solid fa-receipt"></i> Đơn đặt bàn của tôi
                             </a>
+                            <a href="${ctx}/account/vouchers" class="dropdown-item">
+                                <i class="fa-solid fa-ticket"></i> Phiếu giảm giá
+                            </a>
                             <a href="${ctx}/favorites" class="dropdown-item">
-                                <i class="fa-regular fa-heart"></i> Combo &amp; Món yêu thích
+                                <i class="fa-regular fa-heart"></i> Combo &amp; món yêu thích
                             </a>
                             <a href="${ctx}/complaints/create" class="dropdown-item">
-                                <i class="fa-solid fa-headset"></i> Khiếu nại &amp; Hỗ trợ
+                                <i class="fa-solid fa-headset"></i> Khiếu nại &amp; hỗ trợ
                             </a>
                             <div class="dropdown-divider"></div>
                             <a href="${ctx}/auth/logout" class="dropdown-item danger">
@@ -118,20 +101,13 @@
 
 <div id="mobileNavDrawer" class="mobile-drawer">
     <div class="mobile-drawer-body">
-        <a href="${ctx}/restaurants" class="nav-link ${activeNav == 'restaurants' ? 'active' : ''}"><i class="fa-solid fa-utensils"></i> Không gian &amp; Sơ đồ bàn</a>
-        <a href="${ctx}/themes" class="nav-link ${activeNav == 'themes' ? 'active' : ''}"><i class="fa-solid fa-wand-magic-sparkles"></i> Chủ đề &amp; Dịch vụ trang trí</a>
-        <a href="${ctx}/cakes-gifts" class="nav-link ${activeNav == 'cakes' ? 'active' : ''}"><i class="fa-solid fa-cake-candles"></i> Bánh sự kiện, Hoa &amp; Quà tặng</a>
-        <a href="${ctx}/menu" class="nav-link ${activeNav == 'menu' ? 'active' : ''}"><i class="fa-solid fa-wine-glass"></i> Thực đơn &amp; Combo cặp đôi</a>
-        <a href="${ctx}/surprises" class="nav-link ${activeNav == 'surprises' ? 'active' : ''}"><i class="fa-solid fa-heart"></i> Kịch bản Bất ngờ &amp; Chụp ảnh</a>
+        <a href="${ctx}/restaurants" class="nav-link ${activeNav == 'restaurants' ? 'active' : ''}"><i class="fa-solid fa-utensils"></i> Không gian &amp; sơ đồ bàn</a>
+        <a href="${ctx}/themes" class="nav-link ${activeNav == 'themes' ? 'active' : ''}"><i class="fa-solid fa-wand-magic-sparkles"></i> Chủ đề &amp; dịch vụ trang trí</a>
+        <a href="${ctx}/cakes-gifts" class="nav-link ${activeNav == 'cakes' ? 'active' : ''}"><i class="fa-solid fa-cake-candles"></i> Bánh sự kiện, hoa &amp; quà tặng</a>
+        <a href="${ctx}/menu" class="nav-link ${activeNav == 'menu' ? 'active' : ''}"><i class="fa-solid fa-wine-glass"></i> Thực đơn &amp; combo cặp đôi</a>
+        <a href="${ctx}/surprises" class="nav-link ${activeNav == 'surprises' ? 'active' : ''}"><i class="fa-solid fa-heart"></i> Kịch bản bất ngờ &amp; chụp ảnh</a>
         <div class="dropdown-divider"></div>
-        <c:choose>
-            <c:when test="${not empty currentUser and currentUser.staff}">
-                <a href="${ctx}/admin/dashboard" class="btn btn-primary w-full"><i class="fa-solid fa-gauge-high"></i> Cổng Quản trị</a>
-            </c:when>
-            <c:otherwise>
-                <a href="${ctx}/booking/create" class="btn btn-primary w-full"><i class="fa-regular fa-calendar-check"></i> Đặt bàn hẹn hò ngay</a>
-            </c:otherwise>
-        </c:choose>
+        <a href="${ctx}/booking/create" class="btn btn-primary w-full"><i class="fa-regular fa-calendar-check"></i> Đặt bàn hẹn hò ngay</a>
     </div>
 </div>
 

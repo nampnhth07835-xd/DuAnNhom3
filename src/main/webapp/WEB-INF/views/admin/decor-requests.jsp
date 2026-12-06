@@ -17,23 +17,23 @@
                 <a href="${ctx}/admin/decor/requests?status=REJECTED" class="btn btn-sm ${statusFilter == 'REJECTED' ? 'btn-primary' : 'btn-ghost'}">Từ chối</a>
             </div>
             <div class="flex gap-sm">
-                <a href="${ctx}/admin/themes" class="btn btn-ghost btn-sm">&larr; Quản lý Chủ đề</a>
-                <a href="${ctx}/admin/decor" class="btn btn-outline btn-sm">&larr; Dịch vụ &amp; Phong cách</a>
+                <a href="${ctx}/admin/themes" class="btn btn-ghost btn-sm">&larr; Quản lý chủ đề</a>
+                <a href="${ctx}/admin/decor" class="btn btn-outline btn-sm">&larr; Dịch vụ &amp; phong cách</a>
             </div>
         </div>
 
         <div class="card">
-            <div class="card-header"><h3 class="mb-0">Danh sách Yêu cầu Trang trí (${requests.size()})</h3></div>
+            <div class="card-header"><h3 class="mb-0">Danh sách yêu cầu trang trí</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Đơn Booking / ID</th>
-                            <th>Chủ đề &amp; Phong cách bàn</th>
-                            <th>Hạng mục &amp; Ảnh tham khảo</th>
+                            <th>Đơn booking / ID</th>
+                            <th>Chủ đề &amp; phong cách bàn</th>
+                            <th>Hạng mục &amp; ảnh tham khảo</th>
                             <th>Tổng phí</th>
                             <th>Trạng thái</th>
-                            <th>Duyệt &amp; Gửi ảnh mẫu</th>
+                            <th>Duyệt &amp; gửi ảnh mẫu</th>
                         </tr>
                     </thead>
                     <tbody>

@@ -19,6 +19,8 @@ public class BookingPayment implements Serializable {
     private BigDecimal amount = BigDecimal.ZERO;
     private String paymentStatus = "PENDING"; // PENDING, PAID, FAILED
     private LocalDateTime paidAt;
+    private BigDecimal cashReceived; // tien khach dua (tien mat)
+    private BigDecimal changeAmount; // tien thoi lai
 
     // Transient joined fields
     private String bookingCode;
@@ -48,4 +50,20 @@ public class BookingPayment implements Serializable {
     public void setCustomerName(String customerName) { this.customerName = customerName; }
     public String getRestaurantName() { return restaurantName; }
     public void setRestaurantName(String restaurantName) { this.restaurantName = restaurantName; }
+    public BigDecimal getCashReceived() { return cashReceived; }
+    public void setCashReceived(BigDecimal cashReceived) { this.cashReceived = cashReceived; }
+    public BigDecimal getChangeAmount() { return changeAmount; }
+    public void setChangeAmount(BigDecimal changeAmount) { this.changeAmount = changeAmount; }
+
+    public String getPaymentMethodLabel() {
+        if ("CASH".equalsIgnoreCase(paymentMethod)) return "Tiền mặt";
+        if ("QR".equalsIgnoreCase(paymentMethod)) return "Chuyển khoản QR";
+        return paymentMethod;
+    }
+
+    public String getPaymentTypeLabel() {
+        if ("DEPOSIT".equalsIgnoreCase(paymentType)) return "Tiền cọc";
+        if ("FULL_PREPAY".equalsIgnoreCase(paymentType)) return "Trả trước toàn bộ";
+        return "Thanh toán tại quán";
+    }
 }

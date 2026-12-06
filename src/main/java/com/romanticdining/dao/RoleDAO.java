@@ -19,7 +19,8 @@ import java.util.Map;
 public class RoleDAO extends BaseDAO {
 
     public List<Role> findAll() throws SQLException {
-        String sql = "SELECT [role_id], [role_code], [role_name], [description] FROM [roles] ORDER BY [role_id] ASC";
+        String sql = "SELECT [role_id], [role_code], [role_name], [description] FROM [roles] "
+                + "WHERE [role_code] IN ('ADMIN', 'STAFF', 'CUSTOMER') ORDER BY [role_id] ASC";
         List<Role> list = new ArrayList<>();
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -35,7 +36,7 @@ public class RoleDAO extends BaseDAO {
         String sql = """
                 SELECT [role_id], [role_code], [role_name], [description]
                 FROM [roles]
-                WHERE [role_code] <> 'CUSTOMER'
+                WHERE [role_code] IN ('ADMIN', 'STAFF')
                 ORDER BY [role_id] ASC
                 """;
         List<Role> list = new ArrayList<>();
@@ -116,6 +117,60 @@ public class RoleDAO extends BaseDAO {
             }
         }
         return counts;
+    }
+
+    /**
+     * Chuan hoa he thong ve 3 vai tro: ADMIN, STAFF, CUSTOMER.
+     * Moi vai tro cu (Le tan, Phuc vu, Trang tri, Dau bep, Thu ngan, Dieu phoi...) duoc gop vao STAFF roi xoa.
+     * Chay an toan nhieu lan (idempotent) khi khoi dong ung dung.
+     * @return so vai tro cu da xoa
+     */
+    public int normalizeLegacyRoles() throws SQLException {
+        try (Connection conn = DBContext.getConnection()) {
+            boolean oldAuto = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                int staffRoleId = ensureRoleExists(conn, "STAFF", "Nhân viên",
+                        "Nhân viên check-in tại quầy, phục vụ, trang trí và thu ngân");
+                ensureRoleExists(conn, "CUSTOMER", "Khách hàng", "Khách hàng đặt bàn và sử dụng dịch vụ");
+
+                String moveSql = """
+                        INSERT INTO [user_roles] ([user_id], [role_id])
+                        SELECT DISTINCT ur.[user_id], ?
+                        FROM [user_roles] ur
+                        INNER JOIN [roles] r ON ur.[role_id] = r.[role_id]
+                        WHERE r.[role_code] NOT IN ('ADMIN', 'STAFF', 'CUSTOMER')
+                          AND NOT EXISTS (
+                              SELECT 1 FROM [user_roles] ur2
+                              INNER JOIN [roles] r2 ON ur2.[role_id] = r2.[role_id]
+                              WHERE ur2.[user_id] = ur.[user_id] AND r2.[role_code] IN ('ADMIN', 'STAFF')
+                          )
+                        """;
+                try (PreparedStatement ps = conn.prepareStatement(moveSql)) {
+                    ps.setInt(1, staffRoleId);
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = conn.prepareStatement("""
+                        DELETE ur FROM [user_roles] ur
+                        INNER JOIN [roles] r ON ur.[role_id] = r.[role_id]
+                        WHERE r.[role_code] NOT IN ('ADMIN', 'STAFF', 'CUSTOMER')
+                        """)) {
+                    ps.executeUpdate();
+                }
+                int deleted;
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "DELETE FROM [roles] WHERE [role_code] NOT IN ('ADMIN', 'STAFF', 'CUSTOMER')")) {
+                    deleted = ps.executeUpdate();
+                }
+                conn.commit();
+                return deleted;
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(oldAuto);
+            }
+        }
     }
 
     /**

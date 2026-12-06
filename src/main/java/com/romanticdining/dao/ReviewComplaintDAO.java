@@ -356,21 +356,58 @@ public class ReviewComplaintDAO extends BaseDAO {
                     && comp.getVoucherCode() != null && !comp.getVoucherCode().isBlank()
                     && comp.getAmount() != null && comp.getAmount().compareTo(BigDecimal.ZERO) > 0) {
                 String code = comp.getVoucherCode().trim().toUpperCase();
-                boolean exists;
-                try (PreparedStatement ps = conn.prepareStatement("SELECT 1 FROM [coupons] WHERE [code] = ?")) {
-                    ps.setString(1, code);
-                    try (ResultSet rs = ps.executeQuery()) { exists = rs.next(); }
+                // Voucher boi thuong la voucher RIENG cua khach khieu nai -> gan assigned_user_id
+                // de khach thay trong muc "Phieu giam gia cua toi" va chi khach do moi dung duoc.
+                Integer complainantId = null;
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT [user_id] FROM [customer_complaints] WHERE [complaint_id] = ?")) {
+                    ps.setInt(1, complaintId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) complainantId = rs.getInt(1);
+                    }
                 }
-                if (!exists) {
+                Integer existingCouponId = null;
+                Integer existingOwner = null;
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT [coupon_id], [assigned_user_id] FROM [coupons] WHERE [code] = ?")) {
+                    ps.setString(1, code);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            existingCouponId = rs.getInt("coupon_id");
+                            existingOwner = getNullableInt(rs, "assigned_user_id");
+                        }
+                    }
+                }
+                if (existingCouponId == null) {
                     String insCoupon = """
-                            INSERT INTO [coupons] ([code], [discount_type], [discount_value], [min_order_value], [start_date], [end_date], [usage_limit])
-                            VALUES (?, 'FIXED', ?, 0, ?, ?, 1)
+                            INSERT INTO [coupons] ([code], [discount_type], [discount_value], [min_order_value],
+                                                   [start_date], [end_date], [usage_limit], [assigned_user_id], [source_complaint_id])
+                            VALUES (?, 'FIXED', ?, 0, ?, ?, 1, ?, ?)
                             """;
                     try (PreparedStatement ps = conn.prepareStatement(insCoupon)) {
                         ps.setString(1, code);
                         ps.setBigDecimal(2, comp.getAmount());
                         setNullableTimestamp(ps, 3, LocalDateTime.now().minusMinutes(1));
                         setNullableTimestamp(ps, 4, LocalDateTime.now().plusDays(90));
+                        setNullableInt(ps, 5, complainantId);
+                        ps.setInt(6, complaintId);
+                        ps.executeUpdate();
+                    }
+                } else if (existingOwner != null && complainantId != null && !existingOwner.equals(complainantId)) {
+                    throw new IllegalArgumentException("Mã voucher " + code + " đã được cấp cho khách hàng khác, vui lòng dùng mã khác.");
+                } else {
+                    // Ma da ton tai (vd. cap nhat lai boi thuong): gan ve dung khach va cap nhat gia tri
+                    try (PreparedStatement ps = conn.prepareStatement("""
+                            UPDATE [coupons]
+                            SET [assigned_user_id] = COALESCE([assigned_user_id], ?),
+                                [source_complaint_id] = COALESCE([source_complaint_id], ?),
+                                [discount_type] = 'FIXED', [discount_value] = ?
+                            WHERE [coupon_id] = ?
+                            """)) {
+                        setNullableInt(ps, 1, complainantId);
+                        ps.setInt(2, complaintId);
+                        ps.setBigDecimal(3, comp.getAmount());
+                        ps.setInt(4, existingCouponId);
                         ps.executeUpdate();
                     }
                 }

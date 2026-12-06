@@ -1,0 +1,58 @@
+<%@ page pageEncoding="UTF-8" %>
+<%--
+  Thao tac theo trang thai cho 1 don (bien ${b}) tai quay check-in.
+  Vong doi: PENDING (cho coc / cho xac nhan) -> CONFIRMED -> ARRIVED (khach dang ngoi) -> COMPLETED.
+  - Chua coc du: chi xem / thu coc trong chi tiet don, KHONG check-in duoc.
+  - Den dung ngay hen: nhap SDT khach de doi chieu roi check-in (don chua xac nhan ma khong can coc se tu xac nhan).
+  - Dang ngoi: con no -> Thanh toan; da tra du -> Hoan tat.
+--%>
+<c:set var="bIsToday" value="${b.bookingDate == todayDate}"/>
+<c:set var="depositMissing" value="${b.depositAmount > 0 and b.totalPaid < b.depositAmount}"/>
+<div class="ck-actions">
+    <c:choose>
+        <c:when test="${b.bookingStatus == 'PENDING' and b.awaitingDeposit}">
+            <span class="badge badge-warning" title="Khách đang chuyển khoản cọc"><i class="fa-solid fa-hourglass-half"></i> Chờ cọc</span>
+        </c:when>
+        <c:when test="${b.bookingStatus == 'PENDING' and depositMissing}">
+            <a href="${opsDetailUrl}?id=${b.bookingId}" class="btn btn-outline btn-sm"><i class="fa-solid fa-coins"></i> Chưa cọc</a>
+        </c:when>
+        <c:when test="${(b.bookingStatus == 'PENDING' or b.bookingStatus == 'CONFIRMED') and bIsToday}">
+            <form method="post" action="${ctx}${bookingListPath}" class="ck-checkin">
+                <input type="hidden" name="action" value="updateStatus">
+                <input type="hidden" name="bookingId" value="${b.bookingId}">
+                <input type="hidden" name="bookingStatus" value="ARRIVED">
+                <input type="hidden" name="returnTo" value="checkin">
+                <c:if test="${b.bookingChannel != 'WALK_IN'}">
+                    <input type="tel" name="confirmPhone" class="form-control" required inputmode="tel"
+                           value="<c:out value='${phoneSearch ? keyword : ""}'/>" placeholder="SĐT khách" title="Hỏi số điện thoại của khách để đối chiếu với đơn">
+                </c:if>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-check"></i> Check-in</button>
+            </form>
+        </c:when>
+        <c:when test="${b.bookingStatus == 'PENDING'}">
+            <form method="post" action="${ctx}${bookingListPath}">
+                <input type="hidden" name="action" value="updateStatus">
+                <input type="hidden" name="bookingId" value="${b.bookingId}">
+                <input type="hidden" name="bookingStatus" value="CONFIRMED">
+                <input type="hidden" name="returnTo" value="checkin">
+                <button type="submit" class="btn btn-outline btn-sm"><i class="fa-solid fa-check"></i> Xác nhận</button>
+            </form>
+        </c:when>
+        <c:when test="${b.bookingStatus == 'ARRIVED' and b.remainingAmount > 0}">
+            <a href="${ctx}${portalBase}/bookings/checkout?id=${b.bookingId}" class="btn btn-success btn-sm"><i class="fa-solid fa-cash-register"></i> Thanh toán</a>
+        </c:when>
+        <c:when test="${b.bookingStatus == 'ARRIVED'}">
+            <form method="post" action="${ctx}${bookingListPath}">
+                <input type="hidden" name="action" value="updateStatus">
+                <input type="hidden" name="bookingId" value="${b.bookingId}">
+                <input type="hidden" name="bookingStatus" value="COMPLETED">
+                <input type="hidden" name="returnTo" value="checkin">
+                <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-flag-checkered"></i> Hoàn tất</button>
+            </form>
+        </c:when>
+        <c:otherwise>
+            <span class="text-muted" style="font-size: 0.8rem;">Chưa tới ngày hẹn</span>
+        </c:otherwise>
+    </c:choose>
+    <a href="${opsDetailUrl}?id=${b.bookingId}" class="btn btn-ghost btn-sm btn-icon" title="Mở đơn (lên món, dịch vụ, gộp / tách bàn)"><i class="fa-solid fa-chevron-right"></i></a>
+</div>

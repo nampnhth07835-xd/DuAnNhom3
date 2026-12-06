@@ -104,6 +104,50 @@ public class AnalyticsService {
         return dao.findPeriodGrowthComparison(restaurantId);
     }
 
+    /**
+     * Bang so lieu theo ky: Hom nay, Hom qua, Tuan nay, Tuan truoc, Thang nay, Thang truoc, Nam nay, Nam truoc
+     * (+ khoang ngay tu chon neu co). Moi dong: so don, doanh thu, thuc thu, tien coc, chua thanh toan, hoan tien.
+     */
+    public List<Map<String, Object>> getPeriodSummaries(Integer restaurantId, LocalDate customFrom, LocalDate customTo)
+            throws SQLException {
+        LocalDate today = LocalDate.now();
+        LocalDate weekStart = today.with(java.time.DayOfWeek.MONDAY);
+        LocalDate monthStart = today.withDayOfMonth(1);
+        LocalDate yearStart = today.withDayOfYear(1);
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        Object[][] periods = {
+                {"today", "Hôm nay", today, today.plusDays(1)},
+                {"yesterday", "Hôm qua", today.minusDays(1), today},
+                {"thisWeek", "Tuần này", weekStart, weekStart.plusWeeks(1)},
+                {"lastWeek", "Tuần trước", weekStart.minusWeeks(1), weekStart},
+                {"thisMonth", "Tháng này", monthStart, monthStart.plusMonths(1)},
+                {"lastMonth", "Tháng trước", monthStart.minusMonths(1), monthStart},
+                {"thisYear", "Năm nay", yearStart, yearStart.plusYears(1)},
+                {"lastYear", "Năm trước", yearStart.minusYears(1), yearStart}
+        };
+        List<Map<String, Object>> list = new java.util.ArrayList<>();
+        for (Object[] p : periods) {
+            LocalDate from = (LocalDate) p[2];
+            LocalDate to = (LocalDate) p[3];
+            Map<String, Object> row = new java.util.LinkedHashMap<>(dao.findPeriodSummary(restaurantId, from, to));
+            row.put("key", p[0]);
+            row.put("label", p[1]);
+            row.put("range", from.plusDays(1).equals(to) ? from.format(f) : from.format(f) + " – " + to.minusDays(1).format(f));
+            list.add(row);
+        }
+        if (customFrom != null || customTo != null) {
+            LocalDate from = customFrom != null ? customFrom : customTo;
+            LocalDate to = customTo != null ? customTo : customFrom;
+            if (to.isBefore(from)) { LocalDate tmp = from; from = to; to = tmp; }
+            Map<String, Object> row = new java.util.LinkedHashMap<>(dao.findPeriodSummary(restaurantId, from, to.plusDays(1)));
+            row.put("key", "custom");
+            row.put("label", "Khoảng đã chọn");
+            row.put("range", from.format(f) + " – " + to.format(f));
+            list.add(row);
+        }
+        return list;
+    }
+
     // [VŨ - R280] Lấy danh sách email tài khoản ADMIN đang ACTIVE để gửi báo cáo doanh thu định kỳ
     public List<Map<String, Object>> getAdminEmailRecipients() throws SQLException {
         return dao.findAdminEmailRecipients();
@@ -115,7 +159,26 @@ public class AnalyticsService {
     }
 
     public Map<String, Object> getLiveExecutiveKpis(Integer restaurantId) throws SQLException {
-        return dao.findLiveExecutiveKpis(restaurantId);
+        Map<String, Object> kpis = dao.findLiveExecutiveKpis(restaurantId);
+        // Doanh thu & thuc thu chinh xac: tru tien da hoan, cong phi huy giu lai, khong dem don da gop
+        try {
+            Map<String, Object> all = dao.findPeriodSummary(restaurantId, LocalDate.of(2000, 1, 1), LocalDate.of(2100, 1, 1));
+            if (!all.isEmpty()) {
+                int total = (Integer) all.get("bookings");
+                int cancelled = (Integer) all.get("cancelled");
+                kpis.put("totalBookings", total);
+                kpis.put("cancelledBookings", cancelled);
+                kpis.put("cancellationRate", total > 0 ? Math.round((cancelled * 1000.0) / total) / 10.0 : 0.0);
+                kpis.put("grossBookedRevenue", all.get("revenue"));
+                kpis.put("collectedRevenue", all.get("netCollected"));
+                kpis.put("refundedTotal", all.get("refunded"));
+                kpis.put("unpaidTotal", all.get("unpaid"));
+                kpis.put("paidTxCount", all.get("txCount"));
+            }
+        } catch (SQLException ex) {
+            // cot merged_into_booking_id chua co -> giu so lieu cu
+        }
+        return kpis;
     }
 
     // [VŨ - R279] Đồng bộ/tổng hợp dữ liệu thực tế từ bảng bookings & booking_bill_summaries sang 2 bảng thống kê

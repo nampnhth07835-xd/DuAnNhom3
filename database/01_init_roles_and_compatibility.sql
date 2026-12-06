@@ -5,13 +5,14 @@ IF NOT EXISTS (SELECT 1 FROM [roles] WHERE [role_code] = 'CUSTOMER')
     INSERT INTO [roles] ([role_code], [role_name], [description])
     VALUES ('CUSTOMER', N'Khách hàng', N'Khách hàng đặt bàn và sử dụng dịch vụ hẹn hò');
 
-IF NOT EXISTS (SELECT 1 FROM [roles] WHERE [role_code] = 'CASHIER')
+-- He thong chi dung 3 vai tro: ADMIN (Quan ly), STAFF (Nhan vien), CUSTOMER (Khach hang)
+IF NOT EXISTS (SELECT 1 FROM [roles] WHERE [role_code] = 'ADMIN')
     INSERT INTO [roles] ([role_code], [role_name], [description])
-    VALUES ('CASHIER', N'Thu ngân', N'Quản lý thanh toán, hóa đơn và hoàn cọc');
+    VALUES ('ADMIN', N'Quản lý', N'Toàn quyền trang Quản lý, có thể vào trang Nhân viên');
 
-IF NOT EXISTS (SELECT 1 FROM [roles] WHERE [role_code] = 'EVENT_COORDINATOR')
+IF NOT EXISTS (SELECT 1 FROM [roles] WHERE [role_code] = 'STAFF')
     INSERT INTO [roles] ([role_code], [role_name], [description])
-    VALUES ('EVENT_COORDINATOR', N'Điều phối sự kiện', N'Điều phối nhân sự, kịch bản bất ngờ và tiến độ chuẩn bị');
+    VALUES ('STAFF', N'Nhân viên', N'Check-in tại quầy, phục vụ, trang trí và thu ngân');
 GO
 
 IF NOT EXISTS (SELECT 1 FROM [users] WHERE [email] = N'customer@romantic.example')

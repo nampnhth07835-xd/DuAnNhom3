@@ -32,10 +32,9 @@ public class HomeServlet extends HttpServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         FlashMessageUtil.consumeToRequest(req);
         req.setAttribute("activeNav", "home");
-        req.setAttribute("pageTitle", "L'Amour Dining — Đặt bàn Nhà hàng Hẹn hò & Kỷ niệm Cặp đôi");
+        req.setAttribute("pageTitle", "L'Amour Dining — Đặt bàn nhà hàng hẹn hò & kỷ niệm cặp đôi");
 
-        HttpSession session = req.getSession(false);
-        User user = (session != null) ? (User) session.getAttribute(SessionKeys.CURRENT_USER) : null;
+        User user = SessionKeys.getCustomerUser(req);
         Integer userId = (user != null) ? user.getUserId() : null;
         try {
             int primaryId = AppConfig.getPrimaryRestaurantId();

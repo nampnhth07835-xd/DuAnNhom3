@@ -9,11 +9,9 @@
     <div class="container">
         <div class="section-header" style="margin-bottom: 24px;">
             <div>
-                <div class="section-eyebrow"><i class="fa-solid fa-compass"></i> Không gian hẹn hò &amp; Sơ đồ bàn</div>
-                <h1 class="section-title mb-0">Tìm Nhà hàng &amp; Phòng riêng Cặp đôi</h1>
-                <p class="section-subtitle">
-                    Lọc theo mức độ riêng tư, phòng riêng VIP, ban công ngắm phố đêm, phong cách ẩm thực, số lượng bàn và ngân sách hai người.
-                </p>
+                <div class="section-eyebrow"><i class="fa-solid fa-compass"></i> Không gian hẹn hò &amp; sơ đồ bàn</div>
+                <h1 class="section-title mb-0">Tìm nhà hàng &amp; phòng riêng cặp đôi</h1>
+                <p class="section-subtitle">Chọn không gian phù hợp cho buổi hẹn.</p>
             </div>
             <span class="badge badge-primary" style="font-size: 0.88rem; padding: 8px 16px;">
                 <i class="fa-solid fa-store"></i> Tìm thấy <strong>${restaurants.size()}</strong> không gian
@@ -26,13 +24,13 @@
                 <form method="get" action="${ctx}/restaurants">
                     <div class="grid grid-4" style="gap: 14px;">
                         <div>
-                            <label class="form-label" for="fKeyword">Từ khóa / Tên nhà hàng</label>
+                            <label class="form-label" for="fKeyword">Từ khóa / tên nhà hàng</label>
                             <input id="fKeyword" name="keyword" type="text" class="form-control"
                                    value="<c:out value='${criteria.keyword}'/>"
                                    placeholder="La Vie en Rose, Hoàn Kiếm...">
                         </div>
                         <div>
-                            <label class="form-label" for="fDistrict">Khu vực / Quận</label>
+                            <label class="form-label" for="fDistrict">Khu vực / quận</label>
                             <select id="fDistrict" name="district" class="form-select">
                                 <option value="">Tất cả khu vực</option>
                                 <c:forEach var="d" items="${districts}">
@@ -91,8 +89,8 @@
                             <label class="form-label" for="fSort">Sắp xếp theo</label>
                             <select id="fSort" name="sortBy" class="form-select">
                                 <option value="rating_desc" ${criteria.sortBy == 'rating_desc' ? 'selected' : ''}>Đánh giá lãng mạn cao nhất</option>
-                                <option value="price_asc" ${criteria.sortBy == 'price_asc' ? 'selected' : ''}>Giá cặp đôi: Thấp đến Cao</option>
-                                <option value="price_desc" ${criteria.sortBy == 'price_desc' ? 'selected' : ''}>Giá cặp đôi: Cao đến Thấp</option>
+                                <option value="price_asc" ${criteria.sortBy == 'price_asc' ? 'selected' : ''}>Giá cặp đôi: Thấp đến cao</option>
+                                <option value="price_desc" ${criteria.sortBy == 'price_desc' ? 'selected' : ''}>Giá cặp đôi: Cao đến thấp</option>
                                 <option value="popular" ${criteria.sortBy == 'popular' ? 'selected' : ''}>Phổ biến nhất</option>
                             </select>
                         </div>
@@ -107,7 +105,7 @@
                             </label>
                             <label class="badge ${criteria.balconyOnly ? 'badge-primary' : 'badge-neutral'}" style="cursor: pointer; padding: 7px 14px;">
                                 <input type="checkbox" name="balcony" value="1" ${criteria.balconyOnly ? 'checked' : ''}>
-                                <i class="fa-solid fa-moon"></i> Khu vực Ban công
+                                <i class="fa-solid fa-moon"></i> Khu vực ban công
                             </label>
                             <label class="badge ${criteria.windowSideOnly ? 'badge-primary' : 'badge-neutral'}" style="cursor: pointer; padding: 7px 14px;">
                                 <input type="checkbox" name="windowSide" value="1" ${criteria.windowSideOnly ? 'checked' : ''}>
@@ -119,7 +117,7 @@
                             </label>
                             <label class="badge ${criteria.curtainDividerOnly ? 'badge-primary' : 'badge-neutral'}" style="cursor: pointer; padding: 7px 14px;">
                                 <input type="checkbox" name="curtain" value="1" ${criteria.curtainDividerOnly ? 'checked' : ''}>
-                                <i class="fa-solid fa-shield-heart"></i> Rèm / Vách ngăn riêng tư
+                                <i class="fa-solid fa-shield-heart"></i> Rèm / vách ngăn riêng tư
                             </label>
                         </div>
 

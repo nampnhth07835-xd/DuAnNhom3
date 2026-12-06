@@ -19,11 +19,11 @@
                 <div class="flex flex-wrap gap-sm">
                     <a href="${ctx}/admin/areas?restaurantId=${selectedRestaurantId}&amp;tab=svg"
                        class="btn btn-sm ${activeTab != 'list' ? 'btn-primary' : 'btn-outline'}">
-                        <i class="fa-solid fa-vector-square"></i> Thiết kế Sơ đồ 2D SVG
+                        <i class="fa-solid fa-vector-square"></i> Thiết kế sơ đồ 2D SVG
                     </a>
                     <a href="${ctx}/admin/areas?restaurantId=${selectedRestaurantId}&amp;tab=list"
                        class="btn btn-sm ${activeTab == 'list' ? 'btn-primary' : 'btn-outline'}">
-                        <i class="fa-solid fa-table-list"></i> Danh sách &amp; Ảnh thực tế
+                        <i class="fa-solid fa-table-list"></i> Danh sách &amp; ảnh thực tế
                     </a>
                 </div>
             </div>
@@ -37,8 +37,8 @@
                 <div class="card mb-3">
                     <div class="card-header flex-wrap">
                         <div>
-                            <h3 class="mb-0"><i class="fa-solid fa-compass-drafting" style="color: var(--color-primary);"></i> Studio Thiết kế Không gian 2D SVG (Kéo thả trực tiếp)</h3>
-                            <div class="text-muted" style="font-size: 0.82rem;">Kéo thả Khu vực, Tường/Cửa, Bàn ăn · Kéo góc tròn để đổi kích thước · Chuột phải lên cạnh tường bao để thêm/xóa đỉnh đa giác.</div>
+                            <h3 class="mb-0"><i class="fa-solid fa-compass-drafting" style="color: var(--color-primary);"></i> Studio thiết kế không gian 2D SVG · Kéo thả trực tiếp</h3>
+                            <div class="text-muted" style="font-size: 0.82rem;">Kéo thả khu vực, tường/cửa, bàn ăn · Kéo góc tròn để đổi kích thước · Chuột phải lên cạnh tường bao để thêm/xóa đỉnh đa giác.</div>
                         </div>
                         <span id="svg-element-summary" class="badge badge-gold"></span>
                     </div>
@@ -50,13 +50,22 @@
                             <button type="button" class="btn btn-outline btn-sm svg-preset-btn" data-preset="RECTANGLE" onclick="SvgFloorPlan.applyPreset('RECTANGLE')">Chữ nhật</button>
                             <button type="button" class="btn btn-outline btn-sm svg-preset-btn" data-preset="L_SHAPE" onclick="SvgFloorPlan.applyPreset('L_SHAPE')">Chữ L</button>
                             <button type="button" class="btn btn-outline btn-sm svg-preset-btn" data-preset="U_SHAPE" onclick="SvgFloorPlan.applyPreset('U_SHAPE')">Chữ U</button>
-                            <button type="button" class="btn btn-outline btn-sm svg-preset-btn" data-preset="OVAL" onclick="SvgFloorPlan.applyPreset('OVAL')">Hình Oval</button>
+                            <button type="button" class="btn btn-outline btn-sm svg-preset-btn" data-preset="OVAL" onclick="SvgFloorPlan.applyPreset('OVAL')">Hình oval</button>
                             <button type="button" id="btn-toggle-polygon-edit" class="btn btn-outline btn-sm svg-preset-btn" data-preset="CUSTOM_POLYGON" onclick="SvgFloorPlan.togglePolygonMode()">✎ Tự vẽ đa giác</button>
                             <button type="button" class="btn btn-ghost btn-sm" onclick="SvgFloorPlan.addPolygonVertex()">+ Thêm đỉnh</button>
                             <span style="margin-left: auto; display: inline-flex; gap: 6px;">
                                 <button type="button" id="btn-svg-undo" class="btn btn-outline btn-sm" onclick="SvgFloorPlan.undo()" title="Hoàn tác (Ctrl+Z)" disabled><i class="fa-solid fa-rotate-left"></i> Hoàn tác</button>
                                 <button type="button" id="btn-svg-redo" class="btn btn-outline btn-sm" onclick="SvgFloorPlan.redo()" title="Làm lại (Ctrl+Y)" disabled><i class="fa-solid fa-rotate-right"></i> Làm lại</button>
                             </span>
+                        </div>
+
+                        <!-- Floor tabs: moi tang co so do rieng (khu vuc, tuong, ban) -->
+                        <div class="svg-toolbar" id="svg-floor-toolbar">
+                            <span class="svg-toolbar-label"><i class="fa-solid fa-layer-group"></i> Tầng:</span>
+                            <span id="svg-floor-tabs" style="display: inline-flex; gap: 6px; flex-wrap: wrap;"></span>
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="SvgFloorPlan.addFloor()">+ Thêm tầng</button>
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="SvgFloorPlan.renameFloor()"><i class="fa-solid fa-pen"></i> Đổi tên tầng</button>
+                            <span class="text-muted" style="font-size: 0.78rem;">Đối tượng thêm mới sẽ thuộc tầng đang chọn.</span>
                         </div>
 
                         <!-- Quick Add Objects Toolbar -->
@@ -66,7 +75,7 @@
                             <button type="button" class="btn btn-outline btn-sm" onclick="SvgFloorPlan.quickAdd('wall_h')">+ Tường ngang</button>
                             <button type="button" class="btn btn-outline btn-sm" onclick="SvgFloorPlan.quickAdd('wall_v')">+ Tường dọc</button>
                             <button type="button" class="btn btn-outline btn-sm" onclick="SvgFloorPlan.quickAdd('door')">+ Cửa đi</button>
-                            <button type="button" class="btn btn-outline btn-sm" onclick="SvgFloorPlan.quickAdd('window')">+ Cửa kính View</button>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="SvgFloorPlan.quickAdd('window')">+ Cửa kính view</button>
                             <button type="button" class="btn btn-primary btn-sm" onclick="SvgFloorPlan.quickAdd('ROUND')">+ Bàn tròn</button>
                             <button type="button" class="btn btn-primary btn-sm" onclick="SvgFloorPlan.quickAdd('SQUARE')">+ Bàn vuông</button>
                             <button type="button" class="btn btn-primary btn-sm" onclick="SvgFloorPlan.quickAdd('RECT')">+ Bàn CN</button>
@@ -102,6 +111,7 @@
                                                 <c:set var="aCx" value="${a.posX + a.width / 2}"/>
                                                 <c:set var="aCy" value="${a.posY + a.height / 2}"/>
                                                 <g class="draggable-item" data-item-type="A" data-item-id="${a.areaId}"
+                                                   data-floor="${a.floorNumber}" data-floor-name="<c:out value='${a.floorName}'/>"
                                                    data-locked="${a.lockedByBooking ? 'true' : 'false'}"
                                                    data-label="<c:out value='${a.areaName}'/>"
                                                    data-pos-x="${a.posX}" data-pos-y="${a.posY}"
@@ -128,6 +138,7 @@
                                                 <c:set var="wCx" value="${w.posX + w.width / 2}"/>
                                                 <c:set var="wCy" value="${w.posY + w.height / 2}"/>
                                                 <g class="draggable-item" data-item-type="W" data-item-id="${w.wallId}" data-locked="false"
+                                                   data-floor="${w.floorNumber}"
                                                    data-wall-type="<c:out value='${w.wallType}'/>"
                                                    data-color="<c:out value='${w.color}'/>"
                                                    data-label="<c:out value='${w.label}'/>"
@@ -155,6 +166,7 @@
                                                 <c:set var="tCy" value="${t.posY + t.height / 2}"/>
                                                 <c:set var="tFill" value="${t.status != 'AVAILABLE' ? 'var(--svg-blocked)' : (t.currentSlotStatus == 'BOOKED' ? 'var(--svg-booked)' : (t.currentSlotStatus == 'HOLD_TEMPORARY' ? 'var(--svg-hold)' : (t.currentSlotStatus == 'BLOCKED' ? 'var(--svg-blocked)' : 'var(--svg-avail)')))}"/>
                                                 <g class="draggable-item svg-table-group" data-item-type="T" data-item-id="${t.tableId}"
+                                                   data-floor="${t.floorNumber}"
                                                    data-locked="${t.lockedByBooking ? 'true' : 'false'}"
                                                    data-label="<c:out value='${t.tableNumber}'/>"
                                                    data-shape="<c:out value='${t.shapeType}'/>"
@@ -227,11 +239,11 @@
                                         <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
                                         <input type="hidden" id="svgLayoutJsonInput" name="layoutJson" value="">
                                         <button type="button" class="btn btn-primary w-full" style="padding: 11px 16px;" onclick="SvgFloorPlan.submitLayoutForm()">
-                                            <i class="fa-solid fa-floppy-disk"></i> Lưu toàn bộ Sơ đồ SVG
+                                            <i class="fa-solid fa-floppy-disk"></i> Lưu toàn bộ sơ đồ SVG
                                         </button>
                                     </form>
                                     <p class="text-muted mt-2 mb-0" style="font-size: 0.78rem;">
-                                        Tự động đồng bộ vị trí Khu vực, Tường/Cửa và gán Khu vực cho từng Bàn trong 1 SQL Transaction + Audit Log.
+                                        Tự động đồng bộ vị trí khu vực, tường/cửa và gán khu vực cho từng bàn trong 1 SQL transaction + audit log.
                                     </p>
                                 </div>
                             </div>
@@ -253,16 +265,16 @@
             <c:otherwise>
                 <div class="flex gap-sm mb-3">
                     <button type="button" class="btn btn-outline btn-sm" onclick="openAreaModal()">
-                        <i class="fa-solid fa-door-closed"></i> Thêm Khu vực
+                        <i class="fa-solid fa-door-closed"></i> Thêm khu vực
                     </button>
                     <button type="button" class="btn btn-primary btn-sm" onclick="openTableModal()">
-                        <i class="fa-solid fa-plus"></i> Thêm Bàn mới
+                        <i class="fa-solid fa-plus"></i> Thêm bàn mới
                     </button>
                 </div>
 
                 <!-- Areas List -->
                 <div class="card mb-3">
-                    <div class="card-header"><h3 class="mb-0">Các Khu vực Không gian (${areas.size()})</h3></div>
+                    <div class="card-header"><h3 class="mb-0">Các khu vực không gian</h3></div>
                     <div class="table-responsive">
                         <table class="data-table">
                             <thead>
@@ -319,12 +331,12 @@
 
                 <!-- Floor Plan Tables & Photos -->
                 <div class="card">
-                    <div class="card-header"><h3 class="mb-0">Danh mục Bàn ăn &amp; Ảnh thực tế (${tables.size()})</h3></div>
+                    <div class="card-header"><h3 class="mb-0">Danh mục bàn ăn &amp; ảnh thực tế</h3></div>
                     <div class="table-responsive">
                         <table class="data-table">
                             <thead>
                                 <tr>
-                                    <th>Mã bàn &amp; Kiểu</th>
+                                    <th>Mã bàn &amp; kiểu</th>
                                     <th>Khu vực</th>
                                     <th>Sức chứa</th>
                                     <th>Đặc điểm không gian</th>
@@ -411,7 +423,7 @@
 <div id="areaModal" class="modal-backdrop">
     <div class="modal-dialog">
         <div class="modal-header">
-            <h3 id="areaModalTitle" class="mb-0">Thêm Khu vực Không gian</h3>
+            <h3 id="areaModalTitle" class="mb-0">Thêm khu vực không gian</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/areas" data-validate="true" novalidate>
@@ -455,7 +467,7 @@
 <div id="tableModal" class="modal-backdrop">
     <div class="modal-dialog">
         <div class="modal-header">
-            <h3 id="tableModalTitle" class="mb-0">Thêm Bàn mới</h3>
+            <h3 id="tableModalTitle" class="mb-0">Thêm bàn mới</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form method="post" action="${ctx}/admin/areas" enctype="multipart/form-data" data-validate="true" novalidate>
@@ -509,11 +521,11 @@
                     <input id="mTableViewDesc" name="viewDescription" type="text" class="form-control" placeholder="VD: Góc cửa sổ ngắm phố đêm lãng mạn...">
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Tiện ích &amp; Góc nhìn</label>
+                    <label class="form-label">Tiện ích &amp; góc nhìn</label>
                     <div class="grid grid-2" style="gap: 8px; padding: 12px; border: 1px solid var(--color-border); border-radius: 10px;">
                         <label><input type="checkbox" id="mWindow" name="windowSide" value="1"> Cạnh cửa sổ</label>
                         <label><input type="checkbox" id="mCity" name="hasCityView" value="1"> View thành phố</label>
-                        <label><input type="checkbox" id="mCurtain" name="hasCurtainDivider" value="1"> Rèm / Vách ngăn riêng tư</label>
+                        <label><input type="checkbox" id="mCurtain" name="hasCurtainDivider" value="1"> Rèm / vách ngăn riêng tư</label>
                         <label><input type="checkbox" id="mQuiet" name="quietZone" value="1" checked> Khu vực yên tĩnh</label>
                     </div>
                 </div>
@@ -560,7 +572,7 @@
     </div>
 </div>
 
-<script src="${ctx}/assets/js/svg-floorplan.js?v=20261202a"></script>
+<script src="${ctx}/assets/js/svg-floorplan.js?v=20261206a"></script>
 <script>
 function openAreaModal() {
     document.getElementById('areaModalTitle').textContent = 'Thêm Khu vực Không gian';
