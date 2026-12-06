@@ -50,7 +50,14 @@ public class TableAvailabilityApiServlet extends HttpServlet {
             JsonResponseUtil.sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Ngày đã chọn đã qua.");
             return;
         }
-        if (arrivalTime != null && LocalDate.now().equals(bookingDate)) {
+        if (arrivalTime != null && bookingDate != null && "1".equals(req.getParameter("online"))) {
+            // Trang khach dat online: ap dung thoi gian dat truoc toi thieu (Tham so he thong)
+            String leadError = com.romanticdining.service.BookingService.onlineArrivalError(bookingDate, arrivalTime);
+            if (leadError != null) {
+                JsonResponseUtil.sendError(resp, HttpServletResponse.SC_BAD_REQUEST, leadError);
+                return;
+            }
+        } else if (arrivalTime != null && LocalDate.now().equals(bookingDate)) {
             // Khach dat online: gio den phai sau hien tai. Dat tai quay (counter=1): cho tre toi da 15 phut nhu khi tao don.
             java.time.LocalTime now = java.time.LocalTime.now().withSecond(0).withNano(0);
             boolean counter = "1".equals(req.getParameter("counter"));

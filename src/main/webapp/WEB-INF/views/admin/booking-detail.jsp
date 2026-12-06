@@ -11,7 +11,7 @@
     <main class="admin-content${readOnly ? ' is-readonly' : ''}">
         <c:if test="${readOnly}">
             <div class="readonly-banner">
-                <span><i class="fa-regular fa-eye"></i> Bạn đang <strong>xem</strong> đơn này từ Quản lý đặt bàn. Mọi thao tác (check-in, gọi món, thanh toán, gộp / tách bàn, hủy đơn) nằm ở Check-in &amp; đặt bàn.</span>
+                <span><i class="fa-regular fa-eye"></i> Bạn đang <strong>xem</strong> đơn này từ Quản lý đặt bàn. Có thể đánh dấu đã lên món / dịch vụ ngay tại đây; các thao tác khác (check-in, gọi món, thanh toán, gộp / tách bàn, hủy đơn) nằm ở Check-in &amp; đặt bàn.</span>
                 <a href="${ctx}/admin/checkin/detail?id=${booking.bookingId}" class="btn btn-primary btn-sm"><i class="fa-solid fa-bell-concierge"></i> Thao tác đơn này</a>
             </div>
         </c:if>
@@ -29,7 +29,7 @@
                         <input type="hidden" name="returnTo" value="detail">
                         <input type="hidden" name="bookingId" value="${booking.bookingId}">
                         <input type="hidden" name="bookingStatus" value="CONFIRMED">
-                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-check"></i> Xác nhận (CONFIRMED)</button>
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-check"></i> Xác nhận đơn</button>
                     </form>
                 </c:if>
                 <c:if test="${booking.bookingStatus == 'CONFIRMED'}">
@@ -57,7 +57,7 @@
                         <input type="hidden" name="returnTo" value="detail">
                         <input type="hidden" name="bookingId" value="${booking.bookingId}">
                         <input type="hidden" name="bookingStatus" value="COMPLETED">
-                        <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-flag-checkered"></i> Hoàn tất (COMPLETED)</button>
+                        <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-flag-checkered"></i> Hoàn tất đơn</button>
                     </form>
                 </c:if>
                 <c:if test="${booking.modifiable and portal == 'admin' and not readOnly}">
@@ -208,7 +208,7 @@
                             <div class="flex-between" style="color: var(--color-success);"><span>Giảm giá coupon</span><strong>-<fmt:formatNumber value="${bill.discountAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                             <hr style="border: 0; border-top: 1px dashed var(--color-border); margin: 4px 0;">
                             <div class="flex-between" style="font-size: 1.1rem;"><strong>Tổng cộng</strong><strong style="color: var(--color-primary);"><fmt:formatNumber value="${bill.totalAmount}" type="number" groupingUsed="true"/> đ</strong></div>
-                            <div class="flex-between" style="color: var(--color-success);"><span>Đã thu (PAID)</span><strong><fmt:formatNumber value="${booking.totalPaid}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between" style="color: var(--color-success);"><span>Đã thu</span><strong><fmt:formatNumber value="${booking.totalPaid}" type="number" groupingUsed="true"/> đ</strong></div>
                             <div class="flex-between"><strong>Còn lại phải thu</strong><strong style="color: #8A5A00;"><fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                         </c:if>
                     </div>
@@ -253,9 +253,9 @@
                                             <span class="text-muted" style="font-size: 0.78rem;"><c:out value="${ck.completedByStaffName}"/></span>
                                         </c:when>
                                         <c:otherwise>
-                                            <form method="post" action="${ctx}${portalBase}/bookings" style="display: inline;">
+                                            <form method="post" action="${ctx}${portalBase}/bookings" style="display: inline;" class="ro-allow">
                                                 <input type="hidden" name="action" value="completeService">
-                                                <input type="hidden" name="returnTo" value="detail">
+                                                <input type="hidden" name="returnTo" value="${readOnly ? 'view' : 'detail'}">
                                                 <input type="hidden" name="bookingId" value="${booking.bookingId}">
                                                 <input type="hidden" name="checklistId" value="${ck.checklistId}">
                                                 <button type="submit" class="btn btn-outline btn-sm" style="padding: 2px 10px;">Đã lên</button>
@@ -265,9 +265,9 @@
                                 </div>
                             </c:forEach>
                             <c:if test="${pendingChecklist > 0}">
-                                <form method="post" action="${ctx}${portalBase}/bookings" class="mt-1">
+                                <form method="post" action="${ctx}${portalBase}/bookings" class="mt-1 ro-allow">
                                     <input type="hidden" name="action" value="completeAllServices">
-                                    <input type="hidden" name="returnTo" value="detail">
+                                    <input type="hidden" name="returnTo" value="${readOnly ? 'view' : 'detail'}">
                                     <input type="hidden" name="bookingId" value="${booking.bookingId}">
                                     <button type="submit" class="btn btn-primary w-full"><i class="fa-solid fa-utensils"></i> Lên đồ &amp; hoàn thành tất cả dịch vụ</button>
                                 </form>
@@ -296,7 +296,7 @@
                                     <span style="display: flex; gap: 6px; align-items: center;">
                                         <strong><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ</strong>
                                         <c:if test="${ml.itemSource == 'EXTRA_ITEM' and ml.prepStatus == 'PENDING' and (booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED')}">
-                                            <form method="post" action="${ctx}${portalBase}/bookings" style="display: inline;">
+                                            <form method="post" action="${ctx}${portalBase}/bookings" style="display: inline;" class="ro-allow">
                                                 <input type="hidden" name="action" value="removeMenuItem">
                                                 <input type="hidden" name="returnTo" value="detail">
                                                 <input type="hidden" name="bookingId" value="${booking.bookingId}">

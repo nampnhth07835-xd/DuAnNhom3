@@ -115,6 +115,16 @@
             s.appendChild(document.createTextNode(' ' + STATUS[k].label));
             legend.appendChild(s);
         });
+        if (options.staffMode) {
+            // Ban con trong luc nay nhung da co don sap toi (trong 24 gio)
+            var up = html('span');
+            var ring = html('i', 'svg-legend-dot');
+            ring.style.background = 'transparent';
+            ring.style.border = '2px dashed #7B1E3B';
+            up.appendChild(ring);
+            up.appendChild(document.createTextNode(' Có đơn sắp tới'));
+            legend.appendChild(up);
+        }
         var summary = html('span', 'lfm-summary text-muted');
         legend.appendChild(summary);
         container.appendChild(legend);
@@ -181,15 +191,26 @@
                 shape.setAttribute('stroke', String(t.tableId) === state.selectedTableId ? '#FFD166' : '#FFFFFF');
                 shape.setAttribute('stroke-width', String(t.tableId) === state.selectedTableId ? '5' : '2.5');
                 g.appendChild(shape);
+                if (t.upcomingLabel && !t.booking) {
+                    var ring = t.shapeType === 'ROUND'
+                        ? el('ellipse', { cx: cx, cy: cy, rx: t.width / 2 + 5, ry: t.height / 2 + 5 })
+                        : el('rect', { x: t.posX - 5, y: t.posY - 5, width: t.width + 10, height: t.height + 10, rx: 12 });
+                    ring.setAttribute('fill', 'none');
+                    ring.setAttribute('stroke', '#7B1E3B');
+                    ring.setAttribute('stroke-width', '2.5');
+                    ring.setAttribute('stroke-dasharray', '5 3');
+                    ring.style.pointerEvents = 'none';
+                    g.appendChild(ring);
+                }
                 var label = el('text', { x: cx, y: cy + 2, 'text-anchor': 'middle', 'font-size': '12.5', 'font-weight': '800', fill: '#FFFFFF' }, t.tableNumber);
                 label.style.pointerEvents = 'none';
                 g.appendChild(label);
                 var sub = el('text', { x: cx, y: cy + 16, 'text-anchor': 'middle', 'font-size': '9.5', fill: 'rgba(255,255,255,0.9)' },
-                    t.booking && t.booking.bookerName ? t.booking.bookerName : (t.capacity + ' khách'));
+                    t.booking && t.booking.bookerName ? t.booking.bookerName : (t.upcomingLabel || (t.capacity + ' khách')));
                 sub.style.pointerEvents = 'none';
                 g.appendChild(sub);
                 var title = el('title', {}, 'Bàn ' + t.tableNumber + ' · ' + (t.tableTypeLabel || '') + ' · ' + (STATUS[st] ? STATUS[st].label : st)
-                    + (t.booking ? ' · ' + t.booking.bookingCode + ' ' + (t.booking.time || '') : ''));
+                    + (t.booking ? ' · ' + t.booking.bookingCode + ' ' + (t.booking.time || '') : '') + (t.upcomingLabel ? ' · ' + t.upcomingLabel : ''));
                 g.appendChild(title);
                 g.addEventListener('click', function () {
                     if (options.onTableClick) {

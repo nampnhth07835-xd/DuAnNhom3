@@ -370,8 +370,8 @@
     </div>
 </div>
 
-<script src="${ctx}/assets/js/svg-floorplan.js?v=20261206a"></script>
-<script src="${ctx}/assets/js/floor-map.js?v=20261206a"></script>
+<script src="${ctx}/assets/js/svg-floorplan.js?v=20261206b"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261206c"></script>
 <script>document.addEventListener('DOMContentLoaded', function () { FloorTabs.attach('guest-floor-stage', 'guestFloorTabs'); });</script>
 <script>
 const DETAIL_CTX = '${ctx}';

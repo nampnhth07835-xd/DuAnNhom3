@@ -67,6 +67,9 @@
                                                 <c:out value="${ts.timeRangeLabel}"/><c:if test="${!st.last}">, </c:if>
                                             </c:forEach>
                                             <c:if test="${empty timeSlots}"><strong style="color: var(--color-danger);">Ngày này nhà hàng nghỉ</strong></c:if>
+                                            <c:if test="${minLeadMinutes > 0}">
+                                                <div><i class="fa-regular fa-clock"></i> Vui lòng đặt trước giờ đến ít nhất <strong>${minLeadMinutes} phút</strong>.</div>
+                                            </c:if>
                                         </div>
                                     </div>
                                     <div class="form-group">
@@ -382,7 +385,7 @@
     </div>
 </main>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261206a"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261206c"></script>
 <script>
 const CTX = '${ctx}';
 const TODAY = '<c:out value="${todayDate}"/>';
@@ -391,6 +394,7 @@ const DEPOSIT_PERCENT = Number('${not empty policy ? policy.depositRequirementPe
 const DEPOSIT_MINUTES = Number('${depositMinutes}');
 const MAX_ADVANCE_DAYS = Number('${maxAdvanceDays}') || 10;
 const MAX_STAY_HOURS = Number('${maxStayHours}') || 4;
+const MIN_LEAD = Math.max(0, Number('${minLeadMinutes}') || 0);
 const SERVICES_TOTAL = Number('${draft.estimatedDecorCost != null ? draft.estimatedDecorCost : 0}')
     + Number('${draft.cakePrice != null ? draft.cakePrice : 0}')
     + Number('${draft.giftPrice != null ? draft.giftPrice : 0}')
@@ -442,11 +446,32 @@ function nowHHMM() {
     const n = new Date();
     return String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
 }
+/** Gio den som nhat dat duoc = bay gio + so phut dat truoc toi thieu, lam tron len moc 5 phut. */
+function earliestArrival() {
+    const e = new Date();
+    e.setSeconds(0, 0);
+    e.setMinutes(e.getMinutes() + Math.max(1, MIN_LEAD));
+    const mod = e.getMinutes() % 5;
+    if (mod) e.setMinutes(e.getMinutes() + 5 - mod);
+    return e;
+}
+function fmtEarliest() {
+    const e = earliestArrival();
+    const hm = String(e.getHours()).padStart(2, '0') + ':' + String(e.getMinutes()).padStart(2, '0');
+    const iso = e.getFullYear() + '-' + String(e.getMonth() + 1).padStart(2, '0') + '-' + String(e.getDate()).padStart(2, '0');
+    return hm + (iso === TODAY ? ' hôm nay' : ' ngày ' + fmtDate(iso).slice(0, 5));
+}
 function arrivalIssue() {
     const d = $('bkDate').value, t = $('bkTime').value;
     if (!d || !t) return 'Vui lòng chọn ngày và giờ đến để xem bàn trống.';
     if (d < TODAY) return 'Ngày đã chọn đã qua.';
-    if (d === TODAY && t <= nowHHMM()) return 'Giờ đến ' + t + ' đã qua. Vui lòng chọn giờ sau ' + nowHHMM() + '.';
+    const at = new Date(d + 'T' + t);
+    const min = new Date(); min.setSeconds(0, 0); min.setMinutes(min.getMinutes() + MIN_LEAD);
+    if (MIN_LEAD > 0 ? at < min : at <= new Date()) {
+        return MIN_LEAD > 0
+            ? 'Vui lòng đặt trước ít nhất ' + MIN_LEAD + ' phút. Giờ đến sớm nhất có thể chọn là ' + fmtEarliest() + '.'
+            : 'Giờ đến ' + t + ' đã qua. Vui lòng chọn giờ sau ' + nowHHMM() + '.';
+    }
     if (!findSlot(t)) return 'Giờ đã chọn nằm ngoài giờ mở cửa.';
     return '';
 }
@@ -484,7 +509,7 @@ async function refreshLiveTables() {
     if (issue) { lockAllTables(issue); return; }
     const slot = findSlot($('bkTime').value);
     try {
-        const url = CTX + '/api/tables/availability?withLayout=1&restaurantId=' + encodeURIComponent($('bkRestaurant').value)
+        const url = CTX + '/api/tables/availability?withLayout=1&online=1&restaurantId=' + encodeURIComponent($('bkRestaurant').value)
             + '&bookingDate=' + encodeURIComponent($('bkDate').value) + '&slotId=' + slot.id
             + '&arrivalTime=' + encodeURIComponent($('bkTime').value) + '&durationHours=' + encodeURIComponent($('bkDuration').value);
         const json = await (await fetch(url)).json();
@@ -586,11 +611,8 @@ function validateStep(step) {
         if (!g || g < 1 || g > 20) return fail('Số người phải từ 1 đến 20.', 1, 'bkGuests');
         if (!t) return fail('Vui lòng chọn giờ đến.', 1, 'bkTime');
         if (!findSlot(t)) return fail('Giờ ' + t + ' nằm ngoài giờ mở cửa.', 1, 'bkTime');
-        if (d === TODAY) {
-            const now = new Date();
-            const nowStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-            if (t <= nowStr) return fail('Giờ đến phải sau thời điểm hiện tại.', 1, 'bkTime');
-        }
+        const tooSoon = arrivalIssue();
+        if (tooSoon && tooSoon.indexOf('ngoài giờ mở cửa') < 0) return fail(tooSoon, 1, 'bkTime');
         if (Number($('bkDuration').value) > MAX_STAY_HOURS) return fail('Thời gian dùng bữa tối đa ' + MAX_STAY_HOURS + ' giờ.', 1, 'bkDuration');
         if (!$('bkTable').value) return fail('Vui lòng chọn bàn.', 1, 'bkTable');
     }

@@ -192,17 +192,17 @@
                     <div class="form-group">
                         <label class="form-label">Nhóm dịch vụ <span class="required">*</span></label>
                         <select id="mSvcCat" name="category" class="form-select">
-                            <option value="FLOWER">Hoa tươi (FLOWER)</option>
-                            <option value="CANDLE">Nến (CANDLE)</option>
-                            <option value="BALLOON">Bóng bay (BALLOON)</option>
-                            <option value="STRING_LIGHT">Đèn dây (STRING_LIGHT)</option>
-                            <option value="LED_LIGHT">Đèn LED (LED_LIGHT)</option>
-                            <option value="PHOTO_FRAME">Khung ảnh (PHOTO_FRAME)</option>
-                            <option value="MEMORY_PHOTO">Ảnh kỷ niệm (MEMORY_PHOTO)</option>
-                            <option value="WALKWAY">Lối đi (WALKWAY)</option>
-                            <option value="PRIVATE_ROOM">Phòng riêng (PRIVATE_ROOM)</option>
-                            <option value="COLOR_TONE">Theo tông màu (COLOR_TONE)</option>
-                            <option value="BANNER">Banner / bảng tên (BANNER)</option>
+                            <option value="FLOWER">Hoa tươi</option>
+                            <option value="CANDLE">Nến</option>
+                            <option value="BALLOON">Bóng bay</option>
+                            <option value="STRING_LIGHT">Đèn dây</option>
+                            <option value="LED_LIGHT">Đèn LED</option>
+                            <option value="PHOTO_FRAME">Khung ảnh</option>
+                            <option value="MEMORY_PHOTO">Ảnh kỷ niệm</option>
+                            <option value="WALKWAY">Lối đi</option>
+                            <option value="PRIVATE_ROOM">Phòng riêng</option>
+                            <option value="COLOR_TONE">Theo tông màu</option>
+                            <option value="BANNER">Banner / bảng tên</option>
                         </select>
                     </div>
                 </div>

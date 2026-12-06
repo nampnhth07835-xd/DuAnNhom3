@@ -52,6 +52,34 @@ public class BookingService {
     public static int defaultStayHours() { return com.romanticdining.dao.SystemParameterDAO.getInt("default_stay_hours", 2); }
     /** Thoi luong dung bua toi da (gio) - Admin chinh tai Quan ly tham so. */
     public static int maxStayHours() { return Math.max(1, com.romanticdining.dao.SystemParameterDAO.getInt("max_stay_hours", 4)); }
+    /** Khach dat online phai dat truoc gio den it nhat bao nhieu phut - Admin chinh tai Tham so he thong. */
+    public static int minLeadMinutes() {
+        return Math.max(0, Math.min(1440, com.romanticdining.dao.SystemParameterDAO.getInt("min_lead_minutes", 30)));
+    }
+
+    /** Gio den som nhat khach dat online duoc (lam tron len moc 5 phut). */
+    public static LocalDateTime earliestOnlineArrival() {
+        LocalDateTime t = LocalDateTime.now().withSecond(0).withNano(0).plusMinutes(Math.max(1, minLeadMinutes()));
+        int mod = t.getMinute() % 5;
+        return mod == 0 ? t : t.plusMinutes(5 - mod);
+    }
+
+    /** Loi neu gio den qua som so voi thoi gian dat truoc toi thieu; null neu hop le. */
+    public static String onlineArrivalError(LocalDate date, LocalTime arrival) {
+        if (date == null || arrival == null) return null;
+        LocalDateTime at = LocalDateTime.of(date, arrival);
+        LocalDateTime now = LocalDateTime.now();
+        int lead = minLeadMinutes();
+        if (lead > 0 ? at.isBefore(now.withSecond(0).withNano(0).plusMinutes(lead)) : !at.isAfter(now)) {
+            LocalDateTime e = earliestOnlineArrival();
+            String when = e.toLocalTime().toString() + (e.toLocalDate().equals(LocalDate.now()) ? " hôm nay"
+                    : " ngày " + e.toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM")));
+            return lead > 0
+                    ? "Vui lòng đặt trước ít nhất " + lead + " phút. Giờ đến sớm nhất có thể chọn là " + when + "."
+                    : "Giờ đến phải sau thời điểm hiện tại (sớm nhất " + when + ").";
+        }
+        return null;
+    }
 
     private static void validateDuration(BigDecimal hours) {
         if (hours != null && hours.compareTo(BigDecimal.valueOf(maxStayHours())) > 0) {
@@ -363,9 +391,9 @@ public class BookingService {
                                                    String partnerName, String specialNotes, String couponCode)
             throws SQLException {
         validateDraftBasics(draft);
-        if (draft.getBookingDate().isEqual(LocalDate.now())
-                && draft.getArrivalTime() != null && !draft.getArrivalTime().isAfter(LocalTime.now())) {
-            throw new BusinessException("Giờ đến phải sau thời điểm hiện tại.");
+        String leadError = onlineArrivalError(draft.getBookingDate(), draft.getArrivalTime());
+        if (leadError != null) {
+            throw new BusinessException(leadError);
         }
         bindSlotAndValidateTable(draft);
 

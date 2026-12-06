@@ -32,8 +32,8 @@
                         <label class="form-label" for="staffStatus">Trạng thái</label>
                         <select id="staffStatus" name="status" class="form-select">
                             <option value="">Tất cả</option>
-                            <option value="ACTIVE" ${statusFilter == 'ACTIVE' ? 'selected' : ''}>ACTIVE</option>
-                            <option value="LOCKED" ${statusFilter == 'LOCKED' ? 'selected' : ''}>LOCKED</option>
+                            <option value="ACTIVE" ${statusFilter == 'ACTIVE' ? 'selected' : ''}>Đang hoạt động</option>
+                            <option value="LOCKED" ${statusFilter == 'LOCKED' ? 'selected' : ''}>Đã khóa</option>
                         </select>
                     </div>
                     <div class="flex gap-sm">

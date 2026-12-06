@@ -124,7 +124,7 @@
                                                           x="${a.posX}" y="${a.posY}" width="${a.width}" height="${a.height}"
                                                           rx="12" fill="<c:out value='${a.colorTheme}'/>"/>
                                                     <text class="svg-main-label svg-area-text" x="${a.posX + 12}" y="${a.posY + 24}">
-                                                        <c:if test="${a.lockedByBooking}">🔒 </c:if><c:out value="${a.areaName}"/>
+                                                        <c:out value="${a.areaName}"/>
                                                     </text>
                                                     <rect class="svg-sel-box" x="${a.posX - 4}" y="${a.posY - 4}" width="${a.width + 8}" height="${a.height + 8}"
                                                           fill="none" stroke="#7B1E3B" stroke-dasharray="5 3" stroke-width="2" style="display: none;"/>
@@ -194,7 +194,7 @@
                                                     </c:choose>
                                                     <text class="svg-main-label" x="${tCx}" y="${tCy + 2}" text-anchor="middle"
                                                           font-size="12.5" font-weight="800" fill="#FFFFFF" style="pointer-events: none;">
-                                                        <c:if test="${t.lockedByBooking}">🔒</c:if><c:out value="${t.tableNumber}"/>
+                                                        <c:out value="${t.tableNumber}"/>
                                                     </text>
                                                     <text class="svg-sub-label" x="${tCx}" y="${tCy + 16}" text-anchor="middle"
                                                           font-size="9.5" fill="rgba(255,255,255,0.88)" style="pointer-events: none;">
@@ -440,9 +440,9 @@
                     <div class="form-group">
                         <label class="form-label">Mức độ riêng tư <span class="required">*</span></label>
                         <select id="mAreaPrivacy" name="privacyLevel" class="form-select">
-                            <option value="EXCLUSIVE_PRIVATE">EXCLUSIVE_PRIVATE — Phòng riêng tuyệt đối</option>
-                            <option value="HIGH">HIGH — Riêng tư cao</option>
-                            <option value="STANDARD">STANDARD — Tiêu chuẩn</option>
+                            <option value="EXCLUSIVE_PRIVATE">Phòng riêng tuyệt đối</option>
+                            <option value="HIGH">Riêng tư cao</option>
+                            <option value="STANDARD">Tiêu chuẩn</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -511,8 +511,8 @@
                     <div class="form-group">
                         <label class="form-label">Trạng thái</label>
                         <select id="mTableStatus" name="status" class="form-select">
-                            <option value="AVAILABLE">AVAILABLE</option>
-                            <option value="MAINTENANCE">MAINTENANCE</option>
+                            <option value="AVAILABLE">Đang hoạt động</option>
+                            <option value="MAINTENANCE">Bảo trì</option>
                         </select>
                     </div>
                 </div>
@@ -572,7 +572,7 @@
     </div>
 </div>
 
-<script src="${ctx}/assets/js/svg-floorplan.js?v=20261206a"></script>
+<script src="${ctx}/assets/js/svg-floorplan.js?v=20261206b"></script>
 <script>
 function openAreaModal() {
     document.getElementById('areaModalTitle').textContent = 'Thêm Khu vực Không gian';

@@ -25,6 +25,9 @@ public class SystemParameterDAO extends BaseDAO {
     public static final List<ParamDef> DEFINITIONS = List.of(
             new ParamDef("deposit_payment_minutes", "Đặt bàn & Thời gian", "Thời hạn chuyển khoản tiền cọc (phút)",
                     "NUMBER", "10", 3, 120, "Quá hạn chưa cọc, đơn có dịch vụ sẽ tự hủy và trả bàn."),
+            new ParamDef("min_lead_minutes", "Đặt bàn & Thời gian", "Khách đặt online phải đặt trước giờ đến ít nhất (phút)",
+                    "NUMBER", "30", 0, 1440, "Giờ đến sớm nhất khách chọn được = bây giờ + số phút này (để bếp, trang trí kịp chuẩn bị). "
+                    + "0 = chỉ cần sau giờ hiện tại. Không áp dụng cho đặt nhanh tại quầy."),
             new ParamDef("max_advance_days", "Đặt bàn & Thời gian", "Số ngày tối đa khách được đặt trước",
                     "NUMBER", "10", 1, 365, "Giới hạn ngày xa nhất trên lịch đặt bàn."),
             new ParamDef("default_stay_hours", "Đặt bàn & Thời gian", "Thời lượng ngồi mặc định khi đặt tại quầy (giờ)",

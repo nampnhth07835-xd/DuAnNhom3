@@ -405,7 +405,7 @@
             if (type === 'A') {
                 labelEl.setAttribute('x', x + 12);
                 labelEl.setAttribute('y', y + 24);
-                labelEl.textContent = (g.dataset.locked === 'true' ? '🔒 ' : '') + (g.dataset.label || 'Khu vực');
+                labelEl.textContent = g.dataset.label || 'Khu vực';
             } else if (type === 'W') {
                 var labelX = Math.max(65, Math.min(1135, cx));
                 labelEl.setAttribute('x', labelX);
@@ -420,8 +420,46 @@
             } else if (type === 'T') {
                 labelEl.setAttribute('x', cx);
                 labelEl.setAttribute('y', cy + 2);
-                labelEl.textContent = (g.dataset.locked === 'true' ? '🔒' : '') + (g.dataset.label || 'Bàn');
+                labelEl.textContent = g.dataset.label || 'Bàn';
             }
+        }
+        // Dau "da khoa vi tri": ve o khoa bang hinh SVG o goc (emoji trong SVG hien thanh "??" tren nhieu may)
+        var lockBadge = g.querySelector('.svg-lock-badge');
+        if (g.dataset.locked === 'true' && (type === 'A' || type === 'T')) {
+            if (!lockBadge) {
+                lockBadge = document.createElementNS(SVG_NS, 'g');
+                lockBadge.setAttribute('class', 'svg-lock-badge');
+                lockBadge.style.pointerEvents = 'none';
+                var lbTitle = document.createElementNS(SVG_NS, 'title');
+                lbTitle.textContent = 'Đang có đơn đặt bàn: khóa vị trí, không kéo / sửa được';
+                var lbBg = document.createElementNS(SVG_NS, 'circle');
+                lbBg.setAttribute('r', '8');
+                lbBg.setAttribute('fill', '#7B1E3B');
+                lbBg.setAttribute('stroke', '#FFFFFF');
+                lbBg.setAttribute('stroke-width', '1.5');
+                var lbShackle = document.createElementNS(SVG_NS, 'path');
+                lbShackle.setAttribute('d', 'M -2.4 -0.5 V -2.6 A 2.4 2.4 0 0 1 2.4 -2.6 V -0.5');
+                lbShackle.setAttribute('fill', 'none');
+                lbShackle.setAttribute('stroke', '#FFFFFF');
+                lbShackle.setAttribute('stroke-width', '1.4');
+                var lbBody = document.createElementNS(SVG_NS, 'rect');
+                lbBody.setAttribute('x', '-3.6');
+                lbBody.setAttribute('y', '-0.8');
+                lbBody.setAttribute('width', '7.2');
+                lbBody.setAttribute('height', '5');
+                lbBody.setAttribute('rx', '1');
+                lbBody.setAttribute('fill', '#FFFFFF');
+                lockBadge.appendChild(lbTitle);
+                lockBadge.appendChild(lbBg);
+                lockBadge.appendChild(lbShackle);
+                lockBadge.appendChild(lbBody);
+                g.appendChild(lockBadge);
+            }
+            var lbX = type === 'A' ? (x + w - 12) : (x + w - 4);
+            var lbY = type === 'A' ? (y + 12) : (y + 4);
+            lockBadge.setAttribute('transform', 'translate(' + lbX + ' ' + lbY + ')');
+        } else if (lockBadge) {
+            lockBadge.remove();
         }
         if (subLabelEl && type === 'T') {
             subLabelEl.setAttribute('x', cx);
@@ -918,6 +956,10 @@
         currentFloorPolygon = parseFloorPolygon(svg.dataset.boundary || '');
         svg.querySelectorAll('g[data-item-type="W"]').forEach(function (wEl) {
             updateSvgElementGeometry(wEl);
+        });
+        // Ve dau o khoa cho ban / khu vuc dang co don dat ban (khong cho keo)
+        svg.querySelectorAll('g.draggable-item[data-locked="true"]').forEach(function (el) {
+            updateSvgElementGeometry(el);
         });
         updatePresetButtonsUI();
         renderFloorPolygonOnStage('admin-floor-stage', true);

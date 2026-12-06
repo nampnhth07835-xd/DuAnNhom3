@@ -617,7 +617,7 @@
                                         <select id="smtpSecInput" name="smtpSecurity" class="form-select" style="padding: 5px 8px; font-size: 0.82rem;">
                                             <option value="STARTTLS" ${mailConfig.security == 'STARTTLS' ? 'selected' : ''}>STARTTLS (khuyên dùng - 587)</option>
                                             <option value="SSL" ${mailConfig.security == 'SSL' ? 'selected' : ''}>SSL / SMTPS (465)</option>
-                                            <option value="NONE" ${mailConfig.security == 'NONE' ? 'selected' : ''}>NONE (local relay 25/1025)</option>
+                                            <option value="NONE" ${mailConfig.security == 'NONE' ? 'selected' : ''}>Không mã hóa (relay nội bộ 25/1025)</option>
                                         </select>
                                     </div>
                                 </div>

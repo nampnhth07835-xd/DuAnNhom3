@@ -64,6 +64,13 @@ public class FloorMapServlet extends BaseAdminServlet {
             List<FloorPlanWall> walls = spaceService.getFloorPlanWalls(restaurantId);
             List<Map<String, Object>> occupancy = tableOpsDAO.findDayOccupancy(restaurantId, date);
             boolean liveDay = date.equals(LocalDate.now());
+            // Quan mo qua dem: don cua ngay hom sau trong vong 24 gio toi (vd. 03:00 sang mai) cung phai thay de giu ban
+            List<Map<String, Object>> nextDay = new ArrayList<>();
+            for (Map<String, Object> o : tableOpsDAO.findDayOccupancy(restaurantId, date.plusDays(1))) {
+                LocalTime s = (LocalTime) o.get("start");
+                if (isWaiting(o) && s != null && s.isBefore(time)) nextDay.add(o);
+            }
+            int upcomingCount = 0;
 
             int free = 0, occupied = 0, booked = 0, pending = 0;
             List<Map<String, Object>> tableJson = new ArrayList<>();
@@ -99,6 +106,31 @@ public class FloorMapServlet extends BaseAdminServlet {
                     if (!"COMPLETED".equalsIgnoreCase(st) && current == null && (covers(o, time) || stillSeated)) {
                         current = view;
                     }
+                }
+                // Don sap toi cua ban (chua den gio): trong ngay sau gio dang xem, roi toi sang hom sau trong 24 gio
+                Map<String, Object> upcoming = null;
+                LocalTime upStart = null;
+                for (Map<String, Object> o : occupancy) {
+                    if (((Integer) o.get("tableId")) != t.getTableId() || !isWaiting(o)) continue;
+                    LocalTime s = (LocalTime) o.get("start");
+                    if (s == null || !s.isAfter(time) || (current != null && o.get("bookingId").equals(current.get("bookingId")))) continue;
+                    if (upStart == null || s.isBefore(upStart)) { upStart = s; upcoming = toView(o); }
+                }
+                for (Map<String, Object> o : nextDay) {
+                    if (((Integer) o.get("tableId")) != t.getTableId()) continue;
+                    Map<String, Object> view = toView(o);
+                    view.put("nextDay", true);
+                    schedule.add(view);
+                    if (upcoming == null) {
+                        LocalTime s = (LocalTime) o.get("start");
+                        if (upStart == null || s.isBefore(upStart)) { upStart = s; upcoming = view; }
+                    }
+                }
+                if (upcoming != null) {
+                    upcomingCount++;
+                    boolean tomorrow = Boolean.TRUE.equals(upcoming.get("nextDay"));
+                    m.put("upcoming", upcoming);
+                    m.put("upcomingLabel", "Đặt " + upStart.format(HM) + (tomorrow ? " mai" : ""));
                 }
                 String mapStatus;
                 if (!"AVAILABLE".equalsIgnoreCase(t.getStatus())) {
@@ -167,6 +199,7 @@ public class FloorMapServlet extends BaseAdminServlet {
             req.setAttribute("countBooked", booked);
             req.setAttribute("countPending", pending);
             req.setAttribute("countTables", tables.size());
+            req.setAttribute("countUpcoming", upcomingCount);
         } catch (Exception ex) {
             LOGGER.error("Floor map load error", ex);
             FlashMessageUtil.setError(req, "Không tải được sơ đồ bàn.");
@@ -176,6 +209,12 @@ public class FloorMapServlet extends BaseAdminServlet {
         req.setAttribute("mapDate", date.toString());
         req.setAttribute("mapTime", time.format(HM));
         req.setAttribute("isToday", date.equals(LocalDate.now()));
+    }
+
+    /** Don dang cho khach den (chua check-in, chua huy / hoan tat). */
+    private static boolean isWaiting(Map<String, Object> o) {
+        String st = String.valueOf(o.get("status"));
+        return "PENDING".equalsIgnoreCase(st) || "CONFIRMED".equalsIgnoreCase(st);
     }
 
     private static boolean covers(Map<String, Object> o, LocalTime time) {

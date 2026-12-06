@@ -138,6 +138,17 @@ public class ReviewComplaintService {
         if ("VOUCHER".equals(type) && ValidationUtil.isBlank(voucherCode)) {
             throw new BusinessException("Vui lòng nhập mã Voucher bồi hoàn cho khách hàng.");
         }
+        if ("VOUCHER".equals(type) && !ValidationUtil.isPositive(amount)) {
+            // Khong co gia tri thi khong tao duoc phieu giam gia cho khach
+            throw new BusinessException("Vui lòng nhập giá trị voucher lớn hơn 0 để tạo phiếu giảm giá cho khách.");
+        }
+        if ("VOUCHER".equals(type) && !voucherCode.trim().matches("[A-Za-z0-9_-]{3,30}")) {
+            throw new BusinessException("Mã voucher chỉ gồm chữ, số, '-' hoặc '_' (3–30 ký tự).");
+        }
+        if (!"VOUCHER".equals(type)) {
+            // Chi hinh thuc "Tang voucher" moi tao phieu giam gia; cac hinh thuc khac khong luu ma de tranh khach tuong co ma
+            voucherCode = null;
+        }
 
         ComplaintCompensation comp = new ComplaintCompensation();
         comp.setComplaintId(complaintId);

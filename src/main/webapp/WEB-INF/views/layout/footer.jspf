@@ -7,7 +7,7 @@
                     <span class="brand-mark"><i class="fa-solid fa-champagne-glasses"></i></span>
                     <span class="brand-text">
                         <span class="brand-name" style="color: #FFF;"><c:choose><c:when test="${not empty brandName}"><c:out value="${brandName}"/></c:when><c:otherwise>L'Amour Dining</c:otherwise></c:choose></span>
-                        <span class="brand-tagline">Romantic Reservations</span>
+                        <span class="brand-tagline">Đặt bàn lãng mạn</span>
                     </span>
                 </div>
                 <p style="font-size: 0.88rem; margin-top: 12px;">
@@ -49,7 +49,8 @@
         </div>
     </div>
 </footer>
-<script src="${ctx}/assets/js/app.js?v=20261206f"></script>
+<script src="${ctx}/assets/js/app.js?v=20261207a"></script>
 <script src="${ctx}/assets/js/validation.js?v=20261206f"></script>
+<script src="${ctx}/assets/js/ui-controls.js?v=20261207a"></script>
 </body>
 </html>

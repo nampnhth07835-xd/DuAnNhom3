@@ -101,8 +101,8 @@
                                                             <c:if test="${not empty c.compensation.amount and c.compensation.amount > 0}">
                                                                 · <fmt:formatNumber value="${c.compensation.amount}" type="number" groupingUsed="true"/> đ
                                                             </c:if>
-                                                            <c:if test="${not empty c.compensation.voucherCode}">
-                                                                · <code><c:out value="${c.compensation.voucherCode}"/></code>
+                                                            <c:if test="${not empty c.compensation.voucherCode and c.compensation.compensationType == 'VOUCHER'}">
+                                                                · <code><c:out value="${c.compensation.voucherCode}"/></code> <span class="text-muted" style="font-size: 0.76rem;">(đã vào tài khoản khách)</span>
                                                             </c:if>
                                                         </div>
                                                         <div class="text-muted" style="font-size: 0.78rem;"><c:out value="${c.compensation.resolutionNote}"/></div>
@@ -267,19 +267,20 @@
             <div class="modal-body">
                 <div class="form-group">
                     <label class="form-label">Hình thức bồi hoàn <span class="required">*</span></label>
-                    <select id="mCompType" name="compensationType" class="form-select">
-                        <option value="VOUCHER">Tặng mã voucher (tự tạo coupon sử dụng 1 lần)</option>
-                        <option value="REFUND_PARTIAL">Hoàn tiền một phần (REFUND_PARTIAL)</option>
-                        <option value="FREE_DECOR_NEXT_TIME">Miễn phí trang trí lần sau (FREE_DECOR_NEXT_TIME)</option>
+                    <select id="mCompType" name="compensationType" class="form-select" onchange="syncCompType()">
+                        <option value="VOUCHER">Tặng phiếu giảm giá vào tài khoản khách (dùng 1 lần)</option>
+                        <option value="REFUND_PARTIAL">Hoàn tiền một phần (không tạo phiếu giảm giá)</option>
+                        <option value="FREE_DECOR_NEXT_TIME">Miễn phí trang trí lần sau (không tạo phiếu giảm giá)</option>
                     </select>
+                    <div id="mCompHint" class="text-muted mt-1" style="font-size: 0.8rem;"></div>
                 </div>
                 <div class="grid grid-2" style="gap: 10px;">
                     <div class="form-group">
-                        <label class="form-label">Giá trị tiền / voucher (VNĐ)</label>
+                        <label class="form-label" id="mCompAmountLabel">Giá trị voucher (VNĐ)</label>
                         <input id="mCompAmount" name="amount" type="number" min="0" step="10000" class="form-control" placeholder="VD: 200000">
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">Mã voucher (nếu tặng voucher)</label>
+                    <div class="form-group" id="mCompVoucherGroup">
+                        <label class="form-label">Mã phiếu giảm giá <span class="required">*</span></label>
                         <input id="mCompVoucher" name="voucherCode" type="text" class="form-control" style="text-transform: uppercase;" placeholder="VD: SORRY200">
                     </div>
                 </div>
@@ -306,7 +307,22 @@ function openCompensationModal(btn) {
     document.getElementById('mCompAmount').value = d.amount || '';
     document.getElementById('mCompVoucher').value = d.voucher || ('SORRY' + d.id);
     document.getElementById('mCompNote').value = d.note || '';
+    syncCompType();
     App.openModal('compensationModal');
+}
+/** Chi "Tang phieu giam gia" moi co ma va tao phieu trong tai khoan khach; cac hinh thuc khac an o ma. */
+function syncCompType() {
+    const type = document.getElementById('mCompType').value;
+    const isVoucher = type === 'VOUCHER';
+    document.getElementById('mCompVoucherGroup').style.display = isVoucher ? '' : 'none';
+    document.getElementById('mCompVoucher').disabled = !isVoucher;
+    document.getElementById('mCompAmountLabel').textContent = isVoucher ? 'Giá trị voucher (VNĐ) *'
+        : (type === 'REFUND_PARTIAL' ? 'Số tiền hoàn (VNĐ) *' : 'Giá trị (VNĐ, không bắt buộc)');
+    document.getElementById('mCompHint').textContent = isVoucher
+        ? 'Hệ thống tạo phiếu giảm giá riêng cho khách (hạn 90 ngày). Khách thấy ngay ở Tài khoản → Phiếu giảm giá và khi đặt bàn.'
+        : (type === 'REFUND_PARTIAL'
+            ? 'Chỉ ghi nhận số tiền hoàn cho khách, KHÔNG tạo phiếu giảm giá. Nhớ chuyển khoản / hoàn tiền thực tế cho khách.'
+            : 'Chỉ ghi nhận cam kết miễn phí trang trí lần sau, KHÔNG tạo phiếu giảm giá.');
 }
 </script>
 

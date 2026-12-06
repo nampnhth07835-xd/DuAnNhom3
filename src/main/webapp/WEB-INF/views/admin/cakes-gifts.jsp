@@ -174,10 +174,10 @@
                     <div class="form-group">
                         <label class="form-label">Loại bánh</label>
                         <select id="mCakeCat" name="category" class="form-select">
-                            <option value="ANNIVERSARY">ANNIVERSARY</option>
-                            <option value="VALENTINE">VALENTINE</option>
-                            <option value="BIRTHDAY">BIRTHDAY</option>
-                            <option value="CUSTOM">CUSTOM</option>
+                            <option value="ANNIVERSARY">Kỷ niệm</option>
+                            <option value="VALENTINE">Valentine</option>
+                            <option value="BIRTHDAY">Sinh nhật</option>
+                            <option value="CUSTOM">Theo yêu cầu</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -228,10 +228,10 @@
                     <div class="form-group">
                         <label class="form-label">Nhóm</label>
                         <select id="mGiftCat" name="category" class="form-select">
-                            <option value="FLOWER_BOUQUET">FLOWER_BOUQUET</option>
-                            <option value="ROSE_BOX">ROSE_BOX</option>
-                            <option value="GIFT_BOX">GIFT_BOX</option>
-                            <option value="CARD">CARD</option>
+                            <option value="FLOWER_BOUQUET">Bó hoa</option>
+                            <option value="ROSE_BOX">Hộp hoa hồng</option>
+                            <option value="GIFT_BOX">Hộp quà</option>
+                            <option value="CARD">Thiệp</option>
                         </select>
                     </div>
                     <div class="form-group">

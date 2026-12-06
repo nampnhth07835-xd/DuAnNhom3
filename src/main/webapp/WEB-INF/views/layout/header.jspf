@@ -8,7 +8,7 @@
             <span class="brand-mark"><i class="fa-solid fa-champagne-glasses"></i></span>
             <span class="brand-text">
                 <span class="brand-name"><c:choose><c:when test="${not empty brandName}"><c:out value="${brandName}"/></c:when><c:otherwise>L'Amour Dining</c:otherwise></c:choose></span>
-                <span class="brand-tagline">Romantic Reservations</span>
+                <span class="brand-tagline">Đặt bàn lãng mạn</span>
             </span>
         </a>
 
@@ -87,8 +87,8 @@
                     </div>
                 </c:when>
                 <c:otherwise>
-                    <a href="${ctx}/auth/login" class="btn btn-outline btn-sm">Đăng nhập</a>
-                    <a href="${ctx}/auth/register" class="btn btn-ghost btn-sm">Đăng ký</a>
+                    <a href="${ctx}/auth/login" class="btn btn-outline btn-sm hide-mobile">Đăng nhập</a>
+                    <a href="${ctx}/auth/register" class="btn btn-ghost btn-sm hide-mobile">Đăng ký</a>
                 </c:otherwise>
             </c:choose>
 
@@ -108,6 +108,12 @@
         <a href="${ctx}/surprises" class="nav-link ${activeNav == 'surprises' ? 'active' : ''}"><i class="fa-solid fa-heart"></i> Kịch bản bất ngờ &amp; chụp ảnh</a>
         <div class="dropdown-divider"></div>
         <a href="${ctx}/booking/create" class="btn btn-primary w-full"><i class="fa-regular fa-calendar-check"></i> Đặt bàn hẹn hò ngay</a>
+        <c:if test="${empty currentUser}">
+            <div class="mobile-auth">
+                <a href="${ctx}/auth/login" class="btn btn-outline">Đăng nhập</a>
+                <a href="${ctx}/auth/register" class="btn btn-ghost">Đăng ký</a>
+            </div>
+        </c:if>
     </div>
 </div>
 

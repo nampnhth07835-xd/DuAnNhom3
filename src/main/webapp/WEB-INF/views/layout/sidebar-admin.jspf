@@ -39,7 +39,7 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
 
         <div class="sidebar-group" data-group="finance">
             <button type="button" class="sidebar-group-toggle" onclick="toggleSidebarGroup('finance')">
-                <span><i class="fa-solid fa-receipt" style="margin-right: 6px;"></i>Tài chính</span>
+                <span><i class="fa-solid fa-receipt group-icon"></i>Tài chính</span>
                 <i class="fa-solid fa-chevron-down group-chevron"></i>
             </button>
             <div class="sidebar-group-items">
@@ -57,7 +57,7 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
 
         <div class="sidebar-group" data-group="space">
             <button type="button" class="sidebar-group-toggle" onclick="toggleSidebarGroup('space')">
-                <span><i class="fa-solid fa-compass-drafting" style="margin-right: 6px;"></i>Không gian &amp; hệ thống</span>
+                <span><i class="fa-solid fa-compass-drafting group-icon"></i>Không gian &amp; hệ thống</span>
                 <i class="fa-solid fa-chevron-down group-chevron"></i>
             </button>
             <div class="sidebar-group-items">
@@ -78,7 +78,7 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
 
         <div class="sidebar-group" data-group="services">
             <button type="button" class="sidebar-group-toggle" onclick="toggleSidebarGroup('services')">
-                <span><i class="fa-solid fa-heart" style="margin-right: 6px;"></i>Dịch vụ &amp; thực đơn</span>
+                <span><i class="fa-solid fa-heart group-icon"></i>Dịch vụ &amp; thực đơn</span>
                 <i class="fa-solid fa-chevron-down group-chevron"></i>
             </button>
             <div class="sidebar-group-items">
@@ -105,7 +105,7 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
 
         <div class="sidebar-group" data-group="accounts">
             <button type="button" class="sidebar-group-toggle" onclick="toggleSidebarGroup('accounts')">
-                <span><i class="fa-solid fa-users-gear" style="margin-right: 6px;"></i>Tài khoản &amp; vận hành</span>
+                <span><i class="fa-solid fa-users-gear group-icon"></i>Tài khoản &amp; vận hành</span>
                 <i class="fa-solid fa-chevron-down group-chevron"></i>
             </button>
             <div class="sidebar-group-items">
@@ -132,10 +132,10 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
     </div>
 
     <div class="sidebar-footer">
-        <a href="${ctx}/staff/checkin" class="sidebar-link" style="margin: 0; padding: 6px 10px;" title="Mở trang nhân viên">
+        <a href="${ctx}/staff/checkin" class="sidebar-link sidebar-foot-link" title="Mở trang nhân viên">
             <i class="fa-solid fa-bell-concierge"></i> Trang nhân viên
         </a>
-        <a href="${ctx}/admin/logout" title="Đăng xuất Quản lý" style="color: #F2A8B3; padding: 6px;">
+        <a href="${ctx}/admin/logout" class="sidebar-logout" title="Đăng xuất Quản lý">
             <i class="fa-solid fa-right-from-bracket"></i>
         </a>
     </div>

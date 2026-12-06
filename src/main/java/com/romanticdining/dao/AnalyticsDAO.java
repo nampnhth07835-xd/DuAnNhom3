@@ -36,9 +36,32 @@ import java.util.Map;
  */
 public class AnalyticsDAO extends BaseDAO {
 
+    /** Lan tong hop gan nhat (ms) - de bang thong ke luon khop voi don that ma khong MERGE moi request. */
+    private static final long AUTO_SYNC_INTERVAL_MS = 15_000L;
+    private static final Object AUTO_SYNC_LOCK = new Object();
+    private static volatile long lastAutoSyncAt = 0L;
+
+    /**
+     * Bang [daily_restaurant_analytics] la ban chup; truoc day chi cap nhat 6 gio/lan nen don vua hoan thanh / huy
+     * khong hien tren trang Thong ke. Goi ham nay truoc khi doc de so lieu luon moi (toi da 15 giay/lan).
+     */
+    public void refreshIfStale() {
+        if (System.currentTimeMillis() - lastAutoSyncAt < AUTO_SYNC_INTERVAL_MS) return;
+        synchronized (AUTO_SYNC_LOCK) {
+            if (System.currentTimeMillis() - lastAutoSyncAt < AUTO_SYNC_INTERVAL_MS) return;
+            try {
+                syncAnalyticsFromLiveBookings(null);
+            } catch (SQLException | RuntimeException ignored) {
+                // loi tong hop -> van hien so lieu da luu
+            }
+            lastAutoSyncAt = System.currentTimeMillis();
+        }
+    }
+
     // [VŨ - R275] Truy vấn bảng [daily_restaurant_analytics] theo nhà hàng và khoảng ngày (từ ngày -> đến ngày)
     public List<DailyRestaurantAnalytics> findDailyAnalytics(Integer restaurantId, LocalDate fromDate, LocalDate toDate)
             throws SQLException {
+        refreshIfStale();
         StringBuilder sql = new StringBuilder("""
                 SELECT a.*, r.[restaurant_name]
                 FROM [daily_restaurant_analytics] a

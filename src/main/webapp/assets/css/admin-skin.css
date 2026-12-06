@@ -1,0 +1,154 @@
+/* =====================================================================
+   L'Amour — giao dien trang QUAN TRI & NHAN VIEN (nap sau dashboard.css + ui.css)
+   Tong mau: nen nga am, thanh ben mau ruou vang dam, diem nhan vang dong.
+   ===================================================================== */
+
+.dashboard-body {
+    --adm-bg: #F6F2EE;
+    --adm-line: #ECE2DB;
+    --adm-line-soft: #F3ECE7;
+    --adm-head: #FBF8F6;
+    --adm-muted: #7C6E74;
+    --adm-gold: #D7B07A;
+    --adm-card-shadow: 0 1px 2px rgba(50, 18, 28, 0.04), 0 8px 24px rgba(50, 18, 28, 0.05);
+    background:
+        radial-gradient(900px 400px at 100% 0%, rgba(215, 176, 122, 0.08), transparent 60%),
+        var(--adm-bg);
+}
+
+/* ---------------------------------------------------------------- Thanh ben */
+.admin-sidebar {
+    background:
+        radial-gradient(420px 260px at 0% 0%, rgba(215, 176, 122, 0.10), transparent 70%),
+        linear-gradient(180deg, #2A0F1A 0%, #1C0A11 55%, #150810 100%);
+    border-right: 1px solid rgba(255, 255, 255, 0.05);
+    box-shadow: 6px 0 30px rgba(20, 6, 12, 0.18);
+}
+.admin-sidebar.is-staff {
+    background:
+        radial-gradient(420px 260px at 0% 0%, rgba(120, 200, 180, 0.10), transparent 70%),
+        linear-gradient(180deg, #2A0F1A 0%, #1C0A11 55%, #150810 100%);
+}
+.sidebar-brand { height: var(--topbar-height); padding: 0 22px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.sidebar-brand .brand-mark {
+    width: 40px; height: 40px; border-radius: 12px; color: #2A0F1A; font-size: 1rem;
+    background: linear-gradient(135deg, #F3D7A8, #C99A5B); box-shadow: 0 6px 18px rgba(201, 154, 91, 0.28);
+}
+.sidebar-brand .brand-name { color: #FFF; font-size: 1.06rem; font-weight: 800; letter-spacing: -0.01em; }
+.sidebar-brand .brand-tagline { color: rgba(243, 215, 168, 0.75); font-size: 0.72rem; font-weight: 500; display: block; }
+.sidebar-scroll { padding: 18px 14px 24px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.12) transparent; }
+.sidebar-scroll::-webkit-scrollbar { width: 6px; }
+.sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 6px; }
+
+.sidebar-section-label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.02em; color: rgba(243, 215, 168, 0.55); padding: 16px 12px 8px; }
+.sidebar-link {
+    position: relative; gap: 12px; padding: 10px 12px; margin-bottom: 3px; border-radius: 11px;
+    color: rgba(255, 244, 240, 0.72); font-size: 0.86rem; font-weight: 500;
+    transition: background .18s ease, color .18s ease;
+}
+.sidebar-link i { width: 20px; font-size: 0.92rem; color: rgba(243, 215, 168, 0.65); opacity: 1; transition: color .18s ease; }
+.sidebar-link:hover { background: rgba(255, 255, 255, 0.06); color: #FFF; }
+.sidebar-link:hover i { color: #F3D7A8; }
+.sidebar-link.active {
+    background: linear-gradient(90deg, rgba(215, 176, 122, 0.20), rgba(215, 176, 122, 0.06));
+    color: #FFF; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(215, 176, 122, 0.18);
+}
+.sidebar-link.active i { color: #F3D7A8; }
+.sidebar-link.active::before {
+    content: ""; position: absolute; left: -14px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #F3D7A8, #C99A5B);
+}
+.sidebar-group { margin-top: 10px; }
+.sidebar-group-toggle {
+    padding: 9px 12px; border-radius: 11px; background: transparent; color: rgba(255, 244, 240, 0.9);
+    font-size: 0.8rem; font-weight: 600; font-family: inherit; letter-spacing: 0;
+}
+.sidebar-group-toggle:hover { background: rgba(255, 255, 255, 0.05); color: #FFF; }
+.sidebar-group-toggle > span { display: inline-flex; align-items: center; gap: 10px; }
+.sidebar-group-toggle .group-icon { width: 20px; text-align: center; color: var(--adm-gold); font-size: 0.85rem; }
+.sidebar-group-toggle .group-chevron { color: rgba(255, 255, 255, 0.4); }
+.sidebar-group-items { padding: 2px 0 6px 10px; margin-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.07); }
+.sidebar-group-items .sidebar-link { padding: 8px 12px; font-size: 0.83rem; }
+.sidebar-group-items .sidebar-link.active::before { left: -11px; }
+.sidebar-footer { padding: 14px 16px; border-top: 1px solid rgba(255, 255, 255, 0.06); background: rgba(0, 0, 0, 0.12); }
+.sidebar-foot-link { margin: 0 !important; padding: 8px 12px !important; flex: 1; }
+.sidebar-logout {
+    width: 36px; height: 36px; flex: none; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
+    color: #F2A8B3; background: rgba(242, 168, 179, 0.08); transition: background .18s ease, color .18s ease;
+}
+.sidebar-logout:hover { background: rgba(242, 168, 179, 0.18); color: #FFD4DA; }
+
+/* ---------------------------------------------------------------- Thanh tren */
+.admin-topbar { background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--adm-line); box-shadow: 0 1px 0 rgba(50, 18, 28, 0.02); }
+.admin-page-title { font-size: 1.18rem !important; font-weight: 800; letter-spacing: -0.02em; }
+.topbar-date, .topbar-link, .topbar-user, .admin-topbar .sidebar-toggle-btn { border-color: var(--adm-line); }
+.topbar-date { background: var(--adm-head); }
+
+/* ---------------------------------------------------------------- Vung noi dung */
+.admin-content { padding: 26px 32px 44px; }
+.admin-content > .card, .admin-content > .grid, .admin-content > form, .admin-content > div,
+.admin-content > .mb-3, .admin-content > .mt-3 { margin-bottom: 24px !important; }
+
+/* The */
+.admin-content .card { border: 1px solid var(--adm-line); border-radius: 18px; box-shadow: var(--adm-card-shadow); background: #FFF; }
+.admin-content .card-header {
+    min-height: 60px; padding: 14px 22px; background: linear-gradient(180deg, #FFFFFF, #FDFBFA);
+    border-bottom: 1px solid var(--adm-line-soft); border-radius: 18px 18px 0 0;
+}
+.admin-content .card-header h3 { font-size: 0.98rem; font-weight: 700; gap: 10px; letter-spacing: -0.01em; }
+.admin-content .card-header h3 > i:first-child {
+    width: 32px; height: 32px; border-radius: 10px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+    background: var(--color-primary-soft); color: var(--color-primary); font-size: 0.85rem;
+}
+.admin-content .card-body { padding: 20px 22px; }
+.admin-content .card-body + .card-body { border-top: 1px solid var(--adm-line-soft); }
+.admin-content .card > .table-responsive:last-child, .admin-content .card > .table-pager { border-radius: 0 0 18px 18px; }
+
+/* Bang du lieu */
+.admin-content .data-table { font-size: 0.84rem; }
+.admin-content .data-table th {
+    background: var(--adm-head); color: var(--adm-muted); font-size: 0.75rem; font-weight: 600;
+    padding: 11px 14px; border-bottom: 1px solid var(--adm-line);
+}
+.admin-content .data-table td { padding: 12px 14px; border-bottom: 1px solid var(--adm-line-soft); }
+.admin-content .data-table tbody tr { transition: background .12s ease; }
+.admin-content .data-table tbody tr:nth-child(even):not([hidden]) td { background: transparent; }
+.admin-content .data-table tbody tr:hover td { background: #FBF5F2; }
+.admin-content .table-responsive .data-table th:first-child, .admin-content .table-responsive .data-table td:first-child { padding-left: 22px; }
+.admin-content .table-responsive .data-table th:last-child, .admin-content .table-responsive .data-table td:last-child { padding-right: 22px; }
+.table-pager { background: #FFF; border-top-color: var(--adm-line-soft); }
+
+/* Huy hieu trang thai co cham mau */
+.admin-content .badge { padding: 4px 10px 4px 9px; font-size: 0.73rem; font-weight: 600; gap: 6px; }
+.admin-content .badge:not(:has(i))::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .75; flex: none; }
+
+/* So lieu */
+.metric, .kpi-card, .stat-tile { border: 1px solid var(--adm-line); border-radius: 18px; box-shadow: var(--adm-card-shadow); background: #FFF; }
+.metric { padding: 20px 22px; align-items: center; }
+.metric-icon, .kpi-icon, .stat-icon { width: 48px; height: 48px; border-radius: 14px; font-size: 1.1rem; }
+.metric-label, .kpi-label, .stat-label { font-size: 0.8rem; color: var(--adm-muted); font-weight: 500; }
+.metric-value, .kpi-value, .stat-value { font-family: var(--font-sans); font-weight: 800; letter-spacing: -0.02em; color: var(--color-text); }
+.metric-value { font-size: clamp(1.15rem, 1.5vw, 1.5rem); white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+
+/* Bo loc */
+.filter-bar { gap: 16px; }
+.admin-content .form-label { font-size: 0.78rem; font-weight: 600; color: var(--adm-muted); }
+.admin-content .form-control, .admin-content .form-select, .admin-content select.form-control { border-color: var(--adm-line); background-color: #FFF; }
+.admin-content .form-control:focus, .admin-content .form-select:focus { border-color: var(--color-primary); }
+
+/* Nut trong trang quan tri */
+.admin-content .btn-primary { background: linear-gradient(135deg, #8A2445, #6A1733); box-shadow: 0 4px 12px rgba(123, 30, 59, 0.22); }
+.admin-content .btn-primary:hover { box-shadow: 0 8px 18px rgba(123, 30, 59, 0.30); }
+.admin-content .btn-outline { background: #FFF; }
+.admin-content .btn-ghost { background: #F4EEEA; }
+
+/* Thong bao & hop thoai */
+.admin-content .alert { border-radius: 14px; }
+.dashboard-body .modal-dialog { border-radius: 20px; border: 1px solid var(--adm-line); }
+.dashboard-body .modal-header { border-bottom-color: var(--adm-line-soft); }
+
+@media (max-width: 1024px) {
+    .admin-content { padding: 18px 16px 32px; }
+    .admin-content .card-header { padding: 12px 16px; }
+    .admin-content .card-body { padding: 16px; }
+}

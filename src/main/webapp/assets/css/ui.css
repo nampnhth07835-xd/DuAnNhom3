@@ -1,0 +1,278 @@
+/* =====================================================================
+   L'Amour — lop hoan thien giao dien (nap SAU main.css / dashboard.css)
+   - Chu: MOT ho chu Be Vietnam Pro cho toan web (tieu de dam 700-800, noi dung 400-500) de dong bo.
+   - O nhap / danh sach chon / ngay / gio cung chieu cao, bo goc, mau.
+   - Popup chon ngay, gio, danh sach (assets/js/ui-controls.js).
+   ===================================================================== */
+
+:root {
+    --font-display: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --ux-field-h: 46px;
+    --ux-field-radius: 12px;
+    --ux-ring: 0 0 0 4px rgba(123, 30, 59, 0.10);
+    --ux-pop-shadow: 0 18px 50px rgba(45, 15, 25, 0.18), 0 2px 8px rgba(45, 15, 25, 0.06);
+    --ux-icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%237B1E3B' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+    --ux-icon-calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='none' stroke='%237B1E3B' stroke-width='1.5' stroke-linecap='round'%3E%3Crect x='3' y='4.5' width='14' height='12.5' rx='2.5'/%3E%3Cpath d='M3 8.5h14M7 2.8v3.4M13 2.8v3.4'/%3E%3C/g%3E%3C/svg%3E");
+    --ux-icon-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='none' stroke='%237B1E3B' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7.2'/%3E%3Cpath d='M10 6.2V10l2.6 1.7'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* ---------------------------------------------------------------- Chu */
+body { font-size: 15.5px; letter-spacing: -0.003em; text-rendering: optimizeLegibility; }
+h1, h2, .section-title, .hero-title, .error-code, .brand-name { font-family: var(--font-display); letter-spacing: -0.02em; font-weight: 700; }
+h1 { font-weight: 800; }
+.section-title { font-size: clamp(1.55rem, 2.6vw, 2.15rem); line-height: 1.22; }
+.brand-name { font-size: 1.1rem; font-weight: 800; letter-spacing: -0.015em; }
+h3, h4, h5, h6, .card-header h3, .modal-header h3, .modal-header h4, .footer-heading, .kpi-value, .admin-page-title {
+    font-family: var(--font-sans); letter-spacing: -0.01em;
+}
+h3 { font-size: 1.12rem; font-weight: 700; }
+h4 { font-size: 1rem; font-weight: 700; }
+h5, h6 { font-size: 0.92rem; font-weight: 700; }
+.card-header h3, .card-header h4 { font-size: 1rem; font-weight: 700; margin: 0; }
+.modal-header h3, .modal-header h4 { font-size: 1.08rem; font-weight: 700; margin: 0; }
+.section-eyebrow { font-size: 0.76rem; letter-spacing: 0.04em; }
+.section-subtitle, .text-muted { line-height: 1.6; }
+strong, b { font-weight: 600; }
+::selection { background: rgba(123, 30, 59, 0.16); }
+
+/* ---------------------------------------------------------------- O nhap */
+.form-label { font-size: 0.85rem; font-weight: 600; color: #3A2E33; margin-bottom: 7px; letter-spacing: 0; }
+.form-control, .form-select, .form-textarea, select.form-control {
+    min-height: var(--ux-field-h); padding: 10px 14px; border: 1.5px solid var(--color-border);
+    border-radius: var(--ux-field-radius); background-color: #FFF; font-size: 0.92rem; line-height: 1.4;
+    color: var(--color-text); box-shadow: 0 1px 2px rgba(60, 20, 30, 0.03);
+    transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+textarea.form-control, .form-textarea { min-height: 96px; line-height: 1.55; }
+.form-control::placeholder, .form-textarea::placeholder { color: #A79CA0; opacity: 1; }
+.form-control:hover:not(:focus):not(:disabled), .form-select:hover:not(:focus):not(:disabled) { border-color: var(--color-border-strong); }
+.form-control:focus, .form-select:focus, .form-textarea:focus, .form-control.ux-open, .form-select.ux-open {
+    border-color: var(--color-primary); box-shadow: var(--ux-ring); outline: none;
+}
+.form-control:disabled, .form-select:disabled, .form-control[readonly] { background-color: #F8F4F1; color: var(--color-text-muted); cursor: not-allowed; }
+
+/* Danh sach chon: mui ten rieng, khong de chu de len mui ten */
+.form-select, select.form-control {
+    -webkit-appearance: none; -moz-appearance: none; appearance: none; cursor: pointer;
+    background-image: var(--ux-icon-chevron); background-repeat: no-repeat;
+    background-position: right 13px center; background-size: 15px 15px;
+    padding-right: 38px !important; text-overflow: ellipsis; white-space: nowrap;
+}
+.form-select.ux-open, select.form-control.ux-open { background-color: #FFFCFD; }
+select[multiple].form-select, select[multiple].form-control, select[size].form-select { background-image: none; padding-right: 14px !important; white-space: normal; }
+
+/* Ngay / gio: an icon mac dinh, dung icon dong bo */
+input[type="date"].form-control, input[type="time"].form-control,
+input[type="date"]:not([class]), input[type="time"]:not([class]) {
+    background-repeat: no-repeat; background-position: right 13px center; background-size: 18px 18px;
+    padding-right: 40px; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+input[type="date"].form-control, input[type="date"]:not([class]) { background-image: var(--ux-icon-calendar); }
+input[type="time"].form-control, input[type="time"]:not([class]) { background-image: var(--ux-icon-clock); }
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator { display: none; -webkit-appearance: none; }
+input[type="date"]::-webkit-datetime-edit, input[type="time"]::-webkit-datetime-edit { padding: 0; }
+input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+input[type="time"]::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+input[type="date"]::-webkit-datetime-edit-text, input[type="time"]::-webkit-datetime-edit-text { color: #A79CA0; padding: 0 2px; }
+input[type="date"]::-webkit-datetime-edit-day-field:focus, input[type="date"]::-webkit-datetime-edit-month-field:focus,
+input[type="date"]::-webkit-datetime-edit-year-field:focus, input[type="time"]::-webkit-datetime-edit-hour-field:focus,
+input[type="time"]::-webkit-datetime-edit-minute-field:focus, input[type="time"]::-webkit-datetime-edit-ampm-field:focus {
+    background: var(--color-primary-soft); color: var(--color-primary-dark); border-radius: 4px;
+}
+input[type="checkbox"], input[type="radio"] { accent-color: var(--color-primary); }
+input[type="file"].form-control { padding: 8px 10px; cursor: pointer; }
+input[type="file"]::file-selector-button {
+    margin-right: 12px; padding: 6px 14px; border: none; border-radius: 8px; cursor: pointer;
+    background: var(--color-primary-soft); color: var(--color-primary); font-family: inherit; font-weight: 600; font-size: 0.82rem;
+}
+
+/* Trang quan tri: o gon hon mot chut */
+.admin-content .form-control, .admin-content .form-select, .admin-content select.form-control { min-height: 40px; border-radius: 10px; font-size: 0.86rem; }
+.admin-content textarea.form-control { min-height: 84px; }
+.admin-content .form-label { font-size: 0.8rem; color: #6E6166; }
+
+/* ---------------------------------------------------------------- Nut */
+.btn { min-height: 44px; padding: 10px 22px; font-weight: 600; letter-spacing: 0; line-height: 1.2; border-radius: var(--radius-pill); }
+.btn-sm { min-height: 36px; padding: 7px 15px; font-size: 0.82rem; }
+.btn-lg { min-height: 52px; padding: 14px 30px; font-size: 1rem; }
+.btn:focus-visible { outline: none; box-shadow: 0 0 0 4px rgba(123, 30, 59, 0.18); }
+.btn-outline { border-width: 1.5px; }
+.btn-ghost { background: #F5EFEB; border: 1.5px solid transparent; }
+.btn-ghost:hover { background: #EFE6E1; color: var(--color-primary-dark); }
+.btn-danger:hover { background: #A2232F; color: #FFF; }
+.btn-success:hover { background: #18684A; color: #FFF; }
+.admin-content .btn { min-height: 38px; padding: 7px 14px; border-radius: 10px; }
+.admin-content .btn-sm { min-height: 32px; padding: 5px 11px; border-radius: 8px; }
+
+/* ---------------------------------------------------------------- The, huy hieu, bang */
+.card { border-color: #EEE3DD; box-shadow: 0 1px 2px rgba(60, 20, 30, 0.04), 0 8px 24px rgba(60, 20, 30, 0.04); }
+.card-header { padding: 16px 22px; border-bottom-color: #F1E8E3; }
+.card-body { padding: 22px; }
+.badge { font-weight: 600; letter-spacing: 0; padding: 4px 11px; font-size: 0.75rem; line-height: 1.35; }
+.data-table th { font-size: 0.78rem; font-weight: 600; color: #7A6C72; letter-spacing: 0; text-transform: none; }
+.alert { border-radius: 14px; line-height: 1.55; }
+.modal-dialog { border-radius: 20px; }
+.modal-header { padding: 18px 24px; }
+.modal-footer { background: #FDFAF8; border-radius: 0 0 20px 20px; }
+hr { border: 0; border-top: 1px solid var(--color-border); }
+
+/* ---------------------------------------------------------------- Popup chung */
+.ux-pop {
+    position: fixed; z-index: 3000; background: #FFF; border: 1px solid #EADFD8; border-radius: 16px;
+    box-shadow: var(--ux-pop-shadow); font-family: var(--font-sans); color: var(--color-text);
+    animation: uxPopIn .14s ease-out; overflow: hidden; display: flex; flex-direction: column;
+}
+.ux-pop.ux-pop-up { animation-name: uxPopUp; }
+@keyframes uxPopIn { from { opacity: 0; transform: translateY(-4px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes uxPopUp { from { opacity: 0; transform: translateY(4px) scale(.985); } to { opacity: 1; transform: none; } }
+
+/* Danh sach chon */
+.ux-select-pop { max-width: min(560px, calc(100vw - 16px)); }
+.ux-search { position: relative; padding: 10px 10px 6px; border-bottom: 1px solid #F3EBE6; flex: none; }
+.ux-search i { position: absolute; left: 22px; top: 50%; transform: translateY(-35%); font-size: 0.8rem; color: #A79CA0; }
+.ux-search input {
+    width: 100%; height: 38px; padding: 0 12px 0 34px; border: 1.5px solid #EEE4DE; border-radius: 10px;
+    font-family: inherit; font-size: 0.88rem; color: var(--color-text); background: #FCF9F7; outline: none;
+}
+.ux-search input:focus { border-color: var(--color-primary); background: #FFF; }
+.ux-list { overflow-y: auto; padding: 6px; overscroll-behavior: contain; flex: 1 1 auto; min-height: 0; }
+.ux-list::-webkit-scrollbar { width: 8px; }
+.ux-list::-webkit-scrollbar-thumb { background: #E6DAD3; border-radius: 8px; border: 2px solid #FFF; }
+.ux-opt {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px;
+    border-radius: 10px; font-size: 0.9rem; line-height: 1.4; cursor: pointer; color: var(--color-text);
+    transition: background .12s ease, color .12s ease;
+}
+.ux-opt.in-group { padding-left: 20px; }
+.ux-opt-text { flex: 1; min-width: 0; }
+.ux-opt-check { font-size: 0.78rem; color: var(--color-primary); opacity: 0; flex: none; }
+.ux-opt.is-active { background: #F8EEF1; color: var(--color-primary-dark); }
+.ux-opt.is-selected { font-weight: 600; color: var(--color-primary); background: var(--color-primary-soft); }
+.ux-opt.is-selected .ux-opt-check { opacity: 1; }
+.ux-opt.is-placeholder { color: #8E8287; }
+.ux-opt.is-placeholder.is-selected { background: transparent; font-weight: 500; }
+.ux-opt.is-placeholder.is-selected .ux-opt-check { opacity: 0; }
+.ux-opt.is-disabled { color: #C2B8BC; cursor: not-allowed; background: none; }
+.ux-group { padding: 10px 12px 4px; font-size: 0.74rem; font-weight: 700; color: var(--color-accent-dark); letter-spacing: 0.02em; }
+.ux-empty { padding: 16px 12px; text-align: center; font-size: 0.86rem; color: var(--color-text-muted); }
+
+/* Lich chon ngay */
+.ux-date-pop { width: 312px; padding: 14px 14px 10px; }
+.ux-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.ux-cal-title { font-weight: 700; font-size: 0.98rem; color: var(--color-text); }
+.ux-cal-nav {
+    width: 34px; height: 34px; border-radius: 10px; border: 1px solid #EEE4DE; background: #FFF; cursor: pointer;
+    color: var(--color-primary); font-size: 0.78rem; display: inline-flex; align-items: center; justify-content: center;
+    transition: all .15s ease;
+}
+.ux-cal-nav:hover:not(:disabled) { background: var(--color-primary-soft); border-color: var(--color-primary); }
+.ux-cal-nav:disabled { opacity: .35; cursor: not-allowed; }
+.ux-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.ux-cal-dow { text-align: center; font-size: 0.72rem; font-weight: 700; color: #9A8E93; padding: 4px 0 6px; }
+.ux-cal-dow.is-sun { color: var(--color-primary-light); }
+.ux-day {
+    height: 38px; border: none; background: none; border-radius: 10px; cursor: pointer; font-family: inherit;
+    font-size: 0.88rem; font-weight: 500; color: var(--color-text); font-variant-numeric: tabular-nums; position: relative;
+    transition: background .12s ease, color .12s ease;
+}
+.ux-day:hover:not(:disabled):not(.is-selected) { background: #F8EEF1; color: var(--color-primary-dark); }
+.ux-day.is-sun { color: var(--color-primary-light); }
+.ux-day.is-out { color: #C9BFC3; }
+.ux-day.is-today { box-shadow: inset 0 0 0 1.5px var(--color-accent); font-weight: 700; }
+.ux-day.is-cursor:not(.is-selected) { background: #F5EDE8; }
+.ux-day.is-selected {
+    background: linear-gradient(135deg, var(--color-primary-light), var(--color-primary)); color: #FFF; font-weight: 700;
+    box-shadow: 0 4px 12px rgba(123, 30, 59, 0.28);
+}
+.ux-day:disabled { color: #DDD5D8; cursor: not-allowed; }
+.ux-cal-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 8px; border-top: 1px solid #F3EBE6; }
+.ux-cal-link {
+    border: none; background: none; font-family: inherit; font-size: 0.85rem; font-weight: 600; color: var(--color-text-muted);
+    padding: 6px 10px; border-radius: 8px; cursor: pointer;
+}
+.ux-cal-link:hover:not(:disabled) { background: #F5EFEB; color: var(--color-text); }
+.ux-cal-link.is-strong { color: var(--color-primary); }
+.ux-cal-link.is-strong:hover:not(:disabled) { background: var(--color-primary-soft); color: var(--color-primary-dark); }
+.ux-cal-link:disabled { opacity: .4; cursor: not-allowed; }
+
+/* Chon gio */
+.ux-time-pop { width: 200px; padding: 10px; }
+.ux-time-head { display: grid; grid-template-columns: 1fr 1fr; text-align: center; font-size: 0.74rem; font-weight: 700; color: #9A8E93; padding-bottom: 6px; border-bottom: 1px solid #F3EBE6; margin-bottom: 6px; }
+.ux-time-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ux-time-col { max-height: 236px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding-right: 2px; overscroll-behavior: contain; }
+.ux-time-col::-webkit-scrollbar { width: 6px; }
+.ux-time-col::-webkit-scrollbar-thumb { background: #E6DAD3; border-radius: 6px; }
+.ux-time-cell {
+    flex: none; height: 34px; border: none; background: none; border-radius: 9px; cursor: pointer; font-family: inherit;
+    font-size: 0.9rem; font-weight: 500; color: var(--color-text); font-variant-numeric: tabular-nums;
+}
+.ux-time-cell:hover:not(:disabled):not(.is-selected) { background: #F8EEF1; color: var(--color-primary-dark); }
+.ux-time-cell.is-selected { background: linear-gradient(135deg, var(--color-primary-light), var(--color-primary)); color: #FFF; font-weight: 700; }
+.ux-time-cell:disabled { color: #D8CFD2; cursor: not-allowed; }
+
+@media (max-width: 680px) {
+    body { font-size: 15px; }
+    .card-body { padding: 18px; }
+    .card-header { padding: 14px 18px; }
+    .ux-date-pop { width: min(312px, calc(100vw - 16px)); }
+}
+@media print { .ux-pop { display: none !important; } }
+
+/* ---------------------------------------------------------------- Trang chu: dai gioi thieu nha hang */
+.feature-band {
+    position: relative; overflow: hidden; align-items: center !important; margin-bottom: 0 !important;
+    padding: 28px 32px; border-radius: 22px; border: 1px solid #EEE3DD;
+    background: radial-gradient(circle at 95% 0%, rgba(200, 162, 106, 0.22), transparent 45%),
+                linear-gradient(135deg, #FFFFFF 0%, #FBF3EE 60%, #F7E9EE 100%);
+    box-shadow: 0 1px 2px rgba(60, 20, 30, 0.04), 0 12px 30px rgba(60, 20, 30, 0.06);
+}
+.feature-band::before {
+    content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 4px; border-radius: 0 4px 4px 0;
+    background: linear-gradient(180deg, var(--color-accent), var(--color-primary));
+}
+.feature-band .section-title { margin-bottom: 6px; }
+.feature-band .btn { flex: none; }
+@media (max-width: 680px) { .feature-band { padding: 22px 20px; } }
+.brand-tagline { letter-spacing: 0.01em; }
+
+/* ---------------------------------------------------------------- Thanh tren cung tren dien thoai */
+.mobile-auth { display: none; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 680px) {
+    .header-actions .hide-mobile { display: none; }
+    .mobile-auth { display: grid; }
+    .header-actions .btn-sm { min-height: 38px; padding: 6px 12px; }
+    .user-trigger > span:not(.avatar-circle), .user-trigger > .fa-chevron-down { display: none; }
+    .user-trigger { padding: 4px; }
+    .brand-tagline { display: none; }
+}
+@media (max-width: 400px) {
+    .header-actions .btn-primary.btn-sm { font-size: 0.76rem; padding: 6px 10px; }
+    .brand-mark { width: 36px; height: 36px; }
+}
+
+/* ---------------------------------------------------------------- Trang khach: cung be rong voi trang chu */
+body:not(.dashboard-body) .container { max-width: 1320px; padding-left: 32px; padding-right: 32px; }
+@media (min-width: 1500px) { body:not(.dashboard-body) .container { max-width: 1380px; } }
+@media (max-width: 720px) { body:not(.dashboard-body) .container { padding-left: 18px; padding-right: 18px; } }
+body:not(.dashboard-body) main.section-sm > .container > .section-header:first-child,
+body:not(.dashboard-body) main.section-sm > .container > .flex-between:first-child {
+    border-radius: 22px; padding: 26px 30px; border-color: #EEE3DD;
+    box-shadow: 0 1px 2px rgba(60, 20, 30, 0.04), 0 12px 30px rgba(60, 20, 30, 0.05);
+}
+body:not(.dashboard-body) .card { border-radius: 20px; }
+.site-header { background: rgba(252, 249, 246, 0.88); }
+.nav-link { font-size: 0.84rem; padding: 7px 11px; }
+
+/* ---------------------------------------------------------------- Trang dang nhap quan ly / nhan vien */
+.dest-option {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px; min-height: 64px; cursor: pointer;
+    border: 1.5px solid var(--color-border); border-radius: 12px; background: #FCF9F7; font-size: 0.86rem; line-height: 1.35;
+    transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.dest-option:hover { border-color: var(--color-border-strong); }
+.dest-option:has(input:checked) { border-color: var(--color-primary); background: var(--color-primary-soft); box-shadow: 0 0 0 3px rgba(123, 30, 59, 0.08); }
+.dest-option input { flex: none; margin: 0; }
+.dest-option small { font-size: 0.76rem; }
+.login-foot { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--color-border); font-size: 0.84rem; }
+.login-foot a { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }

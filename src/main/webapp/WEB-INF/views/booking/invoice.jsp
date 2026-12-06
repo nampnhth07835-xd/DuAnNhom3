@@ -36,7 +36,13 @@
 </head>
 <body>
 <div class="print-bar">
-    <a href="${ctx}/booking/detail?id=${booking.bookingId}" class="btn-p outline">
+    <%-- Mo tu cong nhan vien / admin (?portal=staff|admin) thi quay ve chi tiet don cua cong do, khong ve trang khach --%>
+    <c:choose>
+        <c:when test="${param.portal == 'staff'}"><c:set var="backUrl" value="${ctx}/staff/bookings/detail?id=${booking.bookingId}"/></c:when>
+        <c:when test="${param.portal == 'admin'}"><c:set var="backUrl" value="${ctx}/admin/bookings/detail?id=${booking.bookingId}"/></c:when>
+        <c:otherwise><c:set var="backUrl" value="${ctx}/booking/detail?id=${booking.bookingId}"/></c:otherwise>
+    </c:choose>
+    <a href="${backUrl}" class="btn-p outline">
         <i class="fa-solid fa-arrow-left"></i> Quay lại chi tiết đơn
     </a>
     <button type="button" class="btn-p" onclick="window.print()">

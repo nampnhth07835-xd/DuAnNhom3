@@ -26,10 +26,10 @@
                         <label class="form-label" for="evStatus">Trạng thái đơn</label>
                         <select id="evStatus" name="status" class="form-select">
                             <option value="">Đang hoạt động (trừ hủy)</option>
-                            <option value="PENDING" ${statusFilter == 'PENDING' ? 'selected' : ''}>PENDING</option>
-                            <option value="CONFIRMED" ${statusFilter == 'CONFIRMED' ? 'selected' : ''}>CONFIRMED</option>
-                            <option value="ARRIVED" ${statusFilter == 'ARRIVED' ? 'selected' : ''}>ARRIVED</option>
-                            <option value="COMPLETED" ${statusFilter == 'COMPLETED' ? 'selected' : ''}>COMPLETED</option>
+                            <option value="PENDING" ${statusFilter == 'PENDING' ? 'selected' : ''}>Chờ xác nhận</option>
+                            <option value="CONFIRMED" ${statusFilter == 'CONFIRMED' ? 'selected' : ''}>Đã xác nhận</option>
+                            <option value="ARRIVED" ${statusFilter == 'ARRIVED' ? 'selected' : ''}>Đang phục vụ</option>
+                            <option value="COMPLETED" ${statusFilter == 'COMPLETED' ? 'selected' : ''}>Hoàn tất</option>
                         </select>
                     </div>
                     <div style="display: flex; gap: 8px;">

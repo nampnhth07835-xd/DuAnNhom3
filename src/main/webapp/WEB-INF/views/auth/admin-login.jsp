@@ -6,8 +6,8 @@
 
 <div class="card" style="max-width: 460px; width: 100%; border-radius: 18px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.45);">
     <div style="background: linear-gradient(135deg, #7B1E3B, #4A1226); color: #FFF; padding: 28px 30px;">
-        <div style="font-size: 0.78rem; color: #F0CFA0; letter-spacing: 0.8px; font-weight: 600;">
-            <i class="fa-solid fa-shield-halved"></i> L'Amour management portal
+        <div style="font-size: 0.8rem; color: #F0CFA0; font-weight: 600;">
+            <i class="fa-solid fa-shield-halved"></i> Cổng quản lý L'Amour
         </div>
         <h2 style="color: #FFF; margin: 6px 0 4px 0; font-size: 1.55rem;">Đăng nhập quản lý</h2>
         <p style="margin: 0; font-size: 0.86rem; color: rgba(255,245,240,0.82);">
@@ -42,11 +42,11 @@
             <div class="form-group">
                 <label class="form-label">Điểm đến sau khi đăng nhập</label>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                    <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1.5px solid var(--color-border); border-radius: 10px; cursor: pointer; font-size: 0.86rem; background: #FAF7F8;">
+                    <label class="dest-option">
                         <input type="radio" name="targetPortal" value="admin" ${targetPortal != 'staff' ? 'checked' : ''}>
                         <span><strong>Trang quản lý</strong><br><small class="text-muted">Thống kê &amp; cấu hình</small></span>
                     </label>
-                    <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1.5px solid var(--color-border); border-radius: 10px; cursor: pointer; font-size: 0.86rem; background: #FAF7F8;">
+                    <label class="dest-option">
                         <input type="radio" name="targetPortal" value="staff" ${targetPortal == 'staff' ? 'checked' : ''}>
                         <span><strong>Trang nhân viên</strong><br><small class="text-muted">Check-in &amp; quầy thu ngân</small></span>
                     </label>
@@ -58,7 +58,7 @@
             </button>
         </form>
 
-        <div class="flex-between mt-3 pt-2" style="border-top: 1px solid var(--color-border); font-size: 0.84rem;">
+        <div class="flex-between login-foot">
             <a href="${ctx}/staff/login"><i class="fa-solid fa-user-tie"></i> Đăng nhập nhân viên</a>
             <a href="${ctx}/home"><i class="fa-solid fa-house"></i> Trang khách hàng</a>
         </div>

@@ -171,7 +171,7 @@ const App = (() => {
         REFUNDED: ['Đã hoàn tiền', 'info'], PROCESSED: ['Đã xử lý', 'success'], REJECTED: ['Từ chối', 'danger'],
         APPROVED: ['Đã duyệt', 'success'], ACTIVE: ['Đang hoạt động', 'success'], INACTIVE: ['Ngừng hoạt động', 'neutral'],
         LOCKED: ['Đã khóa', 'danger'], AVAILABLE: ['Trống', 'success'], BOOKED: ['Đã đặt', 'primary'],
-        BLOCKED: ['Bảo trì', 'neutral'], HOLD_TEMPORARY: ['Đang giữ chỗ', 'warning'], HOLD: ['Đang giữ chỗ', 'warning'],
+        BLOCKED: ['Bảo trì', 'neutral'], MAINTENANCE: ['Bảo trì', 'neutral'], HOLD_TEMPORARY: ['Đang giữ chỗ', 'warning'], HOLD: ['Đang giữ chỗ', 'warning'],
         OCCUPIED: ['Có khách', 'gold'], OPEN: ['Mới tiếp nhận', 'warning'], INVESTIGATING: ['Đang xác minh', 'info'],
         RESOLVED: ['Đã giải quyết', 'success'], IN_PROGRESS: ['Đang xử lý', 'info'], EXPIRED: ['Hết hạn', 'neutral'],
         SERVED: ['Đã lên món', 'success'], PREPARING: ['Đang chuẩn bị', 'warning'], DONE: ['Xong', 'success'],

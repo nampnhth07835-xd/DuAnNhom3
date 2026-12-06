@@ -136,11 +136,11 @@
                     <input type="text" name="keyword" class="form-control" style="width: 190px;" value="<c:out value='${keyword}'/>" placeholder="Tìm món / combo...">
                     <select name="category" class="form-select" style="width: 155px;">
                         <option value="">Mọi nhóm món</option>
-                        <option value="APPETIZER" ${categoryFilter == 'APPETIZER' ? 'selected' : ''}>APPETIZER</option>
-                        <option value="MAIN_COURSE" ${categoryFilter == 'MAIN_COURSE' ? 'selected' : ''}>MAIN_COURSE</option>
-                        <option value="DESSERT" ${categoryFilter == 'DESSERT' ? 'selected' : ''}>DESSERT</option>
-                        <option value="DRINK" ${categoryFilter == 'DRINK' ? 'selected' : ''}>DRINK</option>
-                        <option value="WINE" ${categoryFilter == 'WINE' ? 'selected' : ''}>WINE</option>
+                        <option value="APPETIZER" ${categoryFilter == 'APPETIZER' ? 'selected' : ''}>Khai vị</option>
+                        <option value="MAIN_COURSE" ${categoryFilter == 'MAIN_COURSE' ? 'selected' : ''}>Món chính</option>
+                        <option value="DESSERT" ${categoryFilter == 'DESSERT' ? 'selected' : ''}>Tráng miệng</option>
+                        <option value="DRINK" ${categoryFilter == 'DRINK' ? 'selected' : ''}>Đồ uống</option>
+                        <option value="WINE" ${categoryFilter == 'WINE' ? 'selected' : ''}>Rượu vang</option>
                     </select>
                     <select name="stockStatus" class="form-select" style="width: 175px;">
                         <option value="">Mọi trạng thái phục vụ</option>
@@ -495,9 +495,9 @@
                                                 <input type="hidden" name="detailId" value="${kq.detailId}">
                                                 <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
                                                 <select name="prepStatus" class="form-select" style="width: 135px; padding: 6px; font-size: 0.8rem;">
-                                                    <option value="PENDING" ${kq.prepStatus == 'PENDING' ? 'selected' : ''}>PENDING</option>
-                                                    <option value="PREPARING" ${kq.prepStatus == 'PREPARING' ? 'selected' : ''}>PREPARING</option>
-                                                    <option value="COMPLETED" ${kq.prepStatus == 'COMPLETED' ? 'selected' : ''}>COMPLETED</option>
+                                                    <option value="PENDING" ${kq.prepStatus == 'PENDING' ? 'selected' : ''}>Chờ làm</option>
+                                                    <option value="PREPARING" ${kq.prepStatus == 'PREPARING' ? 'selected' : ''}>Đang làm</option>
+                                                    <option value="COMPLETED" ${kq.prepStatus == 'COMPLETED' ? 'selected' : ''}>Đã xong</option>
                                                 </select>
                                                 <button type="submit" class="btn btn-primary btn-sm">Lưu</button>
                                             </form>
@@ -530,11 +530,11 @@
                     <div class="form-group">
                         <label class="form-label">Nhóm món</label>
                         <select id="mItemCat" name="category" class="form-select">
-                            <option value="APPETIZER">APPETIZER</option>
-                            <option value="MAIN_COURSE">MAIN_COURSE</option>
-                            <option value="DESSERT">DESSERT</option>
-                            <option value="DRINK">DRINK</option>
-                            <option value="WINE">WINE</option>
+                            <option value="APPETIZER">Khai vị</option>
+                            <option value="MAIN_COURSE">Món chính</option>
+                            <option value="DESSERT">Tráng miệng</option>
+                            <option value="DRINK">Đồ uống</option>
+                            <option value="WINE">Rượu vang</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -594,8 +594,8 @@
                     <div class="form-group">
                         <label class="form-label">Trạng thái</label>
                         <select id="cStatus" name="status" class="form-select">
-                            <option value="ACTIVE">ACTIVE</option>
-                            <option value="INACTIVE">INACTIVE</option>
+                            <option value="ACTIVE">Đang bán</option>
+                            <option value="INACTIVE">Ngừng bán</option>
                         </select>
                     </div>
                 </div>

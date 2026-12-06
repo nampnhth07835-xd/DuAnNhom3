@@ -23,7 +23,7 @@
     .nb-sum-info div { display: flex; gap: 8px; }
     .nb-sum-info .k { color: var(--color-text-muted, #8a7f78); min-width: 74px; }
     .nb-sum-info .v { font-weight: 600; word-break: break-word; }
-    .nb-sum-head { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted, #8a7f78); margin-bottom: 4px; }
+    .nb-sum-head { font-size: 0.8rem; font-weight: 700; letter-spacing: 0; color: var(--color-text-muted, #8a7f78); margin-bottom: 4px; }
     .nb-sum-lines { max-height: 340px; overflow-y: auto; }
     .nb-line { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--color-border); font-size: 0.86rem; }
     .nb-line:last-child { border-bottom: 0; }

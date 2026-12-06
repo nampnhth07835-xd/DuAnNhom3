@@ -178,7 +178,12 @@ public class AdminBookingServlet extends BaseAdminServlet {
         FloorMapServlet.populateFloorMap(req, date, time);
         try {
             java.util.List<com.romanticdining.entity.Booking> day = bookingService.findAllAdminBookings(null, null, date);
-            java.util.List<com.romanticdining.entity.Booking> arrivals = day.stream()
+            // Khach sap den: don trong ngay dang xem + don cua hom sau trong vong 24 gio toi (quan mo qua dem)
+            final java.time.LocalTime until = time;
+            java.util.List<com.romanticdining.entity.Booking> arrivals = java.util.stream.Stream.concat(
+                            day.stream(),
+                            bookingService.findAllAdminBookings(null, null, date.plusDays(1)).stream()
+                                    .filter(b -> b.getDisplayTime() != null && b.getDisplayTime().isBefore(until)))
                     .filter(b -> "PENDING".equalsIgnoreCase(b.getBookingStatus()) || "CONFIRMED".equalsIgnoreCase(b.getBookingStatus()))
                     .sorted(BY_DATE_TIME).toList();
             java.util.List<com.romanticdining.entity.Booking> serving = bookingService.findAllAdminBookings(null, "ARRIVED", null)
@@ -425,6 +430,9 @@ public class AdminBookingServlet extends BaseAdminServlet {
             redirectTo(req, resp, "/staff/bookings");
         } else if (("checkout".equals(returnTo) || "counterPay".equals(action)) && bookingId != null) {
             redirectTo(req, resp, base + "/bookings/checkout?id=" + bookingId);
+        } else if ("view".equals(returnTo) && bookingId != null && !staffPortal) {
+            // Len mon / dich vu ngay tren trang xem don cua Quan ly dat ban -> o lai trang do
+            redirectTo(req, resp, "/admin/bookings/detail?id=" + bookingId);
         } else if ("detail".equals(returnTo) && bookingId != null) {
             redirectTo(req, resp, opsDetail(staffPortal) + bookingId);
         } else if (bookingId != null && path.endsWith("/bookings")) {

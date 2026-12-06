@@ -91,6 +91,7 @@
                         <span class="badge" style="background: #DBEAFE; color: #1E40AF;">Khách đang ngồi ${countOccupied}</span>
                         <span class="badge badge-primary">Đã đặt ${countBooked}</span>
                         <span class="badge badge-warning">Chờ cọc / xác nhận ${countPending}</span>
+                        <span class="badge" style="background: #FBEFF3; color: #7B1E3B; border: 1px dashed #7B1E3B;" title="Bàn còn trống lúc này nhưng đã có đơn trong 24 giờ tới">Có đơn sắp tới ${countUpcoming}</span>
                         <span class="text-muted" style="font-size: 0.82rem;">/ ${countTables} bàn<c:if test="${not empty slotName}"> · ca <c:out value="${slotName}"/></c:if></span>
                     </div>
                     <div id="staffFloorMap"></div>
@@ -108,7 +109,8 @@
         <div class="ck-lists">
             <div class="card">
                 <div class="card-header">
-                    <h3 class="mb-0"><i class="fa-solid fa-door-open"></i> Khách sắp đến ${isToday ? 'hôm nay' : 'ngày '.concat(mapDateLabel)}</h3>
+                    <h3 class="mb-0"><i class="fa-solid fa-door-open"></i> Khách sắp đến ${isToday ? 'hôm nay' : 'ngày '.concat(mapDateLabel)}
+                        <span class="text-muted" style="font-weight: 500; font-size: 0.8rem;">(gồm đơn qua đêm trong 24 giờ tới)</span></h3>
                     <span class="badge badge-info">${fn:length(arrivals)} đơn</span>
                 </div>
                 <div class="table-responsive">
@@ -120,7 +122,9 @@
                         </c:if>
                         <c:forEach var="b" items="${arrivals}">
                             <tr>
-                                <td><strong><c:out value="${b.displayTime}"/></strong></td>
+                                <td><strong><c:out value="${b.displayTime}"/></strong>
+                                    <c:if test="${b.bookingDate.toString() != mapDate}"><div><span class="badge badge-primary" style="font-size: 0.68rem; padding: 1px 6px;" title="Đơn của ngày hôm sau">Mai</span></div></c:if>
+                                </td>
                                 <td>
                                     <div class="cell-title"><c:out value="${b.bookerName}"/></div>
                                     <div class="cell-sub"><c:out value="${b.bookerPhone}"/> · <c:out value="${b.bookingCode}"/></div>
@@ -212,7 +216,7 @@
     @media (max-width: 1100px) { .ck-layout { grid-template-columns: 1fr; } .ck-panel { position: static; } }
 </style>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261206a"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261206c"></script>
 <script>
 (function () {
     const CTX = '${ctx}';
@@ -271,16 +275,27 @@
             }
             html += '<a class="btn btn-ghost btn-sm" href="' + DETAIL + '?id=' + b.bookingId + '">Xem chi tiết đơn</a></div>';
         } else if (status === 'AVAILABLE') {
+            const up = t.upcoming;
+            if (up) {
+                // Ban dang trong nhung da giu cho don sap toi -> nhac nhan vien chi xep khach ngoi truoc gio do
+                html += '<div class="mt-2" style="border: 1px dashed #7B1E3B; border-radius: 10px; padding: 8px 10px; background: #FBEFF3; font-size: 0.85rem;">'
+                    + '<strong style="color: #7B1E3B;"><i class="fa-solid fa-bookmark"></i> Đã giữ cho đơn sắp tới</strong>'
+                    + row('Đơn', '<a href="' + DETAIL + '?id=' + up.bookingId + '">' + esc(up.bookingCode) + '</a>')
+                    + row('Khách', esc(up.bookerName) + ' · ' + up.guestCount + ' người')
+                    + row('Giờ', esc(up.time) + (up.nextDay ? ' (ngày mai)' : ''))
+                    + row('Trạng thái', esc(up.awaitingDeposit ? 'Đang chờ chuyển khoản cọc' : (STATUS_VI[up.status] || up.status)))
+                    + '<div class="text-muted" style="font-size: 0.78rem;">Chỉ xếp khách khác nếu họ dùng xong trước giờ này.</div></div>';
+            }
             html += '<a class="btn btn-primary btn-sm w-full mt-2" href="' + BASE + '/bookings/new?tableId=' + t.tableId
                 + (IS_TODAY ? '' : '&date=' + MAP_DATE) + '">'
                 + '<i class="fa-solid fa-plus"></i> ' + ('${portal}' === 'staff' ? 'Xếp khách vãng lai vào bàn này' : 'Đặt bàn cho khách tại bàn này') + '</a>';
         }
 
         const sched = (t.schedule || []).filter(s => s.status !== 'CANCELLED');
-        html += '<div class="fm-sched"><strong>Lịch trong ngày</strong>';
+        html += '<div class="fm-sched"><strong>Lịch trong ngày &amp; 24 giờ tới</strong>';
         if (!sched.length) html += '<div class="text-muted">Chưa có đơn nào.</div>';
         sched.forEach(s => {
-            html += '<div><a href="' + DETAIL + '?id=' + s.bookingId + '">' + esc(s.time) + ' · ' + esc(s.bookingCode)
+            html += '<div><a href="' + DETAIL + '?id=' + s.bookingId + '">' + (s.nextDay ? '<strong>Mai</strong> ' : '') + esc(s.time) + ' · ' + esc(s.bookingCode)
                 + '</a> · ' + esc(s.bookerName) + ' · ' + esc(STATUS_VI[s.status] || s.status) + '</div>';
         });
         html += '</div>';

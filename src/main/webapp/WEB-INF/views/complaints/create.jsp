@@ -96,8 +96,9 @@
                                             <c:if test="${not empty c.compensation.amount and c.compensation.amount > 0}">
                                                 <div>Giá trị: <strong><fmt:formatNumber value="${c.compensation.amount}" type="number" groupingUsed="true"/> đ</strong></div>
                                             </c:if>
-                                            <c:if test="${not empty c.compensation.voucherCode}">
-                                                <div>Mã voucher áp dụng ngay: <span class="badge badge-primary"><code><c:out value="${c.compensation.voucherCode}"/></code></span></div>
+                                            <c:if test="${not empty c.compensation.voucherCode and c.compensation.compensationType == 'VOUCHER'}">
+                                                <div>Mã voucher áp dụng ngay: <span class="badge badge-primary"><code><c:out value="${c.compensation.voucherCode}"/></code></span>
+                                                    · <a href="${ctx}/account/vouchers">Xem trong Phiếu giảm giá của tôi</a></div>
                                             </c:if>
                                             <div class="mt-1">Phản hồi từ nhà hàng: <c:out value="${c.compensation.resolutionNote}"/></div>
                                         </div>

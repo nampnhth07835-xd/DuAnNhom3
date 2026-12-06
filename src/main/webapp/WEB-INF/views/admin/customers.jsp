@@ -22,9 +22,9 @@
                         <label class="form-label" for="custStatus">Trạng thái</label>
                         <select id="custStatus" name="status" class="form-select">
                             <option value="">Tất cả trạng thái</option>
-                            <option value="ACTIVE" ${statusFilter == 'ACTIVE' ? 'selected' : ''}>Đang hoạt động (ACTIVE)</option>
-                            <option value="LOCKED" ${statusFilter == 'LOCKED' ? 'selected' : ''}>Đã khóa (LOCKED)</option>
-                            <option value="INACTIVE" ${statusFilter == 'INACTIVE' ? 'selected' : ''}>Chưa kích hoạt (INACTIVE)</option>
+                            <option value="ACTIVE" ${statusFilter == 'ACTIVE' ? 'selected' : ''}>Đang hoạt động</option>
+                            <option value="LOCKED" ${statusFilter == 'LOCKED' ? 'selected' : ''}>Đã khóa</option>
+                            <option value="INACTIVE" ${statusFilter == 'INACTIVE' ? 'selected' : ''}>Chưa kích hoạt</option>
                         </select>
                     </div>
                     <div class="flex gap-sm">

@@ -1,13 +1,13 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
-<body style="background: linear-gradient(145deg, #1E293B 0%, #334155 55%, #0F172A 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;">
+<body style="background: linear-gradient(145deg, #241017 0%, #4A1226 55%, #1E0D14 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;">
 <%@ include file="/WEB-INF/views/layout/toast.jspf" %>
 
 <div class="card" style="max-width: 440px; width: 100%; border-radius: 18px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.45);">
-    <div style="background: linear-gradient(135deg, #0F766E, #115E59); color: #FFF; padding: 28px 30px;">
-        <div style="font-size: 0.78rem; color: #CCFBF1; letter-spacing: 0.8px; font-weight: 600;">
-            <i class="fa-solid fa-bell-concierge"></i> L'Amour Staff operations
+    <div style="background: linear-gradient(135deg, #7B1E3B, #4A1226); color: #FFF; padding: 28px 30px;">
+        <div style="font-size: 0.8rem; color: #F0CFA0; font-weight: 600;">
+            <i class="fa-solid fa-bell-concierge"></i> Cổng nhân viên L'Amour
         </div>
         <h2 style="color: #FFF; margin: 6px 0 4px 0; font-size: 1.55rem;">Đăng nhập nhân viên</h2>
         <p style="margin: 0; font-size: 0.86rem; color: rgba(240,253,250,0.85);">
@@ -39,12 +39,12 @@
                        placeholder="Nhập mật khẩu" data-rules="required" autocomplete="current-password">
             </div>
 
-            <button type="submit" class="btn btn-primary w-full btn-lg mt-2" style="background: #0F766E; border-color: #0F766E;">
+            <button type="submit" class="btn btn-primary w-full btn-lg mt-2">
                 <i class="fa-solid fa-right-to-bracket"></i> Vào quầy làm việc
             </button>
         </form>
 
-        <div class="flex-between mt-3 pt-2" style="border-top: 1px solid var(--color-border); font-size: 0.84rem;">
+        <div class="flex-between login-foot">
             <a href="${ctx}/admin/login"><i class="fa-solid fa-shield-halved"></i> Cổng quản lý</a>
             <a href="${ctx}/home"><i class="fa-solid fa-house"></i> Trang khách hàng</a>
         </div>

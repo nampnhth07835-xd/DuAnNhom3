@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
@@ -90,6 +91,17 @@ public class BookingCheckoutServlet extends HttpServlet {
                             .ifPresent(t -> draft.setArrivalTime(t.getStartTime()));
                 }
             }
+            // Chua chon gio / gio da qua hoac qua sat (duoi thoi gian dat truoc toi thieu) -> goi y gio som nhat hop le
+            if (draft.getArrivalTime() == null
+                    || BookingService.onlineArrivalError(draft.getBookingDate(), draft.getArrivalTime()) != null) {
+                LocalDateTime earliest = BookingService.earliestOnlineArrival();
+                if (!draft.getBookingDate().isAfter(earliest.toLocalDate())) {
+                    boolean dateChanged = !draft.getBookingDate().equals(earliest.toLocalDate());
+                    draft.setBookingDate(earliest.toLocalDate());
+                    draft.setArrivalTime(earliest.toLocalTime());
+                    if (dateChanged) slots = spaceService.getOpenTimeSlotsByRestaurantAndDate(primaryId, draft.getBookingDate());
+                }
+            }
             TimeSlot slot = BookingService.resolveSlotForTime(slots, draft.getArrivalTime());
             if (slot == null && !slots.isEmpty()) {
                 // Gio chua chon / khong hop le -> goi y gio bat dau ca dau tien
@@ -123,6 +135,7 @@ public class BookingCheckoutServlet extends HttpServlet {
         req.setAttribute("depositMinutes", BookingService.depositPaymentMinutes());
         req.setAttribute("maxAdvanceDays", BookingService.maxAdvanceDays());
         req.setAttribute("maxStayHours", (double) BookingService.maxStayHours());
+        req.setAttribute("minLeadMinutes", BookingService.minLeadMinutes());
         req.setAttribute("pageTitle", "Đặt bàn | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/booking/create.jsp").forward(req, resp);
     }
