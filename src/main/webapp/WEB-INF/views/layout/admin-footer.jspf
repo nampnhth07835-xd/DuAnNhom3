@@ -1,6 +1,6 @@
 <%@ page pageEncoding="UTF-8" %>
-<script src="${ctx}/assets/js/app.js?v=20261207a"></script>
+<script src="${ctx}/assets/js/app.js?v=20261207g"></script>
 <script src="${ctx}/assets/js/validation.js?v=20261206f"></script>
-<script src="${ctx}/assets/js/ui-controls.js?v=20261207a"></script>
+<script src="${ctx}/assets/js/ui-controls.js?v=20261207c"></script>
 </body>
 </html>

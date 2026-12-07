@@ -35,10 +35,16 @@ public final class SchemaUpgrader {
             "IF COL_LENGTH('dbo.bookings', 'end_time') IS NULL ALTER TABLE dbo.[bookings] ADD [end_time] TIME NULL",
             // Han chuyen khoan tien coc (10 phut), qua han he thong tu huy don va tra ban
             "IF COL_LENGTH('dbo.bookings', 'payment_deadline') IS NULL ALTER TABLE dbo.[bookings] ADD [payment_deadline] DATETIME2 NULL",
+            // Thoi gian dung bua thuc te: gio khach ngoi vao ban / roi ban + phu phi ngoi qua gio da dat (da cong vao phu thu ban)
+            "IF COL_LENGTH('dbo.bookings', 'checked_in_at') IS NULL ALTER TABLE dbo.[bookings] ADD [checked_in_at] DATETIME2 NULL",
+            "IF COL_LENGTH('dbo.bookings', 'checked_out_at') IS NULL ALTER TABLE dbo.[bookings] ADD [checked_out_at] DATETIME2 NULL",
+            "IF COL_LENGTH('dbo.bookings', 'overtime_extra_fee') IS NULL ALTER TABLE dbo.[bookings] ADD [overtime_extra_fee] DECIMAL(18,2) NOT NULL CONSTRAINT [DF_bookings_overtime_extra_fee] DEFAULT 0",
             // Kenh dat ban: ONLINE (khach tu dat), WALK_IN (dat nhanh tai quay), ADMIN (quan ly dat ho)
             "IF COL_LENGTH('dbo.bookings', 'booking_channel') IS NULL ALTER TABLE dbo.[bookings] ADD [booking_channel] VARCHAR(20) NULL",
             // Voucher rieng cua khach (voucher boi thuong khieu nai)
             "IF COL_LENGTH('dbo.coupons', 'assigned_user_id') IS NULL ALTER TABLE dbo.[coupons] ADD [assigned_user_id] INT NULL",
+            // Admin bat / tat hieu luc ma giam gia (thay cho xoa)
+            "IF COL_LENGTH('dbo.coupons', 'is_active') IS NULL ALTER TABLE dbo.[coupons] ADD [is_active] BIT NOT NULL CONSTRAINT [DF_coupons_is_active] DEFAULT 1",
             "IF COL_LENGTH('dbo.coupons', 'source_complaint_id') IS NULL ALTER TABLE dbo.[coupons] ADD [source_complaint_id] INT NULL",
             // Ma giam gia da ap cho don -> hoan lai luot dung khi don bi huy / tu huy do qua han coc
             "IF COL_LENGTH('dbo.bookings', 'applied_coupon_code') IS NULL ALTER TABLE dbo.[bookings] ADD [applied_coupon_code] VARCHAR(50) NULL",

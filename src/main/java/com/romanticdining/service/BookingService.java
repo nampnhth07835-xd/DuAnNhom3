@@ -51,6 +51,51 @@ public class BookingService {
     /** Thoi luong ngoi mac dinh khi dat tai quay (gio). */
     public static int defaultStayHours() { return com.romanticdining.dao.SystemParameterDAO.getInt("default_stay_hours", 2); }
     /** Thoi luong dung bua toi da (gio) - Admin chinh tai Quan ly tham so. */
+    /** Khach duoc check-in som toi da bao nhieu phut truoc gio hen (Admin > Tham so). */
+    public static int checkinEarlyMinutes() {
+        return Math.max(0, Math.min(240, com.romanticdining.dao.SystemParameterDAO.getInt("checkin_early_minutes", 15)));
+    }
+
+    /** So gio ngoi mien phi ban (mac dinh 2 gio). */
+    public static int freeStayHours() { return Math.max(1, com.romanticdining.dao.SystemParameterDAO.getInt("free_stay_hours", 2)); }
+
+    /** Phu phi moi gio ngoi them (tinh theo tung 30 phut). */
+    public static int extraHourFee() { return Math.max(0, com.romanticdining.dao.SystemParameterDAO.getInt("extra_hour_fee", 100000)); }
+
+    /** Thoi luong vuot qua so gio mien phi? */
+    public static boolean isOvertime(BigDecimal hours) {
+        return hours != null && hours.compareTo(BigDecimal.valueOf(freeStayHours())) > 0;
+    }
+
+    /** Phu phi ngoi qua gio mien phi: moi 30 phut vuot = nua muc phi gio (lam tron len 30 phut). */
+    public static BigDecimal overtimeFee(BigDecimal hours) {
+        if (!isOvertime(hours)) return BigDecimal.ZERO;
+        BigDecimal extra = hours.subtract(BigDecimal.valueOf(freeStayHours()));
+        BigDecimal halfHours = extra.multiply(BigDecimal.valueOf(2)).setScale(0, java.math.RoundingMode.CEILING);
+        return BigDecimal.valueOf(extraHourFee()).multiply(halfHours).divide(BigDecimal.valueOf(2), 0, java.math.RoundingMode.HALF_UP);
+    }
+
+    /** So phut an han sau gio ket thuc du kien truoc khi tinh phu phi ngoi qua gio (Admin chinh tai Tham so he thong). */
+    public static int overtimeGraceMinutes() {
+        return Math.max(0, Math.min(120, com.romanticdining.dao.SystemParameterDAO.getInt("overtime_grace_minutes", 10)));
+    }
+
+    /**
+     * Phu phi PHAT SINH khi khach ngoi lau hon so gio da dat.
+     * Tong phi gio = overtimeFee(thoi gian ngoi thuc te) - phan da tinh luc dat (overtimeFee(so gio da dat)).
+     * Ngoi trong (so gio da dat + so phut an han) thi khong tinh. VD: mien phi 2 gio, 100.000d/gio, dat 2 gio, ngoi 3 gio -> 100.000d;
+     * ngoi 2 gio 20 phut -> 50.000d (tinh tron 30 phut).
+     */
+    public static BigDecimal stayOvertimeExtra(BigDecimal bookedHours, long stayedMinutes) {
+        BigDecimal booked = bookedHours != null && bookedHours.signum() > 0 ? bookedHours : BigDecimal.valueOf(defaultStayHours());
+        long bookedMin = booked.multiply(BigDecimal.valueOf(60)).longValue();
+        if (stayedMinutes <= bookedMin + overtimeGraceMinutes()) return BigDecimal.ZERO;
+        // Tru so phut an han o moi moc 30 phut (ngoi 3 gio 01 phut khong bi nhay sang moc 3 gio 30)
+        BigDecimal actualHours = BigDecimal.valueOf(stayedMinutes - overtimeGraceMinutes()).divide(BigDecimal.valueOf(60), 4, java.math.RoundingMode.HALF_UP);
+        BigDecimal extra = overtimeFee(actualHours).subtract(overtimeFee(booked));
+        return extra.signum() > 0 ? extra : BigDecimal.ZERO;
+    }
+
     public static int maxStayHours() { return Math.max(1, com.romanticdining.dao.SystemParameterDAO.getInt("max_stay_hours", 4)); }
     /** Khach dat online phai dat truoc gio den it nhat bao nhieu phut - Admin chinh tai Tham so he thong. */
     public static int minLeadMinutes() {
@@ -161,6 +206,17 @@ public class BookingService {
         return bookingDAO.findBookings(null, keyword, status, bookingDate);
     }
 
+    public List<Booking> findAllAdminBookings(String keyword, String status, LocalDate bookingDate, String channel)
+            throws SQLException {
+        return bookingDAO.findBookings(null, keyword, status, bookingDate, channel);
+    }
+
+    /** Don theo khoang ngay hen + kenh + trang thai (bang "don trong ky" o trang Thong ke). */
+    public List<Booking> findAdminBookingsInRange(LocalDate from, LocalDate to, String channel, String status)
+            throws SQLException {
+        return bookingDAO.findBookings(null, null, status, null, channel, from, to);
+    }
+
     /**
      * Loads full booking details with strict ownership check (prevents IDOR across customers).
      */
@@ -235,6 +291,15 @@ public class BookingService {
      */
     public void updateBookingStatusByStaff(int bookingId, String newStatus, int actorStaffId, String confirmPhone)
             throws SQLException {
+        updateBookingStatusByStaff(bookingId, newStatus, actorStaffId, confirmPhone, null);
+    }
+
+    /**
+     * Nhu tren; khi check-in (ARRIVED) co the doi sang ban trong khac: targetTableId khac ban da dat
+     * -> tra ban cu, giu ban moi, tinh lai phu phi ban trong cung 1 transaction (BookingDAO.checkInToNewTable).
+     */
+    public void updateBookingStatusByStaff(int bookingId, String newStatus, int actorStaffId, String confirmPhone,
+                                           Integer targetTableId) throws SQLException {
         if (newStatus == null || !VALID_LIFECYCLE.contains(newStatus.toUpperCase())) {
             throw new BusinessException("Trạng thái đơn đặt bàn không hợp lệ.");
         }
@@ -258,7 +323,7 @@ public class BookingService {
                     throw new BusinessException("Không thể chuyển đơn về trạng thái chờ.");
             case BookingStatus.CONFIRMED -> {
                 if (!BookingStatus.PENDING.equals(current)) {
-                    throw new BusinessException("Chỉ xác nhận được đơn đang chờ (PENDING).");
+                    throw new BusinessException("Chỉ xác nhận được đơn đang chờ xác nhận.");
                 }
                 BookingBillSummary bill = bookingDAO.findBillByBookingId(bookingId);
                 BigDecimal deposit = bill != null && bill.getDepositAmount() != null ? bill.getDepositAmount() : BigDecimal.ZERO;
@@ -277,11 +342,21 @@ public class BookingService {
                                 + formatVnd(deposit) + ", chưa thể check-in. Hãy thu cọc trước.");
                     }
                 } else if (!BookingStatus.CONFIRMED.equals(current)) {
-                    throw new BusinessException("Chỉ check-in được đơn đã xác nhận (CONFIRMED).");
+                    throw new BusinessException("Chỉ check-in được đơn đã xác nhận.");
                 }
                 if (b.getBookingDate() == null || !b.getBookingDate().isEqual(LocalDate.now())) {
                     throw new BusinessException("Đơn " + b.getBookingCode() + " hẹn ngày " + b.getBookingDate()
                             + ", chỉ check-in được trong ngày hẹn.");
+                }
+                LocalTime appt = b.getDisplayTime();
+                if (appt != null && !"WALK_IN".equalsIgnoreCase(b.getBookingChannel())) {
+                    int early = checkinEarlyMinutes();
+                    LocalTime openAt = appt.minusMinutes(early);
+                    if (openAt.isAfter(appt)) openAt = LocalTime.MIN; // gio hen sat nua dem
+                    if (LocalTime.now().isBefore(openAt)) {
+                        throw new BusinessException("Đơn " + b.getBookingCode() + " hẹn lúc " + appt.toString().substring(0, 5)
+                                + ", chỉ được check-in sớm tối đa " + early + " phút (từ " + openAt.toString().substring(0, 5) + ").");
+                    }
                 }
                 if (!"WALK_IN".equalsIgnoreCase(b.getBookingChannel())) {
                     String expected = normalizePhone(b.getBookerPhone());
@@ -297,7 +372,16 @@ public class BookingService {
             }
             case BookingStatus.COMPLETED -> {
                 if (!BookingStatus.ARRIVED.equals(current)) {
-                    throw new BusinessException("Chỉ hoàn tất được đơn khách đã check-in (ARRIVED).");
+                    throw new BusinessException("Chỉ hoàn tất được đơn khách đã check-in.");
+                }
+                // Tinh lai phu phi ngoi qua gio den dung luc hoan tat
+                java.util.Map<String, Object> stay = bookingDAO.syncStayOvertime(bookingId);
+                b = bookingDAO.findBookingById(bookingId);
+                BigDecimal stayFee = stay.get("extraFee") instanceof BigDecimal v ? v : BigDecimal.ZERO;
+                if (b.getRemainingAmount().signum() > 0 && stayFee.signum() > 0) {
+                    throw new BusinessException("Khách ngồi " + stay.get("stayedLabel") + " (đặt " + stay.get("bookedLabel")
+                            + "), phát sinh phụ phí quá giờ " + formatVnd(stayFee) + ". Đơn còn " + formatVnd(b.getRemainingAmount())
+                            + " chưa thanh toán, vui lòng thu thêm trước khi hoàn tất.");
                 }
                 if (b.getRemainingAmount().signum() > 0) {
                     throw new BusinessException("Đơn còn " + formatVnd(b.getRemainingAmount())
@@ -305,6 +389,14 @@ public class BookingService {
                 }
             }
             default -> { }
+        }
+        if (BookingStatus.ARRIVED.equals(target) && targetTableId != null && targetTableId != b.getTableId()) {
+            try {
+                bookingDAO.checkInToNewTable(bookingId, targetTableId, actorStaffId);
+            } catch (IllegalArgumentException ex) {
+                throw new BusinessException(ex.getMessage(), ex);
+            }
+            return;
         }
         bookingDAO.updateBookingStatus(bookingId, target, actorStaffId);
     }
@@ -330,7 +422,8 @@ public class BookingService {
      * Truong hop khach da o quan nho Quan ly dat ho thi Quan ly bam "Khong can coc" (xem createCounterBooking).
      */
     public static boolean isDepositRequired(LocalDate bookingDate, BookingDraft draft) {
-        return draft != null && draft.hasAnyServiceSelection();
+        // Bat buoc coc khi co dich vu kem theo HOAC ngoi qua so gio mien phi (co phu phi gio)
+        return draft != null && (draft.hasAnyServiceSelection() || isOvertime(draft.getDurationHours()));
     }
 
     /** Tim ca phuc vu (time slot) chua gio khach chon; null neu ngoai gio phuc vu. */
@@ -427,7 +520,8 @@ public class BookingService {
      * 2 luong dat ban do nhan su thuc hien:
      *  - WALK_IN (Dat ban nhanh tai quay): khach dang o quan, chon ban + dich vu, vao an ngay (ARRIVED),
      *    khong coc, thanh toan luon khi xong. Khach vang lai chua co tai khoan se duoc tao tai khoan tam.
-     *  - ADMIN (Quan ly dat ban cho khach): khach BAT BUOC da dang ky tai khoan tren web (tim theo email / SDT).
+     *  - ADMIN (Quan ly dat ban cho khach): tim tai khoan theo email / SDT; khach chua dang ky web thi nhap ho ten,
+     *    SDT, email -> he thong tao ho so khach va gui email xac nhan.
      *      + Khong chon dich vu -> xac nhan ngay (CONFIRMED), khong coc.
      *      + Co chon dich vu    -> bat buoc coc: don PENDING, khach co 10 phut chuyen khoan QR (khach goi dien dat ho).
      *      + skipDeposit = true -> "Khong can coc": khach dang o quan nho dat ho, xac nhan ngay, thanh toan khi ket thuc.
@@ -455,15 +549,23 @@ public class BookingService {
         } else {
             customer = findRegisteredCustomer(cleanEmail, cleanPhone);
             if (customer == null) {
-                throw new BusinessException("Không tìm thấy tài khoản khách hàng với email / số điện thoại này. "
-                        + "Khách cần đăng ký tài khoản trên web trước khi Quản lý đặt bàn hộ.");
+                // Khach chua dang ky web: van dat duoc, chi can nhap du thong tin; email de gui xac nhan
+                if (ValidationUtil.isBlank(fullName) || fullName.trim().length() < 2) {
+                    throw new BusinessException("Khách chưa có tài khoản: vui lòng nhập họ tên khách.");
+                }
+                if (!ValidationUtil.isValidPhone(cleanPhone)) {
+                    throw new BusinessException("Khách chưa có tài khoản: vui lòng nhập số điện thoại hợp lệ (VD: 0901234567).");
+                }
+                if (cleanEmail == null || !ValidationUtil.isValidEmail(cleanEmail)) {
+                    throw new BusinessException("Khách chưa có tài khoản: vui lòng nhập email hợp lệ để gửi xác nhận đặt bàn.");
+                }
             }
-            if (ValidationUtil.isBlank(fullName)) fullName = customer.getFullName();
-            if (cleanPhone == null) cleanPhone = customer.getPhoneNumber();
+            if (customer != null && ValidationUtil.isBlank(fullName)) fullName = customer.getFullName();
+            if (customer != null && cleanPhone == null) cleanPhone = customer.getPhoneNumber();
             if (!ValidationUtil.isValidPhone(cleanPhone)) {
                 throw new BusinessException("Tài khoản khách chưa có số điện thoại hợp lệ, vui lòng nhập số điện thoại.");
             }
-            if (cleanEmail == null) cleanEmail = customer.getEmail();
+            if (customer != null && cleanEmail == null) cleanEmail = customer.getEmail();
         }
 
         validateDraftBasics(draft);
@@ -475,13 +577,16 @@ public class BookingService {
         }
         bindSlotAndValidateTable(draft);
 
-        if (walkIn) {
+        customer = walkIn ? findOrCreateCustomer(fullName.trim(), cleanPhone, cleanEmail)
+                : findRegisteredCustomer(cleanEmail, cleanPhone);
+        if (customer == null) {
+            // Quan ly dat ho cho khach chua dang ky: tao ho so khach (dung email that de khach nhan xac nhan,
+            // sau nay khach co the dung "Quen mat khau" de kich hoat tai khoan)
             customer = findOrCreateCustomer(fullName.trim(), cleanPhone, cleanEmail);
-        } else {
-            customer = findRegisteredCustomer(cleanEmail, cleanPhone);
         }
 
-        boolean deposit = !walkIn && !skipDeposit && draft.hasAnyServiceSelection();
+        boolean deposit = !walkIn && !skipDeposit
+                && (draft.hasAnyServiceSelection() || isOvertime(draft.getDurationHours()));
         String status = walkIn ? BookingStatus.ARRIVED : (deposit ? BookingStatus.PENDING : BookingStatus.CONFIRMED);
         BookingDAO.CreateOptions opt = new BookingDAO.CreateOptions(
                 walkIn ? "WALK_IN" : "ADMIN", deposit,

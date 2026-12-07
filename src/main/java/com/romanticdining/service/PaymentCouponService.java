@@ -48,13 +48,20 @@ public class PaymentCouponService {
         return couponDAO.findActiveCoupons();
     }
 
-    public Map<String, Object> previewCouponDiscount(String code, BigDecimal subtotal) throws SQLException {
+    /**
+     * Xem truoc muc giam cua ma. currentUserId = khach dang dang nhap (null neu chua dang nhap):
+     * voucher rieng (assigned_user_id) chi khach duoc gan moi xem/ap duoc - giong CouponDAO.consumeCouponInTransaction.
+     */
+    public Map<String, Object> previewCouponDiscount(String code, BigDecimal subtotal, Integer currentUserId) throws SQLException {
         if (ValidationUtil.isBlank(code)) {
             throw new BusinessException("Vui lòng nhập mã giảm giá.");
         }
         Coupon coupon = couponDAO.findValidByCode(code);
         if (coupon == null) {
             throw new BusinessException("Mã giảm giá '" + code.trim().toUpperCase() + "' không hợp lệ, đã hết hạn hoặc đã hết lượt.");
+        }
+        if (coupon.getAssignedUserId() != null && (currentUserId == null || !coupon.getAssignedUserId().equals(currentUserId))) {
+            throw new BusinessException("Mã " + coupon.getCode() + " là voucher riêng của khách hàng khác.");
         }
         BigDecimal safeSub = subtotal != null ? subtotal : BigDecimal.ZERO;
         if (safeSub.compareTo(coupon.getMinOrderValue()) < 0) {
@@ -97,6 +104,11 @@ public class PaymentCouponService {
         }
         if (c.getUsageLimit() < 0) c.setUsageLimit(0);
         couponDAO.saveCoupon(c, actorStaffId);
+    }
+
+    public void setCouponActive(int couponId, boolean active, int actorStaffId) throws SQLException {
+        if (couponId <= 0) throw new IllegalArgumentException("Không tìm thấy mã giảm giá.");
+        couponDAO.setCouponActive(couponId, active, actorStaffId);
     }
 
     public void deleteCoupon(int couponId, int actorStaffId) throws SQLException {
@@ -210,9 +222,19 @@ public class PaymentCouponService {
         return paymentRefundDAO.searchPayments(keyword, status, fromDate, toDate);
     }
 
+    public List<BookingPayment> searchPayments(String keyword, String status, LocalDate fromDate, LocalDate toDate,
+                                               String method, String type) throws SQLException {
+        return paymentRefundDAO.searchPayments(keyword, status, fromDate, toDate, method, type);
+    }
+
     public void updatePaymentStatusByStaff(int paymentId, String status, int actorStaffId) throws SQLException {
         if (status == null || !VALID_PAYMENT_STATUS.contains(status.toUpperCase())) {
             throw new BusinessException("Trạng thái thanh toán không hợp lệ.");
+        }
+        if ("PAID".equalsIgnoreCase(status)) {
+            // Chi luong thanh toan that (khach quet QR xac nhan / thu ngan thu tai quay) moi duoc ghi nhan da thu
+            throw new BusinessException("Khách chưa giao dịch thành công nên không thể xác nhận đã thanh toán. "
+                    + "Hãy chờ khách hoàn tất chuyển khoản hoặc thu tiền tại trang Thu ngân.");
         }
         try {
             paymentRefundDAO.updatePaymentStatus(paymentId, status.toUpperCase(), actorStaffId);

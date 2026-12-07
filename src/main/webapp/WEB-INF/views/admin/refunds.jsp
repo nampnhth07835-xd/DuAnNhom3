@@ -13,9 +13,9 @@
         <div class="card mb-3">
             <div class="card-body flex flex-wrap gap-sm">
                 <a href="${ctx}/admin/refunds" class="btn btn-sm ${empty statusFilter ? 'btn-primary' : 'btn-outline'}">Tất cả phiếu hoàn</a>
-                <a href="${ctx}/admin/refunds?status=PENDING" class="btn btn-sm ${statusFilter == 'PENDING' ? 'btn-primary' : 'btn-outline'}">Chờ duyệt (PENDING)</a>
-                <a href="${ctx}/admin/refunds?status=PROCESSED" class="btn btn-sm ${statusFilter == 'PROCESSED' ? 'btn-primary' : 'btn-outline'}">Đã hoàn tiền (PROCESSED)</a>
-                <a href="${ctx}/admin/refunds?status=REJECTED" class="btn btn-sm ${statusFilter == 'REJECTED' ? 'btn-primary' : 'btn-outline'}">Từ chối (REJECTED)</a>
+                <a href="${ctx}/admin/refunds?status=PENDING" class="btn btn-sm ${statusFilter == 'PENDING' ? 'btn-primary' : 'btn-outline'}">Chờ duyệt</a>
+                <a href="${ctx}/admin/refunds?status=PROCESSED" class="btn btn-sm ${statusFilter == 'PROCESSED' ? 'btn-primary' : 'btn-outline'}">Đã hoàn tiền</a>
+                <a href="${ctx}/admin/refunds?status=REJECTED" class="btn btn-sm ${statusFilter == 'REJECTED' ? 'btn-primary' : 'btn-outline'}">Từ chối</a>
             </div>
         </div>
 

@@ -59,7 +59,7 @@
                                     </div>
                                     <div class="form-group">
                                         <label class="form-label" for="bkTime">Giờ đến <span class="required">*</span></label>
-                                        <input id="bkTime" name="arrivalTime" type="time" step="300" class="form-control"
+                                        <input id="bkTime" name="arrivalTime" type="time" step="300" class="form-control" data-no-past data-date-input="bkDate" data-lead="<c:out value='${minLeadMinutes}'/>"
                                                value="<c:out value='${draft.arrivalTime}'/>">
                                         <div class="text-muted mt-1" style="font-size: 0.8rem;">
                                             Giờ mở cửa:
@@ -75,10 +75,11 @@
                                     <div class="form-group">
                                         <label class="form-label" for="bkDuration">Thời gian dùng bữa</label>
                                         <select id="bkDuration" name="durationHours" class="form-select">
-                                            <c:forEach var="h" items="1.0,1.5,2.0,2.5,3.0,4.0,5.0,6.0,8.0,10.0,12.0"><c:if test="${h <= maxStayHours}">
+                                            <c:forEach var="h" items="1.0,1.5,2.0,2.5,3.0,3.5,4.0,4.5,5.0,6.0,7.0,8.0,10.0,12.0"><c:if test="${h <= maxStayHours}">
                                                 <option value="${h}" ${draft.durationHours == h ? 'selected' : ''}>${h} giờ</option></c:if>
                                             </c:forEach>
                                         </select>
+                                        <div id="durationNote" class="bk-duration-note"></div>
                                     </div>
                                 </div>
                                 <div class="form-group mb-0">
@@ -351,7 +352,7 @@
                             </div>
 
                             <div style="display: grid; gap: 9px; font-size: 0.92rem;">
-                                <div class="flex-between"><span class="text-muted">Phụ thu bàn &amp; giờ</span><strong id="billTableSurcharge">0 đ</strong></div>
+                                <div class="flex-between"><span class="text-muted">Phụ thu bàn &amp; giờ ngồi thêm</span><strong id="billTableSurcharge">0 đ</strong></div>
                                 <c:if test="${draft.estimatedDecorCost > 0}"><div class="flex-between"><span class="text-muted">Trang trí</span><strong><fmt:formatNumber value="${draft.estimatedDecorCost}" type="number" groupingUsed="true"/> đ</strong></div></c:if>
                                 <c:if test="${draft.cakePrice > 0}"><div class="flex-between"><span class="text-muted">Bánh</span><strong><fmt:formatNumber value="${draft.cakePrice}" type="number" groupingUsed="true"/> đ</strong></div></c:if>
                                 <c:if test="${draft.giftPrice > 0}"><div class="flex-between"><span class="text-muted">Hoa &amp; quà</span><strong><fmt:formatNumber value="${draft.giftPrice}" type="number" groupingUsed="true"/> đ</strong></div></c:if>
@@ -385,7 +386,7 @@
     </div>
 </main>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261206c"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261207a"></script>
 <script>
 const CTX = '${ctx}';
 const TODAY = '<c:out value="${todayDate}"/>';
@@ -394,6 +395,8 @@ const DEPOSIT_PERCENT = Number('${not empty policy ? policy.depositRequirementPe
 const DEPOSIT_MINUTES = Number('${depositMinutes}');
 const MAX_ADVANCE_DAYS = Number('${maxAdvanceDays}') || 10;
 const MAX_STAY_HOURS = Number('${maxStayHours}') || 4;
+const FREE_STAY_HOURS = Number('${freeStayHours}') || 2;
+const EXTRA_HOUR_FEE = Number('${extraHourFee}') || 0;
 const MIN_LEAD = Math.max(0, Number('${minLeadMinutes}') || 0);
 const SERVICES_TOTAL = Number('${draft.estimatedDecorCost != null ? draft.estimatedDecorCost : 0}')
     + Number('${draft.cakePrice != null ? draft.cakePrice : 0}')
@@ -402,7 +405,7 @@ const SERVICES_TOTAL = Number('${draft.estimatedDecorCost != null ? draft.estima
     + Number('${draft.photographyFee != null ? draft.photographyFee : 0}');
 const SLOTS = [
     <c:forEach var="ts" items="${timeSlots}" varStatus="st">
-    { id: ${ts.slotId}, start: '<c:out value="${ts.startTime}"/>'.substring(0, 5), end: '<c:out value="${ts.endTime}"/>'.substring(0, 5), surcharge: Number('${ts.slotSurcharge != null ? ts.slotSurcharge : 0}') }<c:if test="${!st.last}">,</c:if>
+    { id: ${ts.slotId}, start: '<c:out value="${ts.startTime}"/>'.substring(0, 5), end: '<c:out value="${ts.endTime}"/>'.substring(0, 5), surcharge: 0 }<c:if test="${!st.last}">,</c:if>
     </c:forEach>
 ];
 let appliedDiscount = 0;
@@ -563,19 +566,54 @@ function renderGuestFloorMap(data) {
 }
 
 /* ---------- Tien coc ---------- */
+/* ---------- Thoi gian dung bua: mien phi ban trong FREE_STAY_HOURS gio, qua gio thu phu phi + bat buoc coc ---------- */
+function durationHours() { return Number($('bkDuration').value) || FREE_STAY_HOURS; }
+function isOvertime() { return durationHours() > FREE_STAY_HOURS; }
+function overtimeFee() {
+    if (!isOvertime()) return 0;
+    const halfHours = Math.ceil((durationHours() - FREE_STAY_HOURS) * 2);
+    return Math.round(EXTRA_HOUR_FEE * halfHours / 2);
+}
+function durationLabel(h) {
+    const whole = Math.floor(h), mins = Math.round((h - whole) * 60);
+    return (whole ? whole + ' giờ' : '') + (mins ? (whole ? ' ' : '') + mins + ' phút' : '');
+}
+function renderDurationNote() {
+    const sel = $('bkDuration');
+    if (!sel) return;
+    Array.from(sel.options).forEach(o => {
+        const h = Number(o.value);
+        o.textContent = durationLabel(h) + (h <= FREE_STAY_HOURS ? ' · miễn phí bàn' : ' · có phụ phí');
+    });
+    const note = $('durationNote');
+    if (!note) return;
+    if (isOvertime()) {
+        note.className = 'bk-duration-note is-warn';
+        note.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Bạn chọn ' + durationLabel(durationHours())
+            + ', vượt ' + durationLabel(durationHours() - FREE_STAY_HOURS) + ' so với thời gian miễn phí. Phụ phí <strong>'
+            + fmtVnd(overtimeFee()) + '</strong> và <strong>bắt buộc đặt cọc</strong>.';
+    } else {
+        note.className = 'bk-duration-note';
+        note.innerHTML = '<i class="fa-regular fa-clock"></i> Chỉ khi dùng bữa từ <strong>' + durationLabel(FREE_STAY_HOURS)
+            + ' trở xuống</strong> mới được miễn phí bàn và không cần cọc. Ngồi lâu hơn thu thêm '
+            + fmtVnd(EXTRA_HOUR_FEE) + ' mỗi giờ và phải đặt cọc.';
+    }
+}
+
 function depositRequired() {
-    return HAS_SERVICES;
+    return HAS_SERVICES || isOvertime();
 }
 function getSubtotal() {
     const slot = findSlot($('bkTime').value);
     const tableOpt = $('bkTable').selectedOptions[0];
     const tableFee = tableOpt ? Number(tableOpt.dataset.surcharge || 0) : 0;
-    return (slot ? slot.surcharge : 0) + tableFee + SERVICES_TOTAL;
+    return (slot ? slot.surcharge : 0) + tableFee + overtimeFee() + SERVICES_TOTAL;
 }
 function recalcBillSummary() {
+    renderDurationNote();
     const slot = findSlot($('bkTime').value);
     const tableOpt = $('bkTable').selectedOptions[0];
-    const fees = (slot ? slot.surcharge : 0) + (tableOpt ? Number(tableOpt.dataset.surcharge || 0) : 0);
+    const fees = (slot ? slot.surcharge : 0) + (tableOpt ? Number(tableOpt.dataset.surcharge || 0) : 0) + overtimeFee();
     const total = Math.max(0, getSubtotal() - appliedDiscount);
     const deposit = depositRequired() ? Math.round(total * DEPOSIT_PERCENT / 100) : 0;
     $('billTableSurcharge').textContent = fmtVnd(fees);
@@ -594,7 +632,7 @@ function recalcBillSummary() {
     } else {
         notice.className = 'alert alert-success mt-3 mb-0';
         notice.innerHTML = '<i class="fa-solid fa-circle-check"></i> Không cần đặt cọc. '
-            + 'Bạn chỉ đặt bàn (không chọn dịch vụ) nên '
+            + 'Bạn chỉ đặt bàn trong ' + durationLabel(FREE_STAY_HOURS) + ' miễn phí và không chọn dịch vụ nên '
             + 'chỉ cần thanh toán tại nhà hàng.';
         $('submitBookingLabel').textContent = 'Xác nhận đặt bàn';
     }
@@ -701,7 +739,7 @@ document.addEventListener('DOMContentLoaded', function () {
     $('bkTime').addEventListener('change', function () { refreshLiveTables(); saveDraft(); });
     $('bkGuests').addEventListener('input', function () { applyTableFilter(); if (guestFloorMap) guestFloorMap.setGuestCount(Number($('bkGuests').value || 0)); });
     $('bkGuests').addEventListener('change', saveDraft);
-    $('bkDuration').addEventListener('change', function () { refreshLiveTables(); saveDraft(); });
+    $('bkDuration').addEventListener('change', function () { refreshLiveTables(); recalcBillSummary(); saveDraft(); });
     $('bkTable').addEventListener('change', function () { recalcBillSummary(); saveDraft(); if (guestFloorMap) guestFloorMap.select($('bkTable').value); });
 
     // Di chon dich vu: luu lai ngay/gio/ban/lien he truoc khi chuyen trang, quay lai mo dung buoc 2

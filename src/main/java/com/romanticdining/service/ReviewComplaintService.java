@@ -56,7 +56,7 @@ public class ReviewComplaintService {
             throw new BusinessException("Không tìm thấy đơn đặt bàn hợp lệ thuộc tài khoản của bạn.");
         }
         if (!BookingStatus.COMPLETED.equalsIgnoreCase(booking.getBookingStatus())) {
-            throw new BusinessException("Chỉ có thể gửi đánh giá cho đơn đặt bàn đã hoàn tất (COMPLETED).");
+            throw new BusinessException("Chỉ có thể gửi đánh giá cho đơn đặt bàn đã hoàn tất.");
         }
         if (dao.findReviewByBookingId(bookingId) != null) {
             throw new BusinessException("Đơn đặt bàn này đã được bạn đánh giá trước đó.");

@@ -404,7 +404,6 @@
                             <th>Nhà hàng</th>
                             <th>Tên khung giờ</th>
                             <th>Giờ bắt đầu &ndash; kết thúc</th>
-                            <th>Phụ thu khung giờ</th>
                             <th style="text-align: right;">Thao tác</th>
                         </tr>
                     </thead>
@@ -414,7 +413,6 @@
                                 <td><c:out value="${ts.restaurantName}"/></td>
                                 <td><strong><c:out value="${ts.slotName}"/></strong></td>
                                 <td><span class="badge badge-info">${ts.startTime} &ndash; ${ts.endTime}</span></td>
-                                <td><fmt:formatNumber value="${ts.slotSurcharge}" type="number" groupingUsed="true"/> đ</td>
                                 <td style="text-align: right; white-space: nowrap;">
                                     <button type="button" class="btn btn-ghost btn-sm"
                                             data-id="${ts.slotId}" data-rest="${ts.restaurantId}"
@@ -684,10 +682,6 @@
                         <input id="tsEnd" name="endTime" type="time" class="form-control" required value="20:00">
                     </div>
                 </div>
-                <div class="form-group mb-0">
-                    <label class="form-label">Phụ thu khung giờ (VNĐ)</label>
-                    <input id="tsSurcharge" name="slotSurcharge" type="number" min="0" step="10000" class="form-control" value="0">
-                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
@@ -799,7 +793,6 @@ function openSlotModal() {
     document.getElementById('tsName').value = '';
     document.getElementById('tsStart').value = '18:00';
     document.getElementById('tsEnd').value = '20:00';
-    document.getElementById('tsSurcharge').value = '0';
     App.openModal('slotModal');
 }
 function editSlotFromBtn(btn) {
@@ -810,7 +803,7 @@ function editSlotFromBtn(btn) {
     document.getElementById('tsName').value = d.name || '';
     document.getElementById('tsStart').value = (d.start || '18:00').substring(0, 5);
     document.getElementById('tsEnd').value = (d.end || '20:00').substring(0, 5);
-    document.getElementById('tsSurcharge').value = d.surcharge || '0';
+
     App.openModal('slotModal');
 }
 </script>

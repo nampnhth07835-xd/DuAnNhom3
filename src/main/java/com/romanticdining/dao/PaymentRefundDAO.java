@@ -268,6 +268,15 @@ public class PaymentRefundDAO extends BaseDAO {
 
     public List<BookingPayment> searchPayments(String keyword, String status, LocalDate fromDate, LocalDate toDate)
             throws SQLException {
+        return searchPayments(keyword, status, fromDate, toDate, null, null);
+    }
+
+    /**
+     * Nhu tren + loc phuong thuc (CASH = tien mat; QR = moi hinh thuc chuyen khoan / khong phai tien mat)
+     * va loai thanh toan (DEPOSIT / REMAINING_AT_STORE / FULL_PREPAY).
+     */
+    public List<BookingPayment> searchPayments(String keyword, String status, LocalDate fromDate, LocalDate toDate,
+                                               String method, String type) throws SQLException {
         StringBuilder sql = new StringBuilder("""
                 SELECT bp.*, b.[booking_code], u.[full_name] AS customer_name, r.[restaurant_name]
                 FROM [booking_payments] bp
@@ -293,6 +302,15 @@ public class PaymentRefundDAO extends BaseDAO {
         if (toDate != null) {
             sql.append(" AND bp.[paid_at] < DATEADD(DAY, 1, ?) ");
             params.add(Date.valueOf(toDate));
+        }
+        if ("CASH".equals(method)) {
+            sql.append(" AND bp.[payment_method] = 'CASH' ");
+        } else if ("QR".equals(method)) {
+            sql.append(" AND bp.[payment_method] <> 'CASH' ");
+        }
+        if (type != null && !type.isBlank()) {
+            sql.append(" AND bp.[payment_type] = ? ");
+            params.add(type.trim());
         }
         sql.append(" ORDER BY bp.[payment_id] DESC");
 

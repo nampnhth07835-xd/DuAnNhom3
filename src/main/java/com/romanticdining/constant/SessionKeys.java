@@ -97,6 +97,11 @@ public final class SessionKeys {
         HttpSession session = req.getSession(true);
         try { req.changeSessionId(); } catch (IllegalStateException ignored) {}
         session.setAttribute(STAFF_USER, staff);
+        // Nhan vien khac dang nhap tren cung trinh duyet -> bo phien Quan ly cu (khong de nhan vien vao duoc trang quan ly)
+        User admin = (User) session.getAttribute(ADMIN_USER);
+        if (admin != null && staff != null && admin.getUserId() != staff.getUserId()) {
+            session.removeAttribute(ADMIN_USER);
+        }
     }
 
     public static void setCustomerSession(HttpServletRequest req, User customer) {

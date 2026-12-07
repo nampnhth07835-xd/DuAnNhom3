@@ -248,7 +248,7 @@ public class MenuComboServlet extends HttpServlet {
                 int detailId = ValidationUtil.parseIntOrDefault(req.getParameter("detailId"), 0);
                 int replId = ValidationUtil.parseIntOrDefault(req.getParameter("replacementItemId"), 0);
                 menuService.swapItemInBookingMenu(currentUser.getUserId(), detailId, replId);
-                FlashMessageUtil.setSuccess(req, "Đã đổi món trực tiếp trong đơn đặt bàn (COMBO_SWAPPED)!");
+                FlashMessageUtil.setSuccess(req, "Đã đổi món trực tiếp trong đơn đặt bàn!");
 
             // [VŨ - R220 & R223] Gọi thêm món lẻ ngoài Combo (INSERT item_source = 'EXTRA_ITEM') trực tiếp vào đơn đang mở & đồng bộ hóa đơn
             } else if ("addBookingExtraItem".equals(action)) {

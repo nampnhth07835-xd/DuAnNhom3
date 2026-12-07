@@ -208,6 +208,69 @@ public class TableOpsDAO extends BaseDAO {
         return list;
     }
 
+    /**
+     * Ban co the check-in cho don (doi ban luc khach den): ban dang AVAILABLE, du cho cho so khach,
+     * khong bi khoa / giu tam trong ca va KHONG trung gio voi don khac (tinh ca thoi gian don ban buffer_minutes).
+     * Gom ca ban khach da dat (isCurrent = true) neu ban do van hop le.
+     */
+    public List<Map<String, Object>> findCheckinTablesForBooking(int bookingId) throws SQLException {
+        int buf = BookingDAO.bufferMinutes();
+        String oStart = BookingDAO.B_START_MIN.replace("b.[", "o.[");
+        String oEnd = BookingDAO.B_END_MIN.replace("b.[", "o.[");
+        String bStart = BookingDAO.B_START_MIN.replace("tsb.[", "tsx.[");
+        String bEnd = BookingDAO.B_END_MIN.replace("tsb.[", "tsx.[");
+        String sql = """
+                SELECT t.[table_id], t.[table_number], t.[capacity], t.[surcharge],
+                       ra.[area_name], ra.[floor_number], ra.[floor_name],
+                       CASE WHEN t.[table_id] = b.[table_id] THEN 1 ELSE 0 END AS is_current
+                FROM [bookings] b
+                LEFT JOIN [time_slots] tsx ON tsx.[slot_id] = b.[slot_id]
+                INNER JOIN [restaurant_areas] ra ON ra.[restaurant_id] = b.[restaurant_id]
+                INNER JOIN [tables] t ON t.[area_id] = ra.[area_id]
+                WHERE b.[booking_id] = ? AND t.[status] = 'AVAILABLE'
+                  AND (t.[table_id] = b.[table_id] OR t.[capacity] >= b.[guest_count])
+                  AND NOT EXISTS (
+                      SELECT 1 FROM [table_availability_slots] tas
+                      WHERE tas.[table_id] = t.[table_id] AND tas.[slot_id] = b.[slot_id]
+                        AND tas.[booking_date] = b.[booking_date]
+                        AND (tas.[status] = 'BLOCKED'
+                             OR (t.[table_id] <> b.[table_id] AND tas.[status] = 'HOLD_TEMPORARY' AND tas.[hold_expires_at] >= GETDATE()))
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM [bookings] o
+                      LEFT JOIN [time_slots] tso ON tso.[slot_id] = o.[slot_id]
+                      WHERE o.[booking_date] = b.[booking_date] AND o.[booking_id] <> b.[booking_id]
+                        AND o.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
+                        AND (o.[table_id] = t.[table_id]
+                             OR EXISTS (SELECT 1 FROM [booking_extra_tables] e WHERE e.[booking_id] = o.[booking_id] AND e.[table_id] = t.[table_id]))
+                        AND OSTART < BEND + BUF AND OEND + BUF > BSTART
+                  )
+                ORDER BY is_current DESC, ra.[floor_number] ASC, t.[table_number] ASC
+                """.replace("OSTART", oStart).replace("OEND", oEnd).replace("BSTART", bStart).replace("BEND", bEnd)
+                .replace("BUF", String.valueOf(buf));
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("tableId", rs.getInt("table_id"));
+                    m.put("tableNumber", rs.getString("table_number"));
+                    m.put("capacity", rs.getInt("capacity"));
+                    m.put("surcharge", getBigDecimalOrZero(rs, "surcharge"));
+                    m.put("areaName", rs.getNString("area_name"));
+                    int floor = rs.getInt("floor_number");
+                    String floorName = rs.getNString("floor_name");
+                    m.put("floorName", floorName != null && !floorName.isBlank() ? floorName : "Tầng " + Math.max(1, floor));
+                    m.put("current", rs.getInt("is_current") == 1);
+                    list.add(m);
+                }
+            }
+        }
+        return list;
+    }
+
     // ------------------------------------------------------------------ Gop ban
 
     /** Gop them 1 ban trong vao don (nhom khach dong hon) - phu phi ban duoc cong vao hoa don. */

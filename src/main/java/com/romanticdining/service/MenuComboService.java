@@ -302,7 +302,7 @@ public class MenuComboService {
                     if ("AVAILABLE".equalsIgnoreCase(itemStatus)) {
                         extras.put(itemId, extras.getOrDefault(itemId, 0) + qty);
                     } else {
-                        skipped.add("Món lẻ '" + itemName + "' hiện hết hàng (OUT_OF_STOCK) - đã bỏ qua.");
+                        skipped.add("Món lẻ '" + itemName + "' hiện hết hàng - đã bỏ qua.");
                     }
                 } else if (!"AVAILABLE".equalsIgnoreCase(itemStatus)) {
                     skipped.add("Món trong combo '" + itemName + "' hiện tạm hết hàng.");

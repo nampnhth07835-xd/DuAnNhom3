@@ -1,0 +1,31 @@
+<%@ page pageEncoding="UTF-8" %>
+<%--
+  O chon ban khi check-in (cho phep doi sang ban trong khac luc khach den).
+  Can dat truoc: ckBooking = don can check-in, ckTables = danh sach ban hop le (TableOpsDAO.findCheckinTablesForBooking).
+  Mac dinh chon dung ban khach da dat. Doi ban KHONG mat phi doi: he thong bo phu thu ban cu, thay bang phu thu ban moi,
+  nen moi lua chon chi ghi PHAN CHENH LECH so voi ban da dat (dat hon / re hon / khong doi gia).
+  Khong co ban nao khac -> khong hien o chon.
+--%>
+<c:set var="ckHasOther" value="false"/>
+<c:set var="ckCurSurcharge" value="0"/>
+<c:forEach var="ft" items="${ckTables}">
+    <c:choose>
+        <c:when test="${ft.current}"><c:set var="ckCurSurcharge" value="${ft.surcharge}"/></c:when>
+        <c:otherwise><c:set var="ckHasOther" value="true"/></c:otherwise>
+    </c:choose>
+</c:forEach>
+<c:if test="${ckHasOther}">
+    <select name="targetTableId" class="form-select ck-table-select"
+            title="Bàn xếp cho khách. Đổi bàn không mất phí đổi: chỉ tính chênh lệch phụ thu giữa bàn mới và bàn đã đặt.">
+        <option value="${ckBooking.tableId}" data-table="${fn:escapeXml(ckBooking.tableNumber)}" data-current="1" selected>Bàn ${fn:escapeXml(ckBooking.tableNumber)} (bàn đã đặt)</option>
+        <optgroup label="Đổi sang bàn trống khác (giá so với bàn đã đặt)">
+            <c:forEach var="ft" items="${ckTables}">
+                <c:if test="${not ft.current}">
+                    <c:set var="ckDiff" value="${ft.surcharge - ckCurSurcharge}"/>
+                    <c:set var="ckPrice"><c:choose><c:when test="${ckDiff > 0}">thu thêm <fmt:formatNumber value="${ckDiff}" type="number" groupingUsed="true"/>đ</c:when><c:when test="${ckDiff < 0}">rẻ hơn <fmt:formatNumber value="${-ckDiff}" type="number" groupingUsed="true"/>đ</c:when><c:otherwise>không đổi giá</c:otherwise></c:choose></c:set>
+                    <option value="${ft.tableId}" data-table="${fn:escapeXml(ft.tableNumber)}" data-price="${ckPrice}">Bàn ${fn:escapeXml(ft.tableNumber)} · ${fn:escapeXml(ft.floorName)} · ${ft.capacity} chỗ · ${ckPrice}</option>
+                </c:if>
+            </c:forEach>
+        </optgroup>
+    </select>
+</c:if>

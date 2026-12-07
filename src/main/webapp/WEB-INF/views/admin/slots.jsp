@@ -107,7 +107,6 @@
                             <tr>
                                 <th>Tên ca</th>
                                 <th>Giờ</th>
-                                <th>Phụ phí</th>
                                 <th style="text-align: right;">Thao tác</th>
                             </tr>
                         </thead>
@@ -116,7 +115,6 @@
                                 <tr>
                                     <td><strong><c:out value="${s.slotName}"/></strong></td>
                                     <td><c:out value="${s.timeRangeLabel}"/></td>
-                                    <td><fmt:formatNumber value="${s.slotSurcharge}" type="number" groupingUsed="true"/> đ</td>
                                     <td style="text-align: right; white-space: nowrap;">
                                         <button type="button" class="btn btn-ghost btn-sm"
                                                 data-id="${s.slotId}"
@@ -238,10 +236,6 @@
                         <input id="mSlotEnd" name="endTime" type="time" class="form-control" data-rules="required" value="20:00">
                     </div>
                 </div>
-                <div class="form-group mb-0">
-                    <label class="form-label">Phụ phí khung giờ (VNĐ)</label>
-                    <input id="mSlotSurcharge" name="slotSurcharge" type="number" step="50000" min="0" class="form-control" value="0">
-                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
@@ -258,7 +252,7 @@ function openSlotModal() {
     document.getElementById('mSlotName').value = '';
     document.getElementById('mSlotStart').value = '18:00';
     document.getElementById('mSlotEnd').value = '20:00';
-    document.getElementById('mSlotSurcharge').value = '0';
+
     App.openModal('slotModal');
 }
 
@@ -269,7 +263,7 @@ function editSlotFromBtn(btn) {
     document.getElementById('mSlotName').value = d.name || '';
     document.getElementById('mSlotStart').value = (d.start || '').substring(0, 5);
     document.getElementById('mSlotEnd').value = (d.end || '').substring(0, 5);
-    document.getElementById('mSlotSurcharge').value = d.surcharge || '0';
+
     App.openModal('slotModal');
 }
 </script>

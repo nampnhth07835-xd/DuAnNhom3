@@ -161,7 +161,7 @@
                                     <tr>
                                         <td>#${p.paymentId}</td>
                                         <td><strong><c:out value="${p.bookingCode}"/></strong></td>
-                                        <td><c:out value="${p.paymentType}"/></td>
+                                        <td><span data-status-code><c:out value="${p.paymentType}"/></span></td>
                                         <td><span class="badge badge-neutral"><c:out value="${p.paymentMethod}"/></span></td>
                                         <td><fmt:formatNumber value="${p.amount}" type="number" groupingUsed="true"/> đ</td>
                                         <td><span class="badge ${p.paymentStatus == 'PAID' ? 'badge-success' : 'badge-warning'}"><c:out value="${p.paymentStatus}"/></span></td>

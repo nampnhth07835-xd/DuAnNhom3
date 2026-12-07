@@ -62,6 +62,12 @@ public class AdminAnalyticsServlet extends HttpServlet {
         Integer restaurantId = AppConfig.getPrimaryRestaurantId();
         LocalDate fromDate = ValidationUtil.parseDateOrNull(req.getParameter("fromDate"));
         LocalDate toDate = ValidationUtil.parseDateOrNull(req.getParameter("toDate"));
+        if (fromDate != null && toDate != null && toDate.isBefore(fromDate)) {
+            LocalDate tmp = fromDate; fromDate = toDate; toDate = tmp;
+        }
+        // Bo loc Kenh dat / Trang thai don (chi nhan gia tri hop le; con lai = Tat ca)
+        String channel = pickAllowed(req.getParameter("channel"), CHANNELS);
+        String status = pickAllowed(req.getParameter("status"), STATUSES);
 
         // [VŨ - R278] Endpoint xuất báo cáo thống kê (/admin/reports?format=xlsx|csv|pdf|print)
         // Cách hoạt động: đọc tham số format -> gọi AnalyticsService xuất thẳng ra OutputStream (hoặc forward bản in HTML).
@@ -73,27 +79,28 @@ public class AdminAnalyticsServlet extends HttpServlet {
                     resp.setContentType("text/csv; charset=UTF-8");
                     resp.setHeader("Content-Disposition",
                             "attachment; filename=\"RomanticDining_Report_" + dateTag + ".csv\"");
-                    analyticsService.exportCsvReport(restaurantId, fromDate, toDate, resp.getOutputStream());
+                    analyticsService.exportCsvReport(restaurantId, fromDate, toDate, channel, status, resp.getOutputStream());
                 } else if ("pdf".equalsIgnoreCase(format)) {
                     resp.setContentType("application/pdf");
                     resp.setHeader("Content-Disposition",
                             "attachment; filename=\"RomanticDining_Analytics_" + dateTag + ".pdf\"");
-                    analyticsService.exportPdfReport(restaurantId, fromDate, toDate, resp.getOutputStream());
+                    analyticsService.exportPdfReport(restaurantId, fromDate, toDate, channel, status, resp.getOutputStream());
                 } else if ("print".equalsIgnoreCase(format)) {
                     req.setAttribute("kpis", analyticsService.getLiveExecutiveKpis(restaurantId));
-                    req.setAttribute("dailyStats", analyticsService.getDailyAnalytics(restaurantId, fromDate, toDate));
-                    req.setAttribute("statusByRestaurant", analyticsService.getBookingStatusByRestaurant(restaurantId, fromDate, toDate));
+                    req.setAttribute("dailyStats", analyticsService.getDailyAnalytics(restaurantId, fromDate, toDate, channel, status));
+                    req.setAttribute("statusByRestaurant", analyticsService.getBookingStatusByRestaurant(restaurantId, fromDate, toDate, channel, status));
                     req.setAttribute("satisfactionByRestaurant", analyticsService.getSatisfactionByRestaurant(restaurantId));
                     req.setAttribute("topCombosAndItems", analyticsService.getTopCombosAndItemsByRestaurant(restaurantId, 10));
                     req.setAttribute("topExtraItems", analyticsService.getTopExtraItems(restaurantId, 10));
-                    req.setAttribute("periodGrowth", analyticsService.getPeriodGrowthComparison(restaurantId));
+                    req.setAttribute("periodGrowth", analyticsService.getPeriodGrowthComparison(restaurantId, channel, status));
                     req.setAttribute("printedDate", dateTag);
+                    req.setAttribute("filterLabel", filterLabel(fromDate, toDate, channel, status));
                     req.getRequestDispatcher("/WEB-INF/views/admin/analytics-print.jsp").forward(req, resp);
                 } else {
                     resp.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
                     resp.setHeader("Content-Disposition",
                             "attachment; filename=\"RomanticDining_Report_" + dateTag + ".xlsx\"");
-                    analyticsService.exportExcelReport(restaurantId, fromDate, toDate, resp.getOutputStream());
+                    analyticsService.exportExcelReport(restaurantId, fromDate, toDate, channel, status, resp.getOutputStream());
                 }
             } catch (SQLException ex) {
                 LOGGER.error("Error exporting analytics report", ex);
@@ -108,13 +115,13 @@ public class AdminAnalyticsServlet extends HttpServlet {
         req.setAttribute("scheduledJobs", ScheduledJobsManager.getJobStatuses());
         try {
             // [VŨ - R275] Doanh thu chi tiết theo ngày (daily_restaurant_analytics)
-            List<DailyRestaurantAnalytics> daily = analyticsService.getDailyAnalytics(restaurantId, fromDate, toDate);
+            List<DailyRestaurantAnalytics> daily = analyticsService.getDailyAnalytics(restaurantId, fromDate, toDate, channel, status);
             // [VŨ - R276] Xu hướng chủ đề & combo theo tháng (theme_combo_trend_analytics)
             List<ThemeComboTrendAnalytics> trends = analyticsService.getMonthlyTrends();
             // [VŨ - R274] Thống kê số lượng & tỷ lệ trạng thái đơn đặt bàn
-            List<Map<String, Object>> statusByRest = analyticsService.getBookingStatusByRestaurant(restaurantId, fromDate, toDate);
+            List<Map<String, Object>> statusByRest = analyticsService.getBookingStatusByRestaurant(restaurantId, fromDate, toDate, channel, status);
             // [VŨ - R283] So sánh tăng trưởng doanh thu & lượt đặt theo Năm/Tháng (tính % MoM)
-            List<Map<String, Object>> periodGrowth = analyticsService.getPeriodGrowthComparison(restaurantId);
+            List<Map<String, Object>> periodGrowth = analyticsService.getPeriodGrowthComparison(restaurantId, channel, status);
 
             com.romanticdining.entity.Restaurant primaryRest = spaceService.getRestaurantById(restaurantId, null);
             req.setAttribute("primaryRestaurant", primaryRest);
@@ -122,10 +129,18 @@ public class AdminAnalyticsServlet extends HttpServlet {
             // [VŨ - R275] Các chỉ số KPI tổng quan thời gian thực (doanh thu đặt, thực thu, TB/cặp, tỷ lệ hủy, điểm sao)
             req.setAttribute("kpis", analyticsService.getLiveExecutiveKpis(restaurantId));
             // Thong ke theo ky (hom nay, hom qua, tuan, thang, nam...) + don hom nay (coc / chua thanh toan)
-            req.setAttribute("periodSummaries", analyticsService.getPeriodSummaries(restaurantId, fromDate, toDate));
+            req.setAttribute("periodSummaries", analyticsService.getPeriodSummaries(restaurantId, fromDate, toDate, channel, status));
             req.setAttribute("todayDate", LocalDate.now());
+            // Bang "don trong ky": mac dinh hom nay; co chon khoang ngay -> cac don co ngay hen trong khoang; ap dung Kenh / Trang thai
+            LocalDate listFrom = fromDate != null ? fromDate : (toDate != null ? toDate : LocalDate.now());
+            LocalDate listTo = toDate != null ? toDate : (fromDate != null ? fromDate : LocalDate.now());
             req.setAttribute("todayBookings", new com.romanticdining.service.BookingService()
-                    .findAllAdminBookings(null, null, LocalDate.now()));
+                    .findAdminBookingsInRange(listFrom, listTo, channel, status));
+            req.setAttribute("listFrom", listFrom);
+            req.setAttribute("listTo", listTo);
+            req.setAttribute("listIsToday", listFrom.equals(LocalDate.now()) && listTo.equals(LocalDate.now()));
+            java.time.format.DateTimeFormatter dmy = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+            req.setAttribute("listRangeLabel", listFrom.equals(listTo) ? listFrom.format(dmy) : listFrom.format(dmy) + " – " + listTo.format(dmy));
             req.setAttribute("dailyStats", daily);
             req.setAttribute("monthlyTrends", trends);
             req.setAttribute("statusByRestaurant", statusByRest);
@@ -198,14 +213,72 @@ public class AdminAnalyticsServlet extends HttpServlet {
         }
 
         req.setAttribute("restaurantIdFilter", restaurantId);
-        req.setAttribute("fromDate", req.getParameter("fromDate"));
-        req.setAttribute("toDate", req.getParameter("toDate"));
+        req.setAttribute("toDate", toDate != null ? toDate.toString() : null);
+        req.setAttribute("fromDate", fromDate != null ? fromDate.toString() : null);
+        req.setAttribute("channelFilter", channel);
+        req.setAttribute("statusFilter", status);
+        req.setAttribute("filterLabel", filterLabel(fromDate, toDate, channel, status));
+        req.setAttribute("quickRanges", quickRanges(fromDate, toDate));
         req.setAttribute("isDashboardLayout", true);
         req.setAttribute("activeSidebar", "analytics");
         req.setAttribute("pageTitle", "Thống kê & báo cáo BI | L'Amour Ops");
         req.setAttribute("pageHeading", "Trung tâm thống kê kinh doanh, xu hướng & báo cáo tự động");
         req.setAttribute("pageSubtitle", "Đủ 10 nghiệp vụ BI (R274–R283): Tỷ lệ đơn, doanh thu, khuyến mãi, hài lòng, top 10 combo/extra, tăng trưởng kỳ, job ngầm, email & xuất PDF/Excel");
         req.getRequestDispatcher("/WEB-INF/views/admin/analytics.jsp").forward(req, resp);
+    }
+
+    private static final List<String> CHANNELS = List.of("ONLINE", "WALK_IN", "ADMIN");
+    private static final List<String> STATUSES = List.of("COMPLETED", "ARRIVED", "CONFIRMED", "PENDING", "CANCELLED");
+
+    private static String pickAllowed(String raw, List<String> allowed) {
+        if (raw == null) return null;
+        String v = raw.trim().toUpperCase();
+        return allowed.contains(v) ? v : null;
+    }
+
+    /** Mo ta bo loc dang ap dung (hien tren trang + ban in). */
+    private static String filterLabel(LocalDate from, LocalDate to, String channel, String status) {
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        StringBuilder sb = new StringBuilder();
+        if (from != null || to != null) {
+            LocalDate a = from != null ? from : to, b = to != null ? to : from;
+            sb.append(a.equals(b) ? a.format(f) : a.format(f) + " – " + b.format(f));
+        } else {
+            sb.append("Toàn bộ thời gian");
+        }
+        sb.append(" · Kênh: ").append(channel == null ? "Tất cả" : switch (channel) {
+            case "WALK_IN" -> "Khách vãng lai"; case "ADMIN" -> "Quản trị tạo"; default -> "Online";
+        });
+        sb.append(" · Trạng thái: ").append(status == null ? "Tất cả" : switch (status) {
+            case "COMPLETED" -> "Hoàn tất"; case "ARRIVED" -> "Đang phục vụ"; case "CONFIRMED" -> "Đã xác nhận";
+            case "PENDING" -> "Chờ xử lý"; default -> "Đã hủy";
+        });
+        return sb.toString();
+    }
+
+    /** Cac nut chon nhanh khoang ngay: Hom nay, Hom qua, 7 ngay qua, Thang nay, Quy nay, Nam nay. */
+    private static List<Map<String, Object>> quickRanges(LocalDate curFrom, LocalDate curTo) {
+        LocalDate today = LocalDate.now();
+        LocalDate monthStart = today.withDayOfMonth(1);
+        LocalDate quarterStart = today.withMonth(((today.getMonthValue() - 1) / 3) * 3 + 1).withDayOfMonth(1);
+        Object[][] defs = {
+                {"Hôm nay", today, today},
+                {"Hôm qua", today.minusDays(1), today.minusDays(1)},
+                {"7 ngày qua", today.minusDays(6), today},
+                {"Tháng này", monthStart, monthStart.plusMonths(1).minusDays(1)},
+                {"Quý này", quarterStart, quarterStart.plusMonths(3).minusDays(1)},
+                {"Năm nay", today.withDayOfYear(1), today.withDayOfYear(1).plusYears(1).minusDays(1)}
+        };
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Object[] d : defs) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("label", d[0]);
+            m.put("from", d[1].toString());
+            m.put("to", d[2].toString());
+            m.put("active", d[1].equals(curFrom) && d[2].equals(curTo));
+            list.add(m);
+        }
+        return list;
     }
 
     @Override

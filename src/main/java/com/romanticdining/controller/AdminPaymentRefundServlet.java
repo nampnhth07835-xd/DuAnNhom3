@@ -38,7 +38,7 @@ public class AdminPaymentRefundServlet extends BaseAdminServlet {
             forwardAdminView(req, resp, "/WEB-INF/views/admin/refunds.jsp", "refunds",
                     "Hủy bàn & hoàn cọc | L'Amour Ops",
                     "Quản lý hủy bàn & xử lý hoàn cọc",
-                    "Duyệt hoàn tiền cọc (PROCESSED) hoặc từ chối (REJECTED) theo chính sách nhà hàng");
+                    "Duyệt hoàn tiền cọc hoặc từ chối theo chính sách nhà hàng");
             return;
         }
 
@@ -81,9 +81,14 @@ public class AdminPaymentRefundServlet extends BaseAdminServlet {
         String status = getStr(req, "status");
         LocalDate fromDate = getDate(req, "fromDate");
         LocalDate toDate = getDate(req, "toDate");
+        // Loc theo phuong thuc (Tien mat / Chuyen khoan QR) va loai (Dat coc / Thanh toan tai quan / Tra truoc toan bo)
+        String method = getStr(req, "method");
+        if (method != null && !method.equals("CASH") && !method.equals("QR")) method = null;
+        String type = getStr(req, "type");
+        if (type != null && !java.util.Set.of("DEPOSIT", "REMAINING_AT_STORE", "FULL_PREPAY").contains(type)) type = null;
 
         try {
-            req.setAttribute("payments", service.searchPayments(keyword, status, fromDate, toDate));
+            req.setAttribute("payments", service.searchPayments(keyword, status, fromDate, toDate, method, type));
         } catch (SQLException ex) {
             LOGGER.error("Error searching payments", ex);
             FlashMessageUtil.setError(req, "Không thể tải lịch sử giao dịch thanh toán.");
@@ -91,6 +96,8 @@ public class AdminPaymentRefundServlet extends BaseAdminServlet {
 
         req.setAttribute("keyword", keyword);
         req.setAttribute("statusFilter", status);
+        req.setAttribute("methodFilter", method);
+        req.setAttribute("typeFilter", type);
         req.setAttribute("fromDate", req.getParameter("fromDate"));
         req.setAttribute("toDate", req.getParameter("toDate"));
         boolean staffPortal = req.getServletPath().startsWith("/staff");

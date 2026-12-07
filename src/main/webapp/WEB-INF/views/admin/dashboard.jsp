@@ -116,62 +116,9 @@
                         <p class="text-muted mt-1 mb-0" style="font-size: 0.84rem;">Gán &amp; thay đổi vai trò ADMIN, lễ tân, trang trí, đầu bếp...</p>
                     </div>
                 </a>
-                <a href="${ctx}/admin/audit-logs" class="card card-hover">
-                    <div class="card-body">
-                        <div class="feature-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
-                        <h4 class="mb-0">Audit logs</h4>
-                        <p class="text-muted mt-1 mb-0" style="font-size: 0.84rem;">Truy vết chi tiết toàn bộ thao tác quan trọng của nhân sự.</p>
-                    </div>
-                </a>
             </c:if>
         </div>
 
-        <!-- Recent Staff Audit Logs -->
-        <div class="card">
-            <div class="card-header">
-                <h3 class="mb-0">Hoạt động nhân sự gần nhất</h3>
-                <c:if test="${requestScope.currentUser.admin}">
-                    <a href="${ctx}/admin/audit-logs" class="btn btn-outline btn-sm">Xem tất cả &rarr;</a>
-                </c:if>
-            </div>
-            <div class="table-responsive">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Thời gian</th>
-                            <th>Nhân sự</th>
-                            <th>Hành động</th>
-                            <th>Bảng dữ liệu</th>
-                            <th>Mô tả chi tiết</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <c:choose>
-                            <c:when test="${empty recentLogs}">
-                                <tr><td colspan="5" class="text-center text-muted">Chưa có bản ghi nhật ký thao tác nào.</td></tr>
-                            </c:when>
-                            <c:otherwise>
-                                <c:forEach var="log" items="${recentLogs}">
-                                    <tr>
-                                        <td style="white-space: nowrap;"><c:out value="${log.createdAt}"/></td>
-                                        <td>
-                                            <strong><c:out value="${log.staffName}"/></strong>
-                                            <div class="text-muted" style="font-size: 0.78rem;"><c:out value="${log.staffEmail}"/></div>
-                                        </td>
-                                        <td><span class="badge badge-primary"><c:out value="${log.action}"/></span></td>
-                                        <td>
-                                            <code><c:out value="${log.targetTable}"/></code>
-                                            <c:if test="${not empty log.targetId}">#${log.targetId}</c:if>
-                                        </td>
-                                        <td><c:out value="${log.description}"/></td>
-                                    </tr>
-                                </c:forEach>
-                            </c:otherwise>
-                        </c:choose>
-                    </tbody>
-                </table>
-            </div>
-        </div>
     </main>
 </div>
 

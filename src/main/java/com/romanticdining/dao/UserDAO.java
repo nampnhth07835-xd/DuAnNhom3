@@ -450,7 +450,7 @@ public class UserDAO extends BaseDAO {
                 FROM [bookings] b
                 INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
                 INNER JOIN [tables] t ON b.[table_id] = t.[table_id]
-                INNER JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
+                LEFT JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
                 LEFT JOIN [booking_bill_summaries] bs ON b.[booking_id] = bs.[booking_id]
                 WHERE b.[user_id] = ?
                 ORDER BY b.[created_at] DESC

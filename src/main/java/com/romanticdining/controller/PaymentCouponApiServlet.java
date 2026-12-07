@@ -39,7 +39,9 @@ public class PaymentCouponApiServlet extends HttpServlet {
         String code = req.getParameter("code");
         BigDecimal subtotal = ValidationUtil.parseBigDecimalOrNull(req.getParameter("subtotal"));
         try {
-            Map<String, Object> data = paymentCouponService.previewCouponDiscount(code, subtotal);
+            User customer = SessionKeys.getCustomerUser(req);
+            Map<String, Object> data = paymentCouponService.previewCouponDiscount(code, subtotal,
+                    customer != null ? customer.getUserId() : null);
             JsonResponseUtil.sendSuccess(resp, "Áp dụng mã giảm giá thành công!", data);
         } catch (BusinessException ex) {
             JsonResponseUtil.sendError(resp, HttpServletResponse.SC_BAD_REQUEST, ex.getMessage());

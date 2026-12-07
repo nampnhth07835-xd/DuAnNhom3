@@ -38,7 +38,7 @@
 <div class="hdr">
     <div>
         <h1>Báo cáo thống kê kinh doanh &amp; xu hướng — L'Amour Dining</h1>
-        <small>Ngày xuất báo cáo: <c:out value="${printedDate}"/> · Bản in PDF tiếng Việt đầy đủ</small>
+        <small>Ngày xuất báo cáo: <c:out value="${printedDate}"/> · Bộ lọc: <c:out value="${filterLabel}"/></small>
     </div>
     <div class="no-print">
         <button type="button" class="btn btn-outline" onclick="window.print()">In / lưu PDF</button>

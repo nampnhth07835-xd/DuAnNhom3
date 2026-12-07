@@ -216,10 +216,41 @@
 }
 
 /* ---------- So do ban truc tiep nhieu tang (floor-map.js) ---------- */
-.live-floor-map .lfm-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.live-floor-map .lfm-floor-tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-.live-floor-map .lfm-type-select { width: auto; min-width: 180px; padding: 6px 10px; font-size: 0.85rem; }
 .live-floor-map .lfm-table { transition: opacity .15s ease; }
 .live-floor-map .lfm-table:hover { filter: brightness(1.12); }
 .live-floor-map .lfm-summary { margin-left: auto; font-size: 0.8rem; }
 .floor-tabs-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+
+/* ---- Thanh cong cu so do ban: tab tang dang phan doan + loc loai ban ---- */
+.live-floor-map {
+    border: 1px solid var(--color-border, #EADFD8); border-radius: 16px; padding: 12px; background: #FFFCFA;
+}
+.live-floor-map .lfm-toolbar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px;
+}
+.live-floor-map .lfm-floor-tabs {
+    display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px;
+    background: #F4ECE7; border: 1px solid #EADFD8; max-width: 100%;
+}
+.live-floor-map .lfm-tab {
+    display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 0; border-radius: 9px; cursor: pointer;
+    background: transparent; color: var(--color-text-muted, #7C6E74); font: inherit; font-size: 0.84rem; font-weight: 600;
+    transition: background .15s ease, color .15s ease, box-shadow .15s ease; white-space: nowrap;
+}
+.live-floor-map .lfm-tab:hover { color: var(--color-text, #2B1B21); background: rgba(255, 255, 255, 0.6); }
+.live-floor-map .lfm-tab.is-active { background: #FFF; color: var(--color-primary, #7B1E3B); box-shadow: 0 1px 2px rgba(50, 18, 28, .08), 0 4px 10px rgba(50, 18, 28, .06); }
+.live-floor-map .lfm-tab-count {
+    font-style: normal; font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: #E3F3E8; color: #2F7A4A;
+}
+.live-floor-map .lfm-tab-count.is-zero { background: #EFE7E3; color: #9A8A90; }
+.live-floor-map .lfm-type { position: relative; display: inline-flex; align-items: center; margin: 0; }
+.live-floor-map .lfm-type > i { position: absolute; left: 12px; color: var(--color-primary, #7B1E3B); font-size: 0.8rem; pointer-events: none; z-index: 1; }
+.live-floor-map .lfm-type .lfm-type-select { width: auto; min-width: 190px; min-height: 40px; height: 40px; padding: 6px 38px 6px 34px; font-size: 0.84rem; border-radius: 11px; }
+.live-floor-map .lfm-stage { border-radius: 12px; overflow: hidden; }
+.live-floor-map .lfm-legend { margin-top: 10px; gap: 8px 14px; font-size: 0.8rem; align-items: center; }
+@media (max-width: 640px) {
+    .live-floor-map { padding: 10px; }
+    .live-floor-map .lfm-floor-tabs, .live-floor-map .lfm-type, .live-floor-map .lfm-type-select { width: 100%; }
+    .live-floor-map .lfm-tab { flex: 1; justify-content: center; }
+}

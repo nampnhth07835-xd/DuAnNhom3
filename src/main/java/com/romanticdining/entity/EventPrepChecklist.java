@@ -29,6 +29,10 @@ public class EventPrepChecklist implements Serializable {
     public boolean isCompleted() { return completed; }
     public void setCompleted(boolean completed) { this.completed = completed; }
     public LocalDateTime getCompletedAt() { return completedAt; }
+    /** Gio xac nhan de hien thi: "HH:mm dd/MM". */
+    public String getCompletedAtText() {
+        return completedAt == null ? "" : completedAt.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM"));
+    }
     public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
     public Integer getCompletedByStaffId() { return completedByStaffId; }
     public void setCompletedByStaffId(Integer completedByStaffId) { this.completedByStaffId = completedByStaffId; }

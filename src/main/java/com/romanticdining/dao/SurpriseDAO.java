@@ -173,7 +173,8 @@ public class SurpriseDAO extends BaseDAO {
     public PersistedSurprise insertSurpriseForBooking(Connection conn, BookingDraft draft) throws SQLException {
         Integer mediaReqId = null;
         boolean hasMedia = (draft.getSongTitle() != null && !draft.getSongTitle().isBlank())
-                || (draft.getCustomVideoUrl() != null && !draft.getCustomVideoUrl().isBlank());
+                || (draft.getCustomVideoUrl() != null && !draft.getCustomVideoUrl().isBlank())
+                || draft.getPlayTimeSpot() != null || draft.isUseProjector();
         if (hasMedia) {
             String mediaSql = """
                     INSERT INTO [booking_media_requests]

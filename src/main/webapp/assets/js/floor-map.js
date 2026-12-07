@@ -94,8 +94,12 @@
             typeSel.appendChild(o);
         });
         typeSel.addEventListener('change', function () { state.type = typeSel.value; draw(); });
+        var typeWrap = html('label', 'lfm-type');
+        var typeIcon = html('i', 'fa-solid fa-chair');
+        typeWrap.appendChild(typeIcon);
+        typeWrap.appendChild(typeSel);
         toolbar.appendChild(floorTabs);
-        toolbar.appendChild(typeSel);
+        toolbar.appendChild(typeWrap);
         container.appendChild(toolbar);
 
         var stageWrap = html('div', 'svg-stage-wrap lfm-stage');
@@ -132,12 +136,18 @@
         function drawFloorTabs() {
             floorTabs.innerHTML = '';
             floors.forEach(function (f) {
-                var b = html('button', 'btn btn-sm ' + (f.floor === state.floor ? 'btn-primary' : 'btn-outline'));
+                var b = html('button', 'lfm-tab' + (f.floor === state.floor ? ' is-active' : ''));
                 b.type = 'button';
                 var count = (data.tables || []).filter(function (t) {
                     return floorOf(t) === f.floor && tableStatus(t) === 'AVAILABLE';
                 }).length;
-                b.textContent = f.name + ' (' + count + ' trống)';
+                var nm = html('span', 'lfm-tab-name');
+                nm.textContent = f.name;
+                var ct = html('em', 'lfm-tab-count' + (count ? '' : ' is-zero'));
+                ct.textContent = count + ' trống';
+                b.appendChild(nm);
+                b.appendChild(ct);
+                b.setAttribute('aria-pressed', f.floor === state.floor ? 'true' : 'false');
                 b.addEventListener('click', function () { state.floor = f.floor; draw(); });
                 floorTabs.appendChild(b);
             });
@@ -223,7 +233,7 @@
                 });
                 svg.appendChild(g);
             });
-            summary.textContent = ' · ' + (floors.filter(function (f) { return f.floor === state.floor; })[0] || {}).name
+            summary.textContent = (floors.filter(function (f) { return f.floor === state.floor; })[0] || {}).name
                 + ': ' + shown + ' bàn, ' + free + ' bàn trống';
         }
 

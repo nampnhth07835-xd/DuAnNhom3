@@ -30,8 +30,12 @@
                     <span class="text-muted" style="font-size: 0.85rem;"><c:out value="${booking.bookerName}"/> · <c:out value="${booking.bookerPhone}"/></span>
                 </div>
                 <div class="card-body" style="display: grid; gap: 8px; font-size: 0.92rem;">
-                    <c:if test="${bill.tableSurcharge > 0}">
-                        <div class="flex-between"><span>Phụ thu bàn &amp; giờ</span><span><fmt:formatNumber value="${bill.tableSurcharge}" type="number" groupingUsed="true"/> đ</span></div>
+                    <c:set var="stayFee" value="${not empty stayInfo and stayInfo.extraFee > 0 ? stayInfo.extraFee : 0}"/>
+                    <c:if test="${bill.tableSurcharge - stayFee > 0}">
+                        <div class="flex-between"><span>Phụ thu bàn &amp; giờ</span><span><fmt:formatNumber value="${bill.tableSurcharge - stayFee}" type="number" groupingUsed="true"/> đ</span></div>
+                    </c:if>
+                    <c:if test="${stayFee > 0}">
+                        <div class="flex-between" style="color: #B45309;"><span>Phụ phí ngồi quá giờ <small>(vào bàn ${stayInfo.checkInText}, ngồi ${stayInfo.stayedLabel} / đặt ${stayInfo.bookedLabel})</small></span><span><fmt:formatNumber value="${stayFee}" type="number" groupingUsed="true"/> đ</span></div>
                     </c:if>
                     <c:if test="${bill.decorCost > 0}">
                         <div class="flex-between"><span>Trang trí</span><span><fmt:formatNumber value="${bill.decorCost}" type="number" groupingUsed="true"/> đ</span></div>

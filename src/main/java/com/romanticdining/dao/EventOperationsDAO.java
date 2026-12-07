@@ -46,7 +46,7 @@ public class EventOperationsDAO extends BaseDAO {
                 INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
                 INNER JOIN [tables] t ON b.[table_id] = t.[table_id]
                 INNER JOIN [restaurant_areas] ra ON t.[area_id] = ra.[area_id]
-                INNER JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
+                LEFT JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
                 WHERE 1=1
                 """);
         List<Object> params = new ArrayList<>();
@@ -174,7 +174,7 @@ public class EventOperationsDAO extends BaseDAO {
                 INNER JOIN [bookings] b ON a.[booking_id] = b.[booking_id]
                 INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
                 INNER JOIN [tables] t ON b.[table_id] = t.[table_id]
-                INNER JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
+                LEFT JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
                 WHERE a.[staff_id] = ?
                 ORDER BY b.[booking_date] ASC, a.[assigned_at] DESC
                 """;

@@ -106,7 +106,9 @@ public class BookingDAO extends BaseDAO {
                         throw new IllegalArgumentException("Bàn đã chọn hiện đang tạm bảo trì.");
                     }
                     tableSurcharge = getBigDecimalOrZero(rs, "table_surcharge")
-                            .add(getBigDecimalOrZero(rs, "slot_surcharge"));
+                            // Khung gio phuc vu khong con phu phi (chi tinh phu phi ban + gio ngoi them)
+                            // Ngoi qua so gio mien phi -> cong phu phi gio vao phi ban
+                            .add(com.romanticdining.service.BookingService.overtimeFee(draft.getDurationHours()));
                     depositPercent = getBigDecimalOrZero(rs, "deposit_percent");
                 }
             }
@@ -364,7 +366,8 @@ public class BookingDAO extends BaseDAO {
                                 + capacity + " người. Vui lòng chọn bàn lớn hơn.");
                     }
                     newTableSurcharge = getBigDecimalOrZero(rs, "surcharge")
-                            .add(getBigDecimalOrZero(rs, "slot_surcharge"));
+                            .add(BigDecimal.ZERO); // khung gio khong con phu phi
+                    newTableSurcharge = newTableSurcharge.add(overtimeFeeInTx(conn, bookingId));
                     depositPercent = getBigDecimalOrZero(rs, "deposit_percent");
                 }
             }
@@ -388,7 +391,7 @@ public class BookingDAO extends BaseDAO {
                 try (PreparedStatement ps = conn.prepareStatement("""
                         UPDATE b SET b.[start_time] = ts.[start_time],
                                      b.[end_time] = DATEADD(MINUTE, CAST(ISNULL(b.[duration_hours], 2) * 60 AS INT), ts.[start_time])
-                        FROM [bookings] b INNER JOIN [time_slots] ts ON ts.[slot_id] = b.[slot_id]
+                        FROM [bookings] b LEFT JOIN [time_slots] ts ON ts.[slot_id] = b.[slot_id]
                         WHERE b.[booking_id] = ? AND b.[start_time] IS NOT NULL
                           AND (b.[start_time] < ts.[start_time] OR b.[start_time] >= ts.[end_time])
                         """)) {
@@ -580,10 +583,17 @@ public class BookingDAO extends BaseDAO {
      */
     public void updateBookingStatus(int bookingId, String newStatus, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE [bookings] SET [booking_status] = ? WHERE [booking_id] = ?")) {
+            // Ghi gio khach ngoi vao ban (ARRIVED) va gio roi ban (COMPLETED) de tinh thoi gian dung bua thuc te
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    UPDATE [bookings] SET [booking_status] = ?,
+                        [checked_in_at] = CASE WHEN ? = 'ARRIVED' THEN SYSDATETIME() ELSE [checked_in_at] END,
+                        [checked_out_at] = CASE WHEN ? = 'COMPLETED' THEN SYSDATETIME() ELSE [checked_out_at] END
+                    WHERE [booking_id] = ?
+                    """)) {
                 ps.setNString(1, newStatus);
-                ps.setInt(2, bookingId);
+                ps.setNString(2, newStatus);
+                ps.setNString(3, newStatus);
+                ps.setInt(4, bookingId);
                 ps.executeUpdate();
             }
             try (PreparedStatement ps = conn.prepareStatement(
@@ -598,10 +608,151 @@ public class BookingDAO extends BaseDAO {
         });
     }
 
+    /**
+     * Check-in va DOI SANG BAN KHAC luc khach den - tat ca trong 1 transaction:
+     *  1. Ban moi phai AVAILABLE, cung nha hang, du cho; khong trung gio (ke ca buffer_minutes don ban) - lockTableForBooking.
+     *  2. Tra ban cu (releaseBookedSlot), giu ban moi, cap nhat bookings.table_id.
+     *  3. Hoa don: thay phu phi ban cu bang phu phi ban moi, tinh lai total / remaining (tru tien da tra).
+     *  4. Chuyen don sang ARRIVED, ghi event_progress_logs + staff_audit_logs ro "doi tu ban cu sang ban moi".
+     * @return {soBanCu, soBanMoi}
+     */
+    public String[] checkInToNewTable(int bookingId, int targetTableId, int actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            int oldTableId, slotId, guestCount, restaurantId;
+            LocalDate date;
+            String status, code;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [table_id], [slot_id], [guest_count], [restaurant_id], [booking_date], [booking_status], [booking_code]"
+                            + " FROM [bookings] WITH (UPDLOCK) WHERE [booking_id] = ?")) {
+                ps.setInt(1, bookingId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy đơn đặt bàn #" + bookingId);
+                    oldTableId = rs.getInt("table_id");
+                    slotId = rs.getInt("slot_id");
+                    guestCount = rs.getInt("guest_count");
+                    restaurantId = rs.getInt("restaurant_id");
+                    date = getLocalDate(rs, "booking_date");
+                    status = rs.getNString("booking_status");
+                    code = rs.getString("booking_code");
+                }
+            }
+            if (!BookingStatus.PENDING.equalsIgnoreCase(status) && !BookingStatus.CONFIRMED.equalsIgnoreCase(status)) {
+                throw new IllegalArgumentException("Chỉ check-in được đơn đang chờ hoặc đã xác nhận.");
+            }
+            if (oldTableId == targetTableId) throw new IllegalArgumentException("Bàn mới trùng bàn khách đã đặt.");
+            try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM [booking_extra_tables] WHERE [booking_id] = ?")) {
+                ps.setInt(1, bookingId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next() && rs.getInt(1) > 0) {
+                        throw new IllegalArgumentException("Đơn " + code + " đang có bàn gộp. Hãy trả bàn gộp trước khi đổi bàn lúc check-in.");
+                    }
+                }
+            }
+            String oldNumber = null, newNumber = null;
+            BigDecimal oldSurcharge = BigDecimal.ZERO, newSurcharge = BigDecimal.ZERO;
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT t.[table_id], t.[table_number], t.[surcharge], t.[status], t.[capacity], ra.[restaurant_id]
+                    FROM [tables] t INNER JOIN [restaurant_areas] ra ON ra.[area_id] = t.[area_id]
+                    WHERE t.[table_id] IN (?, ?)
+                    """)) {
+                ps.setInt(1, oldTableId);
+                ps.setInt(2, targetTableId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        if (rs.getInt("table_id") == oldTableId) {
+                            oldNumber = rs.getString("table_number");
+                            oldSurcharge = getBigDecimalOrZero(rs, "surcharge");
+                        } else {
+                            newNumber = rs.getString("table_number");
+                            newSurcharge = getBigDecimalOrZero(rs, "surcharge");
+                            if (rs.getInt("restaurant_id") != restaurantId) {
+                                throw new IllegalArgumentException("Bàn " + newNumber + " không thuộc nhà hàng của đơn.");
+                            }
+                            if (!"AVAILABLE".equalsIgnoreCase(rs.getString("status"))) {
+                                throw new IllegalArgumentException("Bàn " + newNumber + " đang tạm ngưng / bảo trì, không thể xếp khách.");
+                            }
+                            int cap = rs.getInt("capacity");
+                            if (cap > 0 && guestCount > cap) {
+                                throw new IllegalArgumentException("Bàn " + newNumber + " chỉ ngồi tối đa " + cap + " người, đơn có " + guestCount + " khách.");
+                            }
+                        }
+                    }
+                }
+            }
+            if (newNumber == null) throw new IllegalArgumentException("Không tìm thấy bàn muốn chuyển sang.");
+
+            // 2. Tra ban cu, giu ban moi theo dung khung gio cua don (chan trung gio + thoi gian don ban)
+            releaseBookedSlot(conn, oldTableId, slotId, date);
+            lockTableForBooking(conn, targetTableId, slotId, date, bookingId);
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE [bookings] SET [table_id] = ?, [booking_status] = 'ARRIVED', [checked_in_at] = SYSDATETIME() WHERE [booking_id] = ?")) {
+                ps.setInt(1, targetTableId);
+                ps.setInt(2, bookingId);
+                ps.executeUpdate();
+            }
+
+            // 3. Hoa don: doi phu phi ban (giu nguyen phan phu phi gio ngoi them), tinh lai tong & con lai
+            BigDecimal paid = getPaidTotalInTx(conn, bookingId);
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    UPDATE [booking_bill_summaries]
+                    SET [table_surcharge] = CASE WHEN [table_surcharge] - ? + ? > 0 THEN [table_surcharge] - ? + ? ELSE 0 END
+                    WHERE [booking_id] = ?
+                    """)) {
+                ps.setBigDecimal(1, oldSurcharge);
+                ps.setBigDecimal(2, newSurcharge);
+                ps.setBigDecimal(3, oldSurcharge);
+                ps.setBigDecimal(4, newSurcharge);
+                ps.setInt(5, bookingId);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    UPDATE s
+                    SET [total_amount] = x.total,
+                        [remaining_amount] = CASE WHEN x.total - ? > 0 THEN x.total - ? ELSE 0 END
+                    FROM [booking_bill_summaries] s
+                    CROSS APPLY (SELECT CASE WHEN s.[table_surcharge] + s.[decor_cost] + s.[cake_cost] + s.[gift_cost] + s.[menu_cost]
+                                                  + s.[photography_cost] - s.[discount_amount] > 0
+                                             THEN s.[table_surcharge] + s.[decor_cost] + s.[cake_cost] + s.[gift_cost] + s.[menu_cost]
+                                                  + s.[photography_cost] - s.[discount_amount] ELSE 0 END AS total) x
+                    WHERE s.[booking_id] = ?
+                    """)) {
+                ps.setBigDecimal(1, paid);
+                ps.setBigDecimal(2, paid);
+                ps.setInt(3, bookingId);
+                ps.executeUpdate();
+            }
+
+            // 4. Nhat ky
+            String note = "Check-in khách và đổi từ Bàn " + oldNumber + " sang Bàn " + newNumber
+                    + " (phụ phí bàn " + oldSurcharge.longValue() + "đ → " + newSurcharge.longValue() + "đ).";
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "INSERT INTO [event_progress_logs] ([booking_id], [status_step], [note]) VALUES (?, N'STATUS_ARRIVED', ?)")) {
+                ps.setInt(1, bookingId);
+                ps.setNString(2, note);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "CHECKIN_CHANGE_TABLE", "bookings", bookingId,
+                    "Đơn " + code + ": " + note);
+            return new String[]{oldNumber, newNumber};
+        });
+    }
+
     // ---------- Read Queries ----------
 
     public List<Booking> findBookings(Integer userId, String keyword, String status, LocalDate bookingDate)
             throws SQLException {
+        return findBookings(userId, keyword, status, bookingDate, null);
+    }
+
+    /** Nhu tren + loc kenh dat (ONLINE / WALK_IN / ADMIN); tu khoa tim tren moi truong cua don. */
+    public List<Booking> findBookings(Integer userId, String keyword, String status, LocalDate bookingDate, String channel)
+            throws SQLException {
+        return findBookings(userId, keyword, status, bookingDate, channel, null, null);
+    }
+
+    /** Nhu tren + loc theo khoang ngay hen [rangeFrom, rangeTo] (dung cho bang "don trong ky" o trang Thong ke). */
+    public List<Booking> findBookings(Integer userId, String keyword, String status, LocalDate bookingDate, String channel,
+                                      LocalDate rangeFrom, LocalDate rangeTo) throws SQLException {
         StringBuilder sql = new StringBuilder("""
                 SELECT b.*, u.[email] AS customer_email,
                        r.[restaurant_name], r.[address] AS restaurant_address,
@@ -617,7 +768,7 @@ public class BookingDAO extends BaseDAO {
                 INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
                 INNER JOIN [tables] t ON b.[table_id] = t.[table_id]
                 INNER JOIN [restaurant_areas] ra ON t.[area_id] = ra.[area_id]
-                INNER JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
+                LEFT JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
                 LEFT JOIN [booking_bill_summaries] bs ON b.[booking_id] = bs.[booking_id]
                 WHERE 1=1
                 """);
@@ -627,9 +778,27 @@ public class BookingDAO extends BaseDAO {
             params.add(userId);
         }
         if (keyword != null && !keyword.isBlank()) {
-            sql.append(" AND (b.[booking_code] LIKE ? OR b.[booker_name] LIKE ? OR b.[booker_phone] LIKE ? OR r.[restaurant_name] LIKE ?) ");
-            String kw = "%" + keyword.trim() + "%";
-            params.add(kw); params.add(kw); params.add(kw); params.add(kw);
+            // Tim tren moi truong: ma don, ten khach / nguoi di cung (khong phan biet dau), SDT, email, ban, khu vuc,
+            // nha hang, ma giam gia, ghi chu, ngay hen (dd/MM/yyyy) va kenh dat
+            String raw = keyword.trim();
+            String kw = "%" + raw + "%";
+            String digits = raw.replaceAll("[\\s.\\-+]", "");
+            sql.append(" AND (b.[booking_code] LIKE ? OR b.[booker_name] COLLATE Latin1_General_CI_AI LIKE ?"
+                    + " OR b.[partner_name] COLLATE Latin1_General_CI_AI LIKE ? OR b.[booker_phone] LIKE ? OR REPLACE(b.[booker_phone], ' ', '') LIKE ?"
+                    + " OR u.[email] LIKE ? OR u.[full_name] COLLATE Latin1_General_CI_AI LIKE ?"
+                    + " OR t.[table_number] LIKE ? OR (N'Bàn ' + t.[table_number]) COLLATE Latin1_General_CI_AI LIKE ?"
+                    + " OR ra.[area_name] COLLATE Latin1_General_CI_AI LIKE ? OR r.[restaurant_name] COLLATE Latin1_General_CI_AI LIKE ?"
+                    + " OR ISNULL(b.[applied_coupon_code], '') LIKE ? OR ISNULL(b.[special_notes], '') COLLATE Latin1_General_CI_AI LIKE ?"
+                    + " OR CONVERT(VARCHAR(10), b.[booking_date], 103) LIKE ? OR CONVERT(VARCHAR(10), b.[booking_date], 23) LIKE ?"
+                    + " OR CAST(b.[booking_id] AS VARCHAR(20)) = ?) ");
+            for (int i = 0; i < 4; i++) params.add(kw);
+            params.add("%" + (digits.isEmpty() ? raw : digits) + "%");
+            for (int i = 0; i < 10; i++) params.add(kw);
+            params.add(raw);
+        }
+        if (channel != null && !channel.isBlank()) {
+            sql.append(" AND ISNULL(b.[booking_channel], 'ONLINE') = ? ");
+            params.add(channel.trim().toUpperCase());
         }
         if (status != null && !status.isBlank()) {
             sql.append(" AND b.[booking_status] = ? ");
@@ -639,7 +808,17 @@ public class BookingDAO extends BaseDAO {
             sql.append(" AND b.[booking_date] = ? ");
             params.add(Date.valueOf(bookingDate));
         }
-        sql.append(" ORDER BY b.[created_at] DESC, b.[booking_id] DESC");
+        if (rangeFrom != null) {
+            sql.append(" AND b.[booking_date] >= ? ");
+            params.add(Date.valueOf(rangeFrom));
+        }
+        if (rangeTo != null) {
+            sql.append(" AND b.[booking_date] <= ? ");
+            params.add(Date.valueOf(rangeTo));
+        }
+        sql.append(rangeFrom != null || rangeTo != null
+                ? " ORDER BY b.[booking_date] DESC, b.[booking_id] DESC"
+                : " ORDER BY b.[created_at] DESC, b.[booking_id] DESC");
 
         List<Booking> list = new ArrayList<>();
         try (Connection conn = DBContext.getConnection();
@@ -655,6 +834,136 @@ public class BookingDAO extends BaseDAO {
             }
         }
         return list;
+    }
+
+    /**
+     * Thoi gian dung bua thuc te + phu phi ngoi qua gio da dat.
+     *  - Gio vao ban = checked_in_at (hoac lan check-in dau tien trong nhat ky / gio tao don dat nhanh tai quay).
+     *  - Gio ket thuc du kien = gio vao ban + so gio da dat (duration_hours).
+     *  - Don dang phuc vu (ARRIVED): ngoi qua gio du kien hon muc an han (overtime_grace_minutes) thi cong phu phi
+     *    theo tung 30 phut (BookingService.stayOvertimeExtra) vao phu thu ban, tinh lai tong / con lai cua hoa don.
+     *    Phi chi tang theo thoi gian; don da hoan tat thi chot so, khong tinh them.
+     * @return thong tin de hien thi (rong neu khach chua vao ban)
+     */
+    public Map<String, Object> syncStayOvertime(int bookingId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            Map<String, Object> info = new LinkedHashMap<>();
+            String status;
+            BigDecimal bookedHours, oldExtra;
+            LocalDateTime checkIn, checkOut;
+            boolean storedCheckIn;
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT b.[booking_status], b.[duration_hours], b.[overtime_extra_fee], b.[checked_out_at],
+                           b.[checked_in_at] AS stored_in,
+                           COALESCE(b.[checked_in_at],
+                                    (SELECT MIN(l.[logged_at]) FROM [event_progress_logs] l
+                                     WHERE l.[booking_id] = b.[booking_id] AND l.[status_step] = N'STATUS_ARRIVED'),
+                                    CASE WHEN b.[booking_channel] = 'WALK_IN' THEN b.[created_at] END) AS check_in
+                    FROM [bookings] b WITH (UPDLOCK) WHERE b.[booking_id] = ?
+                    """)) {
+                ps.setInt(1, bookingId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) return info;
+                    status = rs.getNString("booking_status");
+                    bookedHours = rs.getBigDecimal("duration_hours");
+                    oldExtra = getBigDecimalOrZero(rs, "overtime_extra_fee");
+                    java.sql.Timestamp out = rs.getTimestamp("checked_out_at");
+                    java.sql.Timestamp in = rs.getTimestamp("check_in");
+                    checkOut = out != null ? out.toLocalDateTime() : null;
+                    checkIn = in != null ? in.toLocalDateTime() : null;
+                    storedCheckIn = rs.getTimestamp("stored_in") != null;
+                }
+            }
+            boolean arrived = BookingStatus.ARRIVED.equalsIgnoreCase(status);
+            boolean completed = BookingStatus.COMPLETED.equalsIgnoreCase(status);
+            if (checkIn == null || !(arrived || completed)) return info;
+            if (bookedHours == null || bookedHours.signum() <= 0) {
+                bookedHours = BigDecimal.valueOf(com.romanticdining.service.BookingService.defaultStayHours());
+            }
+            if (!storedCheckIn) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE [bookings] SET [checked_in_at] = ? WHERE [booking_id] = ? AND [checked_in_at] IS NULL")) {
+                    ps.setTimestamp(1, java.sql.Timestamp.valueOf(checkIn));
+                    ps.setInt(2, bookingId);
+                    ps.executeUpdate();
+                }
+            }
+            LocalDateTime endAt = completed && checkOut != null ? checkOut : LocalDateTime.now();
+            long stayedMin = Math.max(0, Duration.between(checkIn, endAt).toMinutes());
+            long bookedMin = bookedHours.multiply(BigDecimal.valueOf(60)).longValue();
+            BigDecimal extra = oldExtra;
+            if (arrived) {
+                BigDecimal calc = com.romanticdining.service.BookingService.stayOvertimeExtra(bookedHours, stayedMin);
+                if (calc.compareTo(oldExtra) > 0) {
+                    BigDecimal delta = calc.subtract(oldExtra);
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE [bookings] SET [overtime_extra_fee] = ? WHERE [booking_id] = ?")) {
+                        ps.setBigDecimal(1, calc);
+                        ps.setInt(2, bookingId);
+                        ps.executeUpdate();
+                    }
+                    try (PreparedStatement ps = conn.prepareStatement("""
+                            UPDATE s
+                            SET s.[table_surcharge] = s.[table_surcharge] + ?,
+                                s.[total_amount] = x.total,
+                                s.[remaining_amount] = CASE WHEN x.total - x.paid > 0 THEN x.total - x.paid ELSE 0 END
+                            FROM [booking_bill_summaries] s
+                            CROSS APPLY (SELECT CASE WHEN s.[table_surcharge] + ? + s.[decor_cost] + s.[cake_cost] + s.[gift_cost] + s.[menu_cost]
+                                                          + s.[photography_cost] - s.[discount_amount] > 0
+                                                     THEN s.[table_surcharge] + ? + s.[decor_cost] + s.[cake_cost] + s.[gift_cost] + s.[menu_cost]
+                                                          + s.[photography_cost] - s.[discount_amount] ELSE 0 END AS total,
+                                                ISNULL((SELECT SUM(p.[amount]) FROM [booking_payments] p
+                                                        WHERE p.[booking_id] = s.[booking_id] AND p.[payment_status] = 'PAID'), 0) AS paid) x
+                            WHERE s.[booking_id] = ?
+                            """)) {
+                        ps.setBigDecimal(1, delta);
+                        ps.setBigDecimal(2, delta);
+                        ps.setBigDecimal(3, delta);
+                        ps.setInt(4, bookingId);
+                        ps.executeUpdate();
+                    }
+                    extra = calc;
+                }
+            }
+            LocalDateTime plannedEnd = checkIn.plusMinutes(bookedMin);
+            DateTimeFormatter hm = DateTimeFormatter.ofPattern("HH:mm");
+            info.put("checkInText", checkIn.format(hm) + (checkIn.toLocalDate().equals(LocalDate.now()) ? "" : " " + checkIn.format(DateTimeFormatter.ofPattern("dd/MM"))));
+            info.put("plannedEndText", plannedEnd.format(hm));
+            info.put("endText", completed && checkOut != null ? checkOut.format(hm) : null);
+            info.put("checkInIso", checkIn.withNano(0).toString());
+            info.put("plannedEndIso", plannedEnd.withNano(0).toString());
+            info.put("bookedMinutes", bookedMin);
+            info.put("bookedLabel", minutesLabel(bookedMin));
+            info.put("stayedMinutes", stayedMin);
+            info.put("stayedLabel", minutesLabel(stayedMin));
+            long overMin = Math.max(0, stayedMin - bookedMin);
+            info.put("overMinutes", overMin);
+            info.put("overLabel", minutesLabel(overMin));
+            info.put("remainingMinutes", Math.max(0, bookedMin - stayedMin));
+            info.put("remainingLabel", minutesLabel(Math.max(0, bookedMin - stayedMin)));
+            info.put("graceMinutes", com.romanticdining.service.BookingService.overtimeGraceMinutes());
+            info.put("extraHourFee", com.romanticdining.service.BookingService.extraHourFee());
+            info.put("freeStayHours", com.romanticdining.service.BookingService.freeStayHours());
+            info.put("extraFee", extra);
+            info.put("live", arrived);
+            return info;
+        });
+    }
+
+    private static String minutesLabel(long minutes) {
+        long h = minutes / 60, m = minutes % 60;
+        if (h == 0) return m + " phút";
+        return h + " giờ" + (m > 0 ? " " + m + " phút" : "");
+    }
+
+    /** Phu phi ngoi qua gio mien phi cua don (theo duration_hours da luu). */
+    private BigDecimal overtimeFeeInTx(Connection conn, int bookingId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT [duration_hours] FROM [bookings] WHERE [booking_id] = ?")) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? com.romanticdining.service.BookingService.overtimeFee(rs.getBigDecimal("duration_hours")) : BigDecimal.ZERO;
+            }
+        }
     }
 
     public Booking findBookingById(int bookingId) throws SQLException {
@@ -673,7 +982,7 @@ public class BookingDAO extends BaseDAO {
                 INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
                 INNER JOIN [tables] t ON b.[table_id] = t.[table_id]
                 INNER JOIN [restaurant_areas] ra ON t.[area_id] = ra.[area_id]
-                INNER JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
+                LEFT JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
                 LEFT JOIN [booking_bill_summaries] bs ON b.[booking_id] = bs.[booking_id]
                 WHERE b.[booking_id] = ?
                 """;
@@ -1043,7 +1352,7 @@ public class BookingDAO extends BaseDAO {
 
     /**
      * "Len het dich vu" cho khach: danh dau hoan thanh moi hang muc chuan bi (trang tri, banh, qua, bat ngo...)
-     * va chuyen tat ca mon trong thuc don cua don sang SERVED (da len mon).
+     * va chuyen tat ca mon trong thuc don cua don sang COMPLETED (da len mon).
      * @return so hang muc vua duoc hoan thanh
      */
     public int completeAllServices(int bookingId, int actorStaffId) throws SQLException {
@@ -1059,10 +1368,10 @@ public class BookingDAO extends BaseDAO {
                 done = ps.executeUpdate();
             }
             try (PreparedStatement ps = conn.prepareStatement("""
-                    UPDATE d SET d.[prep_status] = 'SERVED'
+                    UPDATE d SET d.[prep_status] = 'COMPLETED'
                     FROM [booking_menu_item_details] d
                     INNER JOIN [booking_service_links] l ON l.[menu_order_id] = d.[menu_order_id]
-                    WHERE l.[booking_id] = ? AND d.[prep_status] <> 'SERVED'
+                    WHERE l.[booking_id] = ? AND d.[prep_status] <> 'COMPLETED'
                     """)) {
                 ps.setInt(1, bookingId);
                 ps.executeUpdate();
@@ -1078,6 +1387,175 @@ public class BookingDAO extends BaseDAO {
                     "Hoàn thành toàn bộ dịch vụ cho đơn #" + bookingId);
             return done;
         });
+    }
+
+    /**
+     * Them banh / hoa &amp; qua / trang tri cho don DA XAC NHAN hoac KHACH DANG NGOI (goi them tai ban).
+     * Tat ca trong 1 transaction:
+     *  1. Khoa don, chi cho CONFIRMED / ARRIVED.
+     *  2. Moi don co 1 banh, 1 qua, 1 goi trang tri (1 dong booking_service_links) -> loai da co thi bao loi.
+     *  3. Tao don banh / qua / trang tri theo gia danh muc, gan vao booking_service_links.
+     *  4. Cong tien vao hoa don (cake_cost / gift_cost / decor_cost), tinh lai tong &amp; con phai thu (tru tien da tra).
+     *  5. Them hang muc "Tien do len dich vu" + nhat ky.
+     * @return mo ta tung dich vu vua them, vd "Bánh Tiramisu (350.000đ)"
+     */
+    public List<String> addServicesDuringStay(int bookingId, BookingDraft draft, int actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            String status, code;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [booking_status], [booking_code] FROM [bookings] WITH (UPDLOCK) WHERE [booking_id] = ?")) {
+                ps.setInt(1, bookingId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy đơn đặt bàn #" + bookingId);
+                    status = rs.getNString("booking_status");
+                    code = rs.getString("booking_code");
+                }
+            }
+            if (!BookingStatus.CONFIRMED.equalsIgnoreCase(status) && !BookingStatus.ARRIVED.equalsIgnoreCase(status)) {
+                throw new IllegalArgumentException("Chỉ thêm dịch vụ cho đơn đã xác nhận hoặc khách đang ngồi.");
+            }
+            boolean wantDecor = draft.hasDecorSelection(), wantCake = draft.hasCakeSelection(), wantGift = draft.hasGiftSelection();
+            if (!wantDecor && !wantCake && !wantGift) {
+                throw new IllegalArgumentException("Chưa chọn bánh, hoa & quà hay trang trí nào để thêm.");
+            }
+
+            boolean hasLink = false;
+            Integer curDecor = null, curCake = null, curGift = null;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [decor_request_id], [cake_order_id], [gift_order_id] FROM [booking_service_links] WITH (UPDLOCK) WHERE [booking_id] = ?")) {
+                ps.setInt(1, bookingId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        hasLink = true;
+                        curDecor = getNullableInt(rs, "decor_request_id");
+                        curCake = getNullableInt(rs, "cake_order_id");
+                        curGift = getNullableInt(rs, "gift_order_id");
+                    }
+                }
+            }
+            if (wantCake && curCake != null) throw new IllegalArgumentException("Đơn " + code + " đã có bánh, mỗi đơn chỉ đặt 1 bánh.");
+            if (wantGift && curGift != null) throw new IllegalArgumentException("Đơn " + code + " đã có hoa & quà, mỗi đơn chỉ đặt 1 phần quà.");
+            if (wantDecor && curDecor != null) throw new IllegalArgumentException("Đơn " + code + " đã có gói trang trí.");
+
+            List<String> added = new ArrayList<>();
+            List<String> checklistItems = new ArrayList<>();
+            Integer newDecor = null, newCake = null, newGift = null;
+            BigDecimal decorCost = BigDecimal.ZERO, cakeCost = BigDecimal.ZERO, giftCost = BigDecimal.ZERO;
+            if (wantDecor) {
+                ThemeDecorDAO.PersistedDecor d = themeDecorDAO.insertDecorForBooking(conn, draft);
+                newDecor = d.decorRequestId();
+                decorCost = d.totalDecorCost();
+                String name = draft.getThemeId() != null
+                        ? lookupName(conn, "SELECT [theme_name] FROM [romantic_themes] WHERE [theme_id] = ?", draft.getThemeId())
+                        : lookupName(conn, "SELECT [style_name] FROM [decor_styles] WHERE [style_id] = ?", draft.getDecorStyleId());
+                added.add("Trang trí " + (name != null ? name : "") + " (" + money(decorCost) + ")");
+                checklistItems.add("Hoàn tất trang trí chủ đề theo yêu cầu (gọi thêm tại bàn)");
+            }
+            if (wantCake) {
+                CakeGiftDAO.PersistedOrder c = cakeGiftDAO.insertCakeForBooking(conn, draft);
+                newCake = c.orderId();
+                cakeCost = c.price();
+                added.add(lookupName(conn, "SELECT [cake_name] FROM [cake_catalog] WHERE [cake_id] = ?", draft.getCakeId())
+                        + " (" + money(cakeCost) + ")");
+                checklistItems.add("Chuẩn bị bánh sự kiện & nến (gọi thêm tại bàn)");
+            }
+            if (wantGift) {
+                CakeGiftDAO.PersistedOrder g = cakeGiftDAO.insertGiftForBooking(conn, draft);
+                newGift = g.orderId();
+                giftCost = g.price();
+                added.add(lookupName(conn, "SELECT [gift_name] FROM [gift_catalog] WHERE [gift_id] = ?", draft.getGiftId())
+                        + " (" + money(giftCost) + ")");
+                checklistItems.add("Chuẩn bị hoa tươi, quà tặng & thiệp (gọi thêm tại bàn)");
+            }
+
+            if (hasLink) {
+                try (PreparedStatement ps = conn.prepareStatement("""
+                        UPDATE [booking_service_links]
+                        SET [decor_request_id] = COALESCE(?, [decor_request_id]),
+                            [cake_order_id] = COALESCE(?, [cake_order_id]),
+                            [gift_order_id] = COALESCE(?, [gift_order_id])
+                        WHERE [booking_id] = ?
+                        """)) {
+                    setNullableInt(ps, 1, newDecor);
+                    setNullableInt(ps, 2, newCake);
+                    setNullableInt(ps, 3, newGift);
+                    ps.setInt(4, bookingId);
+                    ps.executeUpdate();
+                }
+            } else {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "INSERT INTO [booking_service_links] ([booking_id], [decor_request_id], [cake_order_id], [gift_order_id]) VALUES (?, ?, ?, ?)")) {
+                    ps.setInt(1, bookingId);
+                    setNullableInt(ps, 2, newDecor);
+                    setNullableInt(ps, 3, newCake);
+                    setNullableInt(ps, 4, newGift);
+                    ps.executeUpdate();
+                }
+            }
+
+            // Hoa don: cong tien dich vu moi, tinh lai tong & con phai thu
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    UPDATE [booking_bill_summaries]
+                    SET [decor_cost] = [decor_cost] + ?, [cake_cost] = [cake_cost] + ?, [gift_cost] = [gift_cost] + ?
+                    WHERE [booking_id] = ?
+                    """)) {
+                ps.setBigDecimal(1, decorCost);
+                ps.setBigDecimal(2, cakeCost);
+                ps.setBigDecimal(3, giftCost);
+                ps.setInt(4, bookingId);
+                if (ps.executeUpdate() == 0) throw new IllegalArgumentException("Đơn " + code + " chưa có hóa đơn.");
+            }
+            BigDecimal paid = getPaidTotalInTx(conn, bookingId);
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    UPDATE s
+                    SET [total_amount] = x.total,
+                        [remaining_amount] = CASE WHEN x.total - ? > 0 THEN x.total - ? ELSE 0 END
+                    FROM [booking_bill_summaries] s
+                    CROSS APPLY (SELECT CASE WHEN s.[table_surcharge] + s.[decor_cost] + s.[cake_cost] + s.[gift_cost] + s.[menu_cost]
+                                                  + s.[photography_cost] - s.[discount_amount] > 0
+                                             THEN s.[table_surcharge] + s.[decor_cost] + s.[cake_cost] + s.[gift_cost] + s.[menu_cost]
+                                                  + s.[photography_cost] - s.[discount_amount] ELSE 0 END AS total) x
+                    WHERE s.[booking_id] = ?
+                    """)) {
+                ps.setBigDecimal(1, paid);
+                ps.setBigDecimal(2, paid);
+                ps.setInt(3, bookingId);
+                ps.executeUpdate();
+            }
+
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "INSERT INTO [event_prep_checklists] ([booking_id], [item_name], [is_completed]) VALUES (?, ?, 0)")) {
+                for (String item : checklistItems) {
+                    ps.setInt(1, bookingId);
+                    ps.setNString(2, item);
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
+            String note = "Gọi thêm dịch vụ tại bàn: " + String.join(", ", added) + ".";
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "INSERT INTO [event_progress_logs] ([booking_id], [status_step], [note]) VALUES (?, N'SERVICE_ADDED', ?)")) {
+                ps.setInt(1, bookingId);
+                ps.setNString(2, note);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "ADD_SERVICE", "bookings", bookingId, note + " Đơn " + code);
+            return added;
+        });
+    }
+
+    private static String lookupName(Connection conn, String sql, Integer id) throws SQLException {
+        if (id == null) return null;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getNString(1) : null;
+            }
+        }
+    }
+
+    private static String money(BigDecimal v) {
+        return String.format("%,d", (v != null ? v : BigDecimal.ZERO).longValue()).replace(',', '.') + "đ";
     }
 
     /** So hang muc chuan bi (checklist) chua hoan thanh; onlyDecor = chi tinh hang muc trang tri. */
@@ -1155,17 +1633,24 @@ public class BookingDAO extends BaseDAO {
             + " WHEN b.[end_time] <= COALESCE(b.[start_time], tsb.[start_time]) THEN 1440"
             + " ELSE DATEPART(HOUR, b.[end_time]) * 60 + DATEPART(MINUTE, b.[end_time]) END)";
 
+    /** Phut don ban dem giua 2 luot khach (tham so buffer_minutes, mac dinh 15). */
+    public static int bufferMinutes() {
+        return Math.max(0, Math.min(240, SystemParameterDAO.getInt("buffer_minutes", 15)));
+    }
+
     /**
      * Dieu kien SQL: co don CON HIEU LUC (cho / da xac nhan / dang ngoi) dung ban {@code tableExpr}
      * (ban chinh hoac ban gop) trong ngay va chong lan khoang gio [batDau, ketThuc).
      * Tham so theo thu tu: ngay, phutKetThucMoi, phutBatDauMoi. Don da hoan tat / da huy KHONG giu ban.
+     * Moi don duoc cong them {@link #bufferMinutes()} phut sau gio ket thuc de don ban (ca don cu lan don moi).
      */
     public static String activeOverlapSql(String tableExpr) {
+        int buf = bufferMinutes();
         return "EXISTS (SELECT 1 FROM [bookings] b LEFT JOIN [time_slots] tsb ON tsb.[slot_id] = b.[slot_id]"
                 + " WHERE b.[booking_date] = ? AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')"
                 + " AND (b.[table_id] = " + tableExpr
                 + " OR EXISTS (SELECT 1 FROM [booking_extra_tables] x WHERE x.[booking_id] = b.[booking_id] AND x.[table_id] = " + tableExpr + "))"
-                + " AND " + B_START_MIN + " < ? AND " + B_END_MIN + " > ?)";
+                + " AND " + B_START_MIN + " < ? + " + buf + " AND " + B_END_MIN + " + " + buf + " > ?)";
     }
 
     /** Phut trong ngay; gio ket thuc qua nua dem / truoc gio bat dau -> 1440 (het ngay). */
@@ -1257,6 +1742,7 @@ public class BookingDAO extends BaseDAO {
         }
         if (start != null) {
             int[] win = windowMinutes(start, end);
+            int buf = bufferMinutes();
             String sql = """
                     SELECT TOP 1 b.[booking_code], COALESCE(b.[start_time], tsb.[start_time]) AS s, b.[end_time] AS e
                     FROM [bookings] b
@@ -1265,7 +1751,7 @@ public class BookingDAO extends BaseDAO {
                       AND b.[booking_id] <> ?
                       AND (b.[table_id] = ? OR EXISTS (SELECT 1 FROM [booking_extra_tables] x
                                                         WHERE x.[booking_id] = b.[booking_id] AND x.[table_id] = ?))
-                      AND """ + " " + B_START_MIN + " < ? AND " + B_END_MIN + " > ?";
+                      AND """ + " " + B_START_MIN + " < ? + " + buf + " AND " + B_END_MIN + " + " + buf + " > ?";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setDate(1, Date.valueOf(bookingDate));
                 ps.setInt(2, excludeBookingId);
@@ -1279,7 +1765,8 @@ public class BookingDAO extends BaseDAO {
                         LocalTime e = getLocalTime(rs, "e");
                         throw new IllegalArgumentException("Bàn này đã có đơn " + rs.getString("booking_code")
                                 + (s != null ? " từ " + s.toString().substring(0, 5) + (e != null ? " đến " + e.toString().substring(0, 5) : "") : "")
-                                + ", trùng giờ đã chọn. Vui lòng chọn giờ hoặc bàn khác.");
+                                + ", trùng giờ đã chọn"
+                                + (buf > 0 ? " (cần " + buf + " phút dọn bàn giữa 2 lượt khách)" : "") + ". Vui lòng chọn giờ hoặc bàn khác.");
                     }
                 }
             }

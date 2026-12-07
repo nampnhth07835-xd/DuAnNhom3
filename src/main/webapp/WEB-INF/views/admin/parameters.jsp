@@ -13,7 +13,7 @@
             <div class="card mb-3"><div class="card-body" style="color: var(--color-danger);"><c:out value="${errorMessage}"/></div></div>
         </c:if>
 
-        <!-- Tham so he thong -->
+        <!-- Tham so he thong (bang, tu phan trang 10 dong) -->
         <form method="post" action="${ctx}/admin/parameters" class="card mb-3">
             <input type="hidden" name="action" value="saveParams">
             <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
@@ -21,34 +21,46 @@
                 <h3 class="mb-0"><i class="fa-solid fa-sliders"></i> Tham số hệ thống</h3>
                 <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i> Lưu tham số</button>
             </div>
-            <div class="card-body">
-                <c:forEach var="g" items="${paramGroups}">
-                    <h4 class="mb-2" style="margin-top: 8px;"><c:out value="${g.key}"/></h4>
-                    <div class="grid grid-3 mb-3" style="gap: 12px;">
+            <div class="table-responsive">
+                <table class="data-table param-table">
+                    <thead>
+                        <tr><th style="width: 34%;">Tham số</th><th style="width: 220px;">Giá trị</th><th>Ghi chú</th></tr>
+                    </thead>
+                    <tbody>
+                    <c:forEach var="g" items="${paramGroups}">
                         <c:forEach var="p" items="${g.value}">
-                            <div class="form-group">
-                                <label class="form-label" for="param_${p.key}"><c:out value="${p.label}"/></label>
-                                <c:choose>
-                                    <c:when test="${p.type == 'NUMBER'}">
-                                        <input type="number" class="form-control" id="param_${p.key}" name="param_${p.key}"
-                                               value="<c:out value='${p.value}'/>"
-                                               <c:if test="${p.min != null}">min="${p.min}"</c:if>
-                                               <c:if test="${p.max != null}">max="${p.max}"</c:if>>
-                                    </c:when>
-                                    <c:otherwise>
-                                        <input type="text" class="form-control" id="param_${p.key}" name="param_${p.key}"
-                                               value="<c:out value='${p.value}'/>">
-                                    </c:otherwise>
-                                </c:choose>
-                                <small class="text-muted">
-                                    <c:if test="${not empty p.hint}"><c:out value="${p.hint}"/></c:if>
-                                    <c:if test="${p.min != null && p.max != null}"> (từ ${p.min} đến ${p.max})</c:if>
-                                    <c:if test="${not empty p.defaultValue}"> · Mặc định: <c:out value="${p.defaultValue}"/></c:if>
-                                </small>
-                            </div>
+                            <tr>
+                                <td>
+                                    <label class="param-name" for="param_${p.key}"><c:out value="${p.label}"/></label>
+                                    <span class="param-group"><c:out value="${g.key}"/></span>
+                                </td>
+                                <td>
+                                    <c:choose>
+                                        <c:when test="${p.type == 'NUMBER'}">
+                                            <input type="number" class="form-control" id="param_${p.key}" name="param_${p.key}"
+                                                   value="<c:out value='${p.value}'/>"
+                                                   <c:if test="${p.min != null}">min="${p.min}"</c:if>
+                                                   <c:if test="${p.max != null}">max="${p.max}"</c:if>>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <input type="text" class="form-control" id="param_${p.key}" name="param_${p.key}"
+                                                   value="<c:out value='${p.value}'/>">
+                                        </c:otherwise>
+                                    </c:choose>
+                                </td>
+                                <td class="param-hint">
+                                    <c:if test="${not empty p.hint}"><div><c:out value="${p.hint}"/></div></c:if>
+                                    <div class="text-muted">
+                                        <c:if test="${p.min != null && p.max != null}">Từ ${p.min} đến ${p.max}</c:if>
+                                        <c:if test="${p.min != null && p.max != null && not empty p.defaultValue}"> · </c:if>
+                                        <c:if test="${not empty p.defaultValue}">Mặc định: <c:out value="${p.defaultValue}"/></c:if>
+                                    </div>
+                                </td>
+                            </tr>
                         </c:forEach>
-                    </div>
-                </c:forEach>
+                    </c:forEach>
+                    </tbody>
+                </table>
             </div>
         </form>
 
@@ -113,13 +125,12 @@
                 </div>
                 <div class="table-responsive">
                     <table class="data-table">
-                        <thead><tr><th>Tên ca</th><th>Giờ</th><th>Phụ phí</th><th style="text-align:right;">Thao tác</th></tr></thead>
+                        <thead><tr><th>Tên ca</th><th>Giờ</th><th style="text-align:right;">Thao tác</th></tr></thead>
                         <tbody>
                         <c:forEach var="s" items="${timeSlots}">
                             <tr>
                                 <td><strong><c:out value="${s.slotName}"/></strong></td>
                                 <td><c:out value="${s.timeRangeLabel}"/></td>
-                                <td><fmt:formatNumber value="${s.slotSurcharge}" type="number" groupingUsed="true"/> đ</td>
                                 <td style="text-align:right; white-space:nowrap;">
                                     <button type="button" class="btn btn-ghost btn-sm"
                                             data-id="${s.slotId}" data-name="<c:out value='${s.slotName}'/>"
@@ -137,7 +148,7 @@
                             </tr>
                         </c:forEach>
                         <c:if test="${empty timeSlots}">
-                            <tr><td colspan="4" class="text-muted">Chưa có khung giờ nào.</td></tr>
+                            <tr><td colspan="3" class="text-muted">Chưa có khung giờ nào.</td></tr>
                         </c:if>
                         </tbody>
                     </table>
@@ -148,13 +159,9 @@
                     <input type="hidden" name="slotId" id="slotId" value="0">
                     <h4 class="mb-2" id="slotFormTitle">Thêm khung giờ</h4>
                     <div class="grid grid-2" style="gap: 12px;">
-                        <div class="form-group">
+                        <div class="form-group" style="grid-column: 1 / -1;">
                             <label class="form-label">Tên ca</label>
                             <input type="text" class="form-control" name="slotName" id="slotName" required maxlength="100">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Phụ phí (đ)</label>
-                            <input type="number" min="0" step="1000" class="form-control" name="slotSurcharge" id="slotSurcharge" value="0">
                         </div>
                         <div class="form-group">
                             <label class="form-label">Bắt đầu</label>
@@ -180,7 +187,7 @@ function fillSlot(btn) {
     document.getElementById('slotName').value = d.name || '';
     document.getElementById('slotStart').value = (d.start || '').substring(0, 5);
     document.getElementById('slotEnd').value = (d.end || '').substring(0, 5);
-    document.getElementById('slotSurcharge').value = d.surcharge ? Math.round(parseFloat(d.surcharge)) : 0;
+
     document.getElementById('slotFormTitle').textContent = btn ? 'Sửa khung giờ' : 'Thêm khung giờ';
     document.getElementById('slotName').focus();
 }

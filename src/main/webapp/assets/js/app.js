@@ -173,11 +173,14 @@ const App = (() => {
         LOCKED: ['Đã khóa', 'danger'], AVAILABLE: ['Trống', 'success'], BOOKED: ['Đã đặt', 'primary'],
         BLOCKED: ['Bảo trì', 'neutral'], MAINTENANCE: ['Bảo trì', 'neutral'], HOLD_TEMPORARY: ['Đang giữ chỗ', 'warning'], HOLD: ['Đang giữ chỗ', 'warning'],
         OCCUPIED: ['Có khách', 'gold'], OPEN: ['Mới tiếp nhận', 'warning'], INVESTIGATING: ['Đang xác minh', 'info'],
-        RESOLVED: ['Đã giải quyết', 'success'], IN_PROGRESS: ['Đang xử lý', 'info'], EXPIRED: ['Hết hạn', 'neutral'],
+        RESOLVED: ['Đã giải quyết', 'success'], IN_PROGRESS: ['Đang xử lý', 'info'], EXPIRED: ['Hết hạn', 'neutral'], EXHAUSTED: ['Hết lượt', 'neutral'], UPCOMING: ['Sắp diễn ra', 'info'], DISABLED: ['Đã tắt', 'neutral'],
         SERVED: ['Đã lên món', 'success'], PREPARING: ['Đang chuẩn bị', 'warning'], DONE: ['Xong', 'success'],
         SENT: ['Đã gửi', 'success'], DEPOSIT: ['Tiền cọc', 'info'], FULL: ['Thanh toán đủ', 'success'],
         CASH: ['Tiền mặt', 'neutral'], QR: ['Chuyển khoản QR', 'neutral'], BANK_TRANSFER: ['Chuyển khoản', 'neutral'],
-        PERCENT: ['Theo %', 'neutral'], FIXED: ['Số tiền cố định', 'neutral']
+        PERCENT: ['Giảm theo %', 'neutral'], FIXED: ['Giảm số tiền', 'neutral'],
+        REMAINING_AT_STORE: ['Thanh toán phần còn lại tại quầy', 'neutral'], FULL_PREPAY: ['Thanh toán trước toàn bộ', 'neutral'],
+        REMAINING: ['Phần còn lại', 'neutral'], VNPAY: ['VNPAY', 'neutral'], MOMO: ['MoMo', 'neutral'], ZALOPAY: ['ZaloPay', 'neutral'],
+        CARD: ['Thẻ', 'neutral'], REFUND: ['Hoàn tiền', 'info'], SURCHARGE: ['Phụ phí', 'neutral']
     };
     const BADGE_TONES = ['primary', 'gold', 'success', 'warning', 'danger', 'info', 'neutral'];
 
@@ -195,6 +198,23 @@ const App = (() => {
                 node.classList.add('badge-' + hit[1]);
             }
         });
+    }
+
+    // Doi chuoi ngay gio dang ISO (2026-12-07T03:59:52.84) in tho tu LocalDateTime sang dd/MM/yyyy HH:mm
+    const ISO_DT = /\b(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?/g;
+    function formatIsoDates(root = document.body) {
+        if (!root) return;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+            acceptNode(n) {
+                const p = n.parentNode;
+                if (!p || /^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(p.nodeName)) return NodeFilter.FILTER_REJECT;
+                return n.nodeValue.indexOf('T') > 0 && /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(n.nodeValue)
+                    ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+            }
+        });
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach(n => { n.nodeValue = n.nodeValue.replace(ISO_DT, (m, y, mo, d, h, mi) => d + '/' + mo + '/' + y + ' ' + h + ':' + mi); });
     }
 
     function paginateAll(root = document) {
@@ -218,6 +238,76 @@ const App = (() => {
 
     function openModal(id) { const modal = document.getElementById(id); if (modal) modal.classList.add('open'); }
     function closeModal(id) { const modal = document.getElementById(id); if (modal) modal.classList.remove('open'); }
+
+    /**
+     * Dong bo thoi gian thuc: trang Admin / Nhan vien / Don cua khach hoi /api/live/version vai giay mot lan.
+     * Du lieu doi (khach dat / huy / thanh toan, nhan vien check-in, len mon...) -> trang tu cap nhat.
+     * Dang nhap lieu / mo hop thoai -> khong tu tai, hien nut "Có cập nhật mới" de nguoi dung tu bam.
+     */
+    function liveSync() {
+        const body = document.body;
+        if (!body || body.hasAttribute('data-no-live')) return;
+        const path = location.pathname.substring(contextPath.length) || '/';
+        const isOps = body.classList.contains('dashboard-body');
+        const isCustomer = /^\/booking\/(my-bookings|detail)/.test(path) || path === '/account' || path.startsWith('/account/');
+        if (!isOps && !isCustomer) return;
+        // Trang nhap lieu dai: khong tu tai de tranh mat du lieu dang go
+        if (/\/bookings\/new|\/parameters|\/login|\/checkout|\/menu-combos|\/decor|\/events\/new/.test(path)) return;
+
+        const scope = isOps ? 'ops' : 'user';
+        const INTERVAL = 4000;
+        let base = null;
+        let dirty = false;
+        let pending = false;
+        let pill = null;
+        document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('form')) dirty = true; }, true);
+
+        function busy() {
+            const a = document.activeElement;
+            if (a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|reset)$/i.test(a.type)))) return true;
+            if (dirty) return true;
+            if (document.querySelector('.modal-backdrop.open, .ux-pop, .dropdown-menu.open, [data-live-busy]')) return true;
+            const sel = window.getSelection && String(window.getSelection());
+            return !!(sel && sel.length);
+        }
+        function refresh() {
+            try { sessionStorage.setItem('liveScrollY:' + location.href, String(window.scrollY)); } catch (e) { /* bo qua */ }
+            location.reload();
+        }
+        function showPill() {
+            if (pill) return;
+            pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = 'live-update-pill';
+            pill.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i> Có cập nhật mới · Tải lại';
+            pill.addEventListener('click', refresh);
+            body.appendChild(pill);
+        }
+        async function tick() {
+            if (document.hidden) return;
+            try {
+                const res = await fetch(url('/api/live/version?scope=' + scope), { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+                if (!res.ok) return;
+                const json = await res.json();
+                const v = json && json.data ? json.data.version : null;
+                if (!v) return;
+                if (base === null) { base = v; return; }
+                if (v !== base || pending) {
+                    pending = true;
+                    if (busy()) showPill(); else refresh();
+                }
+            } catch (e) { /* mat mang tam thoi: thu lai lan sau */ }
+        }
+        // Khoi phuc vi tri cuon sau khi tu cap nhat
+        try {
+            const key = 'liveScrollY:' + location.href;
+            const y = sessionStorage.getItem(key);
+            if (y !== null) { sessionStorage.removeItem(key); window.scrollTo(0, Number(y) || 0); }
+        } catch (e) { /* bo qua */ }
+        tick();
+        setInterval(tick, INTERVAL);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+    }
 
     function init() {
         document.querySelectorAll('[data-dropdown-toggle]').forEach(btn => {
@@ -311,11 +401,47 @@ const App = (() => {
             node.remove();
         });
 
+        formatIsoDates();
         translateStatuses();
         paginateAll();
         autoHideFieldErrors();
+        liveSync();
     }
 
+    // Xac nhan truoc thao tac quan trong: <form data-confirm="..."> hoac nut submit <button data-confirm="...">
+    // (nut uu tien hon form). Chay o pha capture de chan luon cac handler submit khac khi nguoi dung bam Huy.
+    // Form check-in co o chon ban (select[name=targetTableId]): cau xac nhan ghi ro neu doi sang ban khac.
+    function checkinConfirmMessage(f) {
+        const guest = f.getAttribute('data-checkin-guest');
+        if (guest == null) return null;
+        const code = f.getAttribute('data-checkin-code') || '';
+        const orig = f.getAttribute('data-checkin-table') || '';
+        const sel = f.querySelector('select[name="targetTableId"]');
+        let target = orig, moved = false, price = '';
+        if (sel && sel.selectedIndex >= 0) {
+            const o = sel.options[sel.selectedIndex];
+            target = o.getAttribute('data-table') || orig;
+            moved = o.getAttribute('data-current') !== '1';
+            price = o.getAttribute('data-price') || '';
+        }
+        return 'Check-in khách ' + guest + ' vào Bàn ' + target + (moved ? ' (đổi từ Bàn ' + orig + ')' : '')
+            + ' — đơn ' + code + '?'
+            + (moved ? '\nĐổi bàn không mất phí đổi, chỉ tính chênh lệch phụ thu so với bàn đã đặt'
+                + (price ? ': ' + price + '.' : '.') : '');
+    }
+
+    document.addEventListener('submit', function (e) {
+        const f = e.target;
+        if (!f || !f.getAttribute) return;
+        const btn = e.submitter;
+        const msg = (btn && btn.getAttribute && btn.getAttribute('data-confirm')) || checkinConfirmMessage(f) || f.getAttribute('data-confirm');
+        if (!msg) return;
+        if (!window.confirm(msg)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }
+    }, true);
+
     document.addEventListener('DOMContentLoaded', init);
-    return { contextPath, url, formatVND, toast, fetchJson, openModal, closeModal, paginateAll, translateStatuses, PAGE_SIZE };
+    return { contextPath, url, formatVND, toast, fetchJson, openModal, closeModal, paginateAll, translateStatuses, formatIsoDates, PAGE_SIZE };
 })();

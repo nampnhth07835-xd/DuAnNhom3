@@ -152,3 +152,238 @@
     .admin-content .card-header { padding: 12px 16px; }
     .admin-content .card-body { padding: 16px; }
 }
+
+/* ---------------------------------------------------------------- Ma giam gia */
+.cp-metrics { margin-bottom: 22px; }
+.cp-metric { text-decoration: none; color: inherit; transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease; }
+.cp-metric:hover { border-color: #E2CDBF; transform: translateY(-1px); }
+.cp-metric.is-current { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(123, 30, 59, 0.08), var(--adm-card-shadow); }
+.cp-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.cp-head h3 { display: flex; align-items: center; }
+.cp-count { margin-left: 6px; font-size: 0.75rem; font-weight: 600; color: var(--adm-muted); background: var(--adm-head); border: 1px solid var(--adm-line); padding: 3px 10px; border-radius: 999px; }
+.cp-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cp-filter { display: flex; align-items: center; gap: 8px; margin: 0; flex-wrap: wrap; }
+.cp-filter .form-select { width: 210px; }
+.cp-search { position: relative; }
+.cp-search i { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--adm-muted); font-size: 0.8rem; pointer-events: none; }
+.cp-search .form-control { padding-left: 34px; width: 210px; }
+.cp-code { display: inline-block; font-weight: 700; letter-spacing: 0.03em; color: var(--color-primary); background: var(--color-primary-soft); border: 1px dashed rgba(123, 30, 59, 0.3); border-radius: 8px; padding: 4px 10px; font-size: 0.82rem; }
+.cp-sub { font-size: 0.74rem; margin-top: 3px; }
+.cp-dates { font-size: 0.8rem; white-space: nowrap; }
+.cp-dates span { display: inline-block; width: 30px; color: var(--adm-muted); }
+.cp-toggle-form { margin: 0; }
+.cp-toggle { display: inline-flex; align-items: center; gap: 9px; border: 1px solid var(--adm-line); background: #FFF; border-radius: 999px; padding: 4px 12px 4px 5px; cursor: pointer; font: inherit; font-size: 0.78rem; font-weight: 600; color: var(--adm-muted); transition: border-color .15s ease, background .15s ease; }
+.cp-toggle:hover { border-color: #D9C3B5; }
+.cp-switch { position: relative; width: 32px; height: 18px; border-radius: 999px; background: #D8CCC6; flex: none; transition: background .15s ease; }
+.cp-switch > span { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #FFF; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); transition: transform .15s ease; }
+.cp-toggle.is-on { color: var(--color-success); border-color: rgba(22, 128, 80, 0.25); background: var(--color-success-bg); }
+.cp-toggle.is-on .cp-switch { background: var(--color-success); }
+.cp-toggle.is-on .cp-switch > span, .cp-toggle.is-warn .cp-switch > span { transform: translateX(14px); }
+.cp-toggle.is-warn { color: var(--color-warning); border-color: rgba(180, 110, 20, 0.25); background: var(--color-warning-bg); }
+.cp-toggle.is-warn .cp-switch { background: var(--color-warning); }
+@media (max-width: 1024px) { .cp-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+    .cp-metrics { grid-template-columns: 1fr; }
+    .cp-filter, .cp-tools, .cp-search, .cp-filter .form-select, .cp-search .form-control { width: 100%; }
+}
+.pay-wait { font-size: 0.74rem; color: var(--color-warning); margin-bottom: 4px; font-weight: 600; }
+
+/* ---------------------------------------------------------------- Tham so he thong */
+.param-table td { vertical-align: middle; }
+.param-name { display: block; font-weight: 600; color: var(--color-text); font-size: 0.86rem; margin: 0; }
+.param-group { display: inline-block; margin-top: 4px; font-size: 0.7rem; font-weight: 600; color: var(--adm-muted); background: var(--adm-head); border: 1px solid var(--adm-line); border-radius: 999px; padding: 1px 9px; }
+.param-hint { font-size: 0.78rem; line-height: 1.5; color: var(--color-text); max-width: 520px; }
+.param-hint .text-muted { font-size: 0.74rem; margin-top: 2px; }
+
+/* ---------------------------------------------------------------- Quan ly dat ban */
+.bk-stats { display: grid; grid-template-columns: 1.4fr repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+.bk-stat {
+    display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0;
+    padding: 16px 18px; background: #FFF; border: 1px solid var(--adm-line); border-radius: 16px;
+    box-shadow: var(--adm-card-shadow); color: inherit; text-decoration: none; position: relative; overflow: hidden;
+    transition: transform .15s ease, border-color .15s ease;
+}
+.bk-stat:hover { transform: translateY(-1px); border-color: #E2CDBF; }
+.bk-stat::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--bk-tone, var(--color-primary)); }
+.bk-stat strong { font-size: 1.5rem; font-weight: 800; line-height: 1.1; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.bk-stat-label { font-size: 0.78rem; font-weight: 600; color: var(--adm-muted); }
+.bk-stat.is-total { flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; background: linear-gradient(135deg, #7B1E3B, #5A1229); border-color: transparent; }
+.bk-stat.is-total::after { display: none; }
+.bk-stat.is-total strong { color: #FFF; font-size: 1.8rem; display: block; }
+.bk-stat.is-total .bk-stat-label { color: rgba(255, 235, 225, 0.85); }
+.bk-stat-icon { width: 46px; height: 46px; border-radius: 14px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.14); color: #F3D7A8; font-size: 1.15rem; }
+.bk-stat.is-warning { --bk-tone: var(--color-warning); }
+.bk-stat.is-info { --bk-tone: var(--color-info); }
+.bk-stat.is-gold { --bk-tone: #C99A5B; }
+.bk-stat.is-success { --bk-tone: var(--color-success); }
+.bk-stat.is-danger { --bk-tone: var(--color-danger); }
+
+.bk-filter-card { padding: 16px 20px; }
+.bk-filter { display: grid; grid-template-columns: minmax(260px, 2fr) repeat(3, minmax(150px, 1fr)) auto; gap: 14px; align-items: end; margin: 0; }
+.bk-filter .form-label { margin-bottom: 6px; }
+.bk-search { position: relative; }
+.bk-search i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--adm-muted); font-size: 0.82rem; pointer-events: none; }
+.bk-search .form-control { padding-left: 36px; }
+.bk-filter-actions { display: flex; gap: 8px; }
+.bk-filter-actions .btn { white-space: nowrap; }
+
+.bk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.bk-head h3 { display: flex; align-items: center; }
+.bk-head-note { font-size: 0.76rem; }
+.bk-count { margin-left: 4px; font-size: 0.74rem; font-weight: 600; color: var(--adm-muted); background: var(--adm-head); border: 1px solid var(--adm-line); padding: 2px 10px; border-radius: 999px; }
+.bk-table td { vertical-align: middle; }
+.bk-table th:first-child { width: 120px; }
+.bk-table th:last-child { width: 56px; }
+.bk-when strong { display: block; font-size: 0.98rem; font-weight: 800; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.bk-when span { display: block; font-size: 0.76rem; color: var(--adm-muted); margin-top: 1px; }
+.bk-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px; }
+.bk-channel { display: inline-flex; align-items: center; font-size: 0.68rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--color-info-bg); color: var(--color-info); }
+.bk-channel.is-walk_in { background: #F8EEDD; color: #9A6B2A; }
+.bk-channel.is-admin { background: var(--color-primary-soft); color: var(--color-primary); }
+.bk-channel.is-deposit { background: var(--color-warning-bg); color: var(--color-warning); }
+.bk-table .cell-sub i { font-size: 0.7rem; width: 12px; }
+.bk-empty { text-align: center; color: var(--adm-muted); padding: 30px 16px !important; }
+.bk-empty i { margin-right: 6px; }
+
+@media (max-width: 1280px) {
+    .bk-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .bk-filter { grid-template-columns: 1fr 1fr 1fr; }
+    .bk-filter-search { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+    .bk-stats { grid-template-columns: 1fr 1fr; }
+    .bk-stat.is-total { grid-column: 1 / -1; }
+    .bk-filter { grid-template-columns: 1fr; }
+}
+
+/* ===== Chi tiet don: dich vu cho khach (tien do, chuan bi truoc / da len, hoan tac) ===== */
+.svc-progress { height: 6px; border-radius: 999px; background: var(--color-border, #eee); overflow: hidden; }
+.svc-progress > span { display: block; height: 100%; background: var(--color-success, #2e7d32); border-radius: inherit; transition: width .3s; }
+.svc-note { padding: 8px 10px; border-radius: 8px; background: #FFF8E6; color: #7A5200; font-size: 0.82rem; line-height: 1.45; }
+.svc-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--color-border, #eee); }
+.svc-item:last-of-type { border-bottom: 0; }
+.svc-name { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.svc-name > i { margin-top: 3px; color: var(--color-text-muted, #999); }
+.svc-item.is-done .svc-name > i { color: var(--color-success, #2e7d32); }
+.svc-meta { display: block; color: var(--color-text-muted, #888); font-size: 0.74rem; margin-top: 2px; }
+.svc-undo { padding: 2px 8px !important; font-size: 0.76rem !important; color: var(--color-text-muted, #777) !important; }
+.svc-undo:hover { color: var(--color-danger, #c62828) !important; }
+
+/* ===== Mon da goi: [-] SL [+] va nut x huy dong mon (chuan iPOS) ===== */
+.ml-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
+.ml-name { min-width: 0; line-height: 1.4; }
+.ml-tag { font-size: 0.66rem !important; margin-left: 4px; vertical-align: middle; }
+.ml-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+.ml-actions > strong { min-width: 78px; text-align: right; }
+.qty-stepper { display: inline-flex; align-items: center; border: 1px solid var(--color-border, #ddd); border-radius: 8px; overflow: hidden; margin: 0; }
+.qty-stepper .qs-btn { width: 28px; height: 28px; border: 0; background: var(--color-bg, #f7f7f7); color: var(--color-primary, #7B1E3B); cursor: pointer; font-size: 0.75rem; }
+.qty-stepper .qs-btn:hover:not(:disabled) { background: var(--color-primary, #7B1E3B); color: #fff; }
+.qty-stepper .qs-btn:disabled { opacity: .4; cursor: not-allowed; }
+.qty-stepper .qs-val { min-width: 30px; text-align: center; font-weight: 700; font-size: 0.88rem; }
+.ml-remove { color: var(--color-danger, #c62828) !important; padding: 2px 7px !important; border: 1px solid transparent !important; }
+.ml-remove:hover { border-color: var(--color-danger, #c62828) !important; background: #FFF5F5 !important; }
+
+/* ===== Ban dang phuc vu: tien do + muc da len (hoan tac) ===== */
+.sv-done { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; font-size: 0.8rem; color: var(--color-text-muted, #777); margin: 0; }
+.sv-done .svc-undo { flex-shrink: 0; }
+
+/* Nut "Chi tiet" ro rang (thay icon > mo) + o chon ban khi check-in */
+.btn-detail { white-space: nowrap; font-weight: 600; border-color: var(--color-primary); color: var(--color-primary); }
+.btn-detail:hover { background: var(--color-primary); color: #FFF; }
+.ck-table-select { width: auto; max-width: 260px; padding: 5px 26px 5px 8px; font-size: 0.8rem; }
+.ck-checkin { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* ===================== Chi tiet don (bo cuc de doc): tom tat + cac buoc + viec can lam tiep ===================== */
+.bd-hero .card-body { display: grid; gap: 16px; }
+.bd-hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; flex-wrap: wrap; }
+.bd-code { font-size: 1.25rem; font-weight: 800; color: var(--color-text); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bd-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; font-size: 0.88rem; color: var(--color-text-muted); }
+.bd-facts i { color: var(--color-primary); margin-right: 3px; }
+.bd-facts strong { color: var(--color-text); }
+.bd-money { display: flex; gap: 10px; flex-wrap: wrap; }
+.bd-money > div { display: flex; flex-direction: column; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: 10px; background: #FFFDFC; min-width: 130px; }
+.bd-money span { font-size: 0.74rem; color: var(--color-text-muted); }
+.bd-money strong { font-size: 1.05rem; white-space: nowrap; }
+.bd-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; counter-reset: none; }
+.bd-steps li { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--color-surface-alt, #F6F1EE); color: var(--color-text-muted); font-size: 0.84rem; font-weight: 600; }
+.bd-steps li span { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #FFF; border: 1px solid var(--color-border); font-size: 0.78rem; flex-shrink: 0; }
+.bd-steps li.done { background: var(--color-success-bg, #E8F5EC); color: var(--color-success, #2E7D32); }
+.bd-steps li.done span { background: var(--color-success, #2E7D32); border-color: transparent; color: #FFF; }
+.bd-steps li.current { background: var(--color-primary-soft, #F7E8EC); color: var(--color-primary); box-shadow: inset 0 0 0 2px var(--color-primary); }
+.bd-steps li.current span { background: var(--color-primary); border-color: transparent; color: #FFF; }
+.bd-next { padding: 12px 14px; border-radius: 12px; background: #FFF8E6; border: 1px solid #F3DDA6; font-size: 0.88rem; display: grid; gap: 8px; }
+.bd-next.is-cancelled { background: #FFF5F5; border-color: #F5C2C7; }
+.bd-next-label { font-weight: 700; color: #7A5200; font-size: 0.8rem; text-transform: uppercase; letter-spacing: .03em; }
+.bd-next-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.bd-next-row > span:first-child { flex: 1 1 280px; }
+.bd-next .ck-checkin .form-control { padding: 6px 10px; }
+.bd-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr); gap: 20px; align-items: start; }
+.bd-col { display: grid; gap: 18px; min-width: 0; }
+.bd-collapse > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bd-collapse > summary::-webkit-details-marker { display: none; }
+.bd-collapse[open] > summary .fa-chevron-down { transform: rotate(180deg); }
+@media (max-width: 1100px) { .bd-grid { grid-template-columns: 1fr; } .bd-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Buoc da xong hien dau tich; khung "Da xong" mau xanh khi don hoan tat */
+.bd-steps li.done span { font-size: 0; }
+.bd-steps li.done span::before { content: "\f00c"; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 0.72rem; }
+.bd-next.is-done { background: var(--color-success-bg, #E8F5EC); border-color: #B7DFC3; }
+.bd-next.is-done .bd-next-label { color: var(--color-success, #2E7D32); }
+.bd-next.is-cancelled .bd-next-label { color: var(--color-danger, #C0392B); }
+
+/* Bang danh sach dat ban: chia cot co dinh, deu nhau (Gio | Ma don | Khach | Ban | Hoa don | Trang thai | Chi tiet) */
+.admin-content .bk-table { table-layout: fixed; width: 100%; min-width: 980px; }
+.admin-content .bk-table th, .admin-content .bk-table td { overflow-wrap: anywhere; }
+.admin-content .bk-table th:nth-child(1) { width: 9%; }
+.admin-content .bk-table th:nth-child(2) { width: 15%; }
+.admin-content .bk-table th:nth-child(3) { width: 18%; }
+.admin-content .bk-table th:nth-child(4) { width: 16%; }
+.admin-content .bk-table th:nth-child(5) { width: 15%; }
+.admin-content .bk-table th:nth-child(6) { width: 14%; }
+.admin-content .bk-table th:nth-child(7) { width: 13%; }
+.admin-content .bk-table :is(th, td):nth-child(5) { text-align: center; padding-right: 14px; }
+.admin-content .bk-table :is(th, td):nth-child(6),
+.admin-content .bk-table :is(th, td):nth-child(7) { text-align: center; }
+.admin-content .bk-table td:nth-child(7) .btn-detail { min-width: 96px; justify-content: center; }
+.admin-content .bk-table .bk-empty { text-align: center !important; }
+
+/* Form dat ban (quan ly / nhan vien): khoi Kich ban bat ngo day du */
+.nb-surprise { padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; background: #FFFBFA; }
+.nb-surprise-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.nb-surprise-head strong i { color: var(--color-primary); }
+.nb-surprise-head .text-muted { font-size: 0.78rem; }
+.nb-script-steps { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--color-bg); font-size: 0.8rem; line-height: 1.45; white-space: pre-line; }
+.nb-check { display: inline-flex; align-items: center; gap: 8px; font-size: 0.86rem; cursor: pointer; margin: 0 0 8px; }
+
+/* Chi tiet don: khoi Thoi gian dung bua (vao ban, het gio du kien, da ngoi, qua gio, phu phi) */
+.bd-stay { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--color-border); background: #FBFAFF; display: grid; gap: 10px; }
+.bd-stay.is-over { background: #FFF8EC; border-color: #F3D39A; }
+.bd-stay.is-charged { background: #FFF3EA; border-color: #F2B98C; }
+.bd-stay-title { font-weight: 700; font-size: 0.86rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bd-stay-title > i { color: var(--color-primary); }
+.bd-stay-live { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 600; color: var(--color-success, #2E7D32); background: var(--color-success-bg, #E8F5EC); padding: 2px 8px; border-radius: 999px; }
+.bd-stay-live > span { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: bdPulse 1.4s infinite; }
+@keyframes bdPulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+.bd-stay-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.bd-stay-grid > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: #FFF; border: 1px solid var(--color-border); min-width: 0; }
+.bd-stay-grid span { font-size: 0.72rem; color: var(--color-text-muted); }
+.bd-stay-grid strong { font-size: 0.98rem; white-space: nowrap; }
+.bd-stay-grid small { font-size: 0.7rem; color: var(--color-text-muted); }
+.bd-stay-grid strong.is-over { color: #B45309; }
+.bd-stay-bar { height: 6px; border-radius: 999px; background: var(--color-border, #eee); overflow: hidden; }
+.bd-stay-bar > span { display: block; height: 100%; background: var(--color-success, #2E7D32); border-radius: inherit; transition: width .4s; }
+.bd-stay.is-over .bd-stay-bar > span, .bd-stay.is-charged .bd-stay-bar > span { background: #D97706; }
+.bd-stay-rule { font-size: 0.78rem; color: var(--color-text-muted); line-height: 1.5; }
+@media (max-width: 1200px) { .bd-stay-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .bd-stay-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Goi them dich vu tai ban (chi tiet don) */
+.bd-addsvc { display: grid; gap: 12px; font-size: 0.86rem; }
+.bd-addsvc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; align-items: center; }
+.bd-addsvc-row > .form-label { grid-column: 1 / -1; margin-bottom: 0; }
+.bd-addsvc-row > .form-label i { color: var(--color-primary); margin-right: 4px; }
+.bd-addsvc-row > .form-select, .bd-addsvc-row > .form-control { width: 100%; min-width: 0; }
+.bd-addsvc-row > input.form-control:nth-child(4) { grid-column: 1 / -1; }
+.bd-addsvc-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding-top: 10px; border-top: 1px dashed var(--adm-line, #EADFE3); }
+.bd-addsvc-foot strong { color: var(--color-primary); font-size: 1rem; }
+@media (max-width: 640px) { .bd-addsvc-row { grid-template-columns: 1fr; } }

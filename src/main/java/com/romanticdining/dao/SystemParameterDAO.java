@@ -32,8 +32,18 @@ public class SystemParameterDAO extends BaseDAO {
                     "NUMBER", "10", 1, 365, "Giới hạn ngày xa nhất trên lịch đặt bàn."),
             new ParamDef("default_stay_hours", "Đặt bàn & Thời gian", "Thời lượng ngồi mặc định khi đặt tại quầy (giờ)",
                     "NUMBER", "2", 1, 8, "Dùng cho Đặt bàn nhanh / Đặt bàn cho khách khi không chọn thời lượng."),
+            new ParamDef("free_stay_hours", "Đặt bàn & Thời gian", "Thời gian dùng bữa miễn phí bàn (giờ)",
+                    "NUMBER", "2", 1, 12, "Ngồi trong thời gian này không thu phụ phí giờ và không bắt buộc cọc. Ngồi lâu hơn sẽ thu phụ phí và bắt buộc đặt cọc."),
+            new ParamDef("extra_hour_fee", "Đặt bàn & Thời gian", "Phụ phí mỗi giờ ngồi thêm (đ)",
+                    "NUMBER", "100000", 0, 10000000, "Tính theo từng 30 phút vượt quá thời gian miễn phí (nửa giờ = một nửa mức phí)."),
+            new ParamDef("overtime_grace_minutes", "Đặt bàn & Thời gian", "Thời gian ân hạn trước khi tính phí ngồi quá giờ (phút)",
+                    "NUMBER", "10", 0, 120, "Khách ngồi quá giờ đã đặt trong số phút này thì chưa tính phí. Quá mức này tính phụ phí theo từng 30 phút (theo Phụ phí mỗi giờ ngồi thêm)."),
             new ParamDef("max_stay_hours", "Đặt bàn & Thời gian", "Thời lượng dùng bữa tối đa (giờ)",
                     "NUMBER", "4", 1, 12, "Khách không được chọn thời gian ngồi dài hơn mức này."),
+            new ParamDef("checkin_early_minutes", "Đặt bàn & Thời gian", "Cho phép check-in sớm trước giờ hẹn tối đa (phút)",
+                    "NUMBER", "15", 0, 240, "VD: hẹn 19:00, đặt 15 thì từ 18:45 mới check-in được; đến sớm hơn hệ thống sẽ chặn."),
+            new ParamDef("buffer_minutes", "Đặt bàn & Thời gian", "Thời gian dọn bàn giữa 2 lượt khách (phút)",
+                    "NUMBER", "15", 0, 120, "Sau giờ kết thúc của đơn trước, bàn được giữ thêm số phút này để dọn dẹp rồi mới nhận đơn kế tiếp. 0 = cho đặt sát nút."),
             new ParamDef("bank_name", "Thanh toán QR", "Tên ngân hàng nhận tiền", "STRING", null, null, null,
                     "Hiển thị trên trang quét mã QR."),
             new ParamDef("bank_account", "Thanh toán QR", "Số tài khoản nhận tiền", "STRING", null, null, null, null),
@@ -41,6 +51,13 @@ public class SystemParameterDAO extends BaseDAO {
             new ParamDef("public_base_url", "Thanh toán QR", "Địa chỉ web cho điện thoại quét QR", "STRING", null, null, null,
                     "Để trống để tự dò IP Wi-Fi. Ví dụ: http://192.168.1.9:8080/romantic-dining-store hoặc link ngrok.")
     );
+
+    /**
+     * Key cu khong con dung trong code (da thay bang: deposit_payment_minutes, max_stay_hours, bank_name/bank_account/bank_owner).
+     * Xoa khi khoi dong de trang Tham so khong con 2 key trung nghia. Ngan hang tren ma QR van lay tu bank_* hoac app.bank.* (db.properties).
+     */
+    static final List<String> LEGACY_KEYS = List.of(
+            "deposit_timeout_minutes", "max_stay_minutes", "qr_bank_code", "qr_account_number", "qr_account_name");
 
     private static final long CACHE_TTL_MS = 30_000L;
     private static final Map<String, String> CACHE = new ConcurrentHashMap<>();
@@ -65,10 +82,21 @@ public class SystemParameterDAO extends BaseDAO {
                 ps.setString(6, d.type());
                 ps.executeUpdate();
             }
+            removeLegacyKeys(conn);
         } catch (SQLException ignored) {
             // bang chua tao duoc -> dung gia tri mac dinh trong code
         }
         invalidate();
+    }
+
+    /** Xoa cac key cu trung nghia (idempotent - chay nhieu lan khong sao). */
+    static int removeLegacyKeys(Connection conn) throws SQLException {
+        String marks = String.join(", ", java.util.Collections.nCopies(LEGACY_KEYS.size(), "?"));
+        try (PreparedStatement ps = conn.prepareStatement(
+                "DELETE FROM [system_parameters] WHERE [param_key] IN (" + marks + ")")) {
+            for (int i = 0; i < LEGACY_KEYS.size(); i++) ps.setString(i + 1, LEGACY_KEYS.get(i));
+            return ps.executeUpdate();
+        }
     }
 
     public Map<String, String> findAllValues() throws SQLException {

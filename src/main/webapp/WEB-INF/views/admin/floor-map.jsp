@@ -60,7 +60,7 @@
     @media (max-width: 1100px) { .fm-layout { grid-template-columns: 1fr; } .fm-panel { position: static; } }
 </style>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261206c"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261207a"></script>
 <script>
 (function () {
     const CTX = '${ctx}';
@@ -98,7 +98,8 @@
                 + row('Trạng thái', esc(STATUS_VI[b.status] || b.status) + (b.extra ? ' · bàn gộp' : ''))
                 + row('Còn phải trả', vnd(b.remaining));
             if (b.status === 'CONFIRMED' && IS_TODAY) {
-                html += '<form method="post" action="' + BASE + '/bookings" class="mt-2" style="display: grid; gap: 6px;">'
+                html += '<form method="post" action="' + BASE + '/bookings" class="mt-2" style="display: grid; gap: 6px;"'
+                    + ' data-confirm="' + esc('Check-in khách ' + b.bookerName + ' vào Bàn ' + t.tableNumber + ' (đơn ' + b.bookingCode + ')?') + '">'
                     + hidden('action', 'updateStatus') + hidden('bookingId', b.bookingId) + hidden('bookingStatus', 'ARRIVED')
                     + hidden('returnTo', 'floormap') + hidden('mapDate', MAP_DATE) + hidden('mapTime', MAP_TIME)
                     + '<input type="tel" name="confirmPhone" class="form-control" required placeholder="Nhập SĐT khách để đối chiếu">'

@@ -134,6 +134,8 @@ public class BookingCheckoutServlet extends HttpServlet {
         req.setAttribute("maxDate", today.plusDays(BookingService.maxAdvanceDays()));
         req.setAttribute("depositMinutes", BookingService.depositPaymentMinutes());
         req.setAttribute("maxAdvanceDays", BookingService.maxAdvanceDays());
+        req.setAttribute("freeStayHours", BookingService.freeStayHours());
+        req.setAttribute("extraHourFee", BookingService.extraHourFee());
         req.setAttribute("maxStayHours", (double) BookingService.maxStayHours());
         req.setAttribute("minLeadMinutes", BookingService.minLeadMinutes());
         req.setAttribute("pageTitle", "Đặt bàn | L'Amour Dining");

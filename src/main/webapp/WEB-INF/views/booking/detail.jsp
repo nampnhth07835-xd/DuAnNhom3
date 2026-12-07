@@ -23,6 +23,9 @@
                 <a href="${ctx}/booking/invoice?id=${booking.bookingId}" target="_blank" class="btn btn-outline btn-sm">
                     <i class="fa-solid fa-print"></i> In hóa đơn
                 </a>
+                <a href="${ctx}/booking/invoice?id=${booking.bookingId}&download=pdf" target="_blank" class="btn btn-outline btn-sm">
+                    <i class="fa-solid fa-file-pdf"></i> Tải PDF
+                </a>
                 <c:if test="${booking.modifiable}">
                     <button type="button" class="btn btn-outline btn-sm" onclick="App.openModal('rescheduleModal')">
                         <i class="fa-regular fa-calendar-days"></i> Đổi lịch / đổi bàn
@@ -202,23 +205,6 @@
                     </div>
                 </c:if>
 
-                <!-- Live Event Progress Timeline -->
-                <c:if test="${not empty linkedServices.timeline}">
-                    <div class="card">
-                        <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-timeline"></i> Tiến trình xử lý đơn trực tiếp</h3></div>
-                        <div class="card-body" style="display: grid; gap: 10px;">
-                            <c:forEach var="ev" items="${linkedServices.timeline}">
-                                <div style="display: flex; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--color-border);">
-                                    <span class="badge badge-neutral" style="height: fit-content;"><c:out value="${ev.statusStep}"/></span>
-                                    <div>
-                                        <div style="font-size: 0.9rem;"><c:out value="${ev.note}"/></div>
-                                        <div class="text-muted" style="font-size: 0.78rem;"><c:out value="${ev.loggedAt}"/></div>
-                                    </div>
-                                </div>
-                            </c:forEach>
-                        </div>
-                    </div>
-                </c:if>
             </div>
 
             <!-- RIGHT: BILL SUMMARY, ONLINE PAYMENT FORM, PAYMENTS & REFUNDS LOG -->
@@ -295,7 +281,7 @@
                                 <c:forEach var="p" items="${payments}">
                                     <div style="padding: 10px; border: 1px solid var(--color-border); border-radius: 8px; font-size: 0.85rem;">
                                         <div class="flex-between">
-                                            <strong><c:out value="${p.paymentMethod}"/> · <c:out value="${p.paymentType}"/></strong>
+                                            <strong><span data-status-code><c:out value="${p.paymentMethod}"/></span> · <span data-status-code><c:out value="${p.paymentType}"/></span></strong>
                                             <span class="badge ${p.paymentStatus == 'PAID' ? 'badge-success' : (p.paymentStatus == 'FAILED' ? 'badge-danger' : 'badge-warning')}"><c:out value="${p.paymentStatus}"/></span>
                                         </div>
                                         <div class="flex-between mt-1">

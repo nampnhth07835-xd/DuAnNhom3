@@ -199,3 +199,17 @@ body.sidebar-collapsed .admin-main { margin-left: 0; }
 .is-readonly form[method="post"]:not(.ro-allow), .is-readonly form[method="POST"]:not(.ro-allow) { display: none !important; }
 .readonly-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 12px; background: var(--color-info-bg); border: 1px solid #CFE3F2; color: var(--color-info); font-size: 0.86rem; }
 .readonly-banner i { margin-right: 4px; }
+
+/* ===================== Thong ke: bo loc nhanh + bieu do gon tren dau trang ===================== */
+.an-filter .form-select { width: auto; padding: 6px 28px 6px 10px; font-size: 0.84rem; }
+.an-quick { flex-basis: 100%; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 10px; border-top: 1px dashed var(--color-border); font-size: 0.82rem; }
+.an-quick a.an-tab { text-decoration: none; }
+.an-filter-label { margin-left: auto; color: var(--color-text-muted); font-size: 0.78rem; }
+.an-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.an-charts .card-header { padding-top: 10px; padding-bottom: 10px; }
+.an-charts .card-header h3 { font-size: 0.95rem; }
+.an-charts .card-body { padding: 10px 14px 12px; }
+.an-chart-box { position: relative; height: 230px; }
+.an-period-table { max-height: 420px; overflow-y: auto; }
+@media (max-width: 1200px) { .an-charts { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) { .an-charts { grid-template-columns: 1fr; } .an-filter-label { margin-left: 0; } }

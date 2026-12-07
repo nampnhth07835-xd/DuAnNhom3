@@ -88,7 +88,7 @@ public class AdminUserService {
             throw new BusinessException("Tài khoản không tồn tại.");
         }
         if (lock && target.isAdmin() && roleDAO.countActiveAdmins() <= 1) {
-            throw new BusinessException("Không thể khóa tài khoản Quản trị viên (ADMIN) đang hoạt động cuối cùng.");
+            throw new BusinessException("Không thể khóa tài khoản Quản trị viên đang hoạt động cuối cùng.");
         }
 
         String newStatus = lock ? BookingStatus.USER_LOCKED : BookingStatus.USER_ACTIVE;
@@ -226,10 +226,10 @@ public class AdminUserService {
         }
 
         if (targetUserId == actorStaffId && target.isAdmin() && !willHaveAdmin) {
-            throw new BusinessException("Bạn không thể tự gỡ vai trò Quản trị viên (ADMIN) của chính mình.");
+            throw new BusinessException("Bạn không thể tự gỡ vai trò Quản trị viên của chính mình.");
         }
         if (target.isAdmin() && !willHaveAdmin && roleDAO.countActiveAdmins() <= 1) {
-            throw new BusinessException("Hệ thống cần duy trì ít nhất một Quản trị viên (ADMIN) đang hoạt động.");
+            throw new BusinessException("Hệ thống cần duy trì ít nhất một Quản trị viên đang hoạt động.");
         }
 
         String roleNames = resolvedRoles.stream()

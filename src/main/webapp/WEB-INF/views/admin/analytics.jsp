@@ -32,14 +32,42 @@
                         <c:out value="${not empty primaryRestaurant ? primaryRestaurant.restaurantName : 'Nhà hàng'}"/></span>
                     <label class="an-field">Từ <input name="fromDate" type="date" class="form-control" value="<c:out value='${fromDate}'/>"></label>
                     <label class="an-field">Đến <input name="toDate" type="date" class="form-control" value="<c:out value='${toDate}'/>"></label>
+                    <label class="an-field">Kênh
+                        <select name="channel" class="form-select">
+                            <option value="">Tất cả</option>
+                            <option value="ONLINE" ${channelFilter == 'ONLINE' ? 'selected' : ''}>Online</option>
+                            <option value="WALK_IN" ${channelFilter == 'WALK_IN' ? 'selected' : ''}>Khách vãng lai</option>
+                            <option value="ADMIN" ${channelFilter == 'ADMIN' ? 'selected' : ''}>Quản trị tạo</option>
+                        </select>
+                    </label>
+                    <label class="an-field">Trạng thái
+                        <select name="status" class="form-select">
+                            <option value="">Tất cả</option>
+                            <option value="COMPLETED" ${statusFilter == 'COMPLETED' ? 'selected' : ''}>Hoàn tất</option>
+                            <option value="ARRIVED" ${statusFilter == 'ARRIVED' ? 'selected' : ''}>Đang phục vụ</option>
+                            <option value="CONFIRMED" ${statusFilter == 'CONFIRMED' ? 'selected' : ''}>Đã xác nhận</option>
+                            <option value="PENDING" ${statusFilter == 'PENDING' ? 'selected' : ''}>Chờ xử lý</option>
+                            <option value="CANCELLED" ${statusFilter == 'CANCELLED' ? 'selected' : ''}>Đã hủy</option>
+                        </select>
+                    </label>
                     <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-filter"></i> Lọc</button>
                     <a href="${ctx}/admin/analytics" class="btn btn-ghost btn-sm">Đặt lại</a>
                 </form>
+                <c:set var="anFilterQs" value="restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}&amp;channel=${channelFilter}&amp;status=${statusFilter}"/>
                 <div class="an-export">
-                    <a href="${ctx}/admin/reports?format=xlsx&amp;restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}" class="btn btn-success btn-sm"><i class="fa-solid fa-file-excel"></i> Excel</a>
-                    <a href="${ctx}/admin/reports?format=pdf&amp;restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}" class="btn btn-outline btn-sm"><i class="fa-solid fa-file-pdf"></i> PDF</a>
-                    <a href="${ctx}/admin/reports?format=print&amp;restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}" target="_blank" class="btn btn-ghost btn-sm"><i class="fa-solid fa-print"></i> In</a>
-                    <a href="${ctx}/admin/reports?format=csv&amp;restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}" class="btn btn-ghost btn-sm"><i class="fa-solid fa-file-csv"></i> CSV</a>
+                    <a href="${ctx}/admin/reports?format=xlsx&amp;${anFilterQs}" class="btn btn-success btn-sm"><i class="fa-solid fa-file-excel"></i> Excel</a>
+                    <a href="${ctx}/admin/reports?format=pdf&amp;${anFilterQs}" class="btn btn-outline btn-sm"><i class="fa-solid fa-file-pdf"></i> PDF</a>
+                    <a href="${ctx}/admin/reports?format=print&amp;${anFilterQs}" target="_blank" class="btn btn-ghost btn-sm"><i class="fa-solid fa-print"></i> In</a>
+                    <a href="${ctx}/admin/reports?format=csv&amp;${anFilterQs}" class="btn btn-ghost btn-sm"><i class="fa-solid fa-file-csv"></i> CSV</a>
+                </div>
+                <div class="an-quick">
+                    <span class="text-muted"><i class="fa-regular fa-clock"></i> Chọn nhanh:</span>
+                    <c:forEach var="qr" items="${quickRanges}">
+                        <a href="${ctx}/admin/analytics?fromDate=${qr.from}&amp;toDate=${qr.to}&amp;channel=${channelFilter}&amp;status=${statusFilter}"
+                           class="an-tab ${qr.active ? 'active' : ''}"><c:out value="${qr.label}"/></a>
+                    </c:forEach>
+                    <span class="an-filter-label" title="Bộ lọc đang áp dụng cho chỉ số, biểu đồ, bảng đơn và file xuất">
+                        <i class="fa-solid fa-sliders"></i> <c:out value="${filterLabel}"/></span>
                 </div>
             </div>
         </div>
@@ -121,26 +149,48 @@
             </div>
         </div>
 
+        <%-- Bieu do dat ngay duoi Tong quan: doanh thu theo dich vu, tang truong theo ky, xu huong cau hon / ky niem --%>
+        <div class="an-charts mb-3">
+            <div class="card">
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-column"></i> Doanh thu theo dịch vụ</h3></div>
+                <div class="card-body"><div class="an-chart-box"><canvas id="dailyRevenueChart"></canvas></div></div>
+            </div>
+            <div class="card">
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-arrow-trend-up"></i> Tăng trưởng doanh thu &amp; lượt đặt</h3></div>
+                <div class="card-body"><div class="an-chart-box"><canvas id="periodGrowthChart"></canvas></div></div>
+            </div>
+            <div class="card">
+                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-line"></i> Xu hướng cầu hôn &amp; kỷ niệm</h3></div>
+                <div class="card-body"><div class="an-chart-box"><canvas id="monthlyTrendChart"></canvas></div></div>
+            </div>
+        </div>
+
         <div class="an-stack mb-3">
             <div class="card">
                 <div class="card-header">
-                    <h3 class="mb-0"><i class="fa-solid fa-calendar-day"></i> Đơn hôm nay</h3>
-                    <a href="${ctx}/admin/bookings?bookingDate=${todayDate}" class="btn btn-ghost btn-sm">Mở quản lý đặt bàn</a>
+                    <h3 class="mb-0"><i class="fa-solid fa-calendar-day"></i>
+                        <c:choose>
+                            <c:when test="${listIsToday}">Đơn hôm nay</c:when>
+                            <c:otherwise>Đơn trong kỳ (<c:out value="${listRangeLabel}"/>)</c:otherwise>
+                        </c:choose>
+                        <span class="badge badge-neutral" style="margin-left: 6px;">${fn:length(todayBookings)} đơn</span>
+                    </h3>
+                    <a href="${ctx}/admin/bookings?bookingDate=${listIsToday ? todayDate : ''}&amp;channel=${channelFilter}&amp;status=${statusFilter}" class="btn btn-ghost btn-sm">Mở quản lý đặt bàn</a>
                 </div>
-                <div class="table-responsive">
+                <div class="table-responsive an-period-table">
                     <table class="data-table">
                         <thead>
-                            <tr><th>Mã đơn</th><th>Giờ</th><th>Khách</th><th>Bàn</th><th>Trạng thái</th>
-                                <th style="text-align: right;">Tổng</th><th style="text-align: right;">Tiền cọc</th><th style="text-align: right;">Đã trả</th><th style="text-align: right;">Chưa thanh toán</th></tr>
+                            <tr><th>Mã đơn</th><th>Ngày · Giờ</th><th>Khách</th><th>Bàn</th><th>Trạng thái</th>
+                                <th style="text-align: right;">Tổng</th><th style="text-align: right;">Tiền cọc</th><th style="text-align: right;">Đã trả</th><th style="text-align: right;">Chưa thanh toán</th><th></th></tr>
                         </thead>
                         <tbody>
                             <c:if test="${empty todayBookings}">
-                                <tr><td colspan="9" class="text-center text-muted" style="padding: 18px;">Hôm nay chưa có đơn nào.</td></tr>
+                                <tr><td colspan="10" class="text-center text-muted" style="padding: 18px;">Không có đơn nào khớp bộ lọc.</td></tr>
                             </c:if>
                             <c:forEach var="tb" items="${todayBookings}">
                                 <tr style="${tb.bookingStatus == 'CANCELLED' ? 'opacity: 0.55;' : ''}">
                                     <td><a href="${ctx}/admin/bookings/detail?id=${tb.bookingId}"><c:out value="${tb.bookingCode}"/></a></td>
-                                    <td><c:out value="${tb.displayTime}"/></td>
+                                    <td><c:if test="${not listIsToday}"><c:set var="tbd" value="${tb.bookingDate}"/>${fn:substring(tbd, 8, 10)}/${fn:substring(tbd, 5, 7)} · </c:if><c:out value="${tb.displayTime}"/></td>
                                     <td><c:out value="${tb.bookerName}"/></td>
                                     <td>Bàn <c:out value="${tb.tableNumber}"/></td>
                                     <td><c:choose><c:when test="${tb.bookingStatus == 'CONFIRMED'}"><span class="badge badge-info">Đã xác nhận</span></c:when><c:when test="${tb.bookingStatus == 'ARRIVED'}"><span class="badge badge-gold">Đang phục vụ</span></c:when><c:when test="${tb.bookingStatus == 'COMPLETED'}"><span class="badge badge-success">Hoàn tất</span></c:when><c:when test="${tb.bookingStatus == 'CANCELLED'}"><span class="badge badge-danger">Đã hủy</span></c:when><c:otherwise><span class="badge badge-warning">Chờ cọc</span></c:otherwise></c:choose></td>
@@ -148,6 +198,7 @@
                                     <td style="text-align: right;"><fmt:formatNumber value="${tb.depositAmount}" type="number" groupingUsed="true"/></td>
                                     <td style="text-align: right; color: var(--color-success);"><fmt:formatNumber value="${tb.totalPaid}" type="number" groupingUsed="true"/></td>
                                     <td style="text-align: right; color: #8A5A00;"><strong><fmt:formatNumber value="${tb.bookingStatus == 'CANCELLED' ? 0 : tb.remainingAmount}" type="number" groupingUsed="true"/></strong></td>
+                                    <td><a href="${ctx}/admin/bookings/detail?id=${tb.bookingId}" class="btn btn-outline btn-sm btn-detail" title="Mở chi tiết đơn"><i class="fa-regular fa-file-lines"></i> Chi tiết</a></td>
                                 </tr>
                             </c:forEach>
                         </tbody>
@@ -195,17 +246,6 @@
         </div>
 
 
-        <%-- [VŨ - R275 & R283] Hàng biểu đồ Chart.js 1: Doanh thu theo ngày xếp chồng dịch vụ (R275) & Tăng trưởng Doanh thu/Lượt đặt theo kỳ (R283) --%>
-        <div class="grid grid-2 mb-3" style="gap: 20px;">
-            <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-column"></i> Biểu đồ doanh thu theo dịch vụ</h3></div>
-                <div class="card-body"><canvas id="dailyRevenueChart" height="210"></canvas></div>
-            </div>
-            <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-arrow-trend-up"></i> So sánh tăng trưởng doanh thu &amp; lượt đặt theo kỳ</h3></div>
-                <div class="card-body"><canvas id="periodGrowthChart" height="210"></canvas></div>
-            </div>
-        </div>
 
         <%-- [VŨ - R274 & R277] Hàng 2: Tỷ lệ Trạng thái đơn đặt bàn (R274) và Điểm hài lòng khách hàng 5 tiêu chí (R277) --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;">
@@ -362,8 +402,7 @@
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-line"></i> Xu hướng cầu hôn, kỷ niệm &amp; chủ đề hot</h3></div>
                 <div class="card-body">
-                    <canvas id="monthlyTrendChart" height="175"></canvas>
-                    <div class="table-responsive mt-3">
+                    <div class="table-responsive">
                         <table class="data-table">
                             <thead><tr><th>Tháng</th><th>Chủ đề hot</th><th>Combo hot</th><th>Cầu hôn</th><th>Kỷ niệm</th></tr></thead>
                             <tbody>
@@ -735,7 +774,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 ]
             },
             options: {
-                responsive: true,
+                responsive: true, maintainAspectRatio: false,
                 plugins: { legend: { position: 'bottom' } },
                 scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } }
             }
@@ -768,7 +807,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 ]
             },
             options: {
-                responsive: true,
+                responsive: true, maintainAspectRatio: false,
                 plugins: { legend: { position: 'bottom' } },
                 scales: {
                     y: { type: 'linear', position: 'left', beginAtZero: true },
@@ -804,7 +843,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 ]
             },
             options: {
-                responsive: true,
+                responsive: true, maintainAspectRatio: false,
                 plugins: { legend: { position: 'bottom' } },
                 scales: { y: { beginAtZero: true } }
             }

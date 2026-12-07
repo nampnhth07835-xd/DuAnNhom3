@@ -33,6 +33,7 @@ public class CouponDAO extends BaseDAO {
         String sql = """
                 SELECT * FROM [coupons]
                 WHERE [start_date] <= GETDATE() AND [end_date] >= GETDATE() AND [usage_limit] > 0
+                  AND ISNULL([is_active], 1) = 1
                   AND [assigned_user_id] IS NULL
                 ORDER BY [discount_value] DESC
                 """;
@@ -53,6 +54,7 @@ public class CouponDAO extends BaseDAO {
         String sql = """
                 SELECT * FROM [coupons]
                 WHERE [start_date] <= GETDATE() AND [end_date] >= GETDATE() AND [usage_limit] > 0
+                  AND ISNULL([is_active], 1) = 1
                   AND ([assigned_user_id] IS NULL OR [assigned_user_id] = ?)
                 """;
         List<Coupon> list = new ArrayList<>();
@@ -83,6 +85,7 @@ public class CouponDAO extends BaseDAO {
                   AND [start_date] <= GETDATE()
                   AND [end_date] >= GETDATE()
                   AND [usage_limit] > 0
+                  AND ISNULL([is_active], 1) = 1
                 """;
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -112,6 +115,7 @@ public class CouponDAO extends BaseDAO {
                   AND [start_date] <= GETDATE()
                   AND [end_date] >= GETDATE()
                   AND [usage_limit] > 0
+                  AND ISNULL([is_active], 1) = 1
                 """;
         Coupon coupon = null;
         try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
@@ -242,6 +246,19 @@ public class CouponDAO extends BaseDAO {
         });
     }
 
+    /** Bat / tat hieu luc ma giam gia (thay cho xoa han - giu lich su don da ap ma). */
+    public void setCouponActive(int couponId, boolean active, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("UPDATE [coupons] SET [is_active] = ? WHERE [coupon_id] = ?")) {
+                ps.setBoolean(1, active);
+                ps.setInt(2, couponId);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "UPDATE", "coupons", couponId,
+                    (active ? "Bật hiệu lực mã giảm giá #" : "Tắt hiệu lực mã giảm giá #") + couponId);
+        });
+    }
+
     public void deleteCoupon(int couponId, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
             try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [coupons] WHERE [coupon_id] = ?")) {
@@ -266,6 +283,12 @@ public class CouponDAO extends BaseDAO {
             c.setAssignedUserId(getNullableInt(rs, "assigned_user_id"));
         } catch (SQLException ignored) {
             // CSDL cu chua co cot assigned_user_id
+        }
+        try {
+            boolean on = rs.getBoolean("is_active");
+            c.setEnabled(on || rs.wasNull());
+        } catch (SQLException ignored) {
+            c.setEnabled(true);
         }
         return c;
     }

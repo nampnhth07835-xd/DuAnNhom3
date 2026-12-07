@@ -446,7 +446,7 @@
                                     <c:forEach var="pm" items="${paymentHistory}">
                                         <tr>
                                             <td><strong><c:out value="${pm.bookingCode}"/></strong></td>
-                                            <td><c:out value="${pm.paymentType}"/></td>
+                                            <td><span data-status-code><c:out value="${pm.paymentType}"/></span></td>
                                             <td><span class="badge badge-neutral"><c:out value="${pm.paymentMethod}"/></span></td>
                                             <td><code><c:out value="${not empty pm.transactionCode ? pm.transactionCode : '—'}"/></code></td>
                                             <td><fmt:formatNumber value="${pm.amount}" type="number" groupingUsed="true"/> đ</td>

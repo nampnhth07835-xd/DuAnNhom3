@@ -220,10 +220,20 @@ public class FloorMapServlet extends BaseAdminServlet {
     private static boolean covers(Map<String, Object> o, LocalTime time) {
         LocalTime start = (LocalTime) o.get("start");
         LocalTime end = (LocalTime) o.get("end");
-        if (start == null) return false;
-        if (end == null || !end.isAfter(start)) end = start.plusHours(2);
+        if (start == null || time == null) return false;
+        // Tinh bang so phut trong ngay (0..1440) de khong bi wrap-around qua nua dem:
+        // don 00:10 -> moc den som = -20 phut; don 23:00-01:00 -> ket thuc = 1500 phut.
+        int startMin = start.getHour() * 60 + start.getMinute();
+        int endMin;
+        if (end == null || end.equals(start)) {
+            endMin = startMin + 120;
+        } else {
+            endMin = end.getHour() * 60 + end.getMinute();
+            if (endMin < startMin) endMin += 24 * 60; // chay qua nua dem
+        }
+        int t = time.getHour() * 60 + time.getMinute();
         // Cho khach den som 30 phut van tinh la ban da dat
-        return !time.isBefore(start.minusMinutes(30)) && time.isBefore(end);
+        return t >= startMin - 30 && t < endMin;
     }
 
     private static Map<String, Object> toView(Map<String, Object> o) {

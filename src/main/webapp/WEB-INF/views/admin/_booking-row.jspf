@@ -1,0 +1,49 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Mot dong don dat ban (dung chung cho muc Hom nay va Tat ca don). Bien vao: b, detailUrl, showDate --%>
+<c:set var="bdStr"><c:out value="${b.bookingDate}"/></c:set>
+<c:set var="tStr"><c:out value="${b.displayTime}"/></c:set>
+<c:set var="isCancelled" value="${b.bookingStatus == 'CANCELLED'}"/>
+<tr class="${isCancelled ? 'row-muted' : ''}">
+    <td>
+        <div class="bk-when">
+            <strong>${fn:length(tStr) >= 5 ? fn:substring(tStr, 0, 5) : tStr}</strong>
+            <c:if test="${showDate}"><span><c:out value="${fn:length(bdStr) == 10 ? fn:substring(bdStr, 8, 10).concat('/').concat(fn:substring(bdStr, 5, 7)).concat('/').concat(fn:substring(bdStr, 0, 4)) : bdStr}"/></span></c:if>
+        </div>
+    </td>
+    <td>
+        <a href="${detailUrl}?id=${b.bookingId}" class="cell-link"><c:out value="${b.bookingCode}"/></a>
+        <div class="bk-chips">
+            <span class="bk-channel is-${empty b.bookingChannel ? 'online' : fn:toLowerCase(b.bookingChannel)}"><c:out value="${b.bookingChannelLabel}"/></span>
+            <c:if test="${b.awaitingDeposit}"><span class="bk-channel is-deposit">Chờ cọc</span></c:if>
+        </div>
+    </td>
+    <td>
+        <div class="cell-title"><c:out value="${b.bookerName}"/></div>
+        <div class="cell-sub"><i class="fa-solid fa-phone"></i> <c:out value="${b.bookerPhone}"/></div>
+        <c:if test="${not empty b.partnerName}"><div class="cell-sub"><i class="fa-regular fa-heart"></i> <c:out value="${b.partnerName}"/></div></c:if>
+    </td>
+    <td>
+        <div class="cell-title">Bàn <c:out value="${b.tableNumber}"/></div>
+        <div class="cell-sub"><c:out value="${b.areaName}"/> · ${b.guestCount} khách</div>
+    </td>
+    <td class="num">
+        <div class="cell-title" style="${isCancelled ? 'text-decoration: line-through;' : ''}"><fmt:formatNumber value="${b.totalAmount}" type="number" groupingUsed="true"/> đ</div>
+        <c:choose>
+            <c:when test="${isCancelled}"><div class="cell-sub">Đã trả <fmt:formatNumber value="${b.totalPaid}" type="number" groupingUsed="true"/> đ</div></c:when>
+            <c:when test="${b.remainingAmount > 0}"><div class="cell-sub" style="color: var(--color-warning);">Còn <fmt:formatNumber value="${b.remainingAmount}" type="number" groupingUsed="true"/> đ</div></c:when>
+            <c:otherwise><div class="cell-sub" style="color: var(--color-success);"><i class="fa-solid fa-check"></i> Đã thanh toán đủ</div></c:otherwise>
+        </c:choose>
+    </td>
+    <td>
+        <c:choose>
+            <c:when test="${b.bookingStatus == 'CONFIRMED'}"><span class="badge badge-info">Đã xác nhận</span></c:when>
+            <c:when test="${b.bookingStatus == 'ARRIVED'}"><span class="badge badge-gold">Đang phục vụ</span></c:when>
+            <c:when test="${b.bookingStatus == 'COMPLETED'}"><span class="badge badge-success">Hoàn tất</span></c:when>
+            <c:when test="${isCancelled}"><span class="badge badge-danger">Đã hủy</span></c:when>
+            <c:otherwise><span class="badge badge-warning">Chờ xử lý</span></c:otherwise>
+        </c:choose>
+    </td>
+    <td style="text-align: right;">
+        <a href="${detailUrl}?id=${b.bookingId}" class="btn btn-outline btn-sm btn-detail" title="Mở chi tiết đơn"><i class="fa-regular fa-file-lines"></i> Chi tiết</a>
+    </td>
+</tr>

@@ -37,14 +37,22 @@
                                 <c:if test="${not empty b.partnerName}"> &amp; <c:out value="${b.partnerName}"/></c:if>
                             </div>
 
-                            <div class="sv-section-title">
+                            <c:set var="doneList" value="${doneByBooking[b.bookingId]}"/>
+                            <c:set var="svTotal" value="${totalByBooking[b.bookingId]}"/>
+                            <c:set var="svTable" value="${fn:escapeXml(b.tableNumber)}"/>
+                            <div class="sv-section-title flex-between">
                                 <c:choose>
                                     <c:when test="${empty todo}"><span style="color: var(--color-success);"><i class="fa-solid fa-circle-check"></i> Đã lên đủ món &amp; dịch vụ</span></c:when>
-                                    <c:otherwise><i class="fa-solid fa-bell-concierge"></i> Còn ${fn:length(todo)} mục phải lên</c:otherwise>
+                                    <c:otherwise><span><i class="fa-solid fa-bell-concierge"></i> Còn ${fn:length(todo)} mục phải lên</span></c:otherwise>
                                 </c:choose>
+                                <c:if test="${svTotal > 0}"><span class="badge ${empty todo ? 'badge-success' : 'badge-warning'}">${svTotal - fn:length(todo)}/${svTotal} dịch vụ đã lên</span></c:if>
                             </div>
+                            <c:if test="${svTotal > 0}">
+                                <div class="svc-progress" style="margin-bottom: 6px;"><span style="width: ${(svTotal - fn:length(todo)) * 100 / svTotal}%;"></span></div>
+                            </c:if>
                             <c:forEach var="ck" items="${todo}">
-                                <form method="post" action="${ctx}${bookingListPath}" class="sv-todo">
+                                <form method="post" action="${ctx}${bookingListPath}" class="sv-todo"
+                                      data-confirm="Xác nhận đã lên “${fn:escapeXml(ck.itemName)}” cho khách Bàn ${svTable}?">
                                     <input type="hidden" name="action" value="completeService">
                                     <input type="hidden" name="bookingId" value="${b.bookingId}">
                                     <input type="hidden" name="checklistId" value="${ck.checklistId}">
@@ -54,13 +62,26 @@
                                 </form>
                             </c:forEach>
                             <c:if test="${fn:length(todo) > 1}">
-                                <form method="post" action="${ctx}${bookingListPath}" style="margin-top: 6px;">
+                                <form method="post" action="${ctx}${bookingListPath}" style="margin-top: 6px;"
+                                      data-confirm="Lên đồ &amp; hoàn thành tất cả ${fn:length(todo)} dịch vụ còn lại cho Bàn ${svTable} (đơn ${fn:escapeXml(b.bookingCode)})? Mọi món chưa lên cũng được đánh dấu đã lên.">
                                     <input type="hidden" name="action" value="completeAllServices">
                                     <input type="hidden" name="bookingId" value="${b.bookingId}">
                                     <input type="hidden" name="returnTo" value="serving">
                                     <button type="submit" class="btn btn-ghost btn-sm w-full">Lên tất cả</button>
                                 </form>
                             </c:if>
+                            <c:forEach var="ck" items="${doneList}">
+                                <form method="post" action="${ctx}${bookingListPath}" class="sv-done"
+                                      data-confirm="Hoàn tác dịch vụ “${fn:escapeXml(ck.itemName)}” của Bàn ${svTable} về CHƯA LÊN?">
+                                    <input type="hidden" name="action" value="undoService">
+                                    <input type="hidden" name="bookingId" value="${b.bookingId}">
+                                    <input type="hidden" name="checklistId" value="${ck.checklistId}">
+                                    <input type="hidden" name="returnTo" value="serving">
+                                    <span><i class="fa-solid fa-circle-check" style="color: var(--color-success);"></i> <c:out value="${ck.itemName}"/>
+                                        · <c:out value="${not empty ck.completedByStaffName ? ck.completedByStaffName : 'Nhân viên'}"/><c:if test="${not empty ck.completedAtText}"> · ${ck.completedAtText}</c:if></span>
+                                    <button type="submit" class="btn btn-ghost btn-sm svc-undo" title="Bấm nhầm? Đưa mục này về chưa lên"><i class="fa-solid fa-rotate-left"></i> Hoàn tác</button>
+                                </form>
+                            </c:forEach>
 
                             <div class="sv-foot">
                                 <div>
@@ -77,11 +98,16 @@
                                             <a href="${ctx}${portalBase}/bookings/checkout?id=${b.bookingId}" class="btn btn-success btn-sm"><i class="fa-solid fa-cash-register"></i> Thanh toán</a>
                                         </c:when>
                                         <c:otherwise>
-                                            <form method="post" action="${ctx}${bookingListPath}">
+                                            <c:choose>
+                                                <c:when test="${not empty todo}"><c:set var="svDoneMsg">CẢNH BÁO: Bàn ${svTable} còn ${fn:length(todo)} dịch vụ CHƯA lên cho khách! Vẫn hoàn tất đơn ${fn:escapeXml(b.bookingCode)} và trả bàn?</c:set></c:when>
+                                                <c:otherwise><c:set var="svDoneMsg">Hoàn tất đơn ${fn:escapeXml(b.bookingCode)} và trả Bàn ${svTable}?</c:set></c:otherwise>
+                                            </c:choose>
+                                            <form method="post" action="${ctx}${bookingListPath}" data-confirm="${svDoneMsg}">
                                                 <input type="hidden" name="action" value="updateStatus">
                                                 <input type="hidden" name="bookingId" value="${b.bookingId}">
                                                 <input type="hidden" name="bookingStatus" value="COMPLETED">
                                                 <input type="hidden" name="returnTo" value="serving">
+                                                <c:if test="${not empty todo}"><input type="hidden" name="confirmPendingServices" value="1"></c:if>
                                                 <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-flag-checkered"></i> Hoàn tất &amp; trả bàn</button>
                                             </form>
                                         </c:otherwise>

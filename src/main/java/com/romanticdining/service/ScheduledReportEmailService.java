@@ -463,7 +463,7 @@ public class ScheduledReportEmailService {
         sb.append("<div style=\"padding:22px 28px;\">");
         sb.append("<table width=\"100%\" cellpadding=\"8\" cellspacing=\"0\" style=\"border-collapse:separate;border-spacing:8px;\"><tr>");
         sb.append(kpiCell("Tổng doanh thu đặt bàn", nf.format(gross) + " đ", "#7B1E3B"));
-        sb.append(kpiCell("Đã thực thu (PAID)", nf.format(collected) + " đ", "#1E7E4C"));
+        sb.append(kpiCell("Đã thực thu", nf.format(collected) + " đ", "#1E7E4C"));
         sb.append("</tr><tr>");
         sb.append(kpiCell("Tổng đơn / Tỷ lệ hủy",
                 kpis.getOrDefault("totalBookings", 0) + " đơn · " + kpis.getOrDefault("cancellationRate", 0) + "% hủy", "#B92B38"));
@@ -495,7 +495,7 @@ public class ScheduledReportEmailService {
         sb.append("</tbody></table>");
 
         // Top Combos & Extra Items
-        sb.append("<h3 style=\"color:#7B1E3B;border-bottom:2px solid #C8A26A;padding-bottom:6px;margin:22px 0 10px 0;\">2. Top Combo bán chạy &amp; Món gọi thêm (EXTRA_ITEM)</h3>");
+        sb.append("<h3 style=\"color:#7B1E3B;border-bottom:2px solid #C8A26A;padding-bottom:6px;margin:22px 0 10px 0;\">2. Top Combo bán chạy &amp; Món gọi thêm</h3>");
         sb.append("<table width=\"100%\" cellpadding=\"7\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px;\">");
         sb.append("<thead><tr style=\"background:#3A222B;color:#FFFFFF;text-align:left;\">");
         sb.append("<th>Combo Cặp đôi</th><th>Nhà hàng</th><th>Lượt đặt</th><th style=\"text-align:right;\">Doanh thu</th>");

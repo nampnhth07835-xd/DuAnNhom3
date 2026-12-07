@@ -17,11 +17,16 @@
             <a href="${opsDetailUrl}?id=${b.bookingId}" class="btn btn-outline btn-sm"><i class="fa-solid fa-coins"></i> Chưa cọc</a>
         </c:when>
         <c:when test="${(b.bookingStatus == 'PENDING' or b.bookingStatus == 'CONFIRMED') and bIsToday}">
-            <form method="post" action="${ctx}${bookingListPath}" class="ck-checkin">
+            <form method="post" action="${ctx}${bookingListPath}" class="ck-checkin"
+                  data-checkin-guest="${fn:escapeXml(b.bookerName)}" data-checkin-code="${fn:escapeXml(b.bookingCode)}" data-checkin-table="${fn:escapeXml(b.tableNumber)}"
+                  data-confirm="Check-in khách ${fn:escapeXml(b.bookerName)} vào Bàn ${fn:escapeXml(b.tableNumber)} (đơn ${fn:escapeXml(b.bookingCode)})?">
                 <input type="hidden" name="action" value="updateStatus">
                 <input type="hidden" name="bookingId" value="${b.bookingId}">
                 <input type="hidden" name="bookingStatus" value="ARRIVED">
                 <input type="hidden" name="returnTo" value="checkin">
+                <c:set var="ckBooking" value="${b}"/>
+                <c:set var="ckTables" value="${checkinTables[b.bookingId]}"/>
+                <%@ include file="/WEB-INF/views/admin/_checkin-table-select.jspf" %>
                 <c:if test="${b.bookingChannel != 'WALK_IN'}">
                     <input type="tel" name="confirmPhone" class="form-control" required inputmode="tel"
                            value="<c:out value='${phoneSearch ? keyword : ""}'/>" placeholder="SĐT khách" title="Hỏi số điện thoại của khách để đối chiếu với đơn">
@@ -30,7 +35,8 @@
             </form>
         </c:when>
         <c:when test="${b.bookingStatus == 'PENDING'}">
-            <form method="post" action="${ctx}${bookingListPath}">
+            <form method="post" action="${ctx}${bookingListPath}"
+                  data-confirm="Xác nhận đơn ${fn:escapeXml(b.bookingCode)} · Bàn ${fn:escapeXml(b.tableNumber)} · ${fn:escapeXml(b.bookerName)}?">
                 <input type="hidden" name="action" value="updateStatus">
                 <input type="hidden" name="bookingId" value="${b.bookingId}">
                 <input type="hidden" name="bookingStatus" value="CONFIRMED">
@@ -42,7 +48,8 @@
             <a href="${ctx}${portalBase}/bookings/checkout?id=${b.bookingId}" class="btn btn-success btn-sm"><i class="fa-solid fa-cash-register"></i> Thanh toán</a>
         </c:when>
         <c:when test="${b.bookingStatus == 'ARRIVED'}">
-            <form method="post" action="${ctx}${bookingListPath}">
+            <form method="post" action="${ctx}${bookingListPath}"
+                  data-confirm="Hoàn tất đơn ${fn:escapeXml(b.bookingCode)} và trả Bàn ${fn:escapeXml(b.tableNumber)}? (Nếu còn dịch vụ chưa lên, hệ thống sẽ yêu cầu mở đơn để kiểm tra.)">
                 <input type="hidden" name="action" value="updateStatus">
                 <input type="hidden" name="bookingId" value="${b.bookingId}">
                 <input type="hidden" name="bookingStatus" value="COMPLETED">
@@ -54,5 +61,5 @@
             <span class="text-muted" style="font-size: 0.8rem;">Chưa tới ngày hẹn</span>
         </c:otherwise>
     </c:choose>
-    <a href="${opsDetailUrl}?id=${b.bookingId}" class="btn btn-ghost btn-sm btn-icon" title="Mở đơn (lên món, dịch vụ, gộp / tách bàn)"><i class="fa-solid fa-chevron-right"></i></a>
+    <a href="${ctx}${portalBase}/bookings/detail?id=${b.bookingId}" class="btn btn-outline btn-sm btn-detail" title="Mở chi tiết đơn (lên món, dịch vụ, gộp / tách bàn, thanh toán)"><i class="fa-regular fa-file-lines"></i> Chi tiết</a>
 </div>

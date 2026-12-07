@@ -49,8 +49,40 @@
         </div>
     </div>
 </footer>
-<script src="${ctx}/assets/js/app.js?v=20261207a"></script>
+<script src="${ctx}/assets/js/app.js?v=20261207g"></script>
 <script src="${ctx}/assets/js/validation.js?v=20261206f"></script>
-<script src="${ctx}/assets/js/ui-controls.js?v=20261207a"></script>
+<script src="${ctx}/assets/js/ui-controls.js?v=20261207c"></script>
+<c:if test="${empty currentUser}">
+<script>
+/* Khach chua dang nhap: chi xem dich vu; bam "Chon" se duoc dua toi trang dang nhap */
+(function () {
+    const CTX = '${ctx}';
+    const SERVICE_PATHS = ['/themes', '/decor', '/cakes-gifts', '/menu', '/surprises'];
+    const here = location.pathname.substring(CTX.length) || '/';
+    const loginUrl = (back) => CTX + '/auth/login?returnUrl=' + encodeURIComponent(back);
+    if (SERVICE_PATHS.includes(here)) {
+        const main = document.querySelector('main');
+        if (main) {
+            const bar = document.createElement('div');
+            bar.className = 'guest-service-bar';
+            bar.innerHTML = '<div class="container"><i class="fa-solid fa-lock"></i><span>Bạn đang xem thử dịch vụ. '
+                + '<strong>Đăng nhập</strong> để chọn và thêm vào đơn đặt bàn.</span>'
+                + '<a class="btn btn-sm btn-primary" href="' + loginUrl(here) + '">Đăng nhập</a></div>';
+            main.insertBefore(bar, main.firstChild);
+        }
+    }
+    document.addEventListener('submit', function (e) {
+        const f = e.target;
+        if (!f || (f.getAttribute('method') || '').toLowerCase() !== 'post') return;
+        const target = new URL(f.getAttribute('action') || location.href, location.href).pathname.substring(CTX.length);
+        if (!SERVICE_PATHS.includes(target)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (window.App && App.toast) App.toast('Vui lòng đăng nhập để chọn dịch vụ cho buổi hẹn.', 'warning');
+        setTimeout(function () { location.href = loginUrl(target); }, 900);
+    }, true);
+})();
+</script>
+</c:if>
 </body>
 </html>

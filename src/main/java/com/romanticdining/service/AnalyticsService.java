@@ -50,10 +50,21 @@ public class AnalyticsService {
         return dao.findDailyAnalytics(restaurantId, fromDate, toDate);
     }
 
+    /** Doanh thu theo ngay co loc Kenh dat (ONLINE/WALK_IN/ADMIN) va Trang thai don; null = tat ca. */
+    public List<DailyRestaurantAnalytics> getDailyAnalytics(Integer restaurantId, LocalDate fromDate, LocalDate toDate,
+                                                            String channel, String status) throws SQLException {
+        return dao.findDailyAnalytics(restaurantId, fromDate, toDate, channel, status);
+    }
+
     // [VŨ - R274] Thống kê số lượng và tỷ lệ hoàn tất/hủy đơn đặt bàn theo trạng thái
     public List<Map<String, Object>> getBookingStatusByRestaurant(Integer restaurantId, LocalDate fromDate, LocalDate toDate)
             throws SQLException {
         return dao.findBookingStatusByRestaurant(restaurantId, fromDate, toDate);
+    }
+
+    public List<Map<String, Object>> getBookingStatusByRestaurant(Integer restaurantId, LocalDate fromDate, LocalDate toDate,
+                                                                  String channel, String status) throws SQLException {
+        return dao.findBookingStatusByRestaurant(restaurantId, fromDate, toDate, channel, status);
     }
 
     // [VŨ - R276] Đánh giá hiệu quả chương trình khuyến mãi & mã giảm giá (coupons + booking_bill_summaries)
@@ -104,12 +115,22 @@ public class AnalyticsService {
         return dao.findPeriodGrowthComparison(restaurantId);
     }
 
+    public List<Map<String, Object>> getPeriodGrowthComparison(Integer restaurantId, String channel, String status)
+            throws SQLException {
+        return dao.findPeriodGrowthComparison(restaurantId, channel, status);
+    }
+
     /**
      * Bang so lieu theo ky: Hom nay, Hom qua, Tuan nay, Tuan truoc, Thang nay, Thang truoc, Nam nay, Nam truoc
      * (+ khoang ngay tu chon neu co). Moi dong: so don, doanh thu, thuc thu, tien coc, chua thanh toan, hoan tien.
      */
     public List<Map<String, Object>> getPeriodSummaries(Integer restaurantId, LocalDate customFrom, LocalDate customTo)
             throws SQLException {
+        return getPeriodSummaries(restaurantId, customFrom, customTo, null, null);
+    }
+
+    public List<Map<String, Object>> getPeriodSummaries(Integer restaurantId, LocalDate customFrom, LocalDate customTo,
+                                                        String channel, String status) throws SQLException {
         LocalDate today = LocalDate.now();
         LocalDate weekStart = today.with(java.time.DayOfWeek.MONDAY);
         LocalDate monthStart = today.withDayOfMonth(1);
@@ -129,7 +150,7 @@ public class AnalyticsService {
         for (Object[] p : periods) {
             LocalDate from = (LocalDate) p[2];
             LocalDate to = (LocalDate) p[3];
-            Map<String, Object> row = new java.util.LinkedHashMap<>(dao.findPeriodSummary(restaurantId, from, to));
+            Map<String, Object> row = new java.util.LinkedHashMap<>(dao.findPeriodSummary(restaurantId, from, to, channel, status));
             row.put("key", p[0]);
             row.put("label", p[1]);
             row.put("range", from.plusDays(1).equals(to) ? from.format(f) : from.format(f) + " – " + to.minusDays(1).format(f));
@@ -139,7 +160,7 @@ public class AnalyticsService {
             LocalDate from = customFrom != null ? customFrom : customTo;
             LocalDate to = customTo != null ? customTo : customFrom;
             if (to.isBefore(from)) { LocalDate tmp = from; from = to; to = tmp; }
-            Map<String, Object> row = new java.util.LinkedHashMap<>(dao.findPeriodSummary(restaurantId, from, to.plusDays(1)));
+            Map<String, Object> row = new java.util.LinkedHashMap<>(dao.findPeriodSummary(restaurantId, from, to.plusDays(1), channel, status));
             row.put("key", "custom");
             row.put("label", "Khoảng đã chọn");
             row.put("range", from.format(f) + " – " + to.format(f));
@@ -193,13 +214,18 @@ public class AnalyticsService {
      */
     public void exportExcelReport(Integer restaurantId, LocalDate fromDate, LocalDate toDate, OutputStream out)
             throws SQLException, IOException {
-        List<DailyRestaurantAnalytics> daily = dao.findDailyAnalytics(restaurantId, fromDate, toDate);
+        exportExcelReport(restaurantId, fromDate, toDate, null, null, out);
+    }
+
+    public void exportExcelReport(Integer restaurantId, LocalDate fromDate, LocalDate toDate, String channel, String status,
+                   OutputStream out) throws SQLException, IOException {
+        List<DailyRestaurantAnalytics> daily = dao.findDailyAnalytics(restaurantId, fromDate, toDate, channel, status);
         List<ThemeComboTrendAnalytics> trends = dao.findMonthlyTrends();
-        List<Map<String, Object>> statusRows = dao.findBookingStatusByRestaurant(restaurantId, fromDate, toDate);
+        List<Map<String, Object>> statusRows = dao.findBookingStatusByRestaurant(restaurantId, fromDate, toDate, channel, status);
         List<Map<String, Object>> satisfaction = dao.findSatisfactionByRestaurant(restaurantId);
         List<Map<String, Object>> topCombosItems = dao.findTopCombosAndItemsByRestaurant(restaurantId, 10);
         List<Map<String, Object>> topExtras = dao.findTopExtraItems(restaurantId, 10);
-        List<Map<String, Object>> periodGrowth = dao.findPeriodGrowthComparison(restaurantId);
+        List<Map<String, Object>> periodGrowth = dao.findPeriodGrowthComparison(restaurantId, channel, status);
 
         try (Workbook wb = new XSSFWorkbook()) {
             CellStyle headerStyle = wb.createCellStyle();
@@ -305,7 +331,7 @@ public class AnalyticsService {
                 setMoneyCell(r, 4, ((BigDecimal) row.get("totalRevenue")).doubleValue(), moneyStyle);
             }
             rowIdx += 2;
-            String[] hEx = {"Món gọi thêm (EXTRA_ITEM)", "Nhóm món", "Nhà hàng", "Tổng SL gọi thêm", "Doanh thu gọi thêm (VND)"};
+            String[] hEx = {"Món gọi thêm", "Nhóm món", "Nhà hàng", "Tổng SL gọi thêm", "Doanh thu gọi thêm (VND)"};
             Row rExH = s4.createRow(rowIdx++);
             for (int i = 0; i < hEx.length; i++) {
                 Cell c = rExH.createCell(i);
@@ -350,12 +376,17 @@ public class AnalyticsService {
      */
     public void exportPdfReport(Integer restaurantId, LocalDate fromDate, LocalDate toDate, OutputStream out)
             throws SQLException, IOException {
+        exportPdfReport(restaurantId, fromDate, toDate, null, null, out);
+    }
+
+    public void exportPdfReport(Integer restaurantId, LocalDate fromDate, LocalDate toDate, String channel, String status,
+                   OutputStream out) throws SQLException, IOException {
         Map<String, Object> kpis = dao.findLiveExecutiveKpis(restaurantId);
-        List<DailyRestaurantAnalytics> daily = dao.findDailyAnalytics(restaurantId, fromDate, toDate);
-        List<Map<String, Object>> statusRows = dao.findBookingStatusByRestaurant(restaurantId, fromDate, toDate);
+        List<DailyRestaurantAnalytics> daily = dao.findDailyAnalytics(restaurantId, fromDate, toDate, channel, status);
+        List<Map<String, Object>> statusRows = dao.findBookingStatusByRestaurant(restaurantId, fromDate, toDate, channel, status);
         List<Map<String, Object>> satisfaction = dao.findSatisfactionByRestaurant(restaurantId);
         List<Map<String, Object>> topExtras = dao.findTopExtraItems(restaurantId, 10);
-        List<Map<String, Object>> growth = dao.findPeriodGrowthComparison(restaurantId);
+        List<Map<String, Object>> growth = dao.findPeriodGrowthComparison(restaurantId, channel, status);
         NumberFormat nf = NumberFormat.getIntegerInstance(Locale.US);
 
         BigDecimal gross = (BigDecimal) kpis.getOrDefault("grossBookedRevenue", BigDecimal.ZERO);
@@ -455,7 +486,7 @@ public class AnalyticsService {
                         satRows
                 ),
                 new SimplePdfExporter.Section(
-                        "4. TOP MON LE GOI THEM (EXTRA_ITEM) PHO BIEN NHAT",
+                        "4. TOP MON LE GOI THEM PHO BIEN NHAT",
                         List.of("Ten mon goi them", "Nhom", "Nha hang", "SL goi them", "Doanh thu"),
                         new float[]{220f, 100f, 190f, 100f, 160f},
                         exRows
@@ -485,7 +516,12 @@ public class AnalyticsService {
     // [VŨ - R278] Xuất báo cáo doanh thu ngày ra file CSV chuẩn UTF-8 BOM (mở Excel không lỗi font tiếng Việt)
     public void exportCsvReport(Integer restaurantId, LocalDate fromDate, LocalDate toDate, OutputStream out)
             throws SQLException, IOException {
-        List<DailyRestaurantAnalytics> daily = dao.findDailyAnalytics(restaurantId, fromDate, toDate);
+        exportCsvReport(restaurantId, fromDate, toDate, null, null, out);
+    }
+
+    public void exportCsvReport(Integer restaurantId, LocalDate fromDate, LocalDate toDate, String channel, String status,
+                   OutputStream out) throws SQLException, IOException {
+        List<DailyRestaurantAnalytics> daily = dao.findDailyAnalytics(restaurantId, fromDate, toDate, channel, status);
         out.write(0xEF);
         out.write(0xBB);
         out.write(0xBF);

@@ -59,6 +59,208 @@ public class AnalyticsDAO extends BaseDAO {
     }
 
     // [VŨ - R275] Truy vấn bảng [daily_restaurant_analytics] theo nhà hàng và khoảng ngày (từ ngày -> đến ngày)
+    // ================= Bo loc Kenh dat / Trang thai don cho trang Thong ke =================
+
+    /** Dieu kien loc tren bang bookings alias b (null = tat ca). Kenh null trong DB = ONLINE. */
+    private static String bookingFilterSql(String channel, String status, List<Object> params) {
+        StringBuilder sb = new StringBuilder();
+        if (channel != null) {
+            sb.append(" AND ISNULL(b.[booking_channel], 'ONLINE') = ? ");
+            params.add(channel);
+        }
+        if (status != null) {
+            sb.append(" AND b.[booking_status] = ? ");
+            params.add(status);
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Doanh thu theo ngay co loc Kenh / Trang thai: bang tong hop [daily_restaurant_analytics] khong co 2 chieu nay
+     * nen khi co loc se tinh truc tiep tu [bookings] + [booking_bill_summaries] (cung cong thuc voi job dong bo).
+     */
+    public List<DailyRestaurantAnalytics> findDailyAnalytics(Integer restaurantId, LocalDate fromDate, LocalDate toDate,
+                                                             String channel, String status) throws SQLException {
+        if (channel == null && status == null) return findDailyAnalytics(restaurantId, fromDate, toDate);
+        List<Object> params = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("""
+                SELECT b.[restaurant_id], r.[restaurant_name], b.[booking_date] AS stat_date,
+                       COUNT(*) AS total_bookings,
+                       SUM(CASE WHEN b.[booking_status] = 'COMPLETED' THEN 1 ELSE 0 END) AS completed_bookings,
+                       SUM(CASE WHEN b.[booking_status] = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled_bookings,
+                       SUM(CASE WHEN ra.[privacy_level] = 'EXCLUSIVE_PRIVATE' THEN 1 ELSE 0 END) AS private_room_bookings,
+                       ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN bs.[decor_cost] ELSE 0 END), 0) AS total_decor_revenue,
+                       ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN (bs.[cake_cost] + bs.[gift_cost]) ELSE 0 END), 0) AS total_cake_gift_revenue,
+                       ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN bs.[menu_cost] ELSE 0 END), 0) AS total_combo_revenue,
+                       ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN bs.[total_amount] ELSE 0 END), 0) AS total_gross_revenue,
+                       SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN 1 ELSE 0 END) AS paid_couples
+                FROM [bookings] b
+                INNER JOIN [restaurants] r ON r.[restaurant_id] = b.[restaurant_id]
+                INNER JOIN [tables] t ON b.[table_id] = t.[table_id]
+                INNER JOIN [restaurant_areas] ra ON t.[area_id] = ra.[area_id]
+                LEFT JOIN [booking_bill_summaries] bs ON b.[booking_id] = bs.[booking_id]
+                WHERE b.[merged_into_booking_id] IS NULL
+                """);
+        if (restaurantId != null && restaurantId > 0) {
+            sql.append(" AND b.[restaurant_id] = ? ");
+            params.add(restaurantId);
+        }
+        if (fromDate != null) {
+            sql.append(" AND b.[booking_date] >= ? ");
+            params.add(Date.valueOf(fromDate));
+        }
+        if (toDate != null) {
+            sql.append(" AND b.[booking_date] <= ? ");
+            params.add(Date.valueOf(toDate));
+        }
+        sql.append(bookingFilterSql(channel, status, params));
+        sql.append(" GROUP BY b.[restaurant_id], r.[restaurant_name], b.[booking_date] ORDER BY b.[booking_date] DESC, b.[restaurant_id] ASC");
+        List<DailyRestaurantAnalytics> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    DailyRestaurantAnalytics d = new DailyRestaurantAnalytics();
+                    d.setRestaurantId(rs.getInt("restaurant_id"));
+                    d.setRestaurantName(rs.getNString("restaurant_name"));
+                    d.setStatDate(getLocalDate(rs, "stat_date"));
+                    d.setTotalBookings(rs.getInt("total_bookings"));
+                    d.setCompletedBookings(rs.getInt("completed_bookings"));
+                    d.setCancelledBookings(rs.getInt("cancelled_bookings"));
+                    d.setNoShowBookings(0);
+                    d.setPrivateRoomBookings(rs.getInt("private_room_bookings"));
+                    d.setTotalDecorRevenue(getBigDecimalOrZero(rs, "total_decor_revenue"));
+                    d.setTotalCakeGiftRevenue(getBigDecimalOrZero(rs, "total_cake_gift_revenue"));
+                    d.setTotalComboRevenue(getBigDecimalOrZero(rs, "total_combo_revenue"));
+                    BigDecimal gross = getBigDecimalOrZero(rs, "total_gross_revenue");
+                    int couples = rs.getInt("paid_couples");
+                    d.setTotalGrossRevenue(gross);
+                    d.setAvgSpendingPerCouple(couples > 0 ? gross.divide(BigDecimal.valueOf(couples), 0, RoundingMode.HALF_UP) : BigDecimal.ZERO);
+                    list.add(d);
+                }
+            }
+        }
+        return list;
+    }
+
+    /** Ty le trang thai don co loc Kenh / Trang thai. */
+    public List<Map<String, Object>> findBookingStatusByRestaurant(Integer restaurantId, LocalDate fromDate, LocalDate toDate,
+                                                                   String channel, String status) throws SQLException {
+        if (channel == null && status == null) return findBookingStatusByRestaurant(restaurantId, fromDate, toDate);
+        // Tai su dung cong thuc cu tren tap don da loc (gop dieu kien vao menh de JOIN)
+        List<Map<String, Object>> all = new ArrayList<>();
+        List<DailyRestaurantAnalytics> daily = findDailyAnalytics(restaurantId, fromDate, toDate, channel, status);
+        Map<Integer, Map<String, Object>> byRest = new LinkedHashMap<>();
+        for (DailyRestaurantAnalytics d : daily) {
+            Map<String, Object> row = byRest.computeIfAbsent(d.getRestaurantId(), k -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("restaurantId", d.getRestaurantId());
+                m.put("restaurantName", d.getRestaurantName());
+                m.put("totalBookings", 0);
+                m.put("completedCount", 0);
+                m.put("cancelledCount", 0);
+                return m;
+            });
+            row.put("totalBookings", (Integer) row.get("totalBookings") + d.getTotalBookings());
+            row.put("completedCount", (Integer) row.get("completedCount") + d.getCompletedBookings());
+            row.put("cancelledCount", (Integer) row.get("cancelledCount") + d.getCancelledBookings());
+        }
+        // So don tung trang thai mo (cho / xac nhan / dang phuc vu)
+        List<Object> params = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("""
+                SELECT b.[restaurant_id],
+                       SUM(CASE WHEN b.[booking_status] = 'PENDING' THEN 1 ELSE 0 END) AS pending_count,
+                       SUM(CASE WHEN b.[booking_status] = 'CONFIRMED' THEN 1 ELSE 0 END) AS confirmed_count,
+                       SUM(CASE WHEN b.[booking_status] = 'ARRIVED' THEN 1 ELSE 0 END) AS arrived_count
+                FROM [bookings] b WHERE b.[merged_into_booking_id] IS NULL
+                """);
+        if (restaurantId != null && restaurantId > 0) { sql.append(" AND b.[restaurant_id] = ? "); params.add(restaurantId); }
+        if (fromDate != null) { sql.append(" AND b.[booking_date] >= ? "); params.add(Date.valueOf(fromDate)); }
+        if (toDate != null) { sql.append(" AND b.[booking_date] <= ? "); params.add(Date.valueOf(toDate)); }
+        sql.append(bookingFilterSql(channel, status, params)).append(" GROUP BY b.[restaurant_id]");
+        Map<Integer, int[]> open = new LinkedHashMap<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    open.put(rs.getInt("restaurant_id"), new int[]{rs.getInt("pending_count"), rs.getInt("confirmed_count"), rs.getInt("arrived_count")});
+                }
+            }
+        }
+        for (Map<String, Object> row : byRest.values()) {
+            int total = (Integer) row.get("totalBookings");
+            int completed = (Integer) row.get("completedCount");
+            int cancelled = (Integer) row.get("cancelledCount");
+            int[] o = open.getOrDefault((Integer) row.get("restaurantId"), new int[3]);
+            row.put("pendingCount", o[0]);
+            row.put("confirmedCount", o[1]);
+            row.put("arrivedCount", o[2]);
+            row.put("completionRate", total > 0 ? Math.round((completed * 1000.0) / total) / 10.0 : 0.0);
+            row.put("cancellationRate", total > 0 ? Math.round((cancelled * 1000.0) / total) / 10.0 : 0.0);
+            all.add(row);
+        }
+        return all;
+    }
+
+    /** Tang truong theo thang co loc Kenh / Trang thai (gom tu doanh thu ngay da loc). */
+    public List<Map<String, Object>> findPeriodGrowthComparison(Integer restaurantId, String channel, String status)
+            throws SQLException {
+        if (channel == null && status == null) return findPeriodGrowthComparison(restaurantId);
+        List<DailyRestaurantAnalytics> daily = new ArrayList<>(findDailyAnalytics(restaurantId, null, null, channel, status));
+        daily.sort(java.util.Comparator.comparing(DailyRestaurantAnalytics::getRestaurantId)
+                .thenComparing(DailyRestaurantAnalytics::getStatDate));
+        Map<String, Map<String, Object>> months = new LinkedHashMap<>();
+        for (DailyRestaurantAnalytics d : daily) {
+            String key = d.getRestaurantId() + "|" + d.getStatDate().getYear() + "|" + d.getStatDate().getMonthValue();
+            Map<String, Object> row = months.computeIfAbsent(key, k -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("restaurantId", d.getRestaurantId());
+                m.put("restaurantName", d.getRestaurantName());
+                m.put("year", d.getStatDate().getYear());
+                m.put("month", d.getStatDate().getMonthValue());
+                m.put("periodLabel", String.format("%04d-%02d", d.getStatDate().getYear(), d.getStatDate().getMonthValue()));
+                m.put("totalBookings", 0);
+                m.put("completedBookings", 0);
+                m.put("cancelledBookings", 0);
+                m.put("totalRevenue", BigDecimal.ZERO);
+                m.put("_couples", 0);
+                return m;
+            });
+            row.put("totalBookings", (Integer) row.get("totalBookings") + d.getTotalBookings());
+            row.put("completedBookings", (Integer) row.get("completedBookings") + d.getCompletedBookings());
+            row.put("cancelledBookings", (Integer) row.get("cancelledBookings") + d.getCancelledBookings());
+            row.put("totalRevenue", ((BigDecimal) row.get("totalRevenue")).add(d.getTotalGrossRevenue()));
+            row.put("_couples", (Integer) row.get("_couples") + (d.getTotalBookings() - d.getCancelledBookings()));
+        }
+        List<Map<String, Object>> list = new ArrayList<>();
+        Map<Integer, BigDecimal> prevRev = new LinkedHashMap<>();
+        Map<Integer, Integer> prevBook = new LinkedHashMap<>();
+        for (Map<String, Object> row : months.values()) {
+            int restId = (Integer) row.get("restaurantId");
+            BigDecimal revenue = (BigDecimal) row.get("totalRevenue");
+            int bookings = (Integer) row.get("totalBookings");
+            int couples = (Integer) row.remove("_couples");
+            row.put("avgBill", couples > 0 ? revenue.divide(BigDecimal.valueOf(couples), 0, RoundingMode.HALF_UP) : BigDecimal.ZERO);
+            BigDecimal pr = prevRev.get(restId);
+            row.put("revenueGrowthPct", pr != null && pr.signum() > 0
+                    ? revenue.subtract(pr).multiply(BigDecimal.valueOf(100)).divide(pr, 1, RoundingMode.HALF_UP).doubleValue() : null);
+            Integer pb = prevBook.get(restId);
+            row.put("bookingGrowthPct", pb != null && pb > 0 ? Math.round(((bookings - pb) * 1000.0) / pb) / 10.0 : null);
+            prevRev.put(restId, revenue);
+            prevBook.put(restId, bookings);
+            list.add(row);
+        }
+        return list;
+    }
+
+    /** Chi so tong quan theo ky co loc Kenh / Trang thai (ap vao moi truy van con tren bang bookings). */
+    public Map<String, Object> findPeriodSummary(Integer restaurantId, LocalDate from, LocalDate toExclusive,
+                                                 String channel, String status) throws SQLException {
+        return findPeriodSummaryInternal(restaurantId, from, toExclusive, channel, status);
+    }
+
     public List<DailyRestaurantAnalytics> findDailyAnalytics(Integer restaurantId, LocalDate fromDate, LocalDate toDate)
             throws SQLException {
         refreshIfStale();
@@ -183,6 +385,7 @@ public class AnalyticsDAO extends BaseDAO {
                 SELECT [coupon_id], [code], [discount_type], [discount_value], [min_order_value],
                        [start_date], [end_date], [usage_limit],
                        CASE
+                           WHEN [is_active] = 0 THEN 'DISABLED'
                            WHEN [usage_limit] <= 0 THEN 'EXHAUSTED'
                            WHEN [end_date] < GETDATE() THEN 'EXPIRED'
                            WHEN [start_date] > GETDATE() THEN 'UPCOMING'
@@ -213,7 +416,7 @@ public class AnalyticsDAO extends BaseDAO {
                 SELECT
                     (SELECT COUNT(*) FROM [booking_bill_summaries] WHERE [discount_amount] > 0) AS discounted_bookings,
                     (SELECT ISNULL(SUM([discount_amount]), 0) FROM [booking_bill_summaries]) AS total_discount_granted,
-                    (SELECT COUNT(*) FROM [coupons] WHERE [usage_limit] > 0 AND [start_date] <= GETDATE() AND [end_date] >= GETDATE()) AS active_coupons_count,
+                    (SELECT COUNT(*) FROM [coupons] WHERE [usage_limit] > 0 AND [is_active] = 1 AND [start_date] <= GETDATE() AND [end_date] >= GETDATE()) AS active_coupons_count,
                     (SELECT COUNT(*) FROM [couple_combos] WHERE [status] = 'ACTIVE' AND [promotional_price] IS NOT NULL
                         AND ([promo_start_date] IS NULL OR [promo_start_date] <= CAST(GETDATE() AS DATE))
                         AND ([promo_end_date] IS NULL OR [promo_end_date] >= CAST(GETDATE() AS DATE))) AS active_promo_combos
@@ -593,8 +796,14 @@ public class AnalyticsDAO extends BaseDAO {
      * Don da gop vao don khac (merged_into_booking_id) khong tinh rieng.
      */
     public Map<String, Object> findPeriodSummary(Integer restaurantId, LocalDate from, LocalDate toExclusive) throws SQLException {
+        return findPeriodSummaryInternal(restaurantId, from, toExclusive, null, null);
+    }
+
+    private Map<String, Object> findPeriodSummaryInternal(Integer restaurantId, LocalDate from, LocalDate toExclusive,
+                                                         String channel, String status) throws SQLException {
         String sql = """
                 DECLARE @rid INT = ?; DECLARE @d1 DATE = ?; DECLARE @d2 DATE = ?;
+                DECLARE @ch NVARCHAR(20) = ?; DECLARE @st NVARCHAR(20) = ?;
                 SELECT
                     (SELECT COUNT(*) FROM [bookings] b WHERE b.[booking_date] >= @d1 AND b.[booking_date] < @d2
                         AND (@rid IS NULL OR b.[restaurant_id] = @rid) AND b.[merged_into_booking_id] IS NULL) AS bookings,
@@ -638,7 +847,9 @@ public class AnalyticsDAO extends BaseDAO {
                         INNER JOIN [bookings] b ON rf.[booking_id] = b.[booking_id]
                         WHERE rf.[refund_status] = 'PROCESSED' AND rf.[processed_at] >= @d1 AND rf.[processed_at] < @d2
                         AND (@rid IS NULL OR b.[restaurant_id] = @rid)) AS refunded
-                """;
+                """.replace("(@rid IS NULL OR b.[restaurant_id] = @rid)",
+                "(@rid IS NULL OR b.[restaurant_id] = @rid) AND (@ch IS NULL OR ISNULL(b.[booking_channel], 'ONLINE') = @ch)"
+                        + " AND (@st IS NULL OR b.[booking_status] = @st)");
         Map<String, Object> m = new LinkedHashMap<>();
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -646,6 +857,8 @@ public class AnalyticsDAO extends BaseDAO {
             else ps.setNull(1, java.sql.Types.INTEGER);
             ps.setDate(2, java.sql.Date.valueOf(from));
             ps.setDate(3, java.sql.Date.valueOf(toExclusive));
+            if (channel != null) ps.setNString(4, channel); else ps.setNull(4, java.sql.Types.NVARCHAR);
+            if (status != null) ps.setNString(5, status); else ps.setNull(5, java.sql.Types.NVARCHAR);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     BigDecimal booked = getBigDecimalOrZero(rs, "booked_revenue");

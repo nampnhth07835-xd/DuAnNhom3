@@ -243,37 +243,71 @@
         const selected = parseIso(inp.value);
         let cursor = selected || (min && min > today ? min : (max && max < today ? max : today));
         let view = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+        let mode = 'day'; // day | month | year
 
         const panel = document.createElement('div');
         panel.className = 'ux-date-pop';
         const inRange = d => !(min && d < min) && !(max && d > max);
+        const monthOk = (y, m) => !(min && new Date(y, m + 1, 0) < min) && !(max && new Date(y, m, 1) > max);
+        const yearOk = y => !(min && y < min.getFullYear()) && !(max && y > max.getFullYear());
+
+        function head(prevOk, nextOk, title) {
+            return '<div class="ux-cal-head">'
+                + '<button type="button" class="ux-cal-nav" data-nav="-1" aria-label="Trước"' + (prevOk ? '' : ' disabled') + '><i class="fa-solid fa-chevron-left"></i></button>'
+                + '<div class="ux-cal-title">' + title + '</div>'
+                + '<button type="button" class="ux-cal-nav" data-nav="1" aria-label="Sau"' + (nextOk ? '' : ' disabled') + '><i class="fa-solid fa-chevron-right"></i></button>'
+                + '</div>';
+        }
 
         function render() {
             const y = view.getFullYear();
             const m = view.getMonth();
-            const first = new Date(y, m, 1);
-            const offset = (first.getDay() + 6) % 7; // thu 2 dau tuan
-            const start = new Date(y, m, 1 - offset);
-            const prevOk = !min || new Date(y, m, 0) >= min;
-            const nextOk = !max || new Date(y, m + 1, 1) <= max;
-            let html = '<div class="ux-cal-head">'
-                + '<button type="button" class="ux-cal-nav" data-nav="-1" aria-label="Tháng trước"' + (prevOk ? '' : ' disabled') + '><i class="fa-solid fa-chevron-left"></i></button>'
-                + '<div class="ux-cal-title">' + MONTHS[m] + ', ' + y + '</div>'
-                + '<button type="button" class="ux-cal-nav" data-nav="1" aria-label="Tháng sau"' + (nextOk ? '' : ' disabled') + '><i class="fa-solid fa-chevron-right"></i></button>'
-                + '</div><div class="ux-cal-grid">';
-            DOW.forEach((d, i) => { html += '<span class="ux-cal-dow' + (i === 6 ? ' is-sun' : '') + '">' + d + '</span>'; });
-            for (let i = 0; i < 42; i++) {
-                const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-                const cls = ['ux-day'];
-                if (d.getMonth() !== m) cls.push('is-out');
-                if (d.getTime() === today.getTime()) cls.push('is-today');
-                if (selected && d.getTime() === selected.getTime()) cls.push('is-selected');
-                if (d.getTime() === cursor.getTime()) cls.push('is-cursor');
-                if (i % 7 === 6) cls.push('is-sun');
-                const ok = inRange(d);
-                html += '<button type="button" class="' + cls.join(' ') + '" data-date="' + iso(d) + '"' + (ok ? '' : ' disabled') + '>' + d.getDate() + '</button>';
+            let html = '';
+            if (mode === 'year') {
+                const start = y - (y % 12);
+                html += head(yearOk(start - 1), yearOk(start + 12), '<button type="button" class="ux-cal-pick" data-mode="day">' + start + ' – ' + (start + 11) + '</button>');
+                html += '<div class="ux-cal-big">';
+                for (let yy = start; yy < start + 12; yy++) {
+                    const cls = ['ux-big'];
+                    if (yy === y) cls.push('is-selected');
+                    if (yy === today.getFullYear()) cls.push('is-today');
+                    html += '<button type="button" class="' + cls.join(' ') + '" data-year="' + yy + '"' + (yearOk(yy) ? '' : ' disabled') + '>' + yy + '</button>';
+                }
+                html += '</div>';
+            } else if (mode === 'month') {
+                html += head(yearOk(y - 1), yearOk(y + 1), '<button type="button" class="ux-cal-pick" data-mode="year">Năm ' + y + ' <i class="fa-solid fa-caret-down"></i></button>');
+                html += '<div class="ux-cal-big">';
+                for (let mm = 0; mm < 12; mm++) {
+                    const cls = ['ux-big'];
+                    if (mm === m) cls.push('is-selected');
+                    if (mm === today.getMonth() && y === today.getFullYear()) cls.push('is-today');
+                    html += '<button type="button" class="' + cls.join(' ') + '" data-month="' + mm + '"' + (monthOk(y, mm) ? '' : ' disabled') + '>' + MONTHS[mm] + '</button>';
+                }
+                html += '</div>';
+            } else {
+                const first = new Date(y, m, 1);
+                const offset = (first.getDay() + 6) % 7; // thu 2 dau tuan
+                const start = new Date(y, m, 1 - offset);
+                const prevOk = !min || new Date(y, m, 0) >= min;
+                const nextOk = !max || new Date(y, m + 1, 1) <= max;
+                html += head(prevOk, nextOk,
+                    '<button type="button" class="ux-cal-pick" data-mode="month">' + MONTHS[m] + ' <i class="fa-solid fa-caret-down"></i></button>'
+                    + '<button type="button" class="ux-cal-pick" data-mode="year">' + y + ' <i class="fa-solid fa-caret-down"></i></button>');
+                html += '<div class="ux-cal-grid">';
+                DOW.forEach((d, i) => { html += '<span class="ux-cal-dow' + (i === 6 ? ' is-sun' : '') + '">' + d + '</span>'; });
+                for (let i = 0; i < 42; i++) {
+                    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+                    const cls = ['ux-day'];
+                    if (d.getMonth() !== m) cls.push('is-out');
+                    if (d.getTime() === today.getTime()) cls.push('is-today');
+                    if (selected && d.getTime() === selected.getTime()) cls.push('is-selected');
+                    if (d.getTime() === cursor.getTime()) cls.push('is-cursor');
+                    if (i % 7 === 6) cls.push('is-sun');
+                    html += '<button type="button" class="' + cls.join(' ') + '" data-date="' + iso(d) + '"' + (inRange(d) ? '' : ' disabled') + '>' + d.getDate() + '</button>';
+                }
+                html += '</div>';
             }
-            html += '</div><div class="ux-cal-foot">';
+            html += '<div class="ux-cal-foot">';
             html += (inp.required ? '<span></span>' : '<button type="button" class="ux-cal-link" data-act="clear">Xóa</button>');
             html += '<button type="button" class="ux-cal-link is-strong" data-act="today"' + (inRange(today) ? '' : ' disabled') + '>Hôm nay</button></div>';
             panel.innerHTML = html;
@@ -292,7 +326,21 @@
             const btn = e.target.closest('button');
             if (!btn || btn.disabled) return;
             if (btn.dataset.nav) {
-                view = new Date(view.getFullYear(), view.getMonth() + Number(btn.dataset.nav), 1);
+                const step = Number(btn.dataset.nav);
+                if (mode === 'day') view = new Date(view.getFullYear(), view.getMonth() + step, 1);
+                else if (mode === 'month') view = new Date(view.getFullYear() + step, view.getMonth(), 1);
+                else view = new Date(view.getFullYear() + step * 12, view.getMonth(), 1);
+                render();
+            } else if (btn.dataset.mode) {
+                mode = btn.dataset.mode;
+                render();
+            } else if (btn.dataset.year) {
+                view = new Date(Number(btn.dataset.year), view.getMonth(), 1);
+                mode = 'month';
+                render();
+            } else if (btn.dataset.month) {
+                view = new Date(view.getFullYear(), Number(btn.dataset.month), 1);
+                mode = 'day';
                 render();
             } else if (btn.dataset.date) {
                 pick(parseIso(btn.dataset.date));
@@ -308,14 +356,14 @@
         openPop(inp, panel, {
             onKey: e => {
                 const steps = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
-                if (e.key in steps) {
+                if (mode === 'day' && e.key in steps) {
                     e.preventDefault();
                     const next = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + steps[e.key]);
                     if (!inRange(next)) return;
                     cursor = next;
                     view = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
                     render();
-                } else if (e.key === 'Enter') {
+                } else if (mode === 'day' && e.key === 'Enter') {
                     e.preventDefault();
                     pick(cursor);
                 }
@@ -331,10 +379,20 @@
 
     function openTime(inp) {
         const toMin = s => { const m = /^(\d{2}):(\d{2})/.exec(s || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; };
-        const min = toMin(inp.min);
+        let min = toMin(inp.min);
         const max = toMin(inp.max);
         const stepSec = parseInt(inp.step, 10);
         const stepMin = stepSec >= 60 && stepSec % 60 === 0 && stepSec / 60 <= 30 && stepSec / 60 > 1 ? stepSec / 60 : 5;
+        // data-no-past: neu ngay dat la hom nay thi khong cho chon gio da qua (+ so phut dat truoc data-lead)
+        if (inp.hasAttribute('data-no-past')) {
+            const dateEl = inp.dataset.dateInput ? document.getElementById(inp.dataset.dateInput) : null;
+            if (!dateEl || !dateEl.value || dateEl.value === iso(new Date())) {
+                const now = new Date();
+                const lead = Math.max(1, parseInt(inp.dataset.lead, 10) || 0);
+                const earliest = Math.ceil((now.getHours() * 60 + now.getMinutes() + lead) / stepMin) * stepMin;
+                min = min == null ? earliest : Math.max(min, earliest);
+            }
+        }
         let cur = toMin(inp.value);
         let hour = cur != null ? Math.floor(cur / 60) : null;
         const okRange = v => (min == null || v >= min) && (max == null || v <= max);
@@ -437,6 +495,42 @@
             return native.call(this);
         };
     }
+
+    // ------------------------------------------------------------------ bo loc tu loc ngay khi chon
+
+    /**
+     * Form tim kiem / loc (method="get"): doi danh sach chon, ngay, gio -> loc luon, khong can bam nut "Loc".
+     * Form khong co o go chu thi an luon nut loc. Bo qua: form co data-no-auto, select da co onchange rieng.
+     */
+    function isFilterForm(form) {
+        return form && (form.getAttribute('method') || '').toLowerCase() === 'get' && !form.hasAttribute('data-no-auto');
+    }
+    document.addEventListener('change', e => {
+        const el = e.target;
+        if (!el || !el.form || !isFilterForm(el.form)) return;
+        const auto = el.tagName === 'SELECT' || (el.tagName === 'INPUT' && /^(date|time|month|checkbox|radio)$/.test(el.type));
+        if (!auto || el.hasAttribute('onchange') || el.hasAttribute('data-no-auto')) return;
+        if (el.type === 'date' && el.value && !/^\d{4}-\d{2}-\d{2}$/.test(el.value)) return;
+        const form = el.form;
+        clearTimeout(form._uxAuto);
+        form._uxAuto = setTimeout(() => {
+            form.classList.add('is-filtering');
+            if (form.requestSubmit) form.requestSubmit(); else form.submit();
+        }, 120);
+    });
+    function tidyFilterForms() {
+        document.querySelectorAll('form').forEach(form => {
+            if (!isFilterForm(form) || form.dataset.uxTidy) return;
+            form.dataset.uxTidy = '1';
+            const typing = form.querySelector('input[type="text"], input[type="search"], input:not([type])');
+            if (typing) return; // con o go chu -> giu nut (hoac Enter) de tim
+            form.querySelectorAll('button[type="submit"], button:not([type])').forEach(btn => {
+                if (!btn.name) btn.classList.add('ux-auto-hidden');
+            });
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tidyFilterForms);
+    else tidyFilterForms();
 
     window.UxControls = { close: closePop };
 })();

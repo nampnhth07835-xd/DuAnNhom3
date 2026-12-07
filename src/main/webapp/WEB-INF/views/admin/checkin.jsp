@@ -216,7 +216,7 @@
     @media (max-width: 1100px) { .ck-layout { grid-template-columns: 1fr; } .ck-panel { position: static; } }
 </style>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261206c"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261207a"></script>
 <script>
 (function () {
     const CTX = '${ctx}';
@@ -235,6 +235,21 @@
     function vnd(n) { return Number(n || 0).toLocaleString('vi-VN') + ' đ'; }
     function row(label, value) { return '<div class="fm-row"><span class="text-muted">' + label + '</span><strong>' + value + '</strong></div>'; }
     function hidden(name, value) { return '<input type="hidden" name="' + name + '" value="' + esc(value) + '">'; }
+    // Ban trong hop le de doi khi check-in (theo tung don): mac dinh ban da dat, kem tang / so cho / phu phi
+    const CHECKIN_TABLES = ${empty checkinTablesJson ? '{}' : checkinTablesJson};
+    function checkinTableSelect(b, tableId, tableNumber) {
+        const list = CHECKIN_TABLES[b.bookingId] || [];
+        const others = list.filter(x => !x.current);
+        if (b.extra || others.length === 0) return '';
+        let s = '<select name="targetTableId" class="form-select ck-table-select" style="max-width: none;" title="Bàn xếp cho khách">'
+            + '<option value="' + esc((list.find(x => x.current) || {}).tableId || tableId) + '" data-table="' + esc(tableNumber) + '" data-current="1" selected>Bàn ' + esc(tableNumber) + ' (bàn đã đặt)</option>'
+            + '<optgroup label="Đổi sang bàn trống khác">';
+        others.forEach(x => {
+            s += '<option value="' + esc(x.tableId) + '" data-table="' + esc(x.tableNumber) + '">Bàn ' + esc(x.tableNumber)
+                + ' · ' + esc(x.floorName) + ' · ' + x.capacity + ' chỗ · +' + Number(x.surcharge || 0).toLocaleString('vi-VN') + 'đ</option>';
+        });
+        return s + '</optgroup></select>';
+    }
 
     function showPanel(t, status) {
         const st = LiveFloorMap.STATUS[status] || {};
@@ -256,9 +271,12 @@
                 + row('Còn phải trả', vnd(b.remaining));
             const canCheckin = IS_TODAY && !b.awaitingDeposit && (b.status === 'CONFIRMED' || b.status === 'PENDING');
             if (canCheckin) {
-                html += '<form method="post" action="' + LIST + '" class="mt-2" style="display: grid; gap: 6px;">'
+                html += '<form method="post" action="' + LIST + '" class="mt-2" style="display: grid; gap: 6px;"'
+                    + ' data-checkin-guest="' + esc(b.bookerName) + '" data-checkin-code="' + esc(b.bookingCode) + '" data-checkin-table="' + esc(t.tableNumber) + '"'
+                    + ' data-confirm="' + esc('Check-in khách ' + b.bookerName + ' vào Bàn ' + t.tableNumber + ' (đơn ' + b.bookingCode + ')?') + '">'
                     + hidden('action', 'updateStatus') + hidden('bookingId', b.bookingId) + hidden('bookingStatus', 'ARRIVED')
                     + hidden('returnTo', 'floormap') + hidden('mapDate', MAP_DATE) + hidden('mapTime', MAP_TIME)
+                    + checkinTableSelect(b, t.tableId, t.tableNumber)
                     + (b.channel === 'WALK_IN' ? '' : '<input type="tel" name="confirmPhone" class="form-control" required placeholder="Nhập SĐT khách để đối chiếu">')
                     + '<button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-check"></i> Check-in khách vào bàn</button>'
                     + '</form>';

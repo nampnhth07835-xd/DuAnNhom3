@@ -14,7 +14,7 @@
                     </div>
                     <h2 style="margin-bottom: 6px;">Tạo tài khoản khách hàng</h2>
                     <p class="text-muted mb-0" style="font-size: 0.9rem;">
-                        Tài khoản mới được tự động cấp vai trò <strong>Khách hàng (CUSTOMER)</strong> kèm mã OTP xác thực email.
+                        Tài khoản mới được tự động cấp vai trò <strong>Khách hàng</strong> kèm mã OTP xác thực email.
                     </p>
                 </div>
 

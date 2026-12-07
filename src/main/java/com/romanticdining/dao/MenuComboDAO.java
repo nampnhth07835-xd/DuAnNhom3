@@ -1007,7 +1007,7 @@ public class MenuComboDAO extends BaseDAO {
                        ISNULL(bs.[remaining_amount], 0) AS bill_remaining_amount
                 FROM [bookings] b
                 INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
-                INNER JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
+                LEFT JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
                 INNER JOIN [tables] t ON b.[table_id] = t.[table_id]
                 LEFT JOIN [booking_service_links] l ON b.[booking_id] = l.[booking_id]
                 LEFT JOIN [booking_menu_orders] o ON l.[menu_order_id] = o.[menu_order_id]
@@ -1153,7 +1153,7 @@ public class MenuComboDAO extends BaseDAO {
                     "SELECT [item_name] FROM [menu_items] WHERE [item_id] = ? AND [status] = 'AVAILABLE'")) {
                 ps.setInt(1, replacementItemId);
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) throw new IllegalArgumentException("Món thay thế hiện không có sẵn (OUT_OF_STOCK).");
+                    if (!rs.next()) throw new IllegalArgumentException("Món thay thế hiện không có sẵn.");
                 }
             }
             try (PreparedStatement ps = conn.prepareStatement(
@@ -1163,7 +1163,7 @@ public class MenuComboDAO extends BaseDAO {
                 ps.executeUpdate();
             }
             insertProgressLog(conn, bookingId, "MENU_SWAPPED",
-                    "Khách hàng đổi món chi tiết #" + detailId + " sang món #" + replacementItemId + " (COMBO_SWAPPED).");
+                    "Khách hàng đổi món chi tiết #" + detailId + " sang món #" + replacementItemId + ".");
         });
     }
 
@@ -1187,23 +1187,11 @@ public class MenuComboDAO extends BaseDAO {
             }
 
             int menuOrderId = ensureBookingHasMenuOrder(conn, bookingId);
-
-            String insDetail = """
-                    INSERT INTO [booking_menu_item_details]
-                        ([menu_order_id], [item_id], [quantity], [unit_price], [item_source], [prep_status])
-                    VALUES (?, ?, ?, ?, 'EXTRA_ITEM', 'PENDING')
-                    """;
-            try (PreparedStatement ps = conn.prepareStatement(insDetail)) {
-                ps.setInt(1, menuOrderId);
-                ps.setInt(2, itemId);
-                ps.setInt(3, quantity);
-                ps.setBigDecimal(4, unitPrice);
-                ps.executeUpdate();
-            }
+            upsertExtraItem(conn, menuOrderId, itemId, quantity, unitPrice, itemName);
 
             BigDecimal newMenuTotal = recalculateMenuOrderAndSyncBill(conn, bookingId, menuOrderId);
             insertProgressLog(conn, bookingId, "MENU_EXTRA_ADDED",
-                    "Khách hàng gọi thêm " + quantity + "x " + itemName + " (EXTRA_ITEM). Tổng thực đơn mới: " + newMenuTotal + "đ.");
+                    "Khách hàng gọi thêm " + quantity + "x " + itemName + ". Tổng thực đơn mới: " + newMenuTotal + "đ.");
             return newMenuTotal;
         });
     }
@@ -1391,23 +1379,134 @@ public class MenuComboDAO extends BaseDAO {
                 }
             }
             int menuOrderId = ensureBookingHasMenuOrder(conn, bookingId);
-            try (PreparedStatement ps = conn.prepareStatement("""
-                    INSERT INTO [booking_menu_item_details]
-                        ([menu_order_id], [item_id], [quantity], [unit_price], [item_source], [prep_status])
-                    VALUES (?, ?, ?, ?, 'EXTRA_ITEM', 'PENDING')
-                    """)) {
-                ps.setInt(1, menuOrderId);
-                ps.setInt(2, itemId);
-                ps.setInt(3, quantity);
-                ps.setBigDecimal(4, unitPrice);
-                ps.executeUpdate();
-            }
+            boolean merged = upsertExtraItem(conn, menuOrderId, itemId, quantity, unitPrice, itemName);
             BigDecimal total = recalculateMenuOrderAndSyncBill(conn, bookingId, menuOrderId);
             insertProgressLog(conn, bookingId, "MENU_EXTRA_ADDED",
-                    "Nhân viên gọi thêm " + quantity + "x " + itemName + " tại bàn.");
+                    "Nhân viên gọi thêm " + quantity + "x " + itemName + " tại bàn" + (merged ? " (cộng dồn vào món chưa lên bếp)." : "."));
             logStaffAudit(conn, actorStaffId, "ADD_MENU_ITEM", "bookings", bookingId,
-                    "Gọi thêm " + quantity + "x " + itemName + " cho đơn #" + bookingId);
+                    "Gọi thêm " + quantity + "x " + itemName + " cho đơn #" + bookingId + (merged ? " (cộng dồn)" : ""));
             return total;
+        });
+    }
+
+    /** So phan toi da cua 1 dong mon goi them. */
+    public static final int MAX_LINE_QTY = 50;
+
+    /**
+     * Goi trung mon (chuan iPOS): neu trong cung phieu goi mon da co dong cung mon, la mon goi them,
+     * CHUA len bep (PENDING) va cung don gia -> cong don so luong vao dong do. Neu bep da lam dong cu
+     * (prep_status <> PENDING) hoac chua co -> them dong moi de bep biet can lam them phan moi.
+     * @return true neu da cong don vao dong cu
+     */
+    private static boolean upsertExtraItem(Connection conn, int menuOrderId, int itemId, int quantity,
+                                           BigDecimal unitPrice, String itemName) throws SQLException {
+        if (quantity < 1 || quantity > MAX_LINE_QTY) throw new IllegalArgumentException("Số lượng món không hợp lệ.");
+        Integer detailId = null;
+        int oldQty = 0;
+        try (PreparedStatement ps = conn.prepareStatement("""
+                SELECT TOP 1 [menu_item_detail_id], [quantity]
+                FROM [booking_menu_item_details] WITH (UPDLOCK, HOLDLOCK)
+                WHERE [menu_order_id] = ? AND [item_id] = ? AND [item_source] = 'EXTRA_ITEM'
+                  AND [prep_status] = 'PENDING' AND [unit_price] = ?
+                ORDER BY [menu_item_detail_id] DESC
+                """)) {
+            ps.setInt(1, menuOrderId);
+            ps.setInt(2, itemId);
+            ps.setBigDecimal(3, unitPrice);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    detailId = rs.getInt("menu_item_detail_id");
+                    oldQty = rs.getInt("quantity");
+                }
+            }
+        }
+        if (detailId != null) {
+            if (oldQty + quantity > MAX_LINE_QTY) {
+                throw new IllegalArgumentException("Món " + itemName + " đã gọi " + oldQty + " phần, chỉ được gọi thêm tối đa "
+                        + Math.max(0, MAX_LINE_QTY - oldQty) + " phần (tối đa " + MAX_LINE_QTY + " phần mỗi món).");
+            }
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE [booking_menu_item_details] SET [quantity] = [quantity] + ? WHERE [menu_item_detail_id] = ?")) {
+                ps.setInt(1, quantity);
+                ps.setInt(2, detailId);
+                ps.executeUpdate();
+            }
+            return true;
+        }
+        try (PreparedStatement ps = conn.prepareStatement("""
+                INSERT INTO [booking_menu_item_details]
+                    ([menu_order_id], [item_id], [quantity], [unit_price], [item_source], [prep_status])
+                VALUES (?, ?, ?, ?, 'EXTRA_ITEM', 'PENDING')
+                """)) {
+            ps.setInt(1, menuOrderId);
+            ps.setInt(2, itemId);
+            ps.setInt(3, quantity);
+            ps.setBigDecimal(4, unitPrice);
+            ps.executeUpdate();
+        }
+        return false;
+    }
+
+    /**
+     * Nut [-] / [+] chuan iPOS: tang / giam so phan cua 1 mon goi them CHUA len bep (EXTRA_ITEM + PENDING).
+     * Giam ve 0 -> xoa dong mon. Mon thuoc Combo hoac bep da lam -> tu choi.
+     * @return so luong moi (0 = da xoa dong mon)
+     */
+    public int updateExtraItemQuantityByStaff(int bookingId, int detailId, int delta, int actorStaffId) throws SQLException {
+        if (delta == 0 || Math.abs(delta) > MAX_LINE_QTY) throw new IllegalArgumentException("Số lượng thay đổi không hợp lệ.");
+        return DBContext.executeInTransaction(conn -> {
+            verifyServingBooking(conn, bookingId);
+            Integer menuOrderId = null;
+            String itemSource = null, prepStatus = null, itemName = null;
+            int qty = 0;
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT d.[menu_order_id], d.[item_source], d.[prep_status], d.[quantity], mi.[item_name]
+                    FROM [booking_menu_item_details] d WITH (UPDLOCK)
+                    INNER JOIN [booking_service_links] l ON d.[menu_order_id] = l.[menu_order_id]
+                    INNER JOIN [menu_items] mi ON mi.[item_id] = d.[item_id]
+                    WHERE d.[menu_item_detail_id] = ? AND l.[booking_id] = ?
+                    """)) {
+                ps.setInt(1, detailId);
+                ps.setInt(2, bookingId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        menuOrderId = rs.getInt("menu_order_id");
+                        itemSource = rs.getString("item_source");
+                        prepStatus = rs.getString("prep_status");
+                        qty = rs.getInt("quantity");
+                        itemName = rs.getNString("item_name");
+                    }
+                }
+            }
+            if (menuOrderId == null) throw new IllegalArgumentException("Không tìm thấy món cần sửa số lượng.");
+            if (!"EXTRA_ITEM".equalsIgnoreCase(itemSource)) {
+                throw new IllegalArgumentException("Món " + itemName + " thuộc Combo, không đổi số lượng tại đây.");
+            }
+            if (!"PENDING".equalsIgnoreCase(prepStatus)) {
+                throw new IllegalArgumentException("Bếp đã nhận món " + itemName + ", không thể sửa số lượng. Hãy gọi thêm món mới.");
+            }
+            int newQty = qty + delta;
+            if (newQty > MAX_LINE_QTY) {
+                throw new IllegalArgumentException("Mỗi món tối đa " + MAX_LINE_QTY + " phần.");
+            }
+            if (newQty <= 0) {
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [booking_menu_item_details] WHERE [menu_item_detail_id] = ?")) {
+                    ps.setInt(1, detailId);
+                    ps.executeUpdate();
+                }
+                newQty = 0;
+            } else {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE [booking_menu_item_details] SET [quantity] = ? WHERE [menu_item_detail_id] = ?")) {
+                    ps.setInt(1, newQty);
+                    ps.setInt(2, detailId);
+                    ps.executeUpdate();
+                }
+            }
+            logStaffAudit(conn, actorStaffId, "UPDATE_MENU_QTY", "bookings", bookingId,
+                    "Đổi số lượng " + itemName + ": " + qty + " -> " + newQty + " (đơn #" + bookingId + ")");
+            recalculateMenuOrderAndSyncBill(conn, bookingId, menuOrderId);
+            return newQty;
         });
     }
 

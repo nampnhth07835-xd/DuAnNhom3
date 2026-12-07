@@ -43,6 +43,7 @@ C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\controlle
 C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\controller\GoogleAuthServlet.java
 C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\controller\HealthCheckServlet.java
 C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\controller\HomeServlet.java
+C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\controller\LiveSyncServlet.java
 C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\controller\MediaAssetServlet.java
 C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\controller\MenuComboServlet.java
 C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\controller\PaymentCouponApiServlet.java
@@ -60,6 +61,7 @@ C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\dao\CakeG
 C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\dao\CoupleAnniversaryDAO.java
 C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\dao\CouponDAO.java
 C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\dao\EventOperationsDAO.java
+C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\dao\LiveSyncDAO.java
 C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\dao\MenuComboDAO.java
 C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\dao\PartnerPreferenceDAO.java
 C:\Users\admin\IdeaProjects\DuAnNhom3\src\main\java\com\romanticdining\dao\PaymentRefundDAO.java

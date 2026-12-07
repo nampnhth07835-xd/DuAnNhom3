@@ -27,7 +27,30 @@ public class AdminCouponServlet extends BaseAdminServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         prepareFlash(req);
         try {
-            req.setAttribute("coupons", service.getAllCoupons());
+            java.util.List<Coupon> coupons = service.getAllCoupons();
+            String state = getStr(req, "state");
+            String q = getStr(req, "q");
+            int active = 0, disabled = 0, expired = 0;
+            java.util.List<Coupon> shown = new java.util.ArrayList<>();
+            for (Coupon c : coupons) {
+                String st = c.isActiveNow() ? "active" : (!c.isEnabled() ? "disabled" : (c.isExpired() ? "expired" : "upcoming"));
+                if ("active".equals(st)) active++;
+                else if ("disabled".equals(st)) disabled++;
+                else if ("expired".equals(st)) expired++;
+                boolean stateOk = state == null || state.isBlank() || state.equals(st)
+                        || ("inactive".equals(state) && !"active".equals(st));
+                boolean qOk = q == null || q.isBlank()
+                        || (c.getCode() != null && c.getCode().toUpperCase().contains(q.trim().toUpperCase()));
+                if (stateOk && qOk) shown.add(c);
+            }
+            req.setAttribute("coupons", shown);
+            req.setAttribute("couponTotal", coupons.size());
+            req.setAttribute("couponActive", active);
+            req.setAttribute("couponDisabled", disabled);
+            req.setAttribute("couponExpired", expired);
+            req.setAttribute("couponInactive", coupons.size() - active);
+            req.setAttribute("stateFilter", state == null ? "" : state);
+            req.setAttribute("q", q == null ? "" : q);
         } catch (SQLException ex) {
             LOGGER.error("Error listing coupons", ex);
             FlashMessageUtil.setError(req, "Không thể tải danh sách mã giảm giá.");
@@ -44,9 +67,10 @@ public class AdminCouponServlet extends BaseAdminServlet {
         String action = getStr(req, "action");
 
         try {
-            if ("delete".equals(action)) {
-                service.deleteCoupon(getInt(req, "couponId", 0), actorId);
-                FlashMessageUtil.setSuccess(req, "Đã xóa mã giảm giá.");
+            if ("toggle".equals(action)) {
+                boolean active = "1".equals(req.getParameter("active"));
+                service.setCouponActive(getInt(req, "couponId", 0), active, actorId);
+                FlashMessageUtil.setSuccess(req, active ? "Đã bật hiệu lực mã giảm giá." : "Đã chuyển mã giảm giá sang hết hiệu lực.");
             } else {
                 Coupon c = new Coupon();
                 c.setCouponId(getInt(req, "couponId", 0));

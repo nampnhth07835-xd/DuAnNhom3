@@ -23,7 +23,7 @@
                             <option value="">Tất cả vai trò</option>
                             <c:forEach var="r" items="${staffRoles}">
                                 <option value="<c:out value='${r.roleCode}'/>" ${roleCodeFilter == r.roleCode ? 'selected' : ''}>
-                                    <c:out value="${r.roleName}"/> (<c:out value="${r.roleCode}"/>)
+                                    <c:out value="${r.roleName}"/>
                                 </option>
                             </c:forEach>
                         </select>
@@ -180,7 +180,7 @@
                         <c:forEach var="r" items="${staffRoles}">
                             <label style="display: flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer;">
                                 <input type="checkbox" name="roleIds" value="${r.roleId}">
-                                <span><strong><c:out value="${r.roleName}"/></strong> (<c:out value="${r.roleCode}"/>)</span>
+                                <span><strong><c:out value="${r.roleName}"/></strong></span>
                             </label>
                         </c:forEach>
                     </div>

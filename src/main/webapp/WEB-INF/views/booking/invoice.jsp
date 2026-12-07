@@ -27,6 +27,11 @@
         .print-bar { max-width: 820px; margin: 0 auto 14px; display: flex; justify-content: space-between; }
         .btn-p { padding: 9px 16px; border-radius: 8px; border: 1px solid #7B1E3B; background: #7B1E3B; color: #FFF; font-weight: 600; cursor: pointer; text-decoration: none; font-size: 0.9rem; }
         .btn-p.outline { background: #FFF; color: #7B1E3B; }
+        .btn-p[disabled] { opacity: .65; cursor: wait; }
+        .print-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        /* Che do xuat PDF: bo bong / bo goc cho trang A4 gon gang */
+        .invoice-sheet.pdf-mode { box-shadow: none; border-radius: 0; max-width: none; padding: 18px 22px; }
+        .invoice-sheet.pdf-mode tr, .invoice-sheet.pdf-mode .inv-box, .invoice-sheet.pdf-mode .totals { page-break-inside: avoid; }
         @media print {
             body { background: #FFF; padding: 0; }
             .print-bar { display: none; }
@@ -45,9 +50,14 @@
     <a href="${backUrl}" class="btn-p outline">
         <i class="fa-solid fa-arrow-left"></i> Quay lại chi tiết đơn
     </a>
-    <button type="button" class="btn-p" onclick="window.print()">
-        <i class="fa-solid fa-print"></i> In / lưu PDF hóa đơn
-    </button>
+    <div class="print-actions">
+        <button type="button" class="btn-p outline" onclick="window.print()">
+            <i class="fa-solid fa-print"></i> In hóa đơn
+        </button>
+        <button type="button" class="btn-p" id="btnPdf">
+            <i class="fa-solid fa-file-pdf"></i> Tải hóa đơn PDF
+        </button>
+    </div>
 </div>
 
 <div class="invoice-sheet">
@@ -199,9 +209,9 @@
                 <c:forEach var="p" items="${payments}">
                     <tr>
                         <td><code><c:out value="${p.transactionCode}"/></code></td>
-                        <td><c:out value="${p.paymentType}"/></td>
-                        <td><c:out value="${p.paymentMethod}"/></td>
-                        <td><c:out value="${p.paymentStatus}"/></td>
+                        <td><c:choose><c:when test="${p.paymentType == 'DEPOSIT'}">Tiền cọc</c:when><c:when test="${p.paymentType == 'REMAINING_AT_STORE'}">Thanh toán tại quầy</c:when><c:when test="${p.paymentType == 'FULL_PREPAY'}">Thanh toán trước toàn bộ</c:when><c:otherwise><c:out value="${p.paymentType}"/></c:otherwise></c:choose></td>
+                        <td><c:choose><c:when test="${p.paymentMethod == 'CASH'}">Tiền mặt</c:when><c:when test="${p.paymentMethod == 'QR'}">Chuyển khoản QR</c:when><c:otherwise><c:out value="${p.paymentMethod}"/></c:otherwise></c:choose></td>
+                        <td><c:choose><c:when test="${p.paymentStatus == 'PAID'}">Đã thanh toán</c:when><c:when test="${p.paymentStatus == 'PENDING'}">Đang chờ</c:when><c:when test="${p.paymentStatus == 'FAILED'}">Thất bại</c:when><c:when test="${p.paymentStatus == 'REFUNDED'}">Đã hoàn tiền</c:when><c:otherwise><c:out value="${p.paymentStatus}"/></c:otherwise></c:choose></td>
                         <td class="num"><fmt:formatNumber value="${p.amount}" type="number" groupingUsed="true"/></td>
                     </tr>
                 </c:forEach>
@@ -213,5 +223,33 @@
         Cảm ơn quý khách đã chọn <strong>L'Amour Dining</strong> cho khoảnh khắc lãng mạn của hai bạn!
     </div>
 </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script>
+/* Xuat hoa don ra file PDF (A4, giu nguyen tieng Viet co dau). Khong tai duoc thu vien -> dung hop thoai In / Luu PDF cua trinh duyet. */
+(function () {
+    const btn = document.getElementById('btnPdf');
+    const fileName = 'HoaDon-<c:out value="${booking.bookingCode}"/>.pdf';
+    function exportPdf() {
+        if (!window.html2pdf) { window.print(); return; }
+        const sheet = document.querySelector('.invoice-sheet');
+        const old = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang tạo PDF...';
+        sheet.classList.add('pdf-mode');
+        const done = () => { sheet.classList.remove('pdf-mode'); btn.disabled = false; btn.innerHTML = old; };
+        html2pdf().set({
+            margin: [8, 8, 10, 8],
+            filename: fileName,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, backgroundColor: '#FFFFFF' },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            pagebreak: { mode: ['css', 'legacy'] }
+        }).from(sheet).save().then(done).catch(() => { done(); window.print(); });
+    }
+    btn.addEventListener('click', exportPdf);
+    // Mo tu nut "Tai PDF" (?download=pdf) -> tu tai file
+    if (new URLSearchParams(location.search).get('download') === 'pdf') window.addEventListener('load', () => setTimeout(exportPdf, 300));
+})();
+</script>
 </body>
 </html>

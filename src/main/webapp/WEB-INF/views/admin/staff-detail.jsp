@@ -106,43 +106,6 @@
             </div>
         </div>
 
-        <!-- Staff Personal Audit Logs -->
-        <div class="card">
-            <div class="card-header">
-                <h3 class="mb-0">Lịch sử thao tác của nhân viên</h3>
-            </div>
-            <div class="table-responsive">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Log ID</th>
-                            <th>Thời gian</th>
-                            <th>Hành động</th>
-                            <th>Bảng mục tiêu</th>
-                            <th>Chi tiết thao tác</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <c:choose>
-                            <c:when test="${empty recentLogs}">
-                                <tr><td colspan="5" class="text-center text-muted">Nhân sự này chưa có lịch sử thao tác nào.</td></tr>
-                            </c:when>
-                            <c:otherwise>
-                                <c:forEach var="log" items="${recentLogs}">
-                                    <tr>
-                                        <td>#${log.logId}</td>
-                                        <td><c:out value="${log.createdAt}"/></td>
-                                        <td><span class="badge badge-primary"><c:out value="${log.action}"/></span></td>
-                                        <td><code><c:out value="${log.targetTable}"/></code> <c:if test="${not empty log.targetId}">#${log.targetId}</c:if></td>
-                                        <td><c:out value="${log.description}"/></td>
-                                    </tr>
-                                </c:forEach>
-                            </c:otherwise>
-                        </c:choose>
-                    </tbody>
-                </table>
-            </div>
-        </div>
     </main>
 </div>
 

@@ -35,7 +35,7 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
             <i class="fa-solid fa-list-check"></i> Chuẩn bị sự kiện
         </a>
 
-        <c:if test="${not empty sessionScope.adminUser}">
+        <c:if test="${not empty sessionScope.adminUser and not empty sessionScope.staffUser and sessionScope.adminUser.userId == sessionScope.staffUser.userId}">
             <div class="sidebar-section-label mt-3">Quyền quản lý</div>
             <a href="${ctx}/admin/analytics" class="sidebar-link">
                 <i class="fa-solid fa-chart-line"></i> Quay lại trang quản lý

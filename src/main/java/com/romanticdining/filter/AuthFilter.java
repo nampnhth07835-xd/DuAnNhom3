@@ -86,7 +86,7 @@ public class AuthFilter implements Filter {
                 return;
             }
             if (!adminUser.isAdmin()) {
-                handleForbidden(req, resp, "Chỉ Quản trị viên (ADMIN) mới có quyền truy cập khu vực này.");
+                handleForbidden(req, resp, "Chỉ Quản trị viên mới có quyền truy cập khu vực này.");
                 return;
             }
             req.setAttribute(SessionKeys.CURRENT_USER, adminUser);
@@ -107,6 +107,18 @@ public class AuthFilter implements Filter {
             }
             req.setAttribute(SessionKeys.CURRENT_USER, staffUser);
             chain.doFilter(request, response);
+            return;
+        }
+
+        // 3a. Khach CHUA dang nhap chi duoc xem danh muc dich vu; bam "Chon" (POST) phai dang nhap truoc
+        if ("POST".equalsIgnoreCase(req.getMethod()) && isServiceSelectionPath(path)
+                && (portalUser == null || !portalUser.isActive())) {
+            if (isAjaxOrApiRequest(req, path)) {
+                JsonResponseUtil.sendError(resp, HttpServletResponse.SC_UNAUTHORIZED, "Vui lòng đăng nhập để chọn dịch vụ.");
+                return;
+            }
+            FlashMessageUtil.setWarning(req, "Vui lòng đăng nhập để chọn dịch vụ cho buổi hẹn.");
+            resp.sendRedirect(req.getContextPath() + "/auth/login?returnUrl=" + URLEncoder.encode(path, StandardCharsets.UTF_8));
             return;
         }
 
@@ -146,6 +158,12 @@ public class AuthFilter implements Filter {
                 || path.startsWith("/complaints") || path.startsWith("/payments")
                 || path.startsWith("/api/booking") || path.startsWith("/api/tables")
                 || path.startsWith("/api/favorites");
+    }
+
+    /** Cac trang chon dich vu kem don (chu de, trang tri, banh & qua, thuc don, kich ban bat ngo). */
+    private boolean isServiceSelectionPath(String path) {
+        return path.equals("/themes") || path.equals("/decor") || path.equals("/cakes-gifts")
+                || path.equals("/menu") || path.equals("/surprises");
     }
 
     private boolean requiresCustomerLogin(String path) {

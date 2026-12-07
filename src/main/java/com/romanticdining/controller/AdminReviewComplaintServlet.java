@@ -85,7 +85,7 @@ public class AdminReviewComplaintServlet extends BaseAdminServlet {
                 String voucherCode = req.getParameter("voucherCode");
                 String note = req.getParameter("resolutionNote");
                 service.resolveComplaintWithCompensation(complaintId, compType, amount, voucherCode, note, actorId);
-                FlashMessageUtil.setSuccess(req, "Đã ghi nhận phương án bồi hoàn và đóng khiếu nại #" + complaintId + " (RESOLVED).");
+                FlashMessageUtil.setSuccess(req, "Đã ghi nhận phương án bồi hoàn và đóng khiếu nại #" + complaintId + ".");
             }
         } catch (Exception ex) {
             handleWriteError(req, LOGGER, "Admin review/complaint operation failed", ex,

@@ -368,7 +368,7 @@
                         </div>
                     </div>
 
-                    <%-- [VŨ - R218 & R220] Panel 2: Bảng danh mục Món lẻ gọi thêm ngoài Combo (EXTRA_ITEM) kèm cảnh báo dị ứng & ô nhập số lượng --%>
+                    <%-- [VŨ - R218 & R220] Panel 2: Bảng danh mục Món lẻ gọi thêm ngoài Combo kèm cảnh báo dị ứng & ô nhập số lượng --%>
                     <div id="itemsPanel" style="display: none;">
                         <div id="items-section" class="card">
                             <div class="card-header flex-between">

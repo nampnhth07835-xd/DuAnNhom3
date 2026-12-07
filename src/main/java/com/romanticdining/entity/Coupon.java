@@ -19,6 +19,7 @@ public class Coupon implements Serializable {
     private LocalDateTime startDate;
     private LocalDateTime endDate;
     private int usageLimit;
+    private boolean enabled = true; // admin bat / tat hieu luc (cot is_active)
     private Integer assignedUserId; // voucher rieng cua 1 khach (vd: voucher boi thuong), null = ma chung
     private BigDecimal estimatedDiscount = BigDecimal.ZERO; // so tien giam uoc tinh cho don dang xet (sap xep "ma ngon nhat")
 
@@ -52,9 +53,22 @@ public class Coupon implements Serializable {
         return "-" + String.format("%,d", discountValue.longValue()).replace(',', '.') + "đ";
     }
 
+    private static final java.time.format.DateTimeFormatter VN_DT = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    public String getStartDateText() { return startDate == null ? "" : startDate.format(VN_DT); }
+    public String getEndDateText() { return endDate == null ? "" : endDate.format(VN_DT); }
+
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+
+    /** Het han theo ngay hoac het luot (khong tinh viec admin tat). */
+    public boolean isExpired() {
+        LocalDateTime now = LocalDateTime.now();
+        return usageLimit <= 0 || (endDate != null && now.isAfter(endDate));
+    }
+
     public boolean isActiveNow() {
         LocalDateTime now = LocalDateTime.now();
-        return usageLimit > 0
+        return enabled && usageLimit > 0
                 && (startDate == null || !now.isBefore(startDate))
                 && (endDate == null || !now.isAfter(endDate));
     }

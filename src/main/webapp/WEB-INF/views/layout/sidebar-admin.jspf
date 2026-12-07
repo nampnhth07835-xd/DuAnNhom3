@@ -33,7 +33,7 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
         <a href="${ctx}/admin/checkin" class="sidebar-link ${activeSidebar == 'checkin' ? 'active' : ''}" title="Sơ đồ bàn, khách sắp đến, check-in, đặt bàn">
             <i class="fa-solid fa-bell-concierge"></i> Check-in &amp; sơ đồ bàn
         </a>
-        <a href="${ctx}/admin/bookings" class="sidebar-link ${activeSidebar == 'bookings' ? 'active' : ''}" title="Tra cứu toàn bộ đơn (chỉ xem)">
+        <a href="${ctx}/admin/bookings" class="sidebar-link ${activeSidebar == 'bookings' ? 'active' : ''}" title="Tra cứu, xem chi tiết và thao tác toàn bộ đơn đặt bàn">
             <i class="fa-solid fa-calendar-check"></i> Quản lý đặt bàn
         </a>
 
@@ -123,9 +123,6 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
                 </a>
                 <a href="${ctx}/admin/reviews" class="sidebar-link ${activeSidebar == 'reviews' ? 'active' : ''}">
                     <i class="fa-solid fa-star"></i> Đánh giá &amp; khiếu nại
-                </a>
-                <a href="${ctx}/admin/audit-logs" class="sidebar-link ${activeSidebar == 'audit' ? 'active' : ''}">
-                    <i class="fa-solid fa-clock-rotate-left"></i> Nhật ký thao tác
                 </a>
             </div>
         </div>

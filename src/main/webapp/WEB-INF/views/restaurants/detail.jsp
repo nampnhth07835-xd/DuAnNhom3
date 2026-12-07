@@ -84,7 +84,7 @@
                         <label class="form-label" for="planSlot">Khung giờ / ca phục vụ</label>
                         <select id="planSlot" name="slotId" class="form-select">
                             <c:forEach var="ts" items="${timeSlots}">
-                                <option value="${ts.slotId}" data-surcharge="${ts.slotSurcharge}" ${selectedSlotId == ts.slotId ? 'selected' : ''}>
+                                <option value="${ts.slotId}" data-surcharge="0" ${selectedSlotId == ts.slotId ? 'selected' : ''}>
                                     <c:out value="${ts.slotName}"/> (<c:out value="${ts.timeRangeLabel}"/>)
                                     <c:if test="${ts.slotSurcharge > 0}"> +<fmt:formatNumber value="${ts.slotSurcharge}" type="number" groupingUsed="true"/>đ</c:if>
                                 </option>
@@ -371,7 +371,7 @@
 </div>
 
 <script src="${ctx}/assets/js/svg-floorplan.js?v=20261206b"></script>
-<script src="${ctx}/assets/js/floor-map.js?v=20261206c"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261207a"></script>
 <script>document.addEventListener('DOMContentLoaded', function () { FloorTabs.attach('guest-floor-stage', 'guestFloorTabs'); });</script>
 <script>
 const DETAIL_CTX = '${ctx}';

@@ -170,7 +170,7 @@
             </div>
         </div>
 
-        <div class="grid grid-2" style="gap: 20px; align-items: start;">
+        <div style="display: grid; gap: 20px;">
             <!-- 3. SETUP PROOF PHOTOS -->
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-camera-retro"></i> 3. Ảnh nghiệm thu bàn</h3></div>
@@ -219,46 +219,6 @@
                 </div>
             </div>
 
-            <!-- 4. LIVE EVENT PROGRESS TIMELINE -->
-            <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-timeline"></i> 4. Cập nhật tiến độ trực tiếp</h3></div>
-                <div class="card-body">
-                    <form method="post" action="${ctx}${portal == 'staff' ? '/staff/assignments' : '/admin/events'}" class="mb-3" style="padding: 12px; background: var(--color-bg); border-radius: 10px;">
-                        <input type="hidden" name="action" value="addProgressLog">
-                        <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                        <div class="grid grid-2 mb-2" style="gap: 8px;">
-                            <div>
-                                <label class="form-label">Bước tiến độ</label>
-                                <select name="statusStep" class="form-select">
-                                    <option value="DECORATING">Đang trang trí bàn</option>
-                                    <option value="FLOWERS_READY">Hoa &amp; quà đã sẵn sàng</option>
-                                    <option value="CAKE_ARRIVED">Bánh sự kiện đã tới</option>
-                                    <option value="SOUND_TESTED">Đã thử nhạc &amp; máy chiếu</option>
-                                    <option value="TABLE_READY">Bàn sẵn sàng đón khách</option>
-                                    <option value="SURPRISE_TRIGGERED">Đã thực hiện bất ngờ</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="form-label">Ghi chú chi tiết</label>
-                                <input name="note" type="text" class="form-control" placeholder="VD: Đã thắp nến và kiểm tra micro...">
-                            </div>
-                        </div>
-                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-bullhorn"></i> Ghi nhật ký timeline</button>
-                    </form>
-
-                    <div style="display: grid; gap: 10px; max-height: 360px; overflow-y: auto;">
-                        <c:forEach var="lg" items="${progressLogs}">
-                            <div style="padding-bottom: 8px; border-bottom: 1px solid var(--color-border); font-size: 0.85rem;">
-                                <div class="flex-between">
-                                    <span class="badge badge-primary"><c:out value="${lg.statusStep}"/></span>
-                                    <span class="text-muted" style="font-size: 0.76rem;"><c:out value="${lg.loggedAt}"/></span>
-                                </div>
-                                <div class="mt-1"><c:out value="${lg.note}"/></div>
-                            </div>
-                        </c:forEach>
-                    </div>
-                </div>
-            </div>
         </div>
     </main>
 </div>

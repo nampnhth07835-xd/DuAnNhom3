@@ -91,7 +91,7 @@ public class TimeSlotDAO extends BaseDAO {
                 ps.setNString(2, slot.getSlotName());
                 ps.setTime(3, Time.valueOf(slot.getStartTime()));
                 ps.setTime(4, Time.valueOf(slot.getEndTime()));
-                ps.setBigDecimal(5, slot.getSlotSurcharge());
+                ps.setBigDecimal(5, java.math.BigDecimal.ZERO); // khung gio khong thu phu phi
                 ps.executeUpdate();
                 try (ResultSet keys = ps.getGeneratedKeys()) {
                     if (!keys.next()) throw new SQLException("Failed creating time slot.");
@@ -115,7 +115,7 @@ public class TimeSlotDAO extends BaseDAO {
                 ps.setNString(1, slot.getSlotName());
                 ps.setTime(2, Time.valueOf(slot.getStartTime()));
                 ps.setTime(3, Time.valueOf(slot.getEndTime()));
-                ps.setBigDecimal(4, slot.getSlotSurcharge());
+                ps.setBigDecimal(4, java.math.BigDecimal.ZERO); // khung gio khong thu phu phi
                 ps.setInt(5, slot.getSlotId());
                 ps.executeUpdate();
             }

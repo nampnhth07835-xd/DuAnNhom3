@@ -29,6 +29,23 @@
                         </select>
                     </div>
                     <div>
+                        <label class="form-label" for="payMethod">Phương thức</label>
+                        <select id="payMethod" name="method" class="form-select">
+                            <option value="">Tất cả</option>
+                            <option value="CASH" ${methodFilter == 'CASH' ? 'selected' : ''}>Tiền mặt</option>
+                            <option value="QR" ${methodFilter == 'QR' ? 'selected' : ''}>Chuyển khoản QR</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="payType">Loại thanh toán</label>
+                        <select id="payType" name="type" class="form-select">
+                            <option value="">Tất cả</option>
+                            <option value="DEPOSIT" ${typeFilter == 'DEPOSIT' ? 'selected' : ''}>Đặt cọc</option>
+                            <option value="REMAINING_AT_STORE" ${typeFilter == 'REMAINING_AT_STORE' ? 'selected' : ''}>Thanh toán tại quán</option>
+                            <option value="FULL_PREPAY" ${typeFilter == 'FULL_PREPAY' ? 'selected' : ''}>Trả trước toàn bộ</option>
+                        </select>
+                    </div>
+                    <div>
                         <label class="form-label" for="payFrom">Từ ngày</label>
                         <input id="payFrom" name="fromDate" type="date" class="form-control" value="<c:out value='${fromDate}'/>">
                     </div>
@@ -70,7 +87,7 @@
                                     <tr>
                                         <td>
                                             <code><c:out value="${p.transactionCode}"/></code>
-                                            <div class="text-muted" style="font-size: 0.76rem;"><c:out value="${p.paidAt}"/></div>
+                                            <div class="text-muted" style="font-size: 0.76rem;"><c:out value="${empty p.paidAt ? 'Chưa thanh toán' : p.paidAt}"/></div>
                                         </td>
                                         <td>
                                             <a href="${ctx}${portalBase}/bookings/detail?id=${p.bookingId}" style="font-weight: 700; color: var(--color-primary);">
@@ -82,8 +99,8 @@
                                             <div class="text-muted" style="font-size: 0.78rem;"><c:out value="${p.restaurantName}"/></div>
                                         </td>
                                         <td style="font-size: 0.84rem;">
-                                            <span class="badge badge-neutral"><c:out value="${p.paymentMethod}"/></span>
-                                            <div class="text-muted mt-1"><c:out value="${p.paymentType}"/></div>
+                                            <span class="badge badge-neutral" data-status-code><c:out value="${p.paymentMethod}"/></span>
+                                            <div class="text-muted mt-1"><span data-status-code><c:out value="${p.paymentType}"/></span></div>
                                         </td>
                                         <td><strong style="color: var(--color-primary);"><fmt:formatNumber value="${p.amount}" type="number" groupingUsed="true"/> đ</strong></td>
                                         <td>
@@ -92,20 +109,23 @@
                                             </span>
                                         </td>
                                         <td style="text-align: right; white-space: nowrap;">
-                                            <c:if test="${p.paymentStatus != 'PAID'}">
-                                                <form method="post" action="${ctx}${portalBase}/payments" style="display: inline;">
-                                                    <input type="hidden" name="paymentId" value="${p.paymentId}">
-                                                    <input type="hidden" name="paymentStatus" value="PAID">
-                                                    <button type="submit" class="btn btn-success btn-sm">Xác nhận PAID</button>
-                                                </form>
-                                            </c:if>
-                                            <c:if test="${p.paymentStatus == 'PENDING'}">
-                                                <form method="post" action="${ctx}${portalBase}/payments" style="display: inline;">
-                                                    <input type="hidden" name="paymentId" value="${p.paymentId}">
-                                                    <input type="hidden" name="paymentStatus" value="FAILED">
-                                                    <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">Thất bại</button>
-                                                </form>
-                                            </c:if>
+                                            <c:choose>
+                                                <c:when test="${p.paymentStatus == 'PENDING'}">
+                                                    <div class="pay-wait"><i class="fa-regular fa-hourglass-half"></i> Chờ khách hoàn tất giao dịch</div>
+                                                    <form method="post" action="${ctx}${portalBase}/payments" style="display: inline;"
+                                                          onsubmit="return confirm('Đánh dấu giao dịch này là thất bại?');">
+                                                        <input type="hidden" name="paymentId" value="${p.paymentId}">
+                                                        <input type="hidden" name="paymentStatus" value="FAILED">
+                                                        <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">Đánh dấu thất bại</button>
+                                                    </form>
+                                                </c:when>
+                                                <c:when test="${p.paymentStatus == 'PAID'}">
+                                                    <span class="text-muted" style="font-size: 0.78rem;"><i class="fa-solid fa-check"></i> Đã đối soát</span>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <span class="text-muted" style="font-size: 0.78rem;">Giao dịch không thành công</span>
+                                                </c:otherwise>
+                                            </c:choose>
                                         </td>
                                     </tr>
                                 </c:forEach>
