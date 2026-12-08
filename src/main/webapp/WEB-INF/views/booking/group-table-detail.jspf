@@ -1,0 +1,148 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Chi tiet 1 ban trong hoa don gop. Can co san: sec (muc cua ban), bk = sec.booking, bl = sec.bill, sv = sec.linkedServices --%>
+<table class="gb-table">
+    <colgroup><col style="width: 30%"><col><col style="width: 20%"></colgroup>
+    <thead>
+        <tr><th>Hạng mục</th><th>Chi tiết</th><th class="num">Thành tiền (đ)</th></tr>
+    </thead>
+    <tbody>
+        <c:set var="anyRow" value="false"/>
+        <c:if test="${sec.tableFee > 0}">
+            <c:set var="anyRow" value="true"/>
+            <tr>
+                <td><strong>Phụ thu bàn</strong></td>
+                <td>Bàn <c:out value="${bk.tableNumber}"/><c:forEach var="et" items="${sec.extraTables}"> + <c:out value="${et.tableNumber}"/></c:forEach> · vào <c:out value="${bk.displayTime}"/> · đặt <c:out value="${bk.durationHours}"/> giờ</td>
+                <td class="num"><fmt:formatNumber value="${sec.tableFee}" type="number" groupingUsed="true"/></td>
+            </tr>
+        </c:if>
+        <c:if test="${sec.overtimeFee > 0}">
+            <c:set var="anyRow" value="true"/>
+            <tr>
+                <td><strong>Phụ phí ngồi quá giờ</strong></td>
+                <td>
+                    <c:choose>
+                        <c:when test="${not empty sec.stayInfo and not empty sec.stayInfo.checkInText}">Vào bàn <c:out value="${sec.stayInfo.checkInText}"/>, quá giờ đã đặt</c:when>
+                        <c:otherwise>Ngồi quá thời gian đã đặt</c:otherwise>
+                    </c:choose>
+                </td>
+                <td class="num"><fmt:formatNumber value="${sec.overtimeFee}" type="number" groupingUsed="true"/></td>
+            </tr>
+        </c:if>
+        <c:if test="${bl.decorCost > 0 or not empty sv.decor}">
+            <c:set var="anyRow" value="true"/>
+            <tr>
+                <td><strong>Chủ đề &amp; trang trí</strong></td>
+                <td>
+                    <c:out value="${sv.decor.themeName}"/>
+                    <c:if test="${not empty sv.decor.colorTone}"> · tông <c:out value="${sv.decor.colorTone}"/></c:if>
+                    <c:if test="${not empty sv.decor.customText}"><div class="gb-note">Chữ trang trí: “<c:out value="${sv.decor.customText}"/>”</div></c:if>
+                </td>
+                <td class="num"><fmt:formatNumber value="${bl.decorCost}" type="number" groupingUsed="true"/></td>
+            </tr>
+        </c:if>
+        <c:if test="${bl.cakeCost > 0 or not empty sv.cake}">
+            <c:set var="anyRow" value="true"/>
+            <tr>
+                <td><strong>Bánh sự kiện</strong></td>
+                <td>
+                    <c:out value="${not empty sv.cake.cakeName ? sv.cake.cakeName : 'Bánh thiết kế riêng'}"/>
+                    <c:if test="${not empty sv.cake.size}"> · cỡ <c:out value="${sv.cake.size}"/></c:if>
+                    <c:if test="${not empty sv.cake.writtenText}"><div class="gb-note">Chữ trên bánh: “<c:out value="${sv.cake.writtenText}"/>”</div></c:if>
+                    <c:if test="${not empty sv.cake.servingTime}"><div class="gb-note">Mang ra lúc <c:out value="${fn:substring(sv.cake.servingTime, 0, 5)}"/></div></c:if>
+                </td>
+                <td class="num"><fmt:formatNumber value="${bl.cakeCost}" type="number" groupingUsed="true"/></td>
+            </tr>
+        </c:if>
+        <c:if test="${bl.giftCost > 0 or not empty sv.gift}">
+            <c:set var="anyRow" value="true"/>
+            <tr>
+                <td><strong>Hoa tươi &amp; quà tặng</strong></td>
+                <td>
+                    <c:out value="${not empty sv.gift.giftName ? sv.gift.giftName : 'Hoa & quà'}"/>
+                    <c:if test="${not empty sv.gift.cardMessage}"><div class="gb-note">Lời nhắn thiệp: “<c:out value="${sv.gift.cardMessage}"/>”</div></c:if>
+                    <c:if test="${not empty sv.gift.deliveryTime}"><div class="gb-note">Trao lúc <c:out value="${fn:substring(sv.gift.deliveryTime, 0, 5)}"/></div></c:if>
+                </td>
+                <td class="num"><fmt:formatNumber value="${bl.giftCost}" type="number" groupingUsed="true"/></td>
+            </tr>
+        </c:if>
+        <c:if test="${bl.menuCost > 0 or not empty sec.menuLines}">
+            <c:set var="anyRow" value="true"/>
+            <%-- Mon trong combo da nam trong gia combo; chi mon goi them tinh tien rieng --%>
+            <c:set var="extraSum" value="${0}"/>
+            <c:set var="swapSum" value="${0}"/>
+            <c:set var="hasComboLine" value="false"/>
+            <c:forEach var="ml" items="${sec.menuLines}">
+                <c:choose>
+                    <c:when test="${ml.inCombo}"><c:set var="hasComboLine" value="true"/><c:set var="swapSum" value="${swapSum + ml.lineTotal}"/></c:when>
+                    <c:otherwise><c:set var="extraSum" value="${extraSum + ml.lineTotal}"/></c:otherwise>
+                </c:choose>
+            </c:forEach>
+            <tr>
+                <td><strong>Thực đơn &amp; món ăn</strong></td>
+                <td>
+                    <c:choose>
+                        <c:when test="${hasComboLine and extraSum > 0}">Combo + món gọi thêm</c:when>
+                        <c:when test="${hasComboLine}">Combo</c:when>
+                        <c:otherwise>Món gọi tại bàn</c:otherwise>
+                    </c:choose>
+                    <c:if test="${not empty sv.menu.foodAllergies}"><div class="gb-note">Lưu ý dị ứng: <c:out value="${sv.menu.foodAllergies}"/></div></c:if>
+                </td>
+                <td class="num"><fmt:formatNumber value="${bl.menuCost}" type="number" groupingUsed="true"/></td>
+            </tr>
+            <c:if test="${hasComboLine}">
+                <tr class="gb-sub">
+                    <td>Combo</td>
+                    <td><c:out value="${not empty sv.menu.comboName ? sv.menu.comboName : 'Combo'}"/></td>
+                    <td class="num"><fmt:formatNumber value="${bl.menuCost - extraSum - swapSum}" type="number" groupingUsed="true"/></td>
+                </tr>
+                <c:forEach var="ml" items="${sec.menuLines}">
+                    <c:if test="${ml.inCombo}">
+                        <tr class="gb-sub gb-sub2">
+                            <td>${ml.quantity} ×</td>
+                            <td><c:out value="${ml.itemName}"/><c:if test="${not empty ml.swappedFrom}"> <span class="gb-muted">(đổi từ <c:out value="${ml.swappedFrom}"/>)</span></c:if></td>
+                            <td class="num gb-muted"><c:choose><c:when test="${ml.lineTotal > 0}">+<fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> phụ thu đổi món</c:when><c:otherwise>trong combo</c:otherwise></c:choose></td>
+                        </tr>
+                    </c:if>
+                </c:forEach>
+            </c:if>
+            <c:if test="${hasComboLine and extraSum > 0}">
+                <tr class="gb-sub"><td colspan="3">Món gọi thêm</td></tr>
+            </c:if>
+            <c:forEach var="ml" items="${sec.menuLines}">
+                <c:if test="${not ml.inCombo}">
+                    <tr class="gb-sub ${hasComboLine ? 'gb-sub2' : ''}">
+                        <td>${ml.quantity} ×</td>
+                        <td><c:out value="${ml.itemName}"/> <span class="gb-muted">(<fmt:formatNumber value="${ml.unitPrice}" type="number" groupingUsed="true"/> đ/phần)</span></td>
+                        <td class="num"><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/></td>
+                    </tr>
+                </c:if>
+            </c:forEach>
+        </c:if>
+        <c:if test="${bl.photographyCost > 0 or not empty sv.surprise}">
+            <c:set var="anyRow" value="true"/>
+            <tr>
+                <td><strong>Kịch bản bất ngờ &amp; chụp ảnh</strong></td>
+                <td>
+                    <c:if test="${not empty sv.surprise.scriptTitle}"><div><c:out value="${sv.surprise.scriptTitle}"/></div></c:if>
+                    <c:if test="${not empty sv.surprise.songTitle}"><div class="gb-note">Nhạc: <c:out value="${sv.surprise.songTitle}"/><c:if test="${not empty sv.surprise.artistName}"> – <c:out value="${sv.surprise.artistName}"/></c:if><c:if test="${not empty sv.surprise.playTimeSpot}"> · phát lúc <c:out value="${fn:substring(sv.surprise.playTimeSpot, 0, 5)}"/></c:if></div></c:if>
+                    <c:if test="${sv.surprise.useProjector}"><div class="gb-note">Có dùng máy chiếu</div></c:if>
+                    <c:if test="${not empty sv.surprise.photoServiceType}">
+                        <div class="gb-note">
+                            <c:choose>
+                                <c:when test="${sv.surprise.photoServiceType == 'STAFF_TAKE_PHOTO'}">Nhân viên hỗ trợ chụp ảnh</c:when>
+                                <c:when test="${sv.surprise.photoServiceType == 'PRO_PHOTOGRAPHER'}">Nhiếp ảnh gia chuyên nghiệp</c:when>
+                                <c:when test="${sv.surprise.photoServiceType == 'PRO_VIDEOGRAPHER'}">Quay phim chuyên nghiệp</c:when>
+                                <c:otherwise><c:out value="${sv.surprise.photoServiceType}"/></c:otherwise>
+                            </c:choose>
+                            <c:if test="${not empty sv.surprise.photoDuration}"> · ${sv.surprise.photoDuration} phút</c:if>
+                        </div>
+                    </c:if>
+                </td>
+                <td class="num"><fmt:formatNumber value="${bl.photographyCost}" type="number" groupingUsed="true"/></td>
+            </tr>
+        </c:if>
+        <c:if test="${not anyRow}">
+            <tr><td colspan="3" class="gb-muted" style="text-align: center;">Bàn này chưa phát sinh dịch vụ nào.</td></tr>
+        </c:if>
+    </tbody>
+</table>

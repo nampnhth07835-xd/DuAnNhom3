@@ -117,225 +117,22 @@
                     </div>
                 </form>
 
-                <!-- View Mode Toggle (2D SVG Map vs Card Grid) -->
+                <!-- Visual Space Explorer: tang, khu vuc co anh that, chip tieu chi hen ho, the ban -->
                 <div class="flex-between flex-wrap gap-sm mb-2">
                     <div class="text-muted" style="font-size: 0.84rem;">
-                        <i class="fa-solid fa-hand-pointer" style="color: var(--color-primary);"></i> Bấm trực tiếp vào bất kỳ bàn nào trên <strong>Sơ đồ 2D SVG</strong> để xem ảnh góc bàn, giữ chỗ 15 phút hoặc đặt ngay.
+                        <i class="fa-solid fa-hand-pointer" style="color: var(--color-primary);"></i> Chọn tầng, khu vực và tiêu chí hẹn hò, rồi bấm vào <strong>thẻ bàn</strong> để xem ảnh góc ngồi, giữ chỗ 15 phút hoặc đặt ngay.
                     </div>
-                    <div class="flex gap-sm">
-                        <button type="button" id="btnViewSvgMap" class="btn btn-primary btn-sm" onclick="switchFloorView('svg')">
-                            <i class="fa-solid fa-vector-square"></i> Sơ đồ 2D SVG
-                        </button>
-                        <button type="button" id="btnViewCardGrid" class="btn btn-outline btn-sm" onclick="switchFloorView('grid')">
-                            <i class="fa-solid fa-grip"></i> Dạng danh sách
-                        </button>
-                    </div>
+                    <label class="flex gap-sm" style="align-items: center; font-size: 0.84rem; margin: 0;">
+                        <i class="fa-solid fa-user-group" style="color: var(--color-primary);"></i> Số khách
+                        <input id="explorerGuests" type="number" min="1" max="30" value="2" class="form-control" style="width: 76px; min-height: 34px; padding: 4px 8px;">
+                    </label>
                 </div>
-
-                <!-- 1. INTERACTIVE 2D SVG FLOOR MAP -->
-                <c:set var="guestBoundaryVal" value="[[30,30],[1160,30],[1160,660],[30,660]]"/>
-                <c:if test="${not empty floorBoundaryPoints}"><c:set var="guestBoundaryVal" value="${floorBoundaryPoints}"/></c:if>
-                <div id="guestSvgMapWrap" class="mb-3">
-                    <div id="guestFloorTabs" class="floor-tabs-row"></div>
-                    <div class="svg-stage-wrap">
-                        <svg id="guest-floor-stage" class="plan-svg" viewBox="0 0 1200 700"
-                             data-boundary="<c:out value='${guestBoundaryVal}'/>">
-                            <defs>
-                                <pattern id="guest-svg-grid" width="20" height="20" patternUnits="userSpaceOnUse">
-                                    <path d="M20 0H0V20" fill="none" stroke="var(--svg-grid-line)" stroke-width="0.8"/>
-                                </pattern>
-                                <clipPath id="guest-floor-clip">
-                                    <polygon class="svg-floor-clip-poly" points="30,30 1160,30 1160,660 30,660"/>
-                                </clipPath>
-                            </defs>
-                            <rect width="1200" height="700" fill="url(#guest-svg-grid)"/>
-                            <polygon class="svg-floor-polygon" points="30,30 1160,30 1160,660 30,660"/>
-
-                            <g clip-path="url(#guest-floor-clip)">
-                                <c:forEach var="a" items="${not empty displayedAreas or not empty areaIdFilter or not empty searchQuery ? displayedAreas : areas}">
-                                    <g data-floor="${a.floorNumber}" data-floor-name="<c:out value='${a.floorName}'/>">
-                                    <rect class="svg-area-rect" x="${a.posX}" y="${a.posY}" width="${a.width}" height="${a.height}"
-                                          rx="12" fill="<c:out value='${a.colorTheme}'/>"/>
-                                    <text class="svg-area-text" x="${a.posX + 12}" y="${a.posY + 24}">
-                                        <c:out value="${a.areaName}"/> (<c:out value="${a.privacyLabel}"/>)
-                                    </text>
-                                    </g>
-                                </c:forEach>
-
-                                <c:forEach var="w" items="${walls}">
-                                    <c:set var="wCx" value="${w.posX + w.width / 2}"/>
-                                    <c:set var="wCy" value="${w.posY + w.height / 2}"/>
-                                    <g data-floor="${w.floorNumber}" transform="rotate(${w.rotation} ${wCx} ${wCy})">
-                                        <rect x="${w.posX}" y="${w.posY}" width="${w.width}" height="${w.height}"
-                                              rx="${w.wallType == 'STAGE' ? 10 : 3}" fill="<c:out value='${w.color}'/>"/>
-                                        <text class="svg-wall-label" x="${wCx < 65 ? 65 : (wCx > 1135 ? 1135 : wCx)}" y="${w.height >= 24 ? (wCy + 4) : (w.posY < 60 ? (w.posY + w.height + 14) : (w.posY - 6))}" text-anchor="middle"><c:out value="${w.label}"/></text>
-                                    </g>
-                                </c:forEach>
-
-                                <c:forEach var="t" items="${tables}">
-                                    <c:set var="slotSt" value="${t.currentSlotStatus}"/>
-                                    <c:set var="tCx" value="${t.posX + t.width / 2}"/>
-                                    <c:set var="tCy" value="${t.posY + t.height / 2}"/>
-                                    <c:set var="tFill" value="${slotSt == 'AVAILABLE' ? 'var(--svg-avail)' : (slotSt == 'HOLD_TEMPORARY' ? 'var(--svg-hold)' : (slotSt == 'BOOKED' ? 'var(--svg-booked)' : 'var(--svg-blocked)'))}"/>
-                                    <g id="svgTableNode-${t.tableId}" class="svg-table-group" data-floor="${t.floorNumber}" data-floor-name="<c:out value='${t.floorName}'/>"
-                                       transform="rotate(${t.rotation} ${tCx} ${tCy})" style="cursor: pointer;"
-                                       data-table-id="${t.tableId}"
-                                       data-table-number="<c:out value='${t.tableNumber}'/>"
-                                       data-area-name="<c:out value='${t.areaName}'/>"
-                                       data-privacy="<c:out value='${t.privacyLevel}'/>"
-                                       data-capacity="${t.capacity}"
-                                       data-surcharge="${t.surcharge}"
-                                       data-slot-status="<c:out value='${slotSt}'/>"
-                                       data-photo="<c:out value='${t.primaryPhotoUrl}'/>"
-                                       data-view-desc="<c:out value='${t.viewDescription}'/>"
-                                       data-window="${t.windowSide}"
-                                       data-city="${t.hasCityView}"
-                                       data-curtain="${t.hasCurtainDivider}"
-                                       data-quiet="${t.quietZone}"
-                                       data-hold-expires="<c:out value='${t.holdExpiresAt}'/>"
-                                       onclick="openGuestTableModal(this)">
-                                        <c:choose>
-                                            <c:when test="${t.shapeType == 'ROUND'}">
-                                                <ellipse class="svg-main-shape" cx="${tCx}" cy="${tCy}" rx="${t.width / 2}" ry="${t.height / 2}"
-                                                         fill="${tFill}" stroke="#FFFFFF" stroke-width="2.5"/>
-                                            </c:when>
-                                            <c:otherwise>
-                                                <rect class="svg-main-shape" x="${t.posX}" y="${t.posY}" width="${t.width}" height="${t.height}"
-                                                      rx="${t.shapeType == 'SOFA' ? 18 : 8}" fill="${tFill}" stroke="#FFFFFF" stroke-width="2.5"/>
-                                            </c:otherwise>
-                                        </c:choose>
-                                        <text x="${tCx}" y="${tCy + 2}" text-anchor="middle" font-size="12.5" font-weight="800" fill="#FFFFFF" style="pointer-events: none;">
-                                            <c:out value="${t.tableNumber}"/>
-                                        </text>
-                                        <text x="${tCx}" y="${tCy + 16}" text-anchor="middle" font-size="9.5" fill="rgba(255,255,255,0.9)" style="pointer-events: none;">
-                                            ${t.capacity} khách
-                                        </text>
-                                    </g>
-                                </c:forEach>
-                            </g>
-                        </svg>
-                    </div>
-                </div>
-
-                <!-- 2. TABLE FLOOR CARDS GRID (Toggleable) -->
-                <div id="guestCardGridWrap" style="display: none;">
-                <c:choose>
-                    <c:when test="${empty tables}">
-                        <div class="alert alert-info mb-0">
-                            <i class="fa-solid fa-circle-info"></i>
-                            <span>Không có bàn nào khớp tiêu chí lọc trong nhà hàng này.</span>
-                        </div>
-                    </c:when>
-                    <c:otherwise>
-                        <div class="grid grid-3" style="gap: 18px;">
-                            <c:forEach var="t" items="${tables}">
-                                <c:set var="slotSt" value="${t.currentSlotStatus}"/>
-                                <div class="card" style="border-width: 2px; border-color: ${slotSt == 'AVAILABLE' ? '#1E7E57' : (slotSt == 'HOLD_TEMPORARY' ? '#B76E15' : (slotSt == 'BOOKED' ? '#7B1E3B' : '#D6C6BC'))};">
-                                    <div class="card-body" style="padding: 18px;">
-                                        <div class="flex-between mb-1">
-                                            <div>
-                                                <strong style="font-size: 1.12rem; font-family: var(--font-display);">Bàn <c:out value="${t.tableNumber}"/></strong>
-                                                <div class="text-muted" style="font-size: 0.8rem;"><c:out value="${t.floorName}"/> · <c:out value="${t.areaName}"/> · <c:out value="${t.tableTypeLabel}"/></div>
-                                            </div>
-                                            <span id="tableStatusBadge-${t.tableId}"
-                                                  class="badge ${slotSt == 'AVAILABLE' ? 'badge-success' : (slotSt == 'HOLD_TEMPORARY' ? 'badge-warning' : (slotSt == 'BOOKED' ? 'badge-primary' : 'badge-neutral'))}">
-                                                <c:out value="${slotSt}"/>
-                                            </span>
-                                        </div>
-
-                                        <c:if test="${not empty t.primaryPhotoUrl}">
-                                            <div style="height: 120px; border-radius: 10px; overflow: hidden; margin: 10px 0; background: var(--color-surface-alt);">
-                                                <img src="${ctx}${t.primaryPhotoUrl}" alt="Bàn <c:out value='${t.tableNumber}'/>"
-                                                     style="width: 100%; height: 100%; object-fit: cover;"
-                                                     onerror="this.parentElement.style.display='none';">
-                                            </div>
-                                        </c:if>
-
-                                        <div class="flex flex-wrap gap-sm mt-1 mb-2" style="font-size: 0.76rem;">
-                                            <span class="badge badge-neutral"><i class="fa-solid fa-user-group"></i> ${t.capacity} khách</span>
-                                            <c:if test="${t.windowSide}"><span class="badge badge-info">Cửa sổ</span></c:if>
-                                            <c:if test="${t.hasCityView}"><span class="badge badge-gold">View thành phố</span></c:if>
-                                            <c:if test="${t.hasCurtainDivider}"><span class="badge badge-primary">Có rèm che</span></c:if>
-                                            <c:if test="${t.quietZone}"><span class="badge badge-success">Yên tĩnh</span></c:if>
-                                        </div>
-
-                                        <div class="flex-between mb-2" style="font-size: 0.86rem;">
-                                            <span class="text-muted">Phụ phí vị trí bàn:</span>
-                                            <strong>
-                                                <c:choose>
-                                                    <c:when test="${t.surcharge > 0}">
-                                                        <fmt:formatNumber value="${t.surcharge}" type="number" groupingUsed="true"/> đ
-                                                    </c:when>
-                                                    <c:otherwise>Miễn phí</c:otherwise>
-                                                </c:choose>
-                                            </strong>
-                                        </div>
-
-                                        <c:choose>
-                                            <c:when test="${slotSt == 'AVAILABLE' and not empty selectedSlotId}">
-                                                <div class="flex gap-sm">
-                                                    <button type="button"
-                                                            class="btn btn-outline btn-sm btn-hold-table"
-                                                            style="flex: 1;"
-                                                            data-table-id="${t.tableId}"
-                                                            data-table-number="<c:out value='${t.tableNumber}'/>"
-                                                            data-slot-id="${selectedSlotId}"
-                                                            data-booking-date="<c:out value='${selectedDate}'/>">
-                                                        <i class="fa-solid fa-hourglass-half"></i> Giữ chỗ
-                                                    </button>
-                                                    <a href="${ctx}/booking/create?restaurantId=${restaurant.restaurantId}&amp;tableId=${t.tableId}&amp;slotId=${selectedSlotId}&amp;bookingDate=${selectedDate}"
-                                                       class="btn btn-primary btn-sm" style="flex: 1;">
-                                                        Đặt bàn &rarr;
-                                                    </a>
-                                                </div>
-                                            </c:when>
-                                            <c:when test="${slotSt == 'HOLD_TEMPORARY'}">
-                                                <div class="text-muted" style="font-size: 0.8rem;">
-                                                    <i class="fa-regular fa-clock"></i> Đang giữ chỗ đến <c:out value="${t.holdExpiresAt}"/>
-                                                </div>
-                                            </c:when>
-                                            <c:otherwise>
-                                                <button type="button" class="btn btn-ghost btn-sm w-full" disabled>
-                                                    Không khả dụng ở khung giờ này
-                                                </button>
-                                            </c:otherwise>
-                                        </c:choose>
-                                    </div>
-                                </div>
-                            </c:forEach>
-                        </div>
-                    </c:otherwise>
-                </c:choose>
+                <div id="guestSpaceExplorer" class="mb-3">
+                    <div class="text-muted" style="font-size: 0.85rem;">Đang tải không gian nhà hàng...</div>
                 </div>
             </div>
         </section>
 
-        <!-- Area Table Filter -->
-        <div class="card mb-3">
-            <div class="card-header">
-                <h3 class="mb-0">Lọc bàn theo khu vực không gian</h3>
-                <c:if test="${not empty areaIdFilter}">
-                    <a href="${ctx}/restaurants?bookingDate=${selectedDate}&amp;slotId=${selectedSlotId}#floorPlanSection" class="btn btn-ghost btn-sm">Xem tất cả khu vực</a>
-                </c:if>
-            </div>
-            <div class="card-body">
-                <div class="grid grid-3" style="gap: 12px;">
-                    <c:forEach var="a" items="${areas}">
-                        <a href="${ctx}/restaurants?bookingDate=${selectedDate}&amp;slotId=${selectedSlotId}&amp;areaId=${a.areaId}#floorPlanSection"
-                           style="display: block; padding: 14px; border: 1.5px solid ${areaIdFilter == a.areaId ? 'var(--color-primary)' : 'var(--color-border)'}; border-radius: 12px; background: var(--color-bg); color: inherit;">
-                            <div class="flex-between mb-1">
-                                <strong><c:out value="${a.areaName}"/></strong>
-                                <span class="badge ${a.privacyLevel == 'EXCLUSIVE_PRIVATE' ? 'badge-primary' : (a.privacyLevel == 'HIGH' ? 'badge-gold' : 'badge-neutral')}">
-                                    <c:out value="${a.privacyLabel}"/>
-                                </span>
-                            </div>
-                            <div class="text-muted" style="font-size: 0.86rem;"><c:out value="${a.description}"/></div>
-                            <div class="mt-1" style="font-size: 0.8rem;">Số lượng bàn: <strong>${a.tableCount}</strong></div>
-                        </a>
-                    </c:forEach>
-                </div>
-            </div>
-        </div>
     </div>
 </main>
 
@@ -370,56 +167,55 @@
     </div>
 </div>
 
-<script src="${ctx}/assets/js/svg-floorplan.js?v=20261206b"></script>
-<script src="${ctx}/assets/js/floor-map.js?v=20261207a"></script>
-<script>document.addEventListener('DOMContentLoaded', function () { FloorTabs.attach('guest-floor-stage', 'guestFloorTabs'); });</script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261208w"></script>
 <script>
 const DETAIL_CTX = '${ctx}';
 const DETAIL_REST_ID = '${restaurant.restaurantId}';
 const DETAIL_SLOT_ID = '${selectedSlotId}';
 const DETAIL_DATE = '<c:out value="${selectedDate}"/>';
 
-function switchFloorView(mode) {
-    const svgWrap = document.getElementById('guestSvgMapWrap');
-    const gridWrap = document.getElementById('guestCardGridWrap');
-    const btnSvg = document.getElementById('btnViewSvgMap');
-    const btnGrid = document.getElementById('btnViewCardGrid');
-    const isSvg = (mode === 'svg');
-    svgWrap.style.display = isSvg ? 'block' : 'none';
-    gridWrap.style.display = isSvg ? 'none' : 'block';
-    btnSvg.className = 'btn btn-sm ' + (isSvg ? 'btn-primary' : 'btn-outline');
-    btnGrid.className = 'btn btn-sm ' + (isSvg ? 'btn-outline' : 'btn-primary');
+const GUEST_MAP = ${empty guestMapJson ? '{"areas":[],"tables":[]}' : guestMapJson};
+const SLOT_LABEL = { AVAILABLE: 'Còn trống', HOLD: 'Đang giữ chỗ', BOOKED: 'Đã đặt', BLOCKED: 'Tạm ngưng' };
+let guestExplorer = null;
+
+function bookUrl(tableId) {
+    return DETAIL_CTX + '/booking/create?restaurantId=' + encodeURIComponent(DETAIL_REST_ID)
+        + '&tableId=' + encodeURIComponent(tableId)
+        + '&slotId=' + encodeURIComponent(DETAIL_SLOT_ID)
+        + '&bookingDate=' + encodeURIComponent(DETAIL_DATE);
 }
 
-function openGuestTableModal(node) {
-    const d = node.dataset;
-    const status = d.slotStatus || 'AVAILABLE';
-    document.getElementById('gtmTitle').textContent = 'Bàn ' + d.tableNumber;
-    document.getElementById('gtmArea').textContent = (d.areaName || 'Không gian chính') + (d.privacy ? ' · ' + d.privacy : '');
+/* Modal xem anh goc ngoi + giu cho 15 phut + dat ban nay (t = du lieu the ban) */
+function openGuestTableModal(t, status) {
+    status = status || LiveFloorMap.tableStatus(t);
+    const area = (GUEST_MAP.areas || []).find(a => String(a.areaId) === String(t.areaId)) || {};
+    document.getElementById('gtmTitle').textContent = 'Bàn ' + t.tableNumber;
+    document.getElementById('gtmArea').textContent = (t.areaName || 'Không gian chính') + (area.privacyLabel ? ' · ' + area.privacyLabel : '');
 
     const badge = document.getElementById('gtmStatusBadge');
-    badge.textContent = status;
-    badge.className = 'badge ' + (status === 'AVAILABLE' ? 'badge-success' : (status === 'HOLD_TEMPORARY' ? 'badge-warning' : (status === 'BOOKED' ? 'badge-primary' : 'badge-neutral')));
+    badge.textContent = SLOT_LABEL[status] || status;
+    badge.className = 'badge ' + (status === 'AVAILABLE' ? 'badge-success' : (status === 'HOLD' ? 'badge-warning' : (status === 'BOOKED' ? 'badge-primary' : 'badge-neutral')));
 
     const photoWrap = document.getElementById('gtmPhotoWrap');
     const photoImg = document.getElementById('gtmPhoto');
-    if (d.photo) {
-        photoImg.src = d.photo.indexOf('http') === 0 ? d.photo : (DETAIL_CTX + d.photo);
+    const photo = t.primaryPhotoUrl || area.coverImageUrl || GUEST_MAP.defaultImageUrl;
+    if (photo) {
+        photoImg.src = /^(https?:)?\/\//.test(photo) ? photo : (DETAIL_CTX + photo);
         photoWrap.style.display = 'block';
     } else {
         photoWrap.style.display = 'none';
     }
 
     const feats = [];
-    if (d.window === 'true') feats.push('<span class="badge badge-info">Cạnh cửa sổ</span>');
-    if (d.city === 'true') feats.push('<span class="badge badge-gold">View thành phố</span>');
-    if (d.curtain === 'true') feats.push('<span class="badge badge-primary">Có rèm riêng tư</span>');
-    if (d.quiet === 'true') feats.push('<span class="badge badge-success">Khu yên tĩnh</span>');
+    if (t.isWindowSide) feats.push('<span class="badge badge-info">Cạnh cửa sổ</span>');
+    if (t.hasCityView) feats.push('<span class="badge badge-gold">View thành phố</span>');
+    if (t.hasCurtainDivider) feats.push('<span class="badge badge-primary">Có rèm riêng tư</span>');
+    if (t.isQuietZone) feats.push('<span class="badge badge-success">Khu yên tĩnh</span>');
     document.getElementById('gtmFeatures').innerHTML = feats.join(' ');
 
-    document.getElementById('gtmDesc').textContent = d.viewDesc || 'Bàn hẹn hò lãng mạn được sắp xếp riêng tư theo sơ đồ thực tế của nhà hàng.';
-    document.getElementById('gtmCapacity').textContent = (d.capacity || '2') + ' khách';
-    const sur = Number(d.surcharge || 0);
+    document.getElementById('gtmDesc').textContent = t.viewDescription || area.description || 'Bàn hẹn hò lãng mạn được sắp xếp riêng tư trong không gian nhà hàng.';
+    document.getElementById('gtmCapacity').textContent = (t.capacity || 2) + ' khách';
+    const sur = Number(t.surcharge || 0);
     document.getElementById('gtmSurcharge').textContent = sur > 0 ? (Math.round(sur).toLocaleString('vi-VN') + ' đ') : 'Miễn phí';
 
     const holdNote = document.getElementById('gtmHoldNote');
@@ -430,50 +226,57 @@ function openGuestTableModal(node) {
         holdNote.style.display = 'none';
         holdBtn.style.display = 'inline-flex';
         holdBtn.disabled = false;
-        holdBtn.onclick = async function() {
+        holdBtn.onclick = async function () {
             holdBtn.disabled = true;
             try {
-                const body = new URLSearchParams({ tableId: d.tableId, slotId: DETAIL_SLOT_ID, bookingDate: DETAIL_DATE });
+                const body = new URLSearchParams({ tableId: t.tableId, slotId: DETAIL_SLOT_ID, bookingDate: DETAIL_DATE });
                 await App.fetchJson('/api/booking/hold', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                     body: body.toString()
                 });
-                d.slotStatus = 'HOLD_TEMPORARY';
-                const shape = node.querySelector('.svg-main-shape');
-                if (shape) shape.setAttribute('fill', 'var(--svg-hold)');
-                badge.textContent = 'HOLD_TEMPORARY';
+                t.currentSlotStatus = 'HOLD_TEMPORARY';
+                badge.textContent = SLOT_LABEL.HOLD;
                 badge.className = 'badge badge-warning';
-                App.toast('Đã giữ tạm bàn ' + d.tableNumber + ' trong 15 phút! Bạn có thể bấm Đặt bàn ngay.', 'success');
+                App.toast('Đã giữ tạm bàn ' + t.tableNumber + ' trong 15 phút! Bạn có thể bấm Đặt bàn ngay.', 'success');
                 holdBtn.style.display = 'none';
+                if (guestExplorer) guestExplorer.update(GUEST_MAP);
             } catch (err) {
                 holdBtn.disabled = false;
                 if (err.message && err.message !== 'Unauthorized') App.toast(err.message, 'error');
             }
         };
         bookLink.style.display = 'inline-flex';
-        bookLink.href = DETAIL_CTX + '/booking/create?restaurantId=' + encodeURIComponent(DETAIL_REST_ID)
-            + '&tableId=' + encodeURIComponent(d.tableId)
-            + '&slotId=' + encodeURIComponent(DETAIL_SLOT_ID)
-            + '&bookingDate=' + encodeURIComponent(DETAIL_DATE);
-    } else if (status === 'HOLD_TEMPORARY') {
+        bookLink.href = bookUrl(t.tableId);
+    } else if (status === 'HOLD') {
         holdNote.style.display = 'block';
-        holdNote.textContent = 'Bàn đang được giữ chỗ tạm thời' + (d.holdExpires ? (' đến ' + d.holdExpires) : '') + '.';
+        holdNote.textContent = 'Bàn đang được giữ chỗ tạm thời' + (t.holdExpiresAt ? (' đến ' + t.holdExpiresAt) : '') + '.';
         holdBtn.style.display = 'none';
         bookLink.style.display = 'inline-flex';
-        bookLink.href = DETAIL_CTX + '/booking/create?restaurantId=' + encodeURIComponent(DETAIL_REST_ID)
-            + '&tableId=' + encodeURIComponent(d.tableId)
-            + '&slotId=' + encodeURIComponent(DETAIL_SLOT_ID)
-            + '&bookingDate=' + encodeURIComponent(DETAIL_DATE);
+        bookLink.href = bookUrl(t.tableId);
     } else {
         holdNote.style.display = 'block';
-        holdNote.textContent = 'Bàn không khả dụng ở khung giờ này. Vui lòng chọn bàn màu xanh lá trên sơ đồ.';
+        holdNote.textContent = 'Bàn không khả dụng ở khung giờ này. Vui lòng chọn một bàn còn trống.';
         holdBtn.style.display = 'none';
         bookLink.style.display = 'none';
     }
 
     App.openModal('guestTableModal');
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+    const box = document.getElementById('guestSpaceExplorer');
+    const guests = document.getElementById('explorerGuests');
+    if (box && window.LiveFloorMap) {
+        guestExplorer = LiveFloorMap.render(box, GUEST_MAP, {
+            staffMode: false,
+            ctx: DETAIL_CTX,
+            guestCount: Number(guests ? guests.value : 2),
+            onTableClick: function (t, status) { openGuestTableModal(t, status); return true; }
+        });
+        if (guests) guests.addEventListener('input', () => guestExplorer.setGuestCount(Number(guests.value || 0)));
+    }
+});
 
 document.addEventListener('DOMContentLoaded', () => {
     // Toggle Favorite

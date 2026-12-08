@@ -115,7 +115,9 @@ public class SurpriseDAO extends BaseDAO {
                        sc.[script_title], sc.[script_type],
                        mr.[song_title], mr.[artist_name], mr.[custom_video_url], mr.[play_time_spot], mr.[use_projector],
                        ph.[service_type] AS photo_service_type, ph.[duration_minutes] AS photo_duration, ph.[fee] AS photo_fee,
-                       b.[booking_code], b.[booking_date], b.[booker_name]
+                       b.[booking_code], b.[booking_date], b.[booker_name],
+                       """ + EventOperationsDAO.progressSql("b", EventOperationsDAO.SVC_SURPRISE) + """
+                 AS [progress_status]
                 FROM [booking_surprise_executions] e
                 LEFT JOIN [surprise_scripts] sc ON e.[script_id] = sc.[script_id]
                 LEFT JOIN [booking_media_requests] mr ON e.[media_req_id] = mr.[media_req_id]
@@ -147,6 +149,7 @@ public class SurpriseDAO extends BaseDAO {
                 v.setBookingCode(rs.getString("booking_code"));
                 v.setBookingDate(getLocalDate(rs, "booking_date"));
                 v.setBookerName(rs.getNString("booker_name"));
+                v.setProgressStatus(rs.getString("progress_status"));
                 list.add(v);
             }
         }
@@ -160,6 +163,17 @@ public class SurpriseDAO extends BaseDAO {
                 ps.setBoolean(1, approved);
                 ps.setInt(2, executionId);
                 ps.executeUpdate();
+            }
+            // Dong bo voi Quan ly dat ban: duyet -> hang muc "Kich ban bat ngo" xong; huy duyet -> mo lai
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [booking_id] FROM [booking_service_links] WHERE [surprise_execution_id] = ?")) {
+                ps.setInt(1, executionId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        EventOperationsDAO.setServiceChecklist(conn, rs.getInt(1), EventOperationsDAO.SVC_SURPRISE,
+                                approved, actorStaffId);
+                    }
+                }
             }
             logStaffAudit(conn, actorStaffId, "UPDATE", "booking_surprise_executions", executionId,
                     (approved ? "Phê duyệt" : "Hủy duyệt") + " kịch bản bất ngờ #" + executionId);
@@ -233,15 +247,37 @@ public class SurpriseDAO extends BaseDAO {
         }
     }
 
+    /**
+     * Bang gia chup / quay theo thoi luong (tham so he thong nhom "Chup anh &amp; quay phim"):
+     * moi goi co gia co ban cho so phut dau, sau do moi block 30 phut cong them 1 muc phi (le phut lam tron len 1 block).
+     * @return map loai goi -> {base, included, extraPer30}
+     */
+    public static java.util.Map<String, java.util.Map<String, Integer>> photoPricing() {
+        java.util.Map<String, java.util.Map<String, Integer>> m = new java.util.LinkedHashMap<>();
+        m.put("STAFF_TAKE_PHOTO", java.util.Map.of("base", 0,
+                "included", SystemParameterDAO.getInt("photo_staff_free_minutes", 30),
+                "extraPer30", SystemParameterDAO.getInt("photo_staff_extra_per_30", 100000)));
+        m.put("PRO_PHOTOGRAPHER", java.util.Map.of("base", SystemParameterDAO.getInt("photo_pro_base_fee", 500000),
+                "included", 30,
+                "extraPer30", SystemParameterDAO.getInt("photo_pro_extra_per_30", 300000)));
+        m.put("PRO_VIDEOGRAPHER", java.util.Map.of("base", SystemParameterDAO.getInt("video_pro_base_fee", 1000000),
+                "included", 60,
+                "extraPer30", SystemParameterDAO.getInt("video_pro_extra_per_30", 500000)));
+        return m;
+    }
+
+    public static int photoMaxMinutes() {
+        return Math.max(30, SystemParameterDAO.getInt("photo_max_minutes", 180));
+    }
+
     public static BigDecimal resolvePhotoServiceFee(String serviceType, Integer durationMinutes) {
         if (serviceType == null || serviceType.isBlank()) return BigDecimal.ZERO;
         int dur = (durationMinutes != null && durationMinutes > 0) ? durationMinutes : 30;
-        return switch (serviceType.toUpperCase()) {
-            case "STAFF_TAKE_PHOTO" -> dur > 30 ? new BigDecimal("100000") : BigDecimal.ZERO;
-            case "PRO_PHOTOGRAPHER" -> dur >= 60 ? new BigDecimal("800000") : new BigDecimal("500000");
-            case "PRO_VIDEOGRAPHER" -> dur >= 90 ? new BigDecimal("1500000") : new BigDecimal("1000000");
-            default -> BigDecimal.ZERO;
-        };
+        java.util.Map<String, Integer> p = photoPricing().get(serviceType.toUpperCase());
+        if (p == null) return BigDecimal.ZERO;
+        int extraMinutes = Math.max(0, dur - p.get("included"));
+        int blocks = (extraMinutes + 29) / 30;
+        return BigDecimal.valueOf((long) p.get("base") + (long) blocks * p.get("extraPer30"));
     }
 
     private static SurpriseScript mapScript(ResultSet rs) throws SQLException {

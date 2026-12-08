@@ -67,4 +67,8 @@ public class SurpriseExecutionView implements Serializable {
     public void setBookingDate(LocalDate bookingDate) { this.bookingDate = bookingDate; }
     public String getBookerName() { return bookerName; }
     public void setBookerName(String bookerName) { this.bookerName = bookerName; }
+    /** Tien do tu dong theo don: WAITING / IN_PROGRESS / DONE / CANCELLED. */
+    private String progressStatus;
+    public String getProgressStatus() { return progressStatus; }
+    public void setProgressStatus(String progressStatus) { this.progressStatus = progressStatus; }
 }

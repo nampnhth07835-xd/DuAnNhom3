@@ -22,7 +22,9 @@ public final class LiveSyncDAO {
             "tables", "table_availability_slots", "booking_menu_orders", "booking_menu_item_details",
             "event_prep_checklists", "event_progress_logs", "booking_cake_orders", "booking_gift_orders",
             "booking_decor_requests", "booking_surprise_executions", "customer_complaints", "booking_reviews",
-            "coupons", "restaurant_areas", "slot_date_schedules", "system_parameters"
+            "coupons", "restaurant_areas", "slot_date_schedules", "system_parameters",
+            // QR tai ban (khach goi mon / goi nhan vien) & hang cho: trang van hanh tu cap nhat
+            "table_qr_requests", "waitlist_entries"
     };
     private static final long CACHE_MS = 1500L;
 

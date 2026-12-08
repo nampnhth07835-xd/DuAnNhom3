@@ -54,16 +54,16 @@ public class AdminAreaTableServlet extends BaseAdminServlet {
                 req.setAttribute("tables", spaceService.getLiveTableMap(
                         restaurantId, LocalDate.now(), null, null, null, null, null, null));
             }
-            req.setAttribute("activeTab", ValidationUtil.isBlank(req.getParameter("tab")) ? "svg" : req.getParameter("tab"));
+            req.setAttribute("activeTab", ValidationUtil.isBlank(req.getParameter("tab")) ? "areas" : req.getParameter("tab"));
         } catch (SQLException ex) {
             LOGGER.error("Error loading areas and tables", ex);
             FlashMessageUtil.setError(req, "Không thể tải danh sách khu vực và sơ đồ bàn.");
         }
 
         forwardAdminView(req, resp, "/WEB-INF/views/admin/areas-tables.jsp", "areas",
-                "Khu vực & sơ đồ bàn | L'Amour Ops",
-                "Quản lý khu vực & sơ đồ bàn",
-                "Thiết lập phòng VIP, ban công, cấu hình vị trí bàn, phụ phí riêng tư và ảnh thực tế");
+                "Tầng, khu vực & bàn | L'Amour Ops",
+                "Quản lý tầng, khu vực & bàn",
+                "Thiết lập tầng, khu vực (ảnh không gian, độ riêng tư), bàn (sức chứa, phụ phí, tiêu chí hẹn hò) và ảnh góc ngồi");
     }
 
     @Override
@@ -93,6 +93,12 @@ public class AdminAreaTableServlet extends BaseAdminServlet {
                 area.setPosY(getInt(req, "posY", 60));
                 area.setWidth(getInt(req, "width", 420));
                 area.setHeight(getInt(req, "height", 260));
+                area.setFloorNumber(Math.max(1, Math.min(20, getInt(req, "floorNumber", 1))));
+                area.setFloorName(getStr(req, "floorName"));
+                // Anh khong gian khu vuc: tai file len (thu muc media) hoac nhap URL; bo trong = giu anh cu
+                String cover = uploadImage(req, "coverImageFile", "media", "coverImageUrl");
+                if ("1".equals(getStr(req, "removeCover"))) cover = null;
+                area.setCoverImageUrl(cover);
                 spaceService.saveArea(area, actorId);
                 FlashMessageUtil.setSuccess(req, "Đã lưu thông tin khu vực không gian.");
 

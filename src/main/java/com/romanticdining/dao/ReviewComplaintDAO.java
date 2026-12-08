@@ -352,7 +352,7 @@ public class ReviewComplaintDAO extends BaseDAO {
             }
 
             // Cross-subsystem integration: issue usable single-use coupon if VOUCHER type
-            if ("VOUCHER".equalsIgnoreCase(comp.getCompensationType())
+            if (com.romanticdining.service.ReviewComplaintService.issuesCoupon(comp.getCompensationType())
                     && comp.getVoucherCode() != null && !comp.getVoucherCode().isBlank()
                     && comp.getAmount() != null && comp.getAmount().compareTo(BigDecimal.ZERO) > 0) {
                 String code = comp.getVoucherCode().trim().toUpperCase();

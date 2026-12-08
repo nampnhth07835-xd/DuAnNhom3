@@ -15,6 +15,13 @@
             </a>
         </div>
 
+        <c:if test="${groupTableCount > 1}">
+            <div class="alert alert-info mb-3" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <span><i class="fa-solid fa-link"></i> Bàn này thuộc một nhóm <strong>${groupTableCount} bàn</strong> liên kết. Khách đi cùng nhau có thể trả chung một lần.</span>
+                <a href="${ctx}${portalBase}/bookings/checkout?id=${booking.bookingId}&group=1" class="btn btn-primary btn-sm"><i class="fa-solid fa-people-group"></i> Thanh toán cả nhóm</a>
+            </div>
+        </c:if>
+
         <c:if test="${pendingChecklist > 0}">
             <div class="alert alert-warning mb-3">
                 <i class="fa-solid fa-triangle-exclamation"></i>
@@ -46,8 +53,28 @@
                     <c:if test="${bill.giftCost > 0}">
                         <div class="flex-between"><span>Hoa &amp; quà</span><span><fmt:formatNumber value="${bill.giftCost}" type="number" groupingUsed="true"/> đ</span></div>
                     </c:if>
+                    <%-- Mon trong combo da nam trong gia combo -> hien 1 dong gia combo, mon le chi ghi "trong combo" --%>
+                    <c:set var="coExtraSum" value="${0}"/>
+                    <c:set var="coSwapSum" value="${0}"/>
+                    <c:set var="coHasCombo" value="false"/>
                     <c:forEach var="ml" items="${menuLines}">
-                        <div class="flex-between"><span>${ml.quantity} × <c:out value="${ml.itemName}"/></span><span><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ</span></div>
+                        <c:choose>
+                            <c:when test="${ml.inCombo}"><c:set var="coHasCombo" value="true"/><c:set var="coSwapSum" value="${coSwapSum + ml.lineTotal}"/></c:when>
+                            <c:otherwise><c:set var="coExtraSum" value="${coExtraSum + ml.lineTotal}"/></c:otherwise>
+                        </c:choose>
+                    </c:forEach>
+                    <c:if test="${coHasCombo}">
+                        <div class="flex-between"><span>Combo</span><span><fmt:formatNumber value="${bill.menuCost - coExtraSum - coSwapSum}" type="number" groupingUsed="true"/> đ</span></div>
+                    </c:if>
+                    <c:forEach var="ml" items="${menuLines}">
+                        <c:choose>
+                            <c:when test="${ml.inCombo}">
+                                <div class="flex-between text-muted" style="font-size: 0.85em; padding-left: 12px;"><span>${ml.quantity} × <c:out value="${ml.itemName}"/><c:if test="${not empty ml.swappedFrom}"> (đổi từ <c:out value="${ml.swappedFrom}"/>)</c:if></span><span><c:choose><c:when test="${ml.lineTotal > 0}">+<fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ phụ thu đổi món</c:when><c:otherwise>trong combo</c:otherwise></c:choose></span></div>
+                            </c:when>
+                            <c:otherwise>
+                                <div class="flex-between"><span>${ml.quantity} × <c:out value="${ml.itemName}"/></span><span><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ</span></div>
+                            </c:otherwise>
+                        </c:choose>
                     </c:forEach>
                     <c:if test="${empty menuLines and bill.menuCost > 0}">
                         <div class="flex-between"><span>Thực đơn</span><span><fmt:formatNumber value="${bill.menuCost}" type="number" groupingUsed="true"/> đ</span></div>
@@ -96,6 +123,7 @@
                                                     <c:if test="${st.first and cp.estimatedDiscount > 0}"><span class="badge badge-success" style="font-size: 0.68rem;">Tốt nhất</span></c:if>
                                                     <div class="text-muted" style="font-size: 0.8rem;"><c:out value="${cp.discountLabel}"/>
                                                         <c:if test="${cp.minOrderValue > 0}"> · đơn từ <fmt:formatNumber value="${cp.minOrderValue}" type="number" groupingUsed="true"/> đ</c:if>
+                                                        <c:if test="${not empty cp.maxDiscountAmount}"> · tối đa <fmt:formatNumber value="${cp.maxDiscountAmount}" type="number" groupingUsed="true"/> đ</c:if>
                                                     </div>
                                                 </span>
                                                 <strong style="color: var(--color-success);">
@@ -117,8 +145,17 @@
                     </div>
                 </div>
 
+                <c:if test="${bill.remainingAmount > 0 and unservedCount > 0}">
+                    <div class="card" style="border: 2px solid var(--color-warning);">
+                        <div class="card-body">
+                            <strong style="color: var(--color-warning);"><i class="fa-solid fa-triangle-exclamation"></i> Chưa thể thanh toán</strong>
+                            <p class="mb-2" style="font-size: 0.9rem;">Khách đang ngồi, còn <strong>${unservedCount}</strong> dịch vụ / món chưa lên. Lên đủ cho khách (hoặc hủy món khách không dùng) rồi mới thu tiền.</p>
+                            <a href="${ctx}${portalBase == '/staff' ? '/staff/bookings/detail' : '/admin/checkin/detail'}?id=${booking.bookingId}#service-checklist" class="btn btn-primary btn-sm"><i class="fa-solid fa-bell-concierge"></i> Mở chi tiết đơn để lên dịch vụ</a>
+                        </div>
+                    </div>
+                </c:if>
                 <!-- ===== THU TIEN ===== -->
-                <c:if test="${bill.remainingAmount > 0}">
+                <c:if test="${bill.remainingAmount > 0 and unservedCount == 0}">
                     <div class="card">
                         <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-cash-register"></i> Thu tiền</h3></div>
                         <div class="card-body">
@@ -127,9 +164,21 @@
                                 <input type="hidden" name="bookingId" value="${booking.bookingId}">
                                 <input type="hidden" name="paymentMethod" id="payMethod" value="CASH">
 
-                                <div class="grid grid-2 mb-3" style="gap: 8px;">
+                                <div class="mb-3" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
                                     <button type="button" class="btn btn-primary js-method" data-method="CASH"><i class="fa-solid fa-money-bill-wave"></i> Tiền mặt</button>
                                     <button type="button" class="btn btn-outline js-method" data-method="QR"><i class="fa-solid fa-qrcode"></i> Chuyển khoản QR</button>
+                                    <button type="button" class="btn btn-outline js-method" data-method="MIXED" title="Khách trả một phần tiền mặt, phần còn lại chuyển khoản QR"><i class="fa-solid fa-scale-balanced"></i> Hỗn hợp</button>
+                                </div>
+                                <div id="mixBox" style="display: none;">
+                                    <div class="form-group">
+                                        <label class="form-label" for="cashPart">Phần trả tiền mặt (đ) <span class="text-muted" style="font-weight: 400;">· phải nhỏ hơn số cần thu</span></label>
+                                        <input id="cashPart" name="cashPart" type="number" min="1000" step="1000" class="form-control" style="font-size: 1.2rem;">
+                                    </div>
+                                    <div class="flex-between" style="font-size: 1.05rem;">
+                                        <span>Phần chuyển khoản QR</span>
+                                        <strong id="mixQrLabel" style="color: var(--color-primary);">0 đ</strong>
+                                    </div>
+                                    <p class="text-muted mb-0 mt-1" style="font-size: 0.84rem;">Hệ thống ghi nhận ngay phần tiền mặt, rồi mở mã QR cho phần còn lại.</p>
                                 </div>
 
                                 <div id="cashBox">
@@ -246,6 +295,19 @@ function openPayConfirm() {
         document.getElementById('cfCashRow').style.display = '';
         document.getElementById('cfChangeRow').style.display = '';
         document.getElementById('cfSubmit').textContent = 'Đã nhận tiền, in hóa đơn';
+    } else if (method === 'MIXED') {
+        const part = Number(document.getElementById('cashPart').value || 0);
+        if (!(part > 0 && part < DUE)) {
+            App.toast('Phần tiền mặt phải lớn hơn 0 và nhỏ hơn ' + fmt(DUE) + '.', 'error');
+            document.getElementById('cashPart').focus();
+            return;
+        }
+        document.getElementById('cfMethod').textContent = 'Hỗn hợp: tiền mặt + chuyển khoản QR';
+        document.getElementById('cfCash').textContent = fmt(part);
+        document.getElementById('cfChange').textContent = fmt(DUE - part) + ' (QR)';
+        document.getElementById('cfCashRow').style.display = '';
+        document.getElementById('cfChangeRow').style.display = '';
+        document.getElementById('cfSubmit').textContent = 'Đã nhận tiền mặt, tạo mã QR';
     } else {
         document.getElementById('cfMethod').textContent = 'Chuyển khoản QR';
         document.getElementById('cfCashRow').style.display = 'none';
@@ -266,9 +328,20 @@ document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('.js-method').forEach(b => b.className = 'btn ' + (b === this ? 'btn-primary' : 'btn-outline') + ' js-method');
         document.getElementById('cashBox').style.display = this.dataset.method === 'CASH' ? '' : 'none';
         document.getElementById('qrBox').style.display = this.dataset.method === 'QR' ? '' : 'none';
+        document.getElementById('mixBox').style.display = this.dataset.method === 'MIXED' ? '' : 'none';
+        // Nhan dung o "Khach dua" trong tieu de xac nhan: hon hop thi la phan tien mat
+        document.querySelector('#cfCashRow span').textContent = this.dataset.method === 'MIXED' ? 'Tiền mặt' : 'Khách đưa';
+        document.querySelector('#cfChangeRow span').textContent = this.dataset.method === 'MIXED' ? 'Chuyển khoản QR' : 'Tiền thừa';
     }));
     const input = document.getElementById('cashReceived');
     if (input) input.addEventListener('input', updateChange);
+    const part = document.getElementById('cashPart');
+    if (part) part.addEventListener('input', function () {
+        const v = Number(part.value || 0);
+        const lbl = document.getElementById('mixQrLabel');
+        lbl.textContent = v > 0 && v < DUE ? fmt(DUE - v) : (v >= DUE ? 'Phần tiền mặt phải nhỏ hơn số cần thu' : fmt(DUE));
+        lbl.style.color = v >= DUE ? 'var(--color-danger)' : 'var(--color-primary)';
+    });
     buildQuickCash();
 });
 </script>

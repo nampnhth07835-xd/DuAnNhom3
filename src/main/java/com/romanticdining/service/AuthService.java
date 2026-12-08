@@ -19,6 +19,7 @@ import java.time.LocalDateTime;
  */
 public class AuthService {
 
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(AuthService.class);
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int OTP_EXPIRY_MINUTES = 15;
 
@@ -141,8 +142,16 @@ public class AuthService {
         if (userDAO.existsByEmail(normalizedEmail, null)) {
             throw new BusinessException("Email này đã được đăng ký trong hệ thống.");
         }
+        // SDT dang nam o ho so khach tam (tao khi dat tai quay, email @guest.lamour.local) -> cho phep dang ky:
+        // nhuong SDT cho tai khoan moi, cac don tai quay cua SDT nay chuyen sang tai khoan moi.
+        Integer guestHolderId = null;
         if (normalizedPhone != null && userDAO.existsByPhone(normalizedPhone, null)) {
-            throw new BusinessException("Số điện thoại này đã được sử dụng bởi tài khoản khác.");
+            User holder = userDAO.findByPhone(normalizedPhone);
+            if (holder != null && holder.getEmail() != null && holder.getEmail().endsWith("@guest.lamour.local")) {
+                guestHolderId = holder.getUserId();
+            } else {
+                throw new BusinessException("Số điện thoại này đã được sử dụng bởi tài khoản khác.");
+            }
         }
 
         User newUser = new User();
@@ -155,7 +164,10 @@ public class AuthService {
         String otpCode = generateSixDigitOtp();
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES);
 
+        if (guestHolderId != null) userDAO.releaseGuestPhone(guestHolderId);
         int userId = userDAO.registerCustomer(newUser, otpCode, expiresAt);
+        // Don dat tai quay cua SDT nay KHONG tu gan vao tai khoan moi (chua chung minh duoc so huu SDT):
+        // khach tu gan o /booking/lookup bang SDT + ma don (in tren hoa don / phieu), xem claimCounterBookings().
         User created = userDAO.findById(userId);
         emailService.sendOtpEmail(created.getEmail(), created.getFullName(), otpCode, "Xác thực đăng ký tài khoản");
         return new RegistrationResult(created, otpCode);
@@ -229,6 +241,7 @@ public class AuthService {
         if (!success) {
             throw new BusinessException("Mã OTP khôi phục không đúng hoặc đã hết hạn.");
         }
+        CustomerEmailService.passwordChanged(user.getUserId(), true);
     }
 
     public void changePassword(int userId, String currentPassword, String newPassword, String confirmPassword)
@@ -255,10 +268,40 @@ public class AuthService {
         }
 
         userDAO.updatePassword(userId, PasswordUtil.hash(newPassword));
+        CustomerEmailService.passwordChanged(userId, false);
     }
 
     public boolean isEmailVerified(int userId) throws SQLException {
         return verificationDAO.isTypeVerified(userId, "EMAIL");
+    }
+
+    /** So don dat tai quay cua SDT nay co the gan vao tai khoan (de nhac khach sau khi dang ky). Loi -> 0. */
+    public int countClaimableCounterBookings(String phone) {
+        try {
+            return userDAO.countClaimableCounterBookings(phone);
+        } catch (SQLException ex) {
+            LOGGER.warn("Cannot count claimable counter bookings: {}", ex.getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * Gan don dat tai quay vao tai khoan khach. Dieu kien chung minh so huu:
+     * SDT cua tai khoan trung SDT nguoi dat, va khach nhap dung ma don cua mot don dat tai quay thuoc ho so khach tam.
+     * Chuyen cac don tai quay cua cung ho so khach tam do co cung SDT. @return so don da gan
+     */
+    public int claimCounterBookings(int userId, String accountPhone, String bookingPhone, int guestHolderId) throws SQLException {
+        String acc = com.romanticdining.dao.BookingLookupDAO.normalizePhone(accountPhone);
+        String bk = com.romanticdining.dao.BookingLookupDAO.normalizePhone(bookingPhone);
+        if (acc == null) {
+            throw new BusinessException("Tài khoản của bạn chưa có số điện thoại. Vui lòng cập nhật số điện thoại trong Hồ sơ cá nhân trước.");
+        }
+        if (!acc.equals(bk)) {
+            throw new BusinessException("Số điện thoại của tài khoản không trùng với số điện thoại đã dùng khi đặt bàn, nên không thể gắn đơn này.");
+        }
+        int moved = userDAO.claimCounterBookings(userId, guestHolderId, bk);
+        if (moved > 0) LOGGER.info("Customer #{} claimed {} counter bookings of guest holder #{}", userId, moved, guestHolderId);
+        return moved;
     }
 
     public boolean isPhoneVerified(int userId) throws SQLException {

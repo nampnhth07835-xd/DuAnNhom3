@@ -47,6 +47,8 @@ public class AppContextListener implements ServletContextListener {
     @Override
     public void contextDestroyed(ServletContextEvent sce) {
         ScheduledJobsManager.stop();
+        com.romanticdining.service.ScheduledReportEmailService.shutdownMailPool();
+        com.romanticdining.hibernate.HibernateUtils.shutdown();
         DBContext.shutdown();
     }
 }

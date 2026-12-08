@@ -311,17 +311,269 @@ public class EventOperationsDAO extends BaseDAO {
         }
     }
 
+    // ===================== Dong bo "Da len" tai ban voi cac trang dich vu =====================
+    public static final String SVC_DECOR = "DECOR";
+    public static final String SVC_CAKE = "CAKE";
+    public static final String SVC_GIFT = "GIFT";
+    public static final String SVC_MENU = "MENU";
+    public static final String SVC_SURPRISE = "SURPRISE";
+
+    /**
+     * Loai dich vu cua 1 hang muc chuan bi: DECOR, CAKE, GIFT, MENU, SURPRISE hoac null (viec chung nhu xep ban).
+     * Hang muc moi luu san [service_type]; hang muc cu (truoc khi co cot) thi nhan theo ten do he thong tu sinh.
+     */
+    public static String serviceTypeOf(String storedType, String itemName) {
+        if (storedType != null && !storedType.isBlank()) return storedType.trim().toUpperCase();
+        if (itemName == null) return null;
+        String n = itemName.trim();
+        if (n.startsWith("Hoàn tất trang trí")) return SVC_DECOR;
+        if (n.startsWith("Bếp xác nhận thực đơn")) return SVC_MENU;
+        if (n.startsWith("Kiểm tra âm thanh")) return SVC_SURPRISE;
+        if (n.startsWith("Chuẩn bị hoa tươi")) return SVC_GIFT;
+        if (n.startsWith("Chuẩn bị bánh")) return SVC_CAKE;
+        return null;
+    }
+
+    /** Loai dich vu cua cac hang muc chuan bi do he thong tu sinh khi dat ban / goi them (ten co dinh). */
+    public static String serviceTypeOfGenerated(String itemName) {
+        return serviceTypeOf(null, itemName);
+    }
+
+    /**
+     * Hang muc dich vu da len / da chuan bi xong -> xac nhan luon dich vu do o moi trang quan ly dich vu:
+     * <ul>
+     *   <li>DECOR: yeu cau trang tri "Cho duyet" -> "Da duyet" (trang Duyet mau trang tri)</li>
+     *   <li>CAKE: don banh -> "Da xac nhan" (trang Don banh thiet ke rieng)</li>
+     *   <li>GIFT: don hoa &amp; qua -> "Da xac nhan" (trang Hoa &amp; qua tang)</li>
+     *   <li>SURPRISE: kich ban bat ngo -> nha hang da duyet (trang Kich ban bat ngo)</li>
+     *   <li>MENU: chi khi khach da check-in (served = true): moi mon chua xong -> COMPLETED (hang doi Bep)</li>
+     * </ul>
+     * Dung trong transaction dang mo.
+     */
+    public static void confirmLinkedService(Connection conn, int bookingId, String serviceType, boolean served) throws SQLException {
+        if (serviceType == null) return;
+        switch (serviceType) {
+            case SVC_DECOR -> approvePendingDecor(conn, bookingId);
+            case SVC_CAKE -> execForBooking(conn, """
+                    UPDATE o SET o.[design_confirmed] = 1
+                    FROM [booking_cake_orders] o
+                    INNER JOIN [booking_service_links] l ON l.[cake_order_id] = o.[cake_order_id]
+                    WHERE l.[booking_id] = ? AND o.[design_confirmed] = 0
+                    """, bookingId);
+            case SVC_GIFT -> execForBooking(conn, """
+                    UPDATE o SET o.[is_confirmed] = 1, o.[confirmed_at] = GETDATE()
+                    FROM [booking_gift_orders] o
+                    INNER JOIN [booking_service_links] l ON l.[gift_order_id] = o.[gift_order_id]
+                    WHERE l.[booking_id] = ? AND o.[is_confirmed] = 0
+                    """, bookingId);
+            case SVC_SURPRISE -> execForBooking(conn, """
+                    UPDATE e SET e.[is_approved_by_restaurant] = 1
+                    FROM [booking_surprise_executions] e
+                    INNER JOIN [booking_service_links] l ON l.[surprise_execution_id] = e.[execution_id]
+                    WHERE l.[booking_id] = ? AND e.[is_approved_by_restaurant] = 0
+                    """, bookingId);
+            case SVC_MENU -> {
+                if (served) execForBooking(conn, """
+                        UPDATE d SET d.[prep_status] = 'COMPLETED'
+                        FROM [booking_menu_item_details] d
+                        INNER JOIN [booking_service_links] l ON l.[menu_order_id] = d.[menu_order_id]
+                        WHERE l.[booking_id] = ? AND d.[prep_status] <> 'COMPLETED'
+                        """, bookingId);
+            }
+            default -> { /* hang muc chung: khong lien ket dich vu nao */ }
+        }
+    }
+
+    /** "Len tat ca dich vu": xac nhan moi dich vu cua don (trang tri, banh, qua, kich ban bat ngo, mon an). */
+    public static void confirmAllLinkedServices(Connection conn, int bookingId) throws SQLException {
+        for (String t : new String[]{SVC_DECOR, SVC_CAKE, SVC_GIFT, SVC_SURPRISE, SVC_MENU}) {
+            confirmLinkedService(conn, bookingId, t, true);
+        }
+    }
+
+    /**
+     * Hoan tac "Da len" (bam nham): chi go trang thai do chinh luong nay dat ra (qua tang "Da xac nhan").
+     * Banh / trang tri / kich ban / mon an co the da duoc bep hay quan ly xac nhan tu truoc nen giu nguyen.
+     */
+    public static void unconfirmLinkedService(Connection conn, int bookingId, String serviceType) throws SQLException {
+        if (SVC_DECOR.equals(serviceType)) {
+            execForBooking(conn, """
+                    UPDATE r SET r.[status] = 'PENDING'
+                    FROM [booking_decor_requests] r
+                    INNER JOIN [booking_service_links] l ON l.[decor_request_id] = r.[decor_request_id]
+                    WHERE l.[booking_id] = ? AND r.[status] = 'APPROVED'
+                    """, bookingId);
+        } else if (SVC_SURPRISE.equals(serviceType)) {
+            // Hoan tac "Da len" kich ban -> trang Kich ban bat ngo quay ve "Cho duyet" (dong bo 2 chieu)
+            execForBooking(conn, """
+                    UPDATE e SET e.[is_approved_by_restaurant] = 0
+                    FROM [booking_surprise_executions] e
+                    INNER JOIN [booking_service_links] l ON l.[surprise_execution_id] = e.[execution_id]
+                    WHERE l.[booking_id] = ? AND e.[is_approved_by_restaurant] = 1
+                    """, bookingId);
+        } else if (SVC_CAKE.equals(serviceType)) {
+            execForBooking(conn, """
+                    UPDATE o SET o.[design_confirmed] = 0
+                    FROM [booking_cake_orders] o
+                    INNER JOIN [booking_service_links] l ON l.[cake_order_id] = o.[cake_order_id]
+                    WHERE l.[booking_id] = ? AND o.[design_confirmed] = 1
+                    """, bookingId);
+        } else if (SVC_GIFT.equals(serviceType)) {
+            execForBooking(conn, """
+                    UPDATE o SET o.[is_confirmed] = 0, o.[confirmed_at] = NULL
+                    FROM [booking_gift_orders] o
+                    INNER JOIN [booking_service_links] l ON l.[gift_order_id] = o.[gift_order_id]
+                    WHERE l.[booking_id] = ?
+                    """, bookingId);
+        } else if (SVC_MENU.equals(serviceType)) {
+            // Hoan tac "da len mon" ca thuc don -> cac mon quay ve chua len (hien "Dang lam" vi khach dang ngoi)
+            execForBooking(conn, """
+                    UPDATE d SET d.[prep_status] = 'PENDING'
+                    FROM [booking_menu_item_details] d
+                    INNER JOIN [booking_service_links] l ON l.[menu_order_id] = d.[menu_order_id]
+                    WHERE l.[booking_id] = ? AND d.[prep_status] = 'COMPLETED'
+                    """, bookingId);
+        }
+    }
+
+    // ---------- Tien do dich vu tu dong: Cho lam -> Dang lam -> Da xong ----------
+    public static final String PROGRESS_WAITING = "WAITING";
+    public static final String PROGRESS_IN_PROGRESS = "IN_PROGRESS";
+    public static final String PROGRESS_DONE = "DONE";
+    public static final String PROGRESS_CANCELLED = "CANCELLED";
+
+    /**
+     * Bieu thuc SQL tinh tien do 1 dich vu (trang tri, banh, qua, kich ban) cua don {@code b}, khong can ai bam xac nhan:
+     * <ul>
+     *   <li>Da xong (DONE): nhan vien da bam "Da len" / "Len tat ca" cho hang muc cua dich vu do, hoac don da hoan tat.</li>
+     *   <li>Dang lam (IN_PROGRESS): khach da check-in, dang ngoi tai ban.</li>
+     *   <li>Cho lam (WAITING): khach chua check-in.</li>
+     *   <li>CANCELLED: don da huy / khong den.</li>
+     * </ul>
+     * @param b alias bang [bookings] trong cau truy van (co the NULL khi don dich vu chua gan don dat ban)
+     */
+    public static String progressSql(String b, String serviceType) {
+        String done = "EXISTS (SELECT 1 FROM [event_prep_checklists] pc WHERE pc.[booking_id] = " + b + ".[booking_id] AND pc.[service_type] = '"
+                + serviceType + "') AND NOT EXISTS (SELECT 1 FROM [event_prep_checklists] pc WHERE pc.[booking_id] = " + b
+                + ".[booking_id] AND pc.[service_type] = '" + serviceType + "' AND pc.[is_completed] = 0)";
+        return "CASE WHEN " + b + ".[booking_id] IS NULL THEN NULL"
+                + " WHEN " + b + ".[booking_status] NOT IN ('PENDING', 'CONFIRMED', 'ARRIVED', 'COMPLETED') THEN '" + PROGRESS_CANCELLED + "'"
+                + " WHEN " + b + ".[booking_status] = 'COMPLETED' OR (" + done + ") THEN '" + PROGRESS_DONE + "'"
+                + " WHEN " + b + ".[booking_status] = 'ARRIVED' THEN '" + PROGRESS_IN_PROGRESS + "'"
+                + " ELSE '" + PROGRESS_WAITING + "' END";
+    }
+
+    /**
+     * Tien do 1 mon trong hang doi bep (dung ma trang thai cu cua bep): PENDING = Cho lam (khach chua check-in),
+     * PREPARING = Dang lam (khach da ngoi vao ban), COMPLETED = Da xong (nhan vien da bam len mon / don da hoan tat).
+     */
+    public static String menuProgressSql(String d, String b) {
+        return "CASE WHEN " + d + ".[prep_status] = 'COMPLETED' OR " + b + ".[booking_status] = 'COMPLETED' THEN 'COMPLETED'"
+                + " WHEN " + b + ".[booking_status] NOT IN ('PENDING', 'CONFIRMED', 'ARRIVED') THEN 'CANCELLED'"
+                + " WHEN " + b + ".[booking_status] = 'ARRIVED' THEN 'PREPARING'"
+                + " ELSE 'PENDING' END";
+    }
+
+    /**
+     * Khach dang ngoi (ARRIVED): hang muc "Bep / thuc don" tu dong khop voi tung mon:
+     * moi mon da len -> hang muc thuc don "Da xong"; con mon chua len (vua goi them / hoan tac) -> mo lai hang muc.
+     * Truoc check-in khong dong bo (bep chi xac nhan thuc don truoc).
+     */
+    public static void syncMenuChecklist(Connection conn, int bookingId, Integer actorStaffId) throws SQLException {
+        String status = null;
+        int total = 0, notServed = 0;
+        try (PreparedStatement ps = conn.prepareStatement("""
+                SELECT b.[booking_status],
+                       (SELECT COUNT(*) FROM [booking_menu_item_details] d INNER JOIN [booking_service_links] l ON l.[menu_order_id] = d.[menu_order_id]
+                        WHERE l.[booking_id] = b.[booking_id]),
+                       (SELECT COUNT(*) FROM [booking_menu_item_details] d INNER JOIN [booking_service_links] l ON l.[menu_order_id] = d.[menu_order_id]
+                        WHERE l.[booking_id] = b.[booking_id] AND d.[prep_status] <> 'COMPLETED')
+                FROM [bookings] b WHERE b.[booking_id] = ?
+                """)) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    status = rs.getString(1);
+                    total = rs.getInt(2);
+                    notServed = rs.getInt(3);
+                }
+            }
+        }
+        if (!"ARRIVED".equalsIgnoreCase(status) || total == 0) return;
+        if (notServed == 0) {
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    UPDATE [event_prep_checklists]
+                    SET [is_completed] = 1, [completed_at] = GETDATE(), [completed_by_staff_id] = ?
+                    WHERE [booking_id] = ? AND [service_type] = 'MENU' AND [is_completed] = 0
+                    """)) {
+                if (actorStaffId != null) ps.setInt(1, actorStaffId); else ps.setNull(1, java.sql.Types.INTEGER);
+                ps.setInt(2, bookingId);
+                ps.executeUpdate();
+            }
+        } else {
+            execForBooking(conn, """
+                    UPDATE [event_prep_checklists]
+                    SET [is_completed] = 0, [completed_at] = NULL, [completed_by_staff_id] = NULL
+                    WHERE [booking_id] = ? AND [service_type] = 'MENU' AND [is_completed] = 1
+                    """, bookingId);
+        }
+    }
+
+    /**
+     * Chieu nguoc lai: trang dich vu (vd Kich ban bat ngo) duyet / huy duyet -> danh dau / mo lai cac hang muc
+     * chuan bi cung loai cua don trong Quan ly dat ban. Don da huy / da hoan tat thi giu nguyen.
+     */
+    public static void setServiceChecklist(Connection conn, int bookingId, String serviceType, boolean completed,
+                                           Integer actorStaffId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("""
+                UPDATE c SET c.[is_completed] = ?,
+                             c.[completed_at] = CASE WHEN ? = 1 THEN GETDATE() ELSE NULL END,
+                             c.[completed_by_staff_id] = CASE WHEN ? = 1 THEN ? ELSE NULL END
+                FROM [event_prep_checklists] c
+                INNER JOIN [bookings] b ON b.[booking_id] = c.[booking_id]
+                WHERE c.[booking_id] = ? AND c.[service_type] = ? AND c.[is_completed] <> ?
+                  AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
+                """)) {
+            ps.setBoolean(1, completed);
+            ps.setBoolean(2, completed);
+            ps.setBoolean(3, completed);
+            if (actorStaffId != null) ps.setInt(4, actorStaffId); else ps.setNull(4, java.sql.Types.INTEGER);
+            ps.setInt(5, bookingId);
+            ps.setString(6, serviceType);
+            ps.setBoolean(7, completed);
+            ps.executeUpdate();
+        }
+    }
+
+    /** Ban tu dong bo hang muc thuc don (transaction rieng) - goi sau khi goi them / sua / huy mon tai ban. */
+    public void syncMenuChecklist(int bookingId, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> syncMenuChecklist(conn, bookingId, actorStaffId));
+    }
+
+    private static void execForBooking(Connection conn, String sql, int bookingId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            ps.executeUpdate();
+        }
+    }
+
     public void toggleChecklistItem(int checklistId, boolean completed, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
             Integer bookingId = null;
-            String itemName = null;
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT [booking_id], [item_name] FROM [event_prep_checklists] WHERE [checklist_id] = ?")) {
+            String itemName = null, serviceType = null, bookingStatus = null;
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT c.[booking_id], c.[item_name], c.[service_type], b.[booking_status]
+                    FROM [event_prep_checklists] c
+                    INNER JOIN [bookings] b ON b.[booking_id] = c.[booking_id]
+                    WHERE c.[checklist_id] = ?
+                    """)) {
                 ps.setInt(1, checklistId);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
                         bookingId = rs.getInt("booking_id");
                         itemName = rs.getNString("item_name");
+                        serviceType = serviceTypeOf(rs.getString("service_type"), itemName);
+                        bookingStatus = rs.getString("booking_status");
                     }
                 }
             }
@@ -350,10 +602,11 @@ public class EventOperationsDAO extends BaseDAO {
                     ps.setNString(2, "Hoàn thành hạng mục: " + itemName);
                     ps.executeUpdate();
                 }
-                // Trang tri da lam xong tai ban -> mau trang tri coi nhu da duyet
-                if (itemName != null && itemName.toLowerCase().contains("trang trí")) {
-                    approvePendingDecor(conn, bookingId);
-                }
+                // Da len / da chuan bi xong -> xac nhan luon dich vu do o cac trang quan ly dich vu
+                // (mon an chi chuyen "Da xong" khi khach da check-in, truoc do chi la chuan bi)
+                confirmLinkedService(conn, bookingId, serviceType, "ARRIVED".equalsIgnoreCase(bookingStatus));
+            } else {
+                unconfirmLinkedService(conn, bookingId, serviceType);
             }
             logStaffAudit(conn, actorStaffId, "UPDATE", "event_prep_checklists", checklistId,
                     (completed ? "Hoàn tất" : "Mở lại") + " checklist '" + itemName + "' (booking #" + bookingId + ")");

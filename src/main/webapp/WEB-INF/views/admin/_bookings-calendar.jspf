@@ -1,0 +1,77 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Tab Lich thang (trang Quan ly dat ban): moi ngay tong so don + the don gon (gio, khach, ban, kenh dat).
+     Don huy gach ngang. Bam vao ngay -> danh sach don cua ngay do. --%>
+<style>
+    .cal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .cal-title { font-size: 1.2rem; font-weight: 800; color: #3A0D1D; }
+    .cal-sum { font-size: .85rem; color: #6B5B57; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .cal-dow { text-align: center; font-size: .78rem; font-weight: 700; color: #8A7069; text-transform: uppercase; padding: 4px 0; }
+    .cal-day { background: #fff; border: 1px solid #EADFD8; border-radius: 10px; min-height: 118px; padding: 6px; display: flex; flex-direction: column; gap: 3px; cursor: pointer; transition: border-color .15s, box-shadow .15s; text-decoration: none; color: inherit; overflow: hidden; }
+    .cal-day:hover { border-color: #7B1E3B; box-shadow: 0 4px 12px rgba(58,13,29,.08); }
+    .cal-day.out { background: #FAF7F5; opacity: .6; }
+    .cal-day.weekend .cal-num { color: #B4235A; }
+    .cal-day.today { border: 2px solid #7B1E3B; }
+    .cal-top { display: flex; justify-content: space-between; align-items: center; }
+    .cal-num { font-weight: 800; font-size: .95rem; color: #3A0D1D; }
+    .cal-count { font-size: .7rem; font-weight: 700; background: #7B1E3B; color: #fff; border-radius: 999px; padding: 1px 7px; }
+    .cal-item { font-size: .72rem; line-height: 1.25; padding: 2px 5px; border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid #999; background: #F6F1EE; }
+    .cal-item.st-PENDING { border-left-color: #D97706; background: #FFF7E6; }
+    .cal-item.st-CONFIRMED { border-left-color: #2563EB; background: #EEF4FF; }
+    .cal-item.st-ARRIVED { border-left-color: #7B1E3B; background: #FCEFF3; }
+    .cal-item.st-COMPLETED { border-left-color: #16A34A; background: #EFFAF2; }
+    .cal-item.st-CANCELLED { border-left-color: #9CA3AF; color: #9CA3AF; text-decoration: line-through; }
+    .cal-more { font-size: .7rem; color: #7B1E3B; font-weight: 700; }
+    .cal-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: .78rem; color: #6B5B57; margin-top: 10px; }
+    .cal-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+    @media (max-width: 900px) { .cal-item { display: none; } .cal-day { min-height: 64px; } }
+</style>
+<div class="card">
+    <div class="card-body">
+        <div class="cal-head" style="margin-bottom: 12px;">
+            <div style="display: flex; gap: 8px; align-items: center;">
+                <a class="btn btn-ghost btn-sm" href="${ctx}${bookingListPath}?view=calendar&month=${calPrev}" title="Tháng trước"><i class="fa-solid fa-chevron-left"></i></a>
+                <span class="cal-title">${calMonthLabel}</span>
+                <a class="btn btn-ghost btn-sm" href="${ctx}${bookingListPath}?view=calendar&month=${calNext}" title="Tháng sau"><i class="fa-solid fa-chevron-right"></i></a>
+                <a class="btn btn-outline btn-sm" href="${ctx}${bookingListPath}?view=calendar">Tháng này</a>
+            </div>
+            <div class="cal-sum">
+                <strong>${calTotal}</strong> đơn trong tháng · <strong>${calActive}</strong> đơn hiệu lực
+                · <strong>${calGuests}</strong> khách · ${calCancelled} đơn hủy
+            </div>
+        </div>
+        <div class="cal-grid">
+            <div class="cal-dow">Thứ 2</div><div class="cal-dow">Thứ 3</div><div class="cal-dow">Thứ 4</div><div class="cal-dow">Thứ 5</div>
+            <div class="cal-dow">Thứ 6</div><div class="cal-dow">Thứ 7</div><div class="cal-dow">CN</div>
+            <c:forEach var="week" items="${calWeeks}">
+                <c:forEach var="d" items="${week}">
+                    <c:choose>
+                        <c:when test="${portal == 'staff'}"><c:set var="dayUrl" value="${ctx}${bookingListPath}?view=timeline&date=${d.date}"/></c:when>
+                        <c:otherwise><c:set var="dayUrl" value="${ctx}${bookingListPath}?bookingDate=${d.date}"/></c:otherwise>
+                    </c:choose>
+                    <a class="cal-day ${d.inMonth ? '' : 'out'} ${d.isToday ? 'today' : ''} ${d.weekend ? 'weekend' : ''}" href="${dayUrl}"
+                       title="${d.total} đơn (${d.active} hiệu lực, ${d.cancelled} hủy) · ${d.guests} khách · bấm để xem danh sách">
+                        <div class="cal-top">
+                            <span class="cal-num">${d.day}</span>
+                            <c:if test="${d.total > 0}"><span class="cal-count">${d.active}<c:if test="${d.cancelled > 0}">+${d.cancelled}</c:if></span></c:if>
+                        </div>
+                        <c:forEach var="it" items="${d.items}" varStatus="s">
+                            <c:if test="${s.index < 4}">
+                                <div class="cal-item st-${it.status}"><c:out value="${it.time}"/> <c:out value="${it.bookerName}"/> · ${it.guestCount}k<c:if test="${not empty it.tableNumber}"> · <c:out value="${it.tableNumber}"/></c:if> · <c:out value="${it.channelLabel}"/></div>
+                            </c:if>
+                        </c:forEach>
+                        <c:if test="${d.total > 4}"><span class="cal-more">+${d.total - 4} đơn khác</span></c:if>
+                    </a>
+                </c:forEach>
+            </c:forEach>
+        </div>
+        <div class="cal-legend">
+            <span><i style="background: #D97706;"></i>Chờ xử lý</span>
+            <span><i style="background: #2563EB;"></i>Đã xác nhận</span>
+            <span><i style="background: #7B1E3B;"></i>Đang phục vụ</span>
+            <span><i style="background: #16A34A;"></i>Hoàn tất</span>
+            <span><i style="background: #9CA3AF;"></i>Đã hủy (gạch ngang)</span>
+            <span>Số trên ô: đơn hiệu lực + đơn hủy</span>
+        </div>
+    </div>
+</div>

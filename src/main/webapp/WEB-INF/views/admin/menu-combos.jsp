@@ -50,7 +50,7 @@
             </div>
             <div class="kpi-card">
                 <div>
-                    <div class="kpi-label">Món chờ bếp</div>
+                    <div class="kpi-label">Món đang làm (khách đang ngồi)</div>
                     <div class="kpi-value">${not empty pendingKitchenCount ? pendingKitchenCount : 0}</div>
                     <div class="text-muted" style="font-size: 0.76rem;">Tổng hàng đợi bếp: <strong>${kitchenQueue.size()}</strong></div>
                 </div>
@@ -444,9 +444,10 @@
                            value="<c:out value='${kitchenKeyword}'/>" placeholder="Mã booking, tên khách, món...">
                     <select name="prepStatus" class="form-select" style="width: 150px; padding: 5px 8px; font-size: 0.82rem;">
                         <option value="">Tất cả trạng thái</option>
-                        <option value="PENDING" ${prepFilter == 'PENDING' ? 'selected' : ''}>Chờ bếp</option>
-                        <option value="PREPARING" ${prepFilter == 'PREPARING' ? 'selected' : ''}>Đang nấu</option>
-                        <option value="COMPLETED" ${prepFilter == 'COMPLETED' ? 'selected' : ''}>Hoàn tất</option>
+                        <option value="PREPARING" ${prepFilter == 'PREPARING' ? 'selected' : ''}>Đang làm (khách đang ngồi)</option>
+                        <option value="PENDING" ${prepFilter == 'PENDING' ? 'selected' : ''}>Chờ làm (chưa check-in)</option>
+                        <option value="COMPLETED" ${prepFilter == 'COMPLETED' ? 'selected' : ''}>Đã xong</option>
+                        <option value="CANCELLED" ${prepFilter == 'CANCELLED' ? 'selected' : ''}>Đơn đã hủy</option>
                     </select>
                     <button type="submit" class="btn btn-primary btn-sm">Lọc bếp</button>
                 </form>
@@ -476,7 +477,7 @@
                                         </td>
                                         <td>
                                             <strong>${kq.quantity}x <c:out value="${kq.itemName}"/></strong>
-                                            <span class="badge ${kq.itemSource == 'EXTRA_ITEM' ? 'badge-gold' : (kq.itemSource == 'COMBO_SWAPPED' ? 'badge-info' : 'badge-neutral')}"><c:out value="${kq.itemSource}"/></span>
+                                            <span class="badge ${kq.itemSource == 'EXTRA_ITEM' ? 'badge-gold' : (kq.itemSource == 'COMBO_SWAPPED' ? 'badge-info' : 'badge-neutral')}"><c:choose><c:when test="${kq.itemSource == 'EXTRA_ITEM'}">Gọi thêm</c:when><c:when test="${kq.itemSource == 'COMBO_SWAPPED'}">Đổi món trong combo</c:when><c:when test="${kq.itemSource == 'COMBO_DEFAULT'}">Món trong combo</c:when><c:otherwise><c:out value="${kq.itemSource}"/></c:otherwise></c:choose></span>
                                             <c:if test="${not empty kq.servingTimeNote}">
                                                 <div class="text-muted" style="font-size: 0.78rem;"><i class="fa-regular fa-clock"></i> <c:out value="${kq.servingTimeNote}"/></div>
                                             </c:if>
@@ -487,18 +488,27 @@
                                             <c:if test="${kq.vegetarian}"><span class="badge badge-success">Ăn chay</span></c:if>
                                             <div><c:out value="${kq.excludedIngredients}"/> <c:out value="${kq.seasoningRequest}"/></div>
                                         </td>
-                                        <td>
-                                            <form method="post" action="${ctx}/admin/menu" class="flex gap-sm">
-                                                <input type="hidden" name="action" value="updatePrepStatus">
-                                                <input type="hidden" name="detailId" value="${kq.detailId}">
-                                                <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
-                                                <select name="prepStatus" class="form-select" style="width: 135px; padding: 6px; font-size: 0.8rem;">
-                                                    <option value="PENDING" ${kq.prepStatus == 'PENDING' ? 'selected' : ''}>Chờ làm</option>
-                                                    <option value="PREPARING" ${kq.prepStatus == 'PREPARING' ? 'selected' : ''}>Đang làm</option>
-                                                    <option value="COMPLETED" ${kq.prepStatus == 'COMPLETED' ? 'selected' : ''}>Đã xong</option>
-                                                </select>
-                                                <button type="submit" class="btn btn-primary btn-sm">Lưu</button>
-                                            </form>
+                                        <%-- Tien do tu dong: chua check-in = Cho lam; khach ngoi vao ban = Dang lam; bam Len mon = Da xong --%>
+                                        <td style="white-space: nowrap;">
+                                            <c:choose>
+                                                <c:when test="${kq.prepStatus == 'COMPLETED'}"><span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Đã xong</span></c:when>
+                                                <c:when test="${kq.prepStatus == 'PREPARING'}"><span class="badge badge-warning"><i class="fa-solid fa-fire-burner"></i> Đang làm</span></c:when>
+                                                <c:when test="${kq.prepStatus == 'CANCELLED'}"><span class="badge badge-neutral">Đơn đã hủy</span></c:when>
+                                                <c:otherwise><span class="badge badge-neutral" title="Khách chưa check-in"><i class="fa-regular fa-clock"></i> Chờ làm</span></c:otherwise>
+                                            </c:choose>
+                                            <c:if test="${kq.bookingStatus == 'ARRIVED'}">
+                                                <form method="post" action="${ctx}/admin/menu" style="display: inline;"
+                                                      data-confirm="${kq.prepStatus == 'COMPLETED' ? 'Hoàn tác: món quay lại Đang làm?' : 'Xác nhận đã lên món cho khách?'}">
+                                                    <input type="hidden" name="action" value="updatePrepStatus">
+                                                    <input type="hidden" name="detailId" value="${kq.detailId}">
+                                                    <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
+                                                    <input type="hidden" name="prepStatus" value="${kq.prepStatus == 'COMPLETED' ? 'PENDING' : 'COMPLETED'}">
+                                                    <c:choose>
+                                                        <c:when test="${kq.prepStatus == 'COMPLETED'}"><button type="submit" class="btn btn-ghost btn-sm" title="Bấm nhầm? Đưa món về Đang làm"><i class="fa-solid fa-rotate-left"></i></button></c:when>
+                                                        <c:otherwise><button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-bell-concierge"></i> Lên món</button></c:otherwise>
+                                                    </c:choose>
+                                                </form>
+                                            </c:if>
                                         </td>
                                     </tr>
                                 </c:forEach>

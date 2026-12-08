@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.romanticdining.config.AppConfig;
 import com.romanticdining.dao.TableOpsDAO;
 import com.romanticdining.entity.DiningTable;
-import com.romanticdining.entity.FloorPlanWall;
 import com.romanticdining.entity.RestaurantArea;
 import com.romanticdining.entity.TimeSlot;
 import com.romanticdining.service.BookingService;
@@ -49,11 +48,13 @@ public class FloorMapServlet extends BaseAdminServlet {
     }
 
     /**
-     * Nap du lieu so do ban (JSON + so ban trong / co khach / da dat) vao request cho trang Check-in.
+     * Nap du lieu so do ban (JSON + so ban trong / co khach / da dat / dang don) vao request cho trang Check-in.
+     * JSON dung cho Luoi ban thong minh va Dong thoi gian (assets/js/floor-map.js).
      */
     public static void populateFloorMap(HttpServletRequest req, LocalDate date, LocalTime time) {
         RestaurantSpaceService spaceService = new RestaurantSpaceService();
         TableOpsDAO tableOpsDAO = new TableOpsDAO();
+        com.romanticdining.dao.BookingDAO bookingDAO = new com.romanticdining.dao.BookingDAO();
         int restaurantId = AppConfig.getPrimaryRestaurantId();
         try {
             List<TimeSlot> slots = spaceService.getOpenTimeSlotsByRestaurantAndDate(restaurantId, date);
@@ -61,43 +62,42 @@ public class FloorMapServlet extends BaseAdminServlet {
             List<DiningTable> tables = spaceService.getLiveTableMap(restaurantId, date,
                     slot != null ? slot.getSlotId() : null, null, null, null, null, null);
             List<RestaurantArea> areas = spaceService.getAreasByRestaurant(restaurantId);
-            List<FloorPlanWall> walls = spaceService.getFloorPlanWalls(restaurantId);
             List<Map<String, Object>> occupancy = tableOpsDAO.findDayOccupancy(restaurantId, date);
             boolean liveDay = date.equals(LocalDate.now());
+            int bufferMin = com.romanticdining.dao.BookingDAO.bufferMinutes();
             // Quan mo qua dem: don cua ngay hom sau trong vong 24 gio toi (vd. 03:00 sang mai) cung phai thay de giu ban
             List<Map<String, Object>> nextDay = new ArrayList<>();
             for (Map<String, Object> o : tableOpsDAO.findDayOccupancy(restaurantId, date.plusDays(1))) {
                 LocalTime s = (LocalTime) o.get("start");
                 if (isWaiting(o) && s != null && s.isBefore(time)) nextDay.add(o);
             }
+            // So ban gop (ban phu) cua moi don: de hien moc noi tren the ban chinh
+            Map<Integer, String> tableNo = new LinkedHashMap<>();
+            for (DiningTable t : tables) tableNo.put(t.getTableId(), t.getTableNumber());
+            Map<Integer, List<String>> extraNumbers = new LinkedHashMap<>();
+            Map<Integer, String> mainNumber = new LinkedHashMap<>();
+            for (Map<String, Object> o : occupancy) {
+                Integer bid = (Integer) o.get("bookingId");
+                String no = tableNo.get((Integer) o.get("tableId"));
+                if (Boolean.TRUE.equals(o.get("extra"))) extraNumbers.computeIfAbsent(bid, k -> new ArrayList<>()).add(no);
+                else mainNumber.put(bid, no);
+            }
+            Map<Integer, Integer> pendingCache = new LinkedHashMap<>();
             int upcomingCount = 0;
 
-            int free = 0, occupied = 0, booked = 0, pending = 0;
+            int free = 0, occupied = 0, booked = 0, pending = 0, cleaning = 0;
             List<Map<String, Object>> tableJson = new ArrayList<>();
             for (DiningTable t : tables) {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("tableId", t.getTableId());
-                m.put("tableNumber", t.getTableNumber());
-                m.put("capacity", t.getCapacity());
-                m.put("tableType", t.getTableType());
-                m.put("tableTypeLabel", t.getTableTypeLabel());
-                m.put("floorNumber", t.getFloorNumber());
-                m.put("floorName", t.getFloorName());
-                m.put("areaName", t.getAreaName());
-                m.put("surcharge", t.getSurcharge());
+                Map<String, Object> m = FloorMapJson.table(t);
                 m.put("posX", t.getPosX());
                 m.put("posY", t.getPosY());
-                m.put("width", t.getWidth());
-                m.put("height", t.getHeight());
-                m.put("rotation", t.getRotation());
-                m.put("shapeType", t.getShapeType());
 
                 // Don dang dung ban tai thoi diem chon + lich trong ngay cua ban
                 Map<String, Object> current = null;
                 List<Map<String, Object>> schedule = new ArrayList<>();
                 for (Map<String, Object> o : occupancy) {
                     if (((Integer) o.get("tableId")) != t.getTableId()) continue;
-                    Map<String, Object> view = toView(o);
+                    Map<String, Object> view = toView(o, bufferMin, false);
                     schedule.add(view);
                     String st = String.valueOf(o.get("status"));
                     // Khach da check-in ma chua thanh toan / hoan tat thi ban van dang co khach, du qua gio ket thuc
@@ -114,12 +114,11 @@ public class FloorMapServlet extends BaseAdminServlet {
                     if (((Integer) o.get("tableId")) != t.getTableId() || !isWaiting(o)) continue;
                     LocalTime s = (LocalTime) o.get("start");
                     if (s == null || !s.isAfter(time) || (current != null && o.get("bookingId").equals(current.get("bookingId")))) continue;
-                    if (upStart == null || s.isBefore(upStart)) { upStart = s; upcoming = toView(o); }
+                    if (upStart == null || s.isBefore(upStart)) { upStart = s; upcoming = toView(o, bufferMin, false); }
                 }
                 for (Map<String, Object> o : nextDay) {
                     if (((Integer) o.get("tableId")) != t.getTableId()) continue;
-                    Map<String, Object> view = toView(o);
-                    view.put("nextDay", true);
+                    Map<String, Object> view = toView(o, bufferMin, true);
                     schedule.add(view);
                     if (upcoming == null) {
                         LocalTime s = (LocalTime) o.get("start");
@@ -132,12 +131,31 @@ public class FloorMapServlet extends BaseAdminServlet {
                     m.put("upcoming", upcoming);
                     m.put("upcomingLabel", "Đặt " + upStart.format(HM) + (tomorrow ? " mai" : ""));
                 }
+                if (current != null) {
+                    Integer bid = (Integer) current.get("bookingId");
+                    current.put("extraTableNumbers", extraNumbers.getOrDefault(bid, List.of()));
+                    current.put("mainTableNumber", mainNumber.get(bid));
+                    if ("ARRIVED".equalsIgnoreCase(String.valueOf(current.get("status")))) {
+                        Integer cnt = pendingCache.get(bid);
+                        if (cnt == null) {
+                            cnt = bookingDAO.countIncompleteChecklist(bid, false);
+                            pendingCache.put(bid, cnt);
+                        }
+                        current.put("pendingServicesCount", cnt);
+                        m.put("pendingServicesCount", cnt);
+                        m.put("checkedInAtMs", current.get("checkedInAt"));
+                    }
+                    m.put("extraTableNumbers", current.get("extraTableNumbers"));
+                }
                 String mapStatus;
+                boolean seated = current != null && "ARRIVED".equalsIgnoreCase(String.valueOf(current.get("status")));
                 if (!"AVAILABLE".equalsIgnoreCase(t.getStatus())) {
                     mapStatus = "BLOCKED";
                 } else if (current != null) {
                     String st = String.valueOf(current.get("status"));
                     mapStatus = "ARRIVED".equalsIgnoreCase(st) ? "OCCUPIED" : ("PENDING".equalsIgnoreCase(st) ? "PENDING" : "BOOKED");
+                } else if (liveDay && t.isCleaning() && !seated) {
+                    mapStatus = "CLEANING";
                 } else if ("HOLD_TEMPORARY".equalsIgnoreCase(t.getCurrentSlotStatus())) {
                     mapStatus = "HOLD";
                 } else if ("BLOCKED".equalsIgnoreCase(t.getCurrentSlotStatus())) {
@@ -150,6 +168,7 @@ public class FloorMapServlet extends BaseAdminServlet {
                     case "OCCUPIED" -> occupied++;
                     case "BOOKED" -> booked++;
                     case "PENDING" -> pending++;
+                    case "CLEANING" -> cleaning++;
                     default -> { }
                 }
                 m.put("mapStatus", mapStatus);
@@ -158,39 +177,19 @@ public class FloorMapServlet extends BaseAdminServlet {
                 tableJson.add(m);
             }
 
-            List<Map<String, Object>> areaJson = new ArrayList<>();
-            for (RestaurantArea a : areas) {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("areaName", a.getAreaName());
-                m.put("posX", a.getPosX());
-                m.put("posY", a.getPosY());
-                m.put("width", a.getWidth());
-                m.put("height", a.getHeight());
-                m.put("colorTheme", a.getColorTheme());
-                m.put("floorNumber", a.getFloorNumber());
-                m.put("floorName", a.getFloorName());
-                areaJson.add(m);
-            }
-            List<Map<String, Object>> wallJson = new ArrayList<>();
-            for (FloorPlanWall w : walls) {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("label", w.getLabel());
-                m.put("wallType", w.getWallType());
-                m.put("posX", w.getPosX());
-                m.put("posY", w.getPosY());
-                m.put("width", w.getWidth());
-                m.put("height", w.getHeight());
-                m.put("rotation", w.getRotation());
-                m.put("color", w.getColor());
-                m.put("floorNumber", w.getFloorNumber());
-                wallJson.add(m);
-            }
-
+            int[] oc = FloorMapJson.openCloseMinutes(slots);
             Map<String, Object> data = new LinkedHashMap<>();
-            data.put("boundary", TableAvailabilityApiServlet.parseBoundary(spaceService.getRestaurantFloorShape(restaurantId)[1]));
-            data.put("areas", areaJson);
-            data.put("walls", wallJson);
+            data.put("areas", FloorMapJson.areas(areas));
             data.put("tables", tableJson);
+            data.put("openTime", FloorMapJson.hm(oc[0]));
+            data.put("closeTime", FloorMapJson.hm(oc[1]));
+            data.put("openMin", oc[0]);
+            data.put("closeMin", oc[1]);
+            data.put("bufferMinutes", bufferMin);
+            data.put("freeStayHours", BookingService.freeStayHours());
+            data.put("mapDate", date.toString());
+            data.put("mapTime", time.format(HM));
+            data.put("isToday", liveDay);
             // </script> trong ten khach khong duoc dong the script
             req.setAttribute("floorMapJson", new Gson().toJson(data).replace("</", "<\\/"));
             req.setAttribute("slotName", slot != null ? slot.getSlotName() : null);
@@ -198,12 +197,13 @@ public class FloorMapServlet extends BaseAdminServlet {
             req.setAttribute("countOccupied", occupied);
             req.setAttribute("countBooked", booked);
             req.setAttribute("countPending", pending);
+            req.setAttribute("countCleaning", cleaning);
             req.setAttribute("countTables", tables.size());
             req.setAttribute("countUpcoming", upcomingCount);
         } catch (Exception ex) {
             LOGGER.error("Floor map load error", ex);
             FlashMessageUtil.setError(req, "Không tải được sơ đồ bàn.");
-            req.setAttribute("floorMapJson", "{\"areas\":[],\"walls\":[],\"tables\":[]}");
+            req.setAttribute("floorMapJson", "{\"areas\":[],\"tables\":[],\"openTime\":\"10:00\",\"closeTime\":\"23:00\",\"openMin\":600,\"closeMin\":1380,\"bufferMinutes\":15,\"freeStayHours\":2}");
         }
 
         req.setAttribute("mapDate", date.toString());
@@ -236,7 +236,7 @@ public class FloorMapServlet extends BaseAdminServlet {
         return t >= startMin - 30 && t < endMin;
     }
 
-    private static Map<String, Object> toView(Map<String, Object> o) {
+    private static Map<String, Object> toView(Map<String, Object> o, int bufferMin, boolean nextDay) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("bookingId", o.get("bookingId"));
         v.put("bookingCode", o.get("bookingCode"));
@@ -247,9 +247,23 @@ public class FloorMapServlet extends BaseAdminServlet {
         v.put("channel", o.get("channel"));
         v.put("awaitingDeposit", o.get("awaitingDeposit"));
         v.put("extra", o.get("extra"));
+        v.put("checkedInAt", o.get("checkedInAt")); // epoch ms: dem thoi gian khach dang dung bua
+        v.put("checkedInAtMs", o.get("checkedInAt"));
+        v.put("linkLabel", o.get("linkLabel")); // moc noi ban tach / khach den them
         LocalTime s = (LocalTime) o.get("start");
         LocalTime e = (LocalTime) o.get("end");
         v.put("time", (s != null ? s.format(HM) : "?") + (e != null ? " - " + e.format(HM) : ""));
+        // Toa do tren dong thoi gian (phut tinh tu 00:00 cua ngay dang xem; don hom sau +1440)
+        if (s != null) {
+            int sm = s.getHour() * 60 + s.getMinute();
+            int em = e != null ? e.getHour() * 60 + e.getMinute() : sm + 120;
+            if (em <= sm) em += 1440;
+            int shift = nextDay ? 1440 : 0;
+            v.put("startMin", sm + shift);
+            v.put("endMin", em + shift);
+        }
+        v.put("bufferMin", bufferMin);
+        if (nextDay) v.put("nextDay", true);
         v.put("total", o.get("total") != null ? ((BigDecimal) o.get("total")).longValue() : 0);
         v.put("remaining", o.get("remaining") != null ? ((BigDecimal) o.get("remaining")).longValue() : 0);
         return v;

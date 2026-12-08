@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%-- ==============================================================================
      [VŨ - GIAO DIỆN THỰC ĐƠN & COMBO KHÁCH HÀNG] URL: /menu (MenuComboServlet)
      Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3) — Gồm 13 chức năng (R217–R229):
@@ -325,17 +326,44 @@
                                                 <span class="text-muted" style="white-space: nowrap;"><fmt:formatNumber value="${cd.itemUnitPrice}" type="number" groupingUsed="true"/> đ</span>
                                             </div>
                                             <c:if test="${cd.optionalSwap}">
-                                                <span class="badge badge-info" style="font-size: 0.68rem;">Cho phép đổi món</span>
-                                                <select name="swap_${cd.itemId}" class="form-select mt-1" style="padding: 4px 8px; font-size: 0.78rem;">
-                                                    <option value="">Giữ nguyên (<c:out value="${cd.itemName}"/>)</option>
+                                                <span class="badge badge-info" style="font-size: 0.68rem;">Cho phép đổi món cùng loại</span>
+                                                <select name="swap_${cb.comboId}_${cd.itemId}" class="form-select mt-1 combo-swap-select"
+                                                        data-combo-id="${cb.comboId}" data-qty="${cd.quantity}"
+                                                        style="padding: 4px 8px; font-size: 0.78rem;">
+                                                    <option value="" data-surcharge="0">Giữ nguyên (<c:out value="${cd.itemName}"/>)</option>
                                                     <c:forEach var="alt" items="${allAvailableMenuItems}">
-                                                        <c:if test="${alt.itemId != cd.itemId}">
-                                                            <option value="${alt.itemId}" ${draft.swappedComboItems[cd.itemId] == alt.itemId ? 'selected' : ''}>
-                                                                Đổi sang: <c:out value="${alt.itemName}"/> (<fmt:formatNumber value="${alt.unitPrice}" type="number" groupingUsed="true"/> đ)
+                                                        <c:if test="${alt.itemId != cd.itemId and not empty alt.category and not empty cd.itemCategory
+                                                                      and fn:toUpperCase(fn:trim(alt.category)) == fn:toUpperCase(fn:trim(cd.itemCategory))}">
+                                                            <c:set var="swapExtra" value="${alt.unitPrice - cd.itemUnitPrice}"/>
+                                                            <c:if test="${swapExtra < 0}"><c:set var="swapExtra" value="0"/></c:if>
+                                                            <option value="${alt.itemId}" data-surcharge="${swapExtra}"
+                                                                    ${draft.comboId == cb.comboId and draft.swappedComboItems[cd.itemId] == alt.itemId ? 'selected' : ''}>
+                                                                Đổi sang: <c:out value="${alt.itemName}"/>
+                                                                <c:choose>
+                                                                    <c:when test="${swapExtra > 0}">(+<fmt:formatNumber value="${swapExtra}" type="number" groupingUsed="true"/> đ/phần)</c:when>
+                                                                    <c:otherwise>(không phụ thu)</c:otherwise>
+                                                                </c:choose>
                                                             </option>
                                                         </c:if>
                                                     </c:forEach>
                                                 </select>
+                                                <c:if test="${cd.quantity > 1}">
+                                                    <%-- Mon nhieu phan (VD 2x sup): chon doi bao nhieu phan, phan con lai giu mon goc --%>
+                                                    <c:set var="wantQty" value="${draft.comboId == cb.comboId ? draft.swappedComboQty[cd.itemId] : null}"/>
+                                                    <select name="swapqty_${cb.comboId}_${cd.itemId}" class="form-select mt-1 combo-swap-qty"
+                                                            data-for="swap_${cb.comboId}_${cd.itemId}" style="padding: 4px 8px; font-size: 0.78rem;">
+                                                        <c:forEach var="k" begin="1" end="${cd.quantity}">
+                                                            <c:set var="kk" value="${cd.quantity - k + 1}"/>
+                                                            <option value="${kk}" ${(empty wantQty and kk == cd.quantity) or wantQty == kk ? 'selected' : ''}>
+                                                                <c:choose>
+                                                                    <c:when test="${kk == cd.quantity}">Đổi cả ${kk} phần</c:when>
+                                                                    <c:otherwise>Chỉ đổi ${kk} phần, giữ ${cd.quantity - kk} phần <c:out value="${cd.itemName}"/></c:otherwise>
+                                                                </c:choose>
+                                                            </option>
+                                                        </c:forEach>
+                                                    </select>
+                                                </c:if>
+                                                <div class="text-muted" style="font-size: 0.72rem; margin-top: 2px;">Đổi sang món đắt hơn thì cộng phần chênh lệch; đổi sang món rẻ hơn không được hoàn tiền.</div>
                                             </c:if>
                                         </div>
                                     </c:forEach>
@@ -568,20 +596,39 @@
                                             <c:otherwise>
                                                 <c:forEach var="it" items="${eb.items}">
                                                     <tr>
-                                                        <td><strong><c:out value="${it.itemName}"/></strong></td>
-                                                        <td><span class="badge ${it.itemSource == 'EXTRA_ITEM' ? 'badge-gold' : (it.itemSource == 'COMBO_SWAPPED' ? 'badge-info' : 'badge-neutral')}"><c:out value="${it.itemSource}"/></span></td>
+                                                        <td>
+                                                            <strong><c:out value="${it.itemName}"/></strong>
+                                                            <c:if test="${not empty it.originalItemName}"><div class="text-muted" style="font-size: 0.74rem;">đổi từ <c:out value="${it.originalItemName}"/></div></c:if>
+                                                            <c:if test="${it.itemSource != 'EXTRA_ITEM' and it.swapSurcharge > 0}"><div style="font-size: 0.74rem; color: var(--color-warning, #b7791f);">+<fmt:formatNumber value="${it.swapSurcharge * it.quantity}" type="number" groupingUsed="true"/> đ phụ thu đổi món</div></c:if>
+                                                        </td>
+                                                        <td><span class="badge ${it.itemSource == 'EXTRA_ITEM' ? 'badge-gold' : (it.itemSource == 'COMBO_SWAPPED' ? 'badge-info' : 'badge-neutral')}"><c:choose><c:when test="${it.itemSource == 'EXTRA_ITEM'}">Gọi thêm</c:when><c:when test="${it.itemSource == 'COMBO_SWAPPED'}">Đổi món trong combo</c:when><c:when test="${it.itemSource == 'COMBO_DEFAULT'}">Món trong combo</c:when><c:otherwise><c:out value="${it.itemSource}"/></c:otherwise></c:choose></span></td>
                                                         <td>${it.quantity}</td>
                                                         <td><fmt:formatNumber value="${it.unitPrice}" type="number" groupingUsed="true"/> đ</td>
                                                         <td><span class="badge ${it.prepStatus == 'COMPLETED' ? 'badge-success' : (it.prepStatus == 'PREPARING' ? 'badge-warning' : 'badge-neutral')}"><c:out value="${it.prepStatus}"/></span></td>
                                                         <td style="text-align: right;">
-                                                            <c:if test="${it.prepStatus == 'PENDING' and it.itemSource != 'EXTRA_ITEM'}">
+                                                            <c:if test="${it.prepStatus == 'PENDING' and it.itemSource != 'EXTRA_ITEM' and not it.swappable}">
+                                                                <span class="text-muted" style="font-size: 0.74rem;">Món cố định của combo</span>
+                                                            </c:if>
+                                                            <c:if test="${it.prepStatus == 'PENDING' and it.itemSource != 'EXTRA_ITEM' and it.swappable}">
+                                                                <c:set var="origId" value="${empty it.originalItemId ? it.itemId : it.originalItemId}"/>
                                                                 <form method="post" action="${ctx}/menu" class="flex gap-sm" style="justify-content: flex-end;">
                                                                     <input type="hidden" name="action" value="swapBookingItem">
                                                                     <input type="hidden" name="detailId" value="${it.detailId}">
-                                                                    <select name="replacementItemId" class="form-select" style="width: 175px; padding: 4px 6px; font-size: 0.78rem;">
+                                                                    <select name="replacementItemId" class="form-select" style="width: 220px; padding: 4px 6px; font-size: 0.78rem;">
+                                                                        <c:if test="${not empty it.originalItemId}">
+                                                                            <option value="${it.originalItemId}">Trả lại món gốc: <c:out value="${it.originalItemName}"/></option>
+                                                                        </c:if>
                                                                         <c:forEach var="alt" items="${allAvailableMenuItems}">
-                                                                            <c:if test="${alt.itemId != it.itemId}">
-                                                                                <option value="${alt.itemId}"><c:out value="${alt.itemName}"/></option>
+                                                                            <c:if test="${alt.itemId != it.itemId and alt.itemId != origId and not empty alt.category and not empty it.category
+                                                                                          and fn:toUpperCase(fn:trim(alt.category)) == fn:toUpperCase(fn:trim(it.category))}">
+                                                                                <c:set var="swapExtra" value="${alt.unitPrice - it.basePrice}"/>
+                                                                                <c:if test="${swapExtra < 0}"><c:set var="swapExtra" value="0"/></c:if>
+                                                                                <option value="${alt.itemId}"><c:out value="${alt.itemName}"/>
+                                                                                    <c:choose>
+                                                                                        <c:when test="${swapExtra > 0}">(+<fmt:formatNumber value="${swapExtra}" type="number" groupingUsed="true"/> đ/phần)</c:when>
+                                                                                        <c:otherwise>(không phụ thu)</c:otherwise>
+                                                                                    </c:choose>
+                                                                                </option>
                                                                             </c:if>
                                                                         </c:forEach>
                                                                     </select>
@@ -787,6 +834,17 @@ function recalcLiveCart() {
         var cPrice = Number(checkedCombo.dataset.comboPrice || 0);
         total += cPrice;
         lines.push('<div class="flex-between"><span><span class="badge badge-gold">Combo</span> ' + cName + '</span><strong>' + formatVnd(cPrice) + '</strong></div>');
+        var swapExtra = 0;
+        document.querySelectorAll('select.combo-swap-select[data-combo-id="' + checkedCombo.value + '"]').forEach(function(sel) {
+            var opt = sel.options[sel.selectedIndex];
+            if (!opt || !sel.value) return;
+            var qs = document.querySelector('select.combo-swap-qty[data-for="' + sel.name + '"]');
+            swapExtra += Number(opt.dataset.surcharge || 0) * Number(qs ? qs.value : (sel.dataset.qty || 1));
+        });
+        if (swapExtra > 0) {
+            total += swapExtra;
+            lines.push('<div class="flex-between"><span>Phụ thu đổi món trong combo</span><span>' + formatVnd(swapExtra) + '</span></div>');
+        }
     }
     document.querySelectorAll('.extra-qty-input').forEach(function(inp) {
         var qty = parseInt(inp.value || '0', 10);
@@ -874,6 +932,20 @@ document.addEventListener('DOMContentLoaded', function() {
     recalcLiveCart();
     scanRealtimeAllergies();
 
+    // O "so phan doi" chi hien khi da chon mon doi
+    function syncSwapQty() {
+        document.querySelectorAll('select.combo-swap-qty').forEach(function(q) {
+            var s = document.querySelector('select[name="' + q.dataset.for + '"]');
+            q.style.display = s && s.value ? '' : 'none';
+        });
+    }
+    document.querySelectorAll('select.combo-swap-select').forEach(function(s) {
+        s.addEventListener('change', function() { syncSwapQty(); recalcLiveCart(); });
+    });
+    document.querySelectorAll('select.combo-swap-qty').forEach(function(q) {
+        q.addEventListener('change', recalcLiveCart);
+    });
+    syncSwapQty();
     document.querySelectorAll('input.combo-radio').forEach(function(r) {
         r.addEventListener('change', function() { recalcLiveCart(); scanRealtimeAllergies(); });
     });

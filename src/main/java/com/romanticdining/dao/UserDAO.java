@@ -630,4 +630,65 @@ public class UserDAO extends BaseDAO {
         }
         return list;
     }
+
+    /**
+     * Ho so khach tam (email @guest.lamour.local, tao khi dat ban tai quay) nhuong SDT cho tai khoan khach dang ky that:
+     * cot phone_number la UNIQUE (chi cho 1 NULL) -> doi sang ma "G" + user_id khong phai SDT hop le.
+     */
+    public void releaseGuestPhone(int guestUserId) throws SQLException {
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement("""
+                     UPDATE [users] SET [phone_number] = 'G' + CAST([user_id] AS VARCHAR(12)), [updated_at] = SYSDATETIME()
+                     WHERE [user_id] = ? AND [email] LIKE '%@guest.lamour.local'
+                     """)) {
+            ps.setInt(1, guestUserId);
+            ps.executeUpdate();
+        }
+    }
+
+    /** SDT -> 10 chu so bat dau bang 0 (chap nhan +84 / 84); khong hop le -> null. */
+    private static String tenDigits(String phone) {
+        String digits = phone == null ? "" : phone.replaceAll("\\D", "");
+        if (digits.startsWith("84") && digits.length() == 11) digits = "0" + digits.substring(2);
+        return digits.length() == 10 ? digits : null;
+    }
+
+    private static final String COUNTER_BOOKING_MATCH = """
+            b.[booking_channel] IN ('WALK_IN', 'ADMIN') AND u.[email] LIKE '%@guest.lamour.local'
+              AND RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(b.[booker_phone], ' ', ''), '.', ''), '-', ''), '+', ''), 9) = ?
+            """;
+
+    /** So don dat tai quay / dat ho (WALK_IN, ADMIN) dang nam o ho so khach tam co SDT nguoi dat trung SDT nay. */
+    public int countClaimableCounterBookings(String phone) throws SQLException {
+        String digits = tenDigits(phone);
+        if (digits == null) return 0;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "SELECT COUNT(*) FROM [bookings] b INNER JOIN [users] u ON u.[user_id] = b.[user_id] WHERE " + COUNTER_BOOKING_MATCH)) {
+            ps.setString(1, digits.substring(1));
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
+    /**
+     * Khach da chung minh so huu don (biet ma don + SDT tai khoan trung SDT nguoi dat): chuyen cac don dat tai quay / dat ho
+     * cua CUNG ho so khach tam do (email @guest.lamour.local) co SDT nguoi dat trung SDT sang tai khoan cua khach.
+     * Khong bao gio dong vao don cua tai khoan that.
+     * @return so don da chuyen
+     */
+    public int claimCounterBookings(int newUserId, int guestHolderId, String phone) throws SQLException {
+        String digits = tenDigits(phone);
+        if (digits == null || newUserId == guestHolderId) return 0;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "UPDATE b SET b.[user_id] = ? FROM [bookings] b INNER JOIN [users] u ON u.[user_id] = b.[user_id] "
+                             + "WHERE b.[user_id] = ? AND " + COUNTER_BOOKING_MATCH)) {
+            ps.setInt(1, newUserId);
+            ps.setInt(2, guestHolderId);
+            ps.setString(3, digits.substring(1));
+            return ps.executeUpdate();
+        }
+    }
 }

@@ -95,6 +95,7 @@ public class AdminUserService {
         String desc = (lock ? "Khóa tài khoản #" : "Mở khóa tài khoản #")
                 + target.getUserId() + " (" + target.getFullName() + " - " + target.getEmail() + ")";
         userDAO.updateAccountStatus(targetUserId, newStatus, actorStaffId, desc);
+        CustomerEmailService.accountStatusChanged(targetUserId, lock);
     }
 
     // ---------- Staff Management ----------

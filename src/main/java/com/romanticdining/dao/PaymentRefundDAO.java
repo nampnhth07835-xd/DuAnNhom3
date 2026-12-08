@@ -169,6 +169,31 @@ public class PaymentRefundDAO extends BaseDAO {
         }
     }
 
+    /**
+     * Cac giao dich cua mot lan thu tien gop nhom ban: ma chinh (QRG-...) va cac ma con (QRG-...-bookingId).
+     */
+    public List<BookingPayment> findPaymentsByCodeBase(String baseCode) throws SQLException {
+        String sql = """
+                SELECT bp.*, b.[booking_code], u.[full_name] AS customer_name, r.[restaurant_name]
+                FROM [booking_payments] bp
+                INNER JOIN [bookings] b ON bp.[booking_id] = b.[booking_id]
+                INNER JOIN [users] u ON b.[user_id] = u.[user_id]
+                INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
+                WHERE bp.[transaction_code] = ? OR bp.[transaction_code] LIKE ?
+                ORDER BY bp.[payment_id]
+                """;
+        List<BookingPayment> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setNString(1, baseCode);
+            ps.setNString(2, baseCode + "-%");
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(mapPayment(rs));
+            }
+        }
+        return list;
+    }
+
     public BookingPayment findPaymentByTransactionCode(String txnCode) throws SQLException {
         String sql = """
                 SELECT bp.*, b.[booking_code], u.[full_name] AS customer_name, r.[restaurant_name]

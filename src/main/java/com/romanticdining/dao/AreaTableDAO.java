@@ -58,7 +58,9 @@ public class AreaTableDAO extends BaseDAO {
                 "IF COL_LENGTH('dbo.tables', 'view_description') IS NULL ALTER TABLE dbo.[tables] ADD [view_description] NVARCHAR(255) NULL",
                 "IF COL_LENGTH('dbo.restaurant_areas', 'floor_number') IS NULL ALTER TABLE dbo.[restaurant_areas] ADD [floor_number] INT NOT NULL CONSTRAINT DF_rds_area_floor DEFAULT 1",
                 "IF COL_LENGTH('dbo.restaurant_areas', 'floor_name') IS NULL ALTER TABLE dbo.[restaurant_areas] ADD [floor_name] NVARCHAR(50) NULL",
-                "IF COL_LENGTH('dbo.floor_plan_walls', 'floor_number') IS NULL ALTER TABLE dbo.[floor_plan_walls] ADD [floor_number] INT NOT NULL CONSTRAINT DF_rds_wall_floor DEFAULT 1"
+                "IF COL_LENGTH('dbo.floor_plan_walls', 'floor_number') IS NULL ALTER TABLE dbo.[floor_plan_walls] ADD [floor_number] INT NOT NULL CONSTRAINT DF_rds_wall_floor DEFAULT 1",
+                "IF COL_LENGTH('dbo.restaurant_areas', 'cover_image_url') IS NULL ALTER TABLE dbo.[restaurant_areas] ADD [cover_image_url] NVARCHAR(500) NULL",
+                "IF COL_LENGTH('dbo.tables', 'cleaning_until') IS NULL ALTER TABLE dbo.[tables] ADD [cleaning_until] DATETIME2 NULL"
             };
             try (Connection conn = DBContext.getConnection();
                  Statement st = conn.createStatement()) {
@@ -128,8 +130,8 @@ public class AreaTableDAO extends BaseDAO {
         return DBContext.executeInTransaction(conn -> {
             String sql = """
                     INSERT INTO [restaurant_areas]
-                        ([restaurant_id], [area_name], [privacy_level], [description], [pos_x], [pos_y], [width], [height], [color_theme])
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ([restaurant_id], [area_name], [privacy_level], [description], [pos_x], [pos_y], [width], [height], [color_theme], [cover_image_url], [floor_number], [floor_name])
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """;
             int newId;
             try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -142,6 +144,9 @@ public class AreaTableDAO extends BaseDAO {
                 ps.setInt(7, area.getWidth() > 0 ? area.getWidth() : 420);
                 ps.setInt(8, area.getHeight() > 0 ? area.getHeight() : 260);
                 ps.setString(9, area.getColorTheme() != null && !area.getColorTheme().isBlank() ? area.getColorTheme() : "#FCE4EC");
+                setNullableNString(ps, 10, area.getCoverImageUrl());
+                ps.setInt(11, Math.max(1, area.getFloorNumber()));
+                setNullableNString(ps, 12, area.getFloorName() == null || area.getFloorName().isBlank() ? null : area.getFloorName().trim());
                 ps.executeUpdate();
                 try (ResultSet keys = ps.getGeneratedKeys()) {
                     if (!keys.next()) throw new SQLException("Failed creating restaurant area.");
@@ -160,7 +165,7 @@ public class AreaTableDAO extends BaseDAO {
             String sql = """
                     UPDATE [restaurant_areas]
                     SET [area_name] = ?, [privacy_level] = ?, [description] = ?,
-                        [pos_x] = ?, [pos_y] = ?, [width] = ?, [height] = ?, [color_theme] = ?
+                        [pos_x] = ?, [pos_y] = ?, [width] = ?, [height] = ?, [color_theme] = ?, [cover_image_url] = ?, [floor_number] = ?, [floor_name] = ?
                     WHERE [area_id] = ?
                     """;
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -172,7 +177,10 @@ public class AreaTableDAO extends BaseDAO {
                 ps.setInt(6, area.getWidth() > 0 ? area.getWidth() : 420);
                 ps.setInt(7, area.getHeight() > 0 ? area.getHeight() : 260);
                 ps.setString(8, area.getColorTheme() != null && !area.getColorTheme().isBlank() ? area.getColorTheme() : "#FCE4EC");
-                ps.setInt(9, area.getAreaId());
+                setNullableNString(ps, 9, area.getCoverImageUrl());
+                ps.setInt(10, Math.max(1, area.getFloorNumber()));
+                setNullableNString(ps, 11, area.getFloorName() == null || area.getFloorName().isBlank() ? null : area.getFloorName().trim());
+                ps.setInt(12, area.getAreaId());
                 ps.executeUpdate();
             }
             logStaffAudit(conn, actorStaffId, "UPDATE", "restaurant_areas", area.getAreaId(),
@@ -812,6 +820,29 @@ public class AreaTableDAO extends BaseDAO {
         });
     }
 
+    /** Nhan vien bam "Don ban xong som": bo trang thai Dang don cua ban. */
+    public void clearTableCleaning(int tableId, int actorStaffId) throws SQLException {
+        ensureSvgSchemaReady();
+        DBContext.executeInTransactionVoid(conn -> {
+            String number;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [table_number] FROM [tables] WITH (UPDLOCK) WHERE [table_id] = ?")) {
+                ps.setInt(1, tableId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy bàn #" + tableId + ".");
+                    number = rs.getString("table_number");
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE [tables] SET [cleaning_until] = NULL WHERE [table_id] = ?")) {
+                ps.setInt(1, tableId);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "FINISH_CLEANING", "tables", tableId,
+                    "Xác nhận dọn xong bàn " + number);
+        });
+    }
+
     public boolean deleteTable(int tableId, int actorStaffId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
             if (hasAnyBookingForTableInTx(conn, tableId)) return false;
@@ -942,6 +973,7 @@ public class AreaTableDAO extends BaseDAO {
         if (cols.contains("is_locked")) a.setLockedByBooking(rs.getInt("is_locked") == 1);
         if (cols.contains("floor_number")) a.setFloorNumber(rs.getInt("floor_number"));
         if (cols.contains("floor_name")) a.setFloorName(rs.getNString("floor_name"));
+        if (cols.contains("cover_image_url")) a.setCoverImageUrl(rs.getNString("cover_image_url"));
         return a;
     }
 
@@ -976,6 +1008,7 @@ public class AreaTableDAO extends BaseDAO {
         if (cols.contains("is_locked")) t.setLockedByBooking(rs.getInt("is_locked") == 1);
         if (cols.contains("area_floor_number")) t.setFloorNumber(rs.getInt("area_floor_number"));
         if (cols.contains("area_floor_name")) t.setFloorName(rs.getNString("area_floor_name"));
+        if (cols.contains("cleaning_until")) t.setCleaningUntil(getLocalDateTime(rs, "cleaning_until"));
         return t;
     }
 

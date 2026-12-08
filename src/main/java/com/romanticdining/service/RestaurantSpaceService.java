@@ -33,6 +33,9 @@ import java.util.Set;
  */
 public class RestaurantSpaceService {
 
+    /** Phu thu toi da cho 1 ban (chan go nham so tien qua lon). */
+    public static final BigDecimal MAX_TABLE_SURCHARGE = new BigDecimal("10000000");
+
     private static final Set<String> VALID_PRIVACY = Set.of("STANDARD", "HIGH", "EXCLUSIVE_PRIVATE");
     private static final Set<String> VALID_SLOT_STATUS = Set.of(
             BookingStatus.SLOT_AVAILABLE,
@@ -425,6 +428,11 @@ public class RestaurantSpaceService {
         }
         if (table.getSurcharge() == null || table.getSurcharge().compareTo(BigDecimal.ZERO) < 0) {
             table.setSurcharge(BigDecimal.ZERO);
+        }
+        // Tran phu thu ban: tranh go nham (vd 1.000.150.099 d) lam moi don dat ban do bi tinh sai
+        if (table.getSurcharge().compareTo(MAX_TABLE_SURCHARGE) > 0) {
+            throw new BusinessException("Phụ thu bàn tối đa " + String.format("%,d", MAX_TABLE_SURCHARGE.longValue()).replace(',', '.')
+                    + " đ. Vui lòng kiểm tra lại số tiền đã nhập.");
         }
         table.setTableNumber(table.getTableNumber().trim().toUpperCase());
         if (ValidationUtil.isBlank(table.getStatus())) {

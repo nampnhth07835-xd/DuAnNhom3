@@ -104,6 +104,14 @@ public class AdminBookingServlet extends BaseAdminServlet {
                         null, null, null, null, "name", true, null));
                 req.setAttribute("pendingChecklist", bookingDAO.countIncompleteChecklist(id, false));
                 req.setAttribute("checklists", eventOpsDAO.findChecklistsByBooking(id));
+                // QR tai ban: ma cua luot ngoi + yeu cau khach gui tu dien thoai (goi mon, goi nhan vien, thanh toan)
+                try {
+                    com.romanticdining.dao.TableQrDAO qrDao = new com.romanticdining.dao.TableQrDAO();
+                    req.setAttribute("tableQrToken", qrDao.findTokenForBooking(id));
+                    req.setAttribute("qrRequests", qrDao.findRequestsByBooking(id, 30));
+                } catch (SQLException qrEx) {
+                    LOGGER.warn("Load table QR data failed for booking {}: {}", id, qrEx.getMessage());
+                }
                 // Goi them banh / qua / trang tri tai ban (chi khi don da xac nhan hoac khach dang ngoi)
                 String stNow = bundle.booking().getBookingStatus();
                 if ("CONFIRMED".equalsIgnoreCase(stNow) || "ARRIVED".equalsIgnoreCase(stNow)) {
@@ -119,6 +127,10 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 // Gop / tach ban
                 try {
                     req.setAttribute("extraTables", tableOpsDAO.findExtraTables(id));
+                    req.setAttribute("linkedBookings", tableOpsDAO.findLinkedBookings(id));
+                    req.setAttribute("splitMinGuests", com.romanticdining.dao.TableOpsDAO.splitMinGuests());
+                    req.setAttribute("maxExtraChairs", BookingService.maxExtraChairs());
+                    req.setAttribute("seatCapacity", tableOpsDAO.seatCapacity(id));
                     String st = bundle.booking().getBookingStatus();
                     if ("CONFIRMED".equalsIgnoreCase(st) || "ARRIVED".equalsIgnoreCase(st)) {
                         req.setAttribute("freeTables", tableOpsDAO.findFreeTablesForBooking(id));
@@ -149,13 +161,21 @@ public class AdminBookingServlet extends BaseAdminServlet {
             showCheckinDesk(req, resp, staffPortal);
             return;
         }
+        // Dong thoi gian / lich thang: dung chung Quan ly (/admin/bookings?view=) va Nhan vien (/staff/bookings?view=)
+        String boardView = getStr(req, "view");
+        if (("/staff/bookings".equals(path) || "/admin/bookings".equals(path))
+                && ("timeline".equals(boardView) || "calendar".equals(boardView))) {
+            showBookingBoard(req, resp, path, boardView);
+            return;
+        }
         // Nhan vien phuc vu: cac ban dang co khach, con mon / dich vu nao chua len, con bao nhieu tien
         if ("/staff/bookings".equals(path)) {
             showServingTables(req, resp);
             return;
         }
 
-        // Quan ly dat ban (Admin): CHI tra cuu danh sach don; so lieu tong hop nam o trang Thong ke
+        // Quan ly dat ban (Admin): 3 cach xem - danh sach (mac dinh) | dong thoi gian theo ban | lich thang
+        req.setAttribute("bkView", "list");
         String keyword = getStr(req, "keyword");
         String status = getStr(req, "status");
         LocalDate bookingDate = getDate(req, "bookingDate");
@@ -164,14 +184,22 @@ public class AdminBookingServlet extends BaseAdminServlet {
         try {
             java.util.List<com.romanticdining.entity.Booking> all =
                     bookingService.findAllAdminBookings(keyword, status, bookingDate, channel);
-            // Muc 1: don hom nay (theo gio den); Muc 2: tat ca don con lai (moi nhat truoc)
+            // Muc 1: don hom nay (don moi dat nhat len dau); Muc 2: tat ca don con lai (moi nhat truoc)
             java.util.List<com.romanticdining.entity.Booking> todayList = all.stream()
-                    .filter(b -> today.equals(b.getBookingDate())).sorted(BY_DATE_TIME).toList();
+                    .filter(b -> today.equals(b.getBookingDate()))
+                    .sorted(java.util.Comparator.comparingInt(com.romanticdining.entity.Booking::getBookingId).reversed()).toList();
             java.util.List<com.romanticdining.entity.Booking> others = all.stream()
                     .filter(b -> !today.equals(b.getBookingDate())).toList();
             req.setAttribute("todayBookings", todayList);
             req.setAttribute("bookings", others);
             req.setAttribute("bookingTotal", all.size());
+            // Moc noi ban tach / khach den them
+            try {
+                req.setAttribute("linkCodes", tableOpsDAO.findLinkCodes(
+                        all.stream().map(com.romanticdining.entity.Booking::getBookingId).toList()));
+            } catch (SQLException linkEx) {
+                LOGGER.warn("Load booking link codes failed: {}", linkEx.getMessage());
+            }
             // So lieu nhanh cua hom nay (khong phu thuoc bo loc)
             java.util.List<com.romanticdining.entity.Booking> todayAll = bookingService.findAllAdminBookings(null, null, today);
             java.util.Map<String, Long> todayStats = new java.util.LinkedHashMap<>();
@@ -194,6 +222,66 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 "Quản lý đặt bàn | L'Amour Ops",
                 "Quản lý đặt bàn",
                 "Tra cứu toàn bộ đơn đặt bàn (chỉ xem). Thao tác check-in, đặt bàn, thanh toán ở mục Check-in & đặt bàn.");
+    }
+
+    /**
+     * Tab "Dong thoi gian": truc gio mo cua -> dong cua, moi ban 1 hang (theo tang / khu), thanh don theo trang thai
+     * (dung lai so do ban floor-map.js o che do timeline). Tab "Lich thang": tong don moi ngay + the don gon.
+     */
+    private void showBookingBoard(HttpServletRequest req, HttpServletResponse resp, String path, String view)
+            throws ServletException, IOException {
+        req.setAttribute("bkView", view);
+        req.setAttribute("bookingListPath", path);
+        req.setAttribute("todayDate", LocalDate.now());
+        if ("timeline".equals(view)) {
+            LocalDate date = getDate(req, "date");
+            if (date == null) date = LocalDate.now();
+            java.time.LocalTime time = date.equals(LocalDate.now())
+                    ? java.time.LocalTime.now().withSecond(0).withNano(0) : java.time.LocalTime.of(12, 0);
+            FloorMapServlet.populateFloorMap(req, date, time);
+            req.setAttribute("tlDate", date.toString());
+            req.setAttribute("tlPrev", date.minusDays(1).toString());
+            req.setAttribute("tlNext", date.plusDays(1).toString());
+        } else {
+            java.time.YearMonth ym;
+            try {
+                String m = getStr(req, "month");
+                ym = m != null ? java.time.YearMonth.parse(m) : java.time.YearMonth.now();
+            } catch (java.time.format.DateTimeParseException ex) {
+                ym = java.time.YearMonth.now();
+            }
+            try {
+                java.util.List<java.util.List<java.util.Map<String, Object>>> weeks =
+                        new com.romanticdining.dao.BookingCalendarDAO().buildMonth(ym);
+                req.setAttribute("calWeeks", weeks);
+                int total = 0, active = 0, cancelled = 0, guests = 0;
+                for (java.util.List<java.util.Map<String, Object>> w : weeks) {
+                    for (java.util.Map<String, Object> d : w) {
+                        if (!Boolean.TRUE.equals(d.get("inMonth"))) continue;
+                        total += (Integer) d.get("total");
+                        active += (Integer) d.get("active");
+                        cancelled += (Integer) d.get("cancelled");
+                        guests += (Integer) d.get("guests");
+                    }
+                }
+                req.setAttribute("calTotal", total);
+                req.setAttribute("calActive", active);
+                req.setAttribute("calCancelled", cancelled);
+                req.setAttribute("calGuests", guests);
+            } catch (SQLException ex) {
+                LOGGER.error("Booking calendar error", ex);
+                FlashMessageUtil.setError(req, "Không tải được lịch tháng.");
+            }
+            req.setAttribute("calMonth", ym.toString());
+            req.setAttribute("calMonthLabel", "Tháng " + ym.getMonthValue() + "/" + ym.getYear());
+            req.setAttribute("calPrev", ym.minusMonths(1).toString());
+            req.setAttribute("calNext", ym.plusMonths(1).toString());
+        }
+        boolean staffBoard = path.startsWith("/staff");
+        forwardAdminView(req, resp, "/WEB-INF/views/admin/bookings.jsp", staffBoard ? "checkin" : "bookings",
+                (staffBoard ? "Lịch đặt bàn | L'Amour Staff" : "Quản lý đặt bàn | L'Amour Ops"), staffBoard ? "Lịch đặt bàn" : "Quản lý đặt bàn",
+                "timeline".equals(view) ? "Dòng thời gian theo bàn: bấm thanh đơn để xem chi tiết, bấm khoảng trống để đặt bàn nhanh."
+                        : "Lịch tháng: tổng đơn mỗi ngày, bấm vào ngày để xem danh sách đơn của ngày đó.");
     }
 
     private static final java.util.Comparator<com.romanticdining.entity.Booking> BY_DATE_TIME =
@@ -228,6 +316,10 @@ public class AdminBookingServlet extends BaseAdminServlet {
                                     .filter(b -> b.getDisplayTime() != null && b.getDisplayTime().isBefore(until)))
                     .filter(b -> "PENDING".equalsIgnoreCase(b.getBookingStatus()) || "CONFIRMED".equalsIgnoreCase(b.getBookingStatus()))
                     .sorted(BY_DATE_TIME).toList();
+            // Cap nhat phi ngoi qua gio cho moi ban dang co khach truoc khi hien so tien con phai thu
+            for (com.romanticdining.entity.Booking ab : bookingService.findAllAdminBookings(null, "ARRIVED", null)) {
+                loadStayInfo(ab.getBookingId());
+            }
             java.util.List<com.romanticdining.entity.Booking> serving = bookingService.findAllAdminBookings(null, "ARRIVED", null)
                     .stream().sorted(BY_DATE_TIME).toList();
             long doneCount = day.stream().filter(b -> "COMPLETED".equalsIgnoreCase(b.getBookingStatus())).count();
@@ -268,7 +360,19 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 }
             }
             req.setAttribute("checkinTables", checkinTables);
+            // Don dang co so cho uu tien (hien "Đang chờ ★P.." thay cho nut cap so)
+            try {
+                req.setAttribute("waitlistCodes", new com.romanticdining.dao.WaitlistDAO().findActivePriorityCodes());
+            } catch (SQLException wlEx) {
+                LOGGER.warn("Load waitlist codes failed: {}", wlEx.getMessage());
+            }
             req.setAttribute("checkinTablesJson", new com.google.gson.Gson().toJson(checkinTables).replace("</", "<\\/"));
+            // QR tai ban: so yeu cau khach dang cho xu ly theo tung don (hien tren panel so do ban)
+            try {
+                req.setAttribute("qrWaitingJson", new com.google.gson.Gson().toJson(new com.romanticdining.dao.TableQrDAO().countWaitingByBooking()));
+            } catch (SQLException qrEx) {
+                LOGGER.warn("Load table QR waiting counts failed: {}", qrEx.getMessage());
+            }
 
             req.setAttribute("arrivals", arrivals);
             req.setAttribute("serving", serving);
@@ -295,6 +399,10 @@ public class AdminBookingServlet extends BaseAdminServlet {
     /** Nhan vien phuc vu: danh sach ban dang co khach kem tien do len mon / dich vu va so tien con lai. */
     private void showServingTables(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         try {
+            // Cap nhat phi ngoi qua gio cho moi ban dang co khach truoc khi hien so tien con phai thu
+            for (com.romanticdining.entity.Booking ab : bookingService.findAllAdminBookings(null, "ARRIVED", null)) {
+                loadStayInfo(ab.getBookingId());
+            }
             java.util.List<com.romanticdining.entity.Booking> serving = bookingService.findAllAdminBookings(null, "ARRIVED", null)
                     .stream().sorted(BY_DATE_TIME).toList();
             java.util.Map<Integer, java.util.List<com.romanticdining.entity.EventPrepChecklist>> todo = new java.util.HashMap<>();
@@ -306,6 +414,58 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 done.put(b.getBookingId(), all.stream().filter(com.romanticdining.entity.EventPrepChecklist::isCompleted).toList());
                 total.put(b.getBookingId(), all.size());
             }
+            // Nhom ban lien ket (khach quen nhau ngoi nhieu ban): gan nhan nhom + thu tien chung, xep cac ban cung nhom canh nhau
+            java.util.Map<Integer, java.util.Map<String, Object>> groupOf = new java.util.HashMap<>();
+            for (com.romanticdining.entity.Booking b : serving) {
+                if (groupOf.containsKey(b.getBookingId())) continue;
+                java.util.List<java.util.Map<String, Object>> linked;
+                try { linked = tableOpsDAO.findLinkedBookings(b.getBookingId()); } catch (SQLException ex) { continue; }
+                if (linked == null || linked.size() < 2) continue;
+                java.util.Map<String, Object> g = new java.util.LinkedHashMap<>();
+                BigDecimal due = BigDecimal.ZERO;
+                java.util.List<String> tables = new java.util.ArrayList<>();
+                int active = 0;
+                for (java.util.Map<String, Object> m : linked) {
+                    if ("CANCELLED".equalsIgnoreCase((String) m.get("status"))) continue;
+                    active++;
+                    due = due.add((BigDecimal) m.get("remaining"));
+                    if (m.get("tableNumber") != null) tables.add((String) m.get("tableNumber"));
+                }
+                if (active < 2) continue;
+                java.util.Map<String, Object> root = linked.get(0);
+                g.put("rootId", root.get("bookingId"));
+                g.put("rootCode", root.get("bookingCode"));
+                g.put("rootBooker", root.get("bookerName"));
+                g.put("count", active);
+                g.put("due", due);
+                g.put("tables", String.join(" · ", tables));
+                java.util.List<Integer> ids = new java.util.ArrayList<>();
+                for (java.util.Map<String, Object> m : linked) ids.add((Integer) m.get("bookingId"));
+                g.put("ids", ids);
+                for (java.util.Map<String, Object> m : linked) groupOf.put((Integer) m.get("bookingId"), g);
+            }
+            if (!groupOf.isEmpty()) {
+                java.util.List<com.romanticdining.entity.Booking> ordered = new java.util.ArrayList<>();
+                java.util.Set<Integer> placed = new java.util.HashSet<>();
+                for (com.romanticdining.entity.Booking b : serving) {
+                    if (placed.contains(b.getBookingId())) continue;
+                    java.util.Map<String, Object> g = groupOf.get(b.getBookingId());
+                    if (g == null) {
+                        if (placed.add(b.getBookingId())) ordered.add(b);
+                        continue;
+                    }
+                    // Cac ban cung nhom dung canh nhau, don goc dung dau
+                    @SuppressWarnings("unchecked")
+                    java.util.List<Integer> ids = (java.util.List<Integer>) g.get("ids");
+                    for (Integer mid : ids) {
+                        for (com.romanticdining.entity.Booking x : serving) {
+                            if (x.getBookingId() == mid && placed.add(mid)) ordered.add(x);
+                        }
+                    }
+                }
+                serving = ordered;
+            }
+            req.setAttribute("groupOf", groupOf);
             req.setAttribute("serving", serving);
             req.setAttribute("todoByBooking", todo);
             // Tien do "x/y dich vu da len" + danh sach muc da len (de hoan tac khi bam nham)
@@ -338,21 +498,34 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 BookingDraft draft = new BookingDraft();
                 draft.setRestaurantId(AppConfig.getPrimaryRestaurantId());
                 draft.setTableId(getIntOrNull(req, "tableId"));
+                // Doan dong: cac ban ghep them cung tang voi ban chinh
+                java.util.List<Integer> extraIds = new java.util.ArrayList<>();
+                String[] extraRaw = req.getParameterValues("extraTableIds");
+                if (extraRaw != null) {
+                    for (String s : extraRaw) {
+                        try { extraIds.add(Integer.parseInt(s.trim())); } catch (NumberFormatException ignored) { }
+                    }
+                }
+                draft.setExtraTableIds(extraIds);
                 draft.setBookingDate(getDate(req, "bookingDate"));
                 draft.setArrivalTime(getTime(req, "arrivalTime"));
                 draft.setGuestCount(getInt(req, "guestCount", 2));
+                draft.setAllowExtraChairs("1".equals(getStr(req, "allowExtraChairs")));
                 BigDecimal dur = getDecimal(req, "durationHours");
                 draft.setDurationHours(dur != null ? dur : BigDecimal.valueOf(BookingService.defaultStayHours()));
                 bindServices(req, draft);
                 // Cong Nhan vien = Dat ban nhanh tai quay; Cong Quan ly = Dat ban cho khach (khach da co tai khoan)
-                String channel = staffPortal ? "WALK_IN" : "ADMIN";
+                boolean walkInMode = isWalkInMode(getStr(req, "bookingMode"), staffPortal);
+                String channel = walkInMode ? "WALK_IN" : "ADMIN";
                 boolean skipDeposit = "NONE".equals(getStr(req, "depositMode"));
 
                 BookingService.CounterBookingResult r = bookingService.createCounterBooking(channel,
                         getStr(req, "customerName"), getStr(req, "customerPhone"), getStr(req, "customerEmail"),
-                        draft, getStr(req, "partnerName"), getStr(req, "specialNotes"), skipDeposit);
+                        draft, getStr(req, "partnerName"), getStr(req, "specialNotes"), skipDeposit,
+                        !walkInMode && "1".equals(getStr(req, "guestMode")));
 
                 if (r.walkIn()) {
+                    com.romanticdining.dao.TableQrDAO.ensureTokensQuietly();
                     // Dat nhanh tai quay: khach vao an ngay, khong coc -> mo thang hoa don de thanh toan
                     FlashMessageUtil.setSuccess(req, "Đã đặt bàn và check-in cho khách. Lên món, dịch vụ rồi thanh toán.");
                     redirectTo(req, resp, base + "/bookings/checkout?id=" + r.bookingId());
@@ -379,15 +552,50 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 redirectTo(req, resp, opsDetail(staffPortal) + r.bookingId());
             } catch (Exception ex) {
                 handleWriteError(req, LOGGER, "Counter booking failed", ex, "Lỗi đặt bàn cho khách.");
-                redirectTo(req, resp, base + "/bookings/new");
+                redirectTo(req, resp, base + "/bookings/new?mode=" + (isWalkInMode(getStr(req, "bookingMode"), staffPortal) ? "walkin" : "customer"));
             }
+            return;
+        }
+
+        // Nhan vien xac nhan don ban xong som (bo trang thai "Dang don") - chi can ma ban
+        if ("finishCleaning".equals(action)) {
+            try {
+                Integer tableId = getIntOrNull(req, "tableId");
+                if (tableId == null) throw new BusinessException("Thiếu mã bàn.");
+                new com.romanticdining.dao.AreaTableDAO().clearTableCleaning(tableId, actorId);
+                FlashMessageUtil.setSuccess(req, "Đã xác nhận dọn xong bàn, bàn sẵn sàng đón khách.");
+            } catch (IllegalArgumentException ex) {
+                FlashMessageUtil.setError(req, ex.getMessage());
+            } catch (Exception ex) {
+                handleWriteError(req, LOGGER, "Finish cleaning failed", ex, "Lỗi cập nhật trạng thái dọn bàn.");
+            }
+            String d = getStr(req, "mapDate");
+            String t = getStr(req, "mapTime");
+            redirectTo(req, resp, base + "/checkin" + (d != null ? "?date=" + d + (t != null ? "&time=" + t : "") : ""));
             return;
         }
 
         try {
             if (bookingId == null) throw new BusinessException("Thiếu mã đơn đặt bàn.");
 
-            if ("updateStatus".equals(action)) {
+            if ("moveTable".equals(action)) {
+                // Keo tha / doi ban nhanh cho khach dang ngoi: ban cu chuyen sang "Dang don"
+                try {
+                    String[] moved = tableOpsDAO.moveServingTable(bookingId, getInt(req, "targetTableId", 0), actorId);
+                    // Doi ban khong lam moi gio ngoi: van tinh tu luc vao ban dau tien, chot phi ngoi qua gio ngay
+                    java.util.Map<String, Object> stay = loadStayInfo(bookingId);
+                    Object fee = stay.get("extraFee");
+                    String overNote = "";
+                    if (fee instanceof BigDecimal f && f.signum() > 0) {
+                        overNote = " Khách đã ngồi " + stay.get("stayedLabel") + " (đặt " + stay.get("bookedLabel")
+                                + "), hóa đơn có phí ngồi quá giờ " + String.format("%,d", f.longValue()).replace(',', '.') + " đ.";
+                    }
+                    FlashMessageUtil.setSuccess(req, "Đã chuyển khách từ Bàn " + moved[0] + " sang Bàn " + moved[1]
+                            + ". Hóa đơn đã tính lại phụ phí bàn, Bàn " + moved[0] + " chuyển sang đang dọn." + overNote);
+                } catch (IllegalArgumentException ex) {
+                    throw new BusinessException(ex.getMessage(), ex);
+                }
+            } else if ("updateStatus".equals(action)) {
                 String newStatus = req.getParameter("bookingStatus");
                 if (staffPortal && "CANCELLED".equalsIgnoreCase(newStatus)) {
                     throw new BusinessException("Nhân viên không có quyền hủy đơn. Vui lòng liên hệ Quản lý.");
@@ -403,7 +611,15 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 // Check-in co the doi sang ban trong khac (targetTableId); ban cu de bao lai cho nhan vien
                 Integer targetTableId = "ARRIVED".equalsIgnoreCase(newStatus) ? getIntOrNull(req, "targetTableId") : null;
                 com.romanticdining.entity.Booking before = targetTableId != null ? bookingDAO.findBookingById(bookingId) : null;
-                bookingService.updateBookingStatusByStaff(bookingId, newStatus, actorId, getStr(req, "confirmPhone"), targetTableId);
+                // Hoan tat muon (quen bam luc khach ve): nhan vien nhap gio khach roi ban -> phi qua gio tinh den gio do
+                java.time.LocalDateTime leftAt = null;
+                java.time.LocalTime leftTime = "COMPLETED".equalsIgnoreCase(newStatus) ? getTime(req, "leftAt") : null;
+                if (leftTime != null) {
+                    leftAt = java.time.LocalDate.now().atTime(leftTime);
+                    if (leftAt.isAfter(java.time.LocalDateTime.now())) leftAt = leftAt.minusDays(1); // khach ve truoc nua dem
+                }
+                bookingService.updateBookingStatusByStaff(bookingId, newStatus, actorId, getStr(req, "confirmPhone"), targetTableId,
+                        false, leftAt);
                 String movedFrom = before != null && before.getTableId() != targetTableId ? before.getTableNumber() : null;
                 String label = switch (newStatus == null ? "" : newStatus.toUpperCase()) {
                     case "CONFIRMED" -> "Đã xác nhận đơn";
@@ -460,6 +676,18 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 FlashMessageUtil.setSuccess(req, "Đã lên đầy đủ món ăn và dịch vụ cho khách.");
                 notifyIfBookingFinished(req, bookingId, actorId);
 
+            } else if ("serveMenuItem".equals(action) || "unserveMenuItem".equals(action)) {
+                // Len tung mon cho khach dang ngoi (Dang lam -> Da xong) hoac hoan tac khi bam nham
+                boolean serve = "serveMenuItem".equals(action);
+                String name;
+                try {
+                    name = menuComboDAO.setMenuItemServed(bookingId, getInt(req, "detailId", 0), serve, actorId);
+                } catch (IllegalArgumentException ex) {
+                    throw new BusinessException(ex.getMessage(), ex);
+                }
+                FlashMessageUtil.setSuccess(req, serve ? "Đã lên món: " + name + "." : "Đã hoàn tác: " + name + " quay lại Đang làm.");
+                if (serve) notifyIfBookingFinished(req, bookingId, actorId);
+
             } else if ("updateMenuItemQty".equals(action)) {
                 int delta = getInt(req, "delta", 0);
                 int newQty;
@@ -468,6 +696,7 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 } catch (IllegalArgumentException ex) {
                     throw new BusinessException(ex.getMessage(), ex);
                 }
+                eventOpsDAO.syncMenuChecklist(bookingId, actorId);
                 FlashMessageUtil.setSuccess(req, newQty == 0 ? "Đã hủy món khỏi đơn." : "Đã cập nhật số lượng: " + newQty + " phần.");
 
             } else if ("addServices".equals(action)) {
@@ -505,6 +734,7 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 } catch (IllegalArgumentException ex) {
                     throw new BusinessException(ex.getMessage(), ex);
                 }
+                eventOpsDAO.syncMenuChecklist(bookingId, actorId); // mon moi chua len -> mo lai hang muc thuc don
                 FlashMessageUtil.setSuccess(req, "Đã gọi thêm món cho bàn.");
 
             } else if ("removeMenuItem".equals(action)) {
@@ -513,6 +743,7 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 } catch (IllegalArgumentException ex) {
                     throw new BusinessException(ex.getMessage(), ex);
                 }
+                eventOpsDAO.syncMenuChecklist(bookingId, actorId);
                 FlashMessageUtil.setSuccess(req, "Đã xóa món.");
 
             } else if ("applyCoupon".equals(action)) {
@@ -520,8 +751,14 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 FlashMessageUtil.setSuccess(req, "Đã áp mã giảm " + String.format("%,d", discount.longValue()).replace(',', '.') + "đ.");
 
             } else if ("counterPay".equals(action)) {
+                try { bookingDAO.ensureAllServedBeforePayment(bookingId); }
+                catch (IllegalArgumentException ex) { throw new BusinessException(ex.getMessage(), ex); }
                 PaymentCouponService.CounterPaymentResult r = paymentCouponService.processCounterPayment(
-                        bookingId, getStr(req, "paymentMethod"), getDecimal(req, "cashReceived"), actorId);
+                        bookingId, getStr(req, "paymentMethod"), getDecimal(req, "cashReceived"), getDecimal(req, "cashPart"), actorId);
+                if ("MIXED".equalsIgnoreCase(getStr(req, "paymentMethod")) && r.cashReceived() != null) {
+                    FlashMessageUtil.setSuccess(req, "Đã thu " + vnd(r.cashReceived()) + " tiền mặt. Khách quét mã QR để chuyển khoản phần còn lại "
+                            + vnd(r.amount()) + ".");
+                }
                 if ("QR".equals(r.method())) {
                     redirectTo(req, resp, base + "/bookings/checkout/qr?paymentId=" + r.paymentId());
                 } else {
@@ -529,18 +766,46 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 }
                 return;
 
+            } else if ("groupCounterPay".equals(action)) {
+                // Khach quen nhau ngoi nhieu ban lien ket: thu 1 lan cho ca nhom, chia vao tung don
+                com.romanticdining.service.GroupBillService.GroupBill g =
+                        new com.romanticdining.service.GroupBillService().load(bookingId, null, true);
+                if (g == null) throw new BusinessException("Đơn này không thuộc nhóm bàn liên kết nào.");
+                java.util.List<Integer> payIds = g.payableIds();
+                for (Integer id : payIds) {
+                    try { bookingDAO.ensureAllServedBeforePayment(id); }
+                    catch (IllegalArgumentException ex) { throw new BusinessException("Bàn " + tableOf(g, id) + ": " + ex.getMessage(), ex); }
+                }
+                PaymentCouponService.GroupPaymentResult r = paymentCouponService.processGroupCounterPayment(
+                        payIds, getStr(req, "paymentMethod"), getDecimal(req, "cashReceived"), getDecimal(req, "cashPart"), actorId);
+                if ("MIXED".equalsIgnoreCase(getStr(req, "paymentMethod")) && r.cashReceived() != null) {
+                    FlashMessageUtil.setSuccess(req, "Đã thu " + vnd(r.cashReceived()) + " tiền mặt cho cả nhóm. Khách quét mã QR để chuyển khoản phần còn lại "
+                            + vnd(r.amount()) + ".");
+                }
+                if ("QR".equals(r.method())) {
+                    redirectTo(req, resp, base + "/bookings/checkout/qr?paymentId=" + r.paymentId() + "&group=1&id=" + bookingId);
+                } else {
+                    redirectTo(req, resp, base + "/bookings/checkout/done?id=" + bookingId + "&paymentId=" + r.paymentId()
+                            + "&group=1&cash=" + r.cashReceived().toBigInteger() + "&change=" + r.change().toBigInteger());
+                }
+                return;
+
             } else if ("cancelWithRefund".equals(action)) {
                 if (staffPortal) {
                     throw new BusinessException("Nhân viên không có quyền hủy đơn và hoàn cọc. Vui lòng liên hệ Quản lý.");
                 }
-                bookingService.cancelBooking(bookingId, null, req.getParameter("cancellationReason"), actorId);
-                FlashMessageUtil.setSuccess(req, "Đã hủy đơn #" + bookingId + ", giải phóng bàn và tạo phiếu hoàn cọc.");
+                bookingService.cancelBooking(bookingId, null, req.getParameter("cancellationReason"), actorId,
+                        "RESTAURANT".equals(req.getParameter("cancelSide")));
+                FlashMessageUtil.setSuccess(req, "Đã hủy đơn #" + bookingId + ", giải phóng bàn, tạo phiếu hoàn cọc (nếu có) và gửi email báo hủy cho khách (nếu khách có email). Trạng thái đã cập nhật ở mọi trang quản lý và trang nhân viên.");
 
             } else if ("addExtraTable".equals(action) || "removeExtraTable".equals(action)
-                    || "mergeBooking".equals(action) || "splitBooking".equals(action)) {
+                    || "mergeBooking".equals(action) || "splitBooking".equals(action)
+                    || "companionGuests".equals(action)) {
                 handleTableOperation(req, action, bookingId, actorId);
 
             } else if ("recordStorePayment".equals(action)) {
+                try { bookingDAO.ensureAllServedBeforePayment(bookingId); }
+                catch (IllegalArgumentException ex) { throw new BusinessException(ex.getMessage(), ex); }
                 String method = req.getParameter("paymentMethod");
                 BigDecimal amount = getDecimal(req, "amount");
                 paymentCouponService.processPayment(
@@ -551,6 +816,8 @@ public class AdminBookingServlet extends BaseAdminServlet {
             handleWriteError(req, LOGGER, "Admin booking operation failed", ex,
                     "Lỗi cập nhật đơn đặt bàn.");
         }
+        // Don vua chuyen ARRIVED (check-in / doi ban / khach den them / tach ban...) -> sinh ma QR tai ban
+        com.romanticdining.dao.TableQrDAO.ensureTokensQuietly();
 
         if ("floormap".equals(returnTo)) {
             String d = getStr(req, "mapDate");
@@ -560,8 +827,12 @@ public class AdminBookingServlet extends BaseAdminServlet {
             String kw = getStr(req, "keyword");
             redirectTo(req, resp, base + "/checkin" + (kw != null
                     ? "?keyword=" + java.net.URLEncoder.encode(kw, java.nio.charset.StandardCharsets.UTF_8) : ""));
+        } else if ("list".equals(returnTo)) {
+            redirectTo(req, resp, base + "/bookings");
         } else if ("serving".equals(returnTo)) {
             redirectTo(req, resp, "/staff/bookings");
+        } else if ("groupCounterPay".equals(action) && bookingId != null) {
+            redirectTo(req, resp, base + "/bookings/checkout?id=" + bookingId + "&group=1");
         } else if (("checkout".equals(returnTo) || "counterPay".equals(action)) && bookingId != null) {
             redirectTo(req, resp, base + "/bookings/checkout?id=" + bookingId);
         } else if ("view".equals(returnTo) && bookingId != null && !staffPortal) {
@@ -608,10 +879,24 @@ public class AdminBookingServlet extends BaseAdminServlet {
                         }
                     }
                     int newId = tableOpsDAO.splitBooking(bookingId, getInt(req, "tableId", 0),
-                            getInt(req, "guestCount", 1), qty, actorId);
+                            getInt(req, "guestCount", 1), qty, getStr(req, "representativeName"),
+                            "1".equals(getStr(req, "moveCake")), "1".equals(getStr(req, "moveGift")), actorId);
                     com.romanticdining.entity.Booking nb = bookingDAO.findBookingById(newId);
                     FlashMessageUtil.setSuccess(req, "Đã tách bàn thành đơn mới " + (nb != null ? nb.getBookingCode() : "#" + newId)
                             + " với hóa đơn riêng.");
+                }
+                case "companionGuests" -> {
+                    String mode = getStr(req, "companionMode");
+                    int id2 = tableOpsDAO.addCompanionGuests(bookingId, mode, getInt(req, "extraGuests", 0),
+                            getIntOrNull(req, "tableId"), getStr(req, "representativeName"), actorId);
+                    if ("JOIN".equalsIgnoreCase(mode)) {
+                        FlashMessageUtil.setSuccess(req, "Đã thêm khách ngồi chung bàn, số khách của đơn đã cập nhật.");
+                    } else {
+                        com.romanticdining.entity.Booking nb = bookingDAO.findBookingById(id2);
+                        FlashMessageUtil.setSuccess(req, "Đã mở bàn mới cho khách đến thêm: đơn liên kết "
+                                + (nb != null ? nb.getBookingCode() + " (bàn " + nb.getTableNumber() + ")" : "#" + id2)
+                                + ", hóa đơn riêng. Bấm vào đơn trong mục \"Bàn liên kết\" để gọi món cho bàn đó.");
+                    }
                 }
                 default -> throw new BusinessException("Thao tác không hợp lệ.");
             }
@@ -640,6 +925,12 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 }
                 String confirmUrl = QrPaymentServlet.buildLanConfirmUrl(req, p.getTransactionCode());
                 req.setAttribute("payment", p);
+                // QR thu gop ca nhom: so tien da la tong ca nhom; xong thi ve trang ket qua cua nhom
+                if (PaymentCouponService.isGroupQrMaster(p.getTransactionCode())) {
+                    Integer backId = getIntOrNull(req, "id");
+                    req.setAttribute("groupDoneUrl", base + "/bookings/checkout/done?id=" + (backId != null ? backId : p.getBookingId())
+                            + "&paymentId=" + p.getPaymentId() + "&group=1");
+                }
                 req.setAttribute("confirmUrl", confirmUrl);
                 req.setAttribute("qrImageUrl", "https://api.qrserver.com/v1/create-qr-code/?size=260x260&data="
                         + java.net.URLEncoder.encode(confirmUrl, java.nio.charset.StandardCharsets.UTF_8));
@@ -652,6 +943,34 @@ public class AdminBookingServlet extends BaseAdminServlet {
             Integer id = getIntOrNull(req, "id");
             if (id == null) {
                 redirectTo(req, resp, base + (staffPortal ? "/bookings" : "/checkin"));
+                return;
+            }
+
+            if (path.endsWith("/checkout/done") && "1".equals(req.getParameter("group"))) {
+                // Ket qua thu gop: hoan tat tung ban da tra du + len du dich vu, roi hien tong ket ca nhom
+                com.romanticdining.service.GroupBillService groupSvc = new com.romanticdining.service.GroupBillService();
+                com.romanticdining.service.GroupBillService.GroupBill g0 = groupSvc.load(id, null, false);
+                int completedCount = 0;
+                if (g0 != null) {
+                    for (Integer mid : g0.memberIds()) {
+                        if (bookingDAO.completeIfFullyPaidAndServed(mid, getCurrentUserId(req))) completedCount++;
+                    }
+                }
+                com.romanticdining.service.GroupBillService.GroupBill g = groupSvc.load(id, null, false);
+                if (g == null) {
+                    redirectTo(req, resp, base + "/bookings/checkout/done?id=" + id + "&paymentId=" + req.getParameter("paymentId"));
+                    return;
+                }
+                Integer paymentId = getIntOrNull(req, "paymentId");
+                req.setAttribute("payment", paymentId != null ? paymentCouponService.getPaymentById(paymentId) : null);
+                req.setAttribute("booking", bookingService.getBookingDetail(id, null).booking());
+                req.setAttribute("groupSections", g.sections());
+                req.setAttribute("groupTotals", g.totals());
+                req.setAttribute("completedCount", completedCount);
+                req.setAttribute("cashGiven", getDecimal(req, "cash"));
+                req.setAttribute("cashChange", getDecimal(req, "change"));
+                forwardAdminView(req, resp, "/WEB-INF/views/admin/checkout-group-done.jsp", sidebar,
+                        "Thanh toán cả nhóm thành công" + title, "Thanh toán cả nhóm thành công", null);
                 return;
             }
 
@@ -670,14 +989,52 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 return;
             }
 
+            if ("1".equals(req.getParameter("group"))) {
+                // Thanh toan gop ca nhom ban lien ket: hoa don chi tiet tung ban + thu 1 lan
+                com.romanticdining.service.GroupBillService.GroupBill g =
+                        new com.romanticdining.service.GroupBillService().load(id, null, true);
+                if (g != null) {
+                    java.util.Map<Integer, Integer> unserved = new java.util.HashMap<>();
+                    int unservedTotal = 0;
+                    for (java.util.Map<String, Object> s : g.sections()) {
+                        com.romanticdining.entity.Booking mb = (com.romanticdining.entity.Booking) s.get("booking");
+                        com.romanticdining.entity.BookingBillSummary mbill = (com.romanticdining.entity.BookingBillSummary) s.get("bill");
+                        int n = "ARRIVED".equalsIgnoreCase(mb.getBookingStatus()) && mbill != null
+                                && mbill.getRemainingAmount() != null && mbill.getRemainingAmount().signum() > 0
+                                ? bookingDAO.countUnservedForPayment(mb.getBookingId()) : 0;
+                        unserved.put(mb.getBookingId(), n);
+                        unservedTotal += n;
+                    }
+                    req.setAttribute("booking", bookingService.getBookingDetail(id, null).booking());
+                    req.setAttribute("groupSections", g.sections());
+                    req.setAttribute("groupTotals", g.totals());
+                    req.setAttribute("unservedByBooking", unserved);
+                    req.setAttribute("unservedTotal", unservedTotal);
+                    setBankAttributes(req);
+                    forwardAdminView(req, resp, "/WEB-INF/views/admin/checkout-group.jsp", sidebar,
+                            "Thanh toán cả nhóm " + g.totals().get("rootCode") + title,
+                            "Thanh toán cả nhóm bàn",
+                            "Bàn " + g.totals().get("tables") + " · " + g.totals().get("guests") + " khách");
+                    return;
+                }
+            }
+
             req.setAttribute("stayInfo", loadStayInfo(id));
             BookingService.BookingDetailBundle bundle = bookingService.getBookingDetail(id, null);
             req.setAttribute("booking", bundle.booking());
             req.setAttribute("bill", bundle.bill());
             req.setAttribute("payments", bundle.payments());
             req.setAttribute("menuLines", menuComboDAO.findBookingMenuLines(id));
+            try {
+                java.util.List<java.util.Map<String, Object>> linked = tableOpsDAO.findLinkedBookings(id);
+                if (linked != null && linked.size() > 1) req.setAttribute("groupTableCount", linked.size());
+            } catch (SQLException ignored) {
+                // khong co nhom ban -> chi thanh toan rieng
+            }
             req.setAttribute("coupons", paymentCouponService.getCouponsForBooking(bundle.booking(), bundle.bill()));
             req.setAttribute("pendingChecklist", bookingDAO.countIncompleteChecklist(id, false));
+            req.setAttribute("unservedCount", "ARRIVED".equalsIgnoreCase(bundle.booking().getBookingStatus())
+                    ? bookingDAO.countUnservedForPayment(id) : 0);
             setBankAttributes(req);
             forwardAdminView(req, resp, "/WEB-INF/views/admin/checkout.jsp", sidebar,
                     "Thanh toán " + bundle.booking().getBookingCode() + title,
@@ -704,6 +1061,18 @@ public class AdminBookingServlet extends BaseAdminServlet {
 
     /** Doc cac dich vu nhan su chon cho khach (mon an, combo, trang tri, banh, qua, kich ban bat ngo) vao draft. */
     /** Thoi gian ngoi + phu phi qua gio; loi (VD chua nang cap CSDL) thi bo qua, khong lam hong trang. */
+    private static String tableOf(com.romanticdining.service.GroupBillService.GroupBill g, int bookingId) {
+        for (java.util.Map<String, Object> s : g.sections()) {
+            com.romanticdining.entity.Booking b = (com.romanticdining.entity.Booking) s.get("booking");
+            if (b.getBookingId() == bookingId) return b.getTableNumber();
+        }
+        return "#" + bookingId;
+    }
+
+    private static String vnd(BigDecimal v) {
+        return String.format("%,d", (v == null ? BigDecimal.ZERO : v).longValue()).replace(',', '.') + " đ";
+    }
+
     private java.util.Map<String, Object> loadStayInfo(int bookingId) {
         try {
             return bookingDAO.syncStayOvertime(bookingId);
@@ -715,6 +1084,28 @@ public class AdminBookingServlet extends BaseAdminServlet {
 
     private void bindServices(HttpServletRequest req, BookingDraft draft) throws SQLException {
         draft.setComboId(getIntOrNull(req, "comboId"));
+        // Doi mon trong combo (o swap_{comboId}_{itemId}): chi lay o cua combo dang chon, kiem tra cung loai / combo cho phep doi
+        java.util.Map<Integer, Integer> swaps = new java.util.LinkedHashMap<>();
+        java.util.Map<Integer, Integer> swapQty = new java.util.LinkedHashMap<>();
+        Integer chosenCombo = draft.getComboId();
+        if (chosenCombo != null && chosenCombo > 0) {
+            String prefix = "swap_" + chosenCombo + "_";
+            for (String name : java.util.Collections.list(req.getParameterNames())) {
+                if (!name.startsWith(prefix)) continue;
+                Integer orig = com.romanticdining.util.ValidationUtil.parseIntOrNull(name.substring(prefix.length()));
+                Integer repl = com.romanticdining.util.ValidationUtil.parseIntOrNull(req.getParameter(name));
+                if (orig == null || repl == null || repl <= 0 || repl.equals(orig)) continue;
+                if (menuComboDAO.quoteSwap(chosenCombo, orig, repl) == null) {
+                    throw new IllegalArgumentException("Món đổi trong combo không hợp lệ: chỉ đổi sang món cùng loại đang phục vụ, ở món combo cho phép đổi.");
+                }
+                swaps.put(orig, repl);
+                // Mon nhieu phan: so phan muon doi (swapqty_{comboId}_{itemId}); khong gui = doi het
+                Integer portions = com.romanticdining.util.ValidationUtil.parseIntOrNull(req.getParameter("swapqty_" + chosenCombo + "_" + orig));
+                if (portions != null && portions > 0) swapQty.put(orig, portions);
+            }
+        }
+        draft.setSwappedComboQty(swapQty);
+        draft.setSwappedComboItems(swaps);
         java.util.Map<Integer, Integer> extras = new java.util.LinkedHashMap<>();
         String[] itemIds = req.getParameterValues("menuItemId");
         String[] qtys = req.getParameterValues("menuItemQty");
@@ -729,10 +1120,13 @@ public class AdminBookingServlet extends BaseAdminServlet {
         draft.setFoodAllergies(getStr(req, "foodAllergies"));
         draft.setThemeId(getIntOrNull(req, "themeId"));
         draft.setDecorStyleId(getIntOrNull(req, "decorStyleId"));
-        draft.setCakeId(getIntOrNull(req, "cakeId"));
-        draft.setCakeWrittenText(getStr(req, "cakeWrittenText"));
-        draft.setGiftId(getIntOrNull(req, "giftId"));
-        draft.setGiftCardMessage(getStr(req, "giftCardMessage"));
+        // Banh / hoa & qua: tuy chinh va tinh gia giong het trang khach (CakeGiftService kiem tra co, vi, nen, gio trong khung ngoi)
+        com.romanticdining.service.CakeGiftService cakeGift = new com.romanticdining.service.CakeGiftService();
+        cakeGift.applyCakeToDraft(draft, getIntOrNull(req, "cakeId"), getStr(req, "cakeWrittenText"), null,
+                getStr(req, "candleType"), getTime(req, "cakeServingTime"),
+                getStr(req, "cakeSize"), getStr(req, "cakeFlavor"), getStr(req, "cakeColor"), getStr(req, "cakeSpecialRequest"));
+        cakeGift.applyGiftToDraft(draft, getIntOrNull(req, "giftId"), getStr(req, "giftCardMessage"), getTime(req, "giftDeliveryTime"),
+                getStr(req, "giftSize"), getStr(req, "giftColorTone"), getStr(req, "giftSpecialRequest"));
         // Kich ban bat ngo day du (kich ban + nhac/video + may chieu + chup/quay + mat ma): cung kiem tra & tinh phi nhu trang khach
         new com.romanticdining.service.SurpriseService().applySurpriseToDraft(
                 draft,
@@ -758,6 +1152,15 @@ public class AdminBookingServlet extends BaseAdminServlet {
             req.setAttribute("decorStyles", themeDecorDAO.findAllDecorStyles(true));
             req.setAttribute("cakes", cakeGiftDAO.findCakes(null, null, null, null, null, null));
             req.setAttribute("gifts", cakeGiftDAO.findGifts(null, null, null, null));
+            // Bang tuy chinh banh / hoa (dung chung voi trang khach)
+            req.setAttribute("cakeSizeFees", com.romanticdining.service.CakeGiftOptions.CAKE_SIZE_FEE);
+            req.setAttribute("cakeSizeLabels", com.romanticdining.service.CakeGiftOptions.CAKE_SIZE_LABEL);
+            req.setAttribute("candleFees", com.romanticdining.service.CakeGiftOptions.CANDLE_FEE);
+            req.setAttribute("cakeFlavors", com.romanticdining.service.CakeGiftOptions.CAKE_FLAVORS);
+            req.setAttribute("flavorLabels", com.romanticdining.service.CakeGiftOptions.CAKE_FLAVOR_LABEL);
+            req.setAttribute("giftSizeFactors", com.romanticdining.service.CakeGiftOptions.GIFT_SIZE_FACTOR);
+            req.setAttribute("giftSizeLabels", com.romanticdining.service.CakeGiftOptions.GIFT_SIZE_LABEL);
+            req.setAttribute("giftColorTones", com.romanticdining.service.CakeGiftOptions.GIFT_COLOR_TONES);
             req.setAttribute("scripts", surpriseDAO.findAllScripts(null));
             // Ti le coc theo chinh sach nha hang (mac dinh 30% nhu luc tao don) -> hien tien coc du kien o Tam tinh
             com.romanticdining.entity.RestaurantPolicy policy = new com.romanticdining.service.RestaurantSpaceService().getRestaurantPolicy(rid);
@@ -772,11 +1175,23 @@ public class AdminBookingServlet extends BaseAdminServlet {
         req.setAttribute("freeStayHours", (double) BookingService.freeStayHours());
         req.setAttribute("extraHourFee", BookingService.extraHourFee());
         req.setAttribute("maxStayHours", (double) BookingService.maxStayHours());
+        req.setAttribute("photoPricing", com.romanticdining.dao.SurpriseDAO.photoPricing());
+        req.setAttribute("maxExtraChairs", BookingService.maxExtraChairs());
+        req.setAttribute("photoMaxMinutes", com.romanticdining.dao.SurpriseDAO.photoMaxMinutes());
         req.setAttribute("depositMinutes", BookingService.depositPaymentMinutes());
         req.setAttribute("bookingListPath", staffPortal ? "/staff/checkin" : "/admin/checkin");
+        // Ca Quan ly va Nhan vien deu dung duoc 2 che do: dat ban cho khach (hen truoc) va dat nhanh tai quay (vao ngoi ngay)
+        boolean walkIn = isWalkInMode(getStr(req, "mode"), staffPortal);
+        req.setAttribute("walkInMode", walkIn);
         forwardAdminView(req, resp, "/WEB-INF/views/admin/booking-new.jsp", "checkin",
-                (staffPortal ? "Đặt bàn nhanh | L'Amour Staff" : "Đặt bàn cho khách | L'Amour Ops"),
-                staffPortal ? "Đặt bàn nhanh tại quầy" : "Đặt bàn cho khách", null);
+                (walkIn ? "Đặt bàn nhanh tại quầy" : "Đặt bàn cho khách") + (staffPortal ? " | L'Amour Staff" : " | L'Amour Ops"),
+                walkIn ? "Đặt bàn nhanh tại quầy" : "Đặt bàn cho khách", null);
+    }
+
+    /** mode=walkin: khach vao ngoi ngay; mode=customer: dat truoc cho khach; khong chon thi theo cong (Nhan vien = tai quay). */
+    private static boolean isWalkInMode(String mode, boolean staffPortal) {
+        if (mode == null || mode.isBlank()) return staffPortal;
+        return "walkin".equalsIgnoreCase(mode) || "WALK_IN".equalsIgnoreCase(mode);
     }
 
     /** Trang chi tiet co thao tac: Nhan vien = /staff/bookings/detail, Quan ly = /admin/checkin/detail (khong phai trang chi xem). */
@@ -792,6 +1207,28 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 java.util.List<java.util.Map<String, Object>> list = q == null || q.trim().length() < 2
                         ? java.util.List.of() : new com.romanticdining.dao.UserDAO().suggestCustomers(q, 8);
                 com.romanticdining.util.JsonResponseUtil.sendSuccess(resp, "OK", list);
+                return;
+            }
+            if ("1".equals(req.getParameter("check"))) {
+                // Form dat tai quay: kiem tra SDT / email khach ngay khi go -> da co tai khoan web chua, co don dang mo khong
+                String phone = com.romanticdining.util.ValidationUtil.trimOrNull(req.getParameter("phone"));
+                String email = com.romanticdining.util.ValidationUtil.trimOrNull(req.getParameter("email"));
+                com.romanticdining.dao.UserDAO userDAO = new com.romanticdining.dao.UserDAO();
+                // Cung thu tu voi luc tao don tai quay: tim theo email truoc, roi theo SDT
+                com.romanticdining.entity.User any = email != null ? userDAO.findByEmail(email) : null;
+                if (any == null && phone != null) any = userDAO.findByPhone(phone);
+                com.romanticdining.entity.User reg = any != null ? bookingService.findRegisteredCustomer(any.getEmail(), null) : null;
+                if (reg != null && reg.getUserId() != any.getUserId()) reg = null;
+                java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+                data.put("registered", reg != null);
+                data.put("staffAccount", any != null && any.isStaff() && !any.isCustomer());
+                if (reg != null) {
+                    data.put("fullName", reg.getFullName());
+                    data.put("email", reg.getEmail());
+                    data.put("phone", reg.getPhoneNumber());
+                }
+                data.put("openBooking", any != null ? bookingDAO.findOpenBookingSummary(any.getUserId()) : null);
+                com.romanticdining.util.JsonResponseUtil.sendSuccess(resp, "OK", data);
                 return;
             }
             com.romanticdining.entity.User u = q == null ? null

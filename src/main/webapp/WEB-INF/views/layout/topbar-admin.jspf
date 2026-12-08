@@ -15,6 +15,20 @@
         <div class="topbar-right">
             <span class="topbar-date" id="topbarDate"><i class="fa-regular fa-calendar"></i> <span></span></span>
             <a href="${ctx}/home" class="topbar-link" title="Mở trang dành cho khách"><i class="fa-solid fa-arrow-up-right-from-square"></i><span>Trang khách</span></a>
+            <%-- Chuong thong bao: QR tai ban, don moi dat online, tin nhan khach (cap nhat qua /api/live/version?scope=notif) --%>
+            <div class="nb-wrap" id="nbWrap">
+                <button type="button" class="nb-btn" id="nbBtn" aria-label="Thông báo" title="Thông báo">
+                    <i class="fa-regular fa-bell"></i><span class="nb-badge" id="nbBadge" hidden>0</span>
+                </button>
+                <div class="nb-panel" id="nbPanel" hidden>
+                    <div class="nb-head">
+                        <strong>Thông báo</strong>
+                        <button type="button" class="nb-readall" id="nbReadAll">Đánh dấu đã đọc hết</button>
+                    </div>
+                    <a class="nb-chat" id="nbChat" href="${ctx}${portal == 'staff' ? '/staff' : '/admin'}/chat" hidden><i class="fa-regular fa-comments"></i> <span></span></a>
+                    <div class="nb-list" id="nbList"><div class="nb-empty">Chưa có thông báo.</div></div>
+                </div>
+            </div>
             <c:if test="${not empty currentUser}">
                 <div class="topbar-user">
                     <span class="avatar-circle"><c:out value="${currentUser.initials}"/></span>
@@ -35,6 +49,97 @@
     var p = function (n) { return (n < 10 ? '0' : '') + n; };
     var el = document.querySelector('#topbarDate span');
     if (el) el.textContent = days[d.getDay()] + ', ' + p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear();
+})();
+</script>
+<style>
+    .nb-wrap { position: relative; }
+    .nb-btn { position: relative; border: 1px solid var(--color-border, #E8DDD6); background: #fff; width: 38px; height: 38px; border-radius: 10px; cursor: pointer; color: #7B1E3B; font-size: 1.05rem; }
+    .nb-btn.has-new { animation: nbShake 1s ease 2; }
+    @keyframes nbShake { 0%,100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(5deg); } }
+    .nb-badge { position: absolute; top: -6px; right: -6px; background: #DC2626; color: #fff; border-radius: 999px; font-size: .68rem; font-weight: 800; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; }
+    .nb-panel { position: absolute; right: 0; top: 46px; width: 360px; max-width: 92vw; background: #fff; border: 1px solid #E8DDD6; border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.16); z-index: 1200; overflow: hidden; }
+    .nb-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid #F0E6E0; }
+    .nb-readall { border: 0; background: none; color: #7B1E3B; font-size: .78rem; cursor: pointer; font-weight: 600; }
+    .nb-list { max-height: 420px; overflow-y: auto; }
+    .nb-item { display: block; padding: 10px 14px; border-bottom: 1px solid #F6EFEA; color: inherit; text-decoration: none; font-size: .84rem; }
+    .nb-item:hover { background: #FBF6F1; }
+    .nb-item.unread { background: #FFF7FA; border-left: 3px solid #7B1E3B; }
+    .nb-item strong { display: block; color: #2B1D22; }
+    .nb-item small { color: #8A7A72; }
+    .nb-empty { padding: 18px; text-align: center; color: #8A7A72; font-size: .85rem; }
+    .nb-chat { display: block; padding: 9px 14px; background: #EEF2FF; color: #3730A3; font-weight: 700; font-size: .84rem; text-decoration: none; }
+    .nb-chat[hidden], .nb-panel[hidden], .nb-badge[hidden] { display: none; }
+</style>
+<script>
+(function () {
+    var btn = document.getElementById('nbBtn');
+    if (!btn) return;
+    var panel = document.getElementById('nbPanel');
+    var badge = document.getElementById('nbBadge');
+    var list = document.getElementById('nbList');
+    var chat = document.getElementById('nbChat');
+    var CTX = '${ctx}';
+    var PORTAL = '${portal == 'admin' ? 'admin' : 'staff'}';
+    var ICON = { QR_ORDER: 'fa-utensils', QR_CALL: 'fa-bell-concierge', QR_PAYMENT: 'fa-receipt', NEW_BOOKING: 'fa-calendar-plus', CHAT: 'fa-comments', WAITLIST: 'fa-people-line' };
+    var lastTopId = null;
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function ago(ms) {
+        var m = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+        if (m < 1) return 'vừa xong';
+        if (m < 60) return m + ' phút trước';
+        return Math.floor(m / 60) + ' giờ trước';
+    }
+    function post(params) {
+        return fetch(CTX + '/api/live/notifications', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' }, body: params });
+    }
+    function render(d) {
+        var n = d.unread || 0;
+        badge.hidden = n <= 0;
+        badge.textContent = n > 99 ? '99+' : n;
+        if (chat) {
+            chat.hidden = !(d.chatUnread > 0);
+            chat.querySelector('span').textContent = d.chatUnread + ' tin nhắn khách chưa đọc';
+        }
+        var items = d.items || [];
+        if (!items.length) { list.innerHTML = '<div class="nb-empty">Chưa có thông báo.</div>'; }
+        else {
+            list.innerHTML = items.map(function (it) {
+                return '<a class="nb-item' + (it.read ? '' : ' unread') + '" href="' + esc(it.url) + '" data-id="' + it.id + '">'
+                    + '<strong><i class="fa-solid ' + (ICON[it.type] || 'fa-circle-info') + '"></i> ' + esc(it.title) + '</strong>'
+                    + (it.message ? '<span>' + esc(it.message) + '</span><br>' : '')
+                    + '<small>' + ago(it.createdAtMs) + '</small></a>';
+            }).join('');
+        }
+        // Thong bao moi den -> rung chuong + toast
+        var top = items.length && !items[0].read ? items[0].id : null;
+        if (lastTopId !== null && top && top > lastTopId) {
+            btn.classList.remove('has-new'); void btn.offsetWidth; btn.classList.add('has-new');
+            if (window.App && App.toast) App.toast(items[0].title + (items[0].message ? ': ' + items[0].message : ''), 'info');
+        }
+        if (top && (lastTopId === null || top > lastTopId)) lastTopId = top;
+        if (lastTopId === null) lastTopId = 0;
+    }
+    function tick() {
+        if (document.hidden) return;
+        fetch(CTX + '/api/live/version?scope=notif&portal=' + PORTAL, { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (j) { if (j && j.data) render(j.data); })
+            .catch(function () {});
+    }
+    function setOpen(open) { panel.hidden = !open; if (open) panel.setAttribute('data-live-busy', '1'); else panel.removeAttribute('data-live-busy'); }
+    btn.addEventListener('click', function (e) { e.stopPropagation(); setOpen(panel.hidden); if (!panel.hidden) tick(); });
+    document.addEventListener('click', function (e) { if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) setOpen(false); });
+    list.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('.nb-item') : null;
+        if (!a) return;
+        e.preventDefault();
+        var href = a.getAttribute('href');
+        post('id=' + encodeURIComponent(a.getAttribute('data-id'))).finally(function () { location.href = href; });
+    });
+    document.getElementById('nbReadAll').addEventListener('click', function () { post('all=1').then(tick); });
+    tick();
+    setInterval(tick, 5000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
 })();
 </script>
 

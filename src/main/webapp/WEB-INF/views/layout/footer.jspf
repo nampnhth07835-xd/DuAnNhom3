@@ -28,7 +28,8 @@
                 <h4 class="footer-heading">Dành cho khách hàng</h4>
                 <ul class="footer-links">
                     <li><a href="${ctx}/booking/create">Đặt bàn trực tuyến</a></li>
-                    <li><a href="${ctx}/booking/my-bookings">Tra cứu đơn đặt bàn</a></li>
+                    <li><a href="${ctx}/booking/lookup">Tra cứu đơn đặt bàn</a></li>
+                    <li><a href="${ctx}/booking/my-bookings">Đơn đặt bàn của tôi</a></li>
                     <li><a href="${ctx}/account/profile">Hồ sơ &amp; ngày kỷ niệm</a></li>
                     <li><a href="${ctx}/favorites">Danh sách yêu thích</a></li>
                 </ul>
@@ -51,7 +52,7 @@
 </footer>
 <script src="${ctx}/assets/js/app.js?v=20261207g"></script>
 <script src="${ctx}/assets/js/validation.js?v=20261206f"></script>
-<script src="${ctx}/assets/js/ui-controls.js?v=20261207c"></script>
+<script src="${ctx}/assets/js/ui-controls.js?v=20261208e"></script>
 <c:if test="${empty currentUser}">
 <script>
 /* Khach chua dang nhap: chi xem dich vu; bam "Chon" se duoc dua toi trang dang nhap */
@@ -84,5 +85,6 @@
 })();
 </script>
 </c:if>
+<%@ include file="/WEB-INF/views/layout/_chat-widget.jspf" %>
 </body>
 </html>

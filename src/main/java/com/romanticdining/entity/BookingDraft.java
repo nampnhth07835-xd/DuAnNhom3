@@ -19,6 +19,11 @@ public class BookingDraft implements Serializable {
     // 1. Restaurant, Table & Time Slot
     private Integer restaurantId;
     private Integer tableId;
+    /** Ban ghep them (doan dong hon suc chua 1 ban) - chi Quan ly / quay dat ho moi chon duoc; cung tang voi ban chinh. */
+    private java.util.List<Integer> extraTableIds = new java.util.ArrayList<>();
+    // Ke them ghe khi het ban phu hop (toi da 2, mien phi): nhan vien tich cho phep, he thong tinh so ghe can ke
+    private boolean allowExtraChairs;
+    private int extraChairs;
     private Integer slotId;
     private LocalDate bookingDate;
     private int guestCount = 2;
@@ -59,6 +64,11 @@ public class BookingDraft implements Serializable {
     private String candleType;
     private LocalTime cakeSurpriseServingTime;
     private BigDecimal cakePrice = BigDecimal.ZERO;
+    // Tuy chinh banh co san (null = giu nguyen theo mau)
+    private String cakeSize;
+    private String cakeFlavor;
+    private String cakeColor;
+    private String cakeSpecialRequest;
 
     // 4. Gift & Flower Order
     private Integer giftId;
@@ -66,6 +76,10 @@ public class BookingDraft implements Serializable {
     private String giftCardMessage;
     private LocalTime giftDeliveryTimeSpot;
     private BigDecimal giftPrice = BigDecimal.ZERO;
+    // Tuy chinh hoa / qua co san (null = giu nguyen theo mau)
+    private String giftSize;
+    private String giftColorTone;
+    private String giftSpecialRequest;
 
     // 5. Menu, Combo & Dietary
     private Integer comboId;
@@ -73,9 +87,13 @@ public class BookingDraft implements Serializable {
     private BigDecimal comboPrice = BigDecimal.ZERO;
     // originalComboItemId -> replacementItemId
     private Map<Integer, Integer> swappedComboItems = new LinkedHashMap<>();
+    /** So phan doi cua tung mon combo (mon goc -> so phan); khong co = doi het cac phan. */
+    private Map<Integer, Integer> swappedComboQty = new LinkedHashMap<>();
     // extraMenuItemId -> quantity
     private Map<Integer, Integer> extraMenuItemQuantities = new LinkedHashMap<>();
     private BigDecimal extraMenuCost = BigDecimal.ZERO;
+    // Phu thu doi mon trong combo (mon moi dat hon mon goc), da nhan so phan
+    private BigDecimal comboSwapSurcharge = BigDecimal.ZERO;
     private String servingScheduleNote;
     private String foodAllergies;
     private boolean vegetarian;
@@ -95,8 +113,11 @@ public class BookingDraft implements Serializable {
     private BigDecimal photographyFee = BigDecimal.ZERO;
     private String secretPasscode;
 
+    public BigDecimal getComboSwapSurcharge() { return safe(comboSwapSurcharge); }
+    public void setComboSwapSurcharge(BigDecimal v) { this.comboSwapSurcharge = v; }
+
     public BigDecimal getEstimatedMenuCost() {
-        return safe(comboPrice).add(safe(extraMenuCost));
+        return safe(comboPrice).add(safe(comboSwapSurcharge)).add(safe(extraMenuCost));
     }
 
     public BigDecimal getEstimatedThemeCost() {
@@ -182,6 +203,15 @@ public class BookingDraft implements Serializable {
     public void setRestaurantId(Integer restaurantId) { this.restaurantId = restaurantId; }
     public Integer getTableId() { return tableId; }
     public void setTableId(Integer tableId) { this.tableId = tableId; }
+    public boolean isAllowExtraChairs() { return allowExtraChairs; }
+    public void setAllowExtraChairs(boolean allowExtraChairs) { this.allowExtraChairs = allowExtraChairs; }
+    public int getExtraChairs() { return extraChairs; }
+    public void setExtraChairs(int extraChairs) { this.extraChairs = extraChairs; }
+    public java.util.List<Integer> getExtraTableIds() { return extraTableIds; }
+    public void setExtraTableIds(java.util.List<Integer> ids) {
+        this.extraTableIds = ids != null ? new java.util.ArrayList<>(ids) : new java.util.ArrayList<>();
+    }
+    public boolean hasExtraTables() { return extraTableIds != null && !extraTableIds.isEmpty(); }
     public Integer getSlotId() { return slotId; }
     public void setSlotId(Integer slotId) { this.slotId = slotId; }
     public LocalDate getBookingDate() { return bookingDate; }
@@ -260,6 +290,23 @@ public class BookingDraft implements Serializable {
     public void setGiftDeliveryTimeSpot(LocalTime giftDeliveryTimeSpot) { this.giftDeliveryTimeSpot = giftDeliveryTimeSpot; }
     public BigDecimal getGiftPrice() { return giftPrice; }
     public void setGiftPrice(BigDecimal giftPrice) { this.giftPrice = giftPrice; }
+    public String getCakeSize() { return cakeSize; }
+    public void setCakeSize(String cakeSize) { this.cakeSize = cakeSize; }
+    public String getCakeFlavor() { return cakeFlavor; }
+    public void setCakeFlavor(String cakeFlavor) { this.cakeFlavor = cakeFlavor; }
+    public String getCakeColor() { return cakeColor; }
+    public void setCakeColor(String cakeColor) { this.cakeColor = cakeColor; }
+    public String getCakeSpecialRequest() { return cakeSpecialRequest; }
+    public void setCakeSpecialRequest(String cakeSpecialRequest) { this.cakeSpecialRequest = cakeSpecialRequest; }
+    public String getGiftSize() { return giftSize; }
+    public void setGiftSize(String giftSize) { this.giftSize = giftSize; }
+    public String getGiftColorTone() { return giftColorTone; }
+    public void setGiftColorTone(String giftColorTone) { this.giftColorTone = giftColorTone; }
+    public String getGiftSpecialRequest() { return giftSpecialRequest; }
+    public void setGiftSpecialRequest(String giftSpecialRequest) { this.giftSpecialRequest = giftSpecialRequest; }
+    /** Banh co tuy chinh so voi mau (doi co / vi / mau kem / yeu cau them). */
+    public boolean isCakeCustomized() { return cakeSize != null || cakeFlavor != null || cakeColor != null || cakeSpecialRequest != null; }
+    public boolean isGiftCustomized() { return giftSize != null || giftColorTone != null || giftSpecialRequest != null; }
 
     public Integer getComboId() { return comboId; }
     public void setComboId(Integer comboId) { this.comboId = comboId; }
@@ -269,6 +316,8 @@ public class BookingDraft implements Serializable {
     public void setComboPrice(BigDecimal comboPrice) { this.comboPrice = comboPrice; }
     public Map<Integer, Integer> getSwappedComboItems() { return swappedComboItems; }
     public void setSwappedComboItems(Map<Integer, Integer> swappedComboItems) { this.swappedComboItems = swappedComboItems; }
+    public Map<Integer, Integer> getSwappedComboQty() { return swappedComboQty != null ? swappedComboQty : new LinkedHashMap<>(); }
+    public void setSwappedComboQty(Map<Integer, Integer> m) { this.swappedComboQty = m; }
     public Map<Integer, Integer> getExtraMenuItemQuantities() { return extraMenuItemQuantities; }
     public void setExtraMenuItemQuantities(Map<Integer, Integer> extraMenuItemQuantities) { this.extraMenuItemQuantities = extraMenuItemQuantities; }
     public BigDecimal getExtraMenuCost() { return extraMenuCost; }

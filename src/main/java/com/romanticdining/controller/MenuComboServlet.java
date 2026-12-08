@@ -247,8 +247,10 @@ public class MenuComboServlet extends HttpServlet {
                 requireLogin(currentUser);
                 int detailId = ValidationUtil.parseIntOrDefault(req.getParameter("detailId"), 0);
                 int replId = ValidationUtil.parseIntOrDefault(req.getParameter("replacementItemId"), 0);
-                menuService.swapItemInBookingMenu(currentUser.getUserId(), detailId, replId);
-                FlashMessageUtil.setSuccess(req, "Đã đổi món trực tiếp trong đơn đặt bàn!");
+                BigDecimal surcharge = menuService.swapItemInBookingMenu(currentUser.getUserId(), detailId, replId);
+                FlashMessageUtil.setSuccess(req, surcharge != null && surcharge.signum() > 0
+                        ? "Đã đổi món. Món mới đắt hơn món gốc nên cộng phụ thu " + nf.format(surcharge) + " đ/phần vào hóa đơn (trả tại quán)."
+                        : "Đã đổi món trong đơn đặt bàn (không phụ thu).");
 
             // [VŨ - R220 & R223] Gọi thêm món lẻ ngoài Combo (INSERT item_source = 'EXTRA_ITEM') trực tiếp vào đơn đang mở & đồng bộ hóa đơn
             } else if ("addBookingExtraItem".equals(action)) {
@@ -295,16 +297,30 @@ public class MenuComboServlet extends HttpServlet {
                 Integer comboId = ValidationUtil.parseIntOrNull(req.getParameter("comboId"));
                 Map<Integer, Integer> swapped = new LinkedHashMap<>();
                 Map<Integer, Integer> extraQty = new LinkedHashMap<>();
+                Map<Integer, Integer> swapQty = new LinkedHashMap<>();
 
                 Enumeration<String> names = req.getParameterNames();
                 while (names.hasMoreElements()) {
                     String name = names.nextElement();
                     if (name.startsWith("swap_")) {
-                        Integer origId = ValidationUtil.parseIntOrNull(name.substring("swap_".length()));
+                        // Ô đổi món tên swap_{comboId}_{itemId}: chỉ lấy ô thuộc combo đang chọn.
+                        String rest = name.substring("swap_".length());
+                        int us = rest.indexOf('_');
+                        if (us >= 0) {
+                            Integer ofCombo = ValidationUtil.parseIntOrNull(rest.substring(0, us));
+                            if (comboId == null || !comboId.equals(ofCombo)) continue;
+                            rest = rest.substring(us + 1);
+                        }
+                        Integer origId = ValidationUtil.parseIntOrNull(rest);
                         Integer replId = ValidationUtil.parseIntOrNull(req.getParameter(name));
                         if (origId != null && replId != null && replId > 0) {
                             swapped.put(origId, replId);
                         }
+                    } else if (comboId != null && name.startsWith("swapqty_" + comboId + "_")) {
+                        // So phan muon doi cua mon combo nhieu phan (swapqty_{comboId}_{itemId})
+                        Integer origId = ValidationUtil.parseIntOrNull(name.substring(("swapqty_" + comboId + "_").length()));
+                        Integer portions = ValidationUtil.parseIntOrNull(req.getParameter(name));
+                        if (origId != null && portions != null && portions > 0) swapQty.put(origId, portions);
                     } else if (name.startsWith("extraQty_")) {
                         Integer itemId = ValidationUtil.parseIntOrNull(name.substring("extraQty_".length()));
                         Integer qty = ValidationUtil.parseIntOrNull(req.getParameter(name));
@@ -314,6 +330,7 @@ public class MenuComboServlet extends HttpServlet {
                     }
                 }
 
+                draft.setSwappedComboQty(swapQty);
                 menuService.applyMenuToDraft(
                         draft,
                         comboId,

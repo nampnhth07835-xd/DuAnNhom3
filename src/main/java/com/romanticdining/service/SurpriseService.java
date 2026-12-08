@@ -50,6 +50,7 @@ public class SurpriseService {
         if (customVideoUrl != null && !customVideoUrl.isBlank()) {
             draft.setCustomVideoUrl(customVideoUrl.trim());
         }
+        com.romanticdining.util.StayWindow.require(draft, playTimeSpot, "Giờ phát nhạc / video");
         draft.setPlayTimeSpot(playTimeSpot);
         draft.setUseProjector(useProjector);
 
@@ -59,6 +60,9 @@ public class SurpriseService {
                 throw new BusinessException("Gói dịch vụ chụp ảnh/quay phim không hợp lệ.");
             }
             int duration = (photoDurationMinutes != null && photoDurationMinutes > 0) ? photoDurationMinutes : 30;
+            if (duration % 30 != 0 || duration > SurpriseDAO.photoMaxMinutes()) {
+                throw new BusinessException("Thời lượng chụp / quay phải theo bước 30 phút, tối đa " + SurpriseDAO.photoMaxMinutes() + " phút.");
+            }
             BigDecimal fee = SurpriseDAO.resolvePhotoServiceFee(normalizedType, duration);
             draft.setPhotoServiceType(normalizedType);
             draft.setPhotoDurationMinutes(duration);

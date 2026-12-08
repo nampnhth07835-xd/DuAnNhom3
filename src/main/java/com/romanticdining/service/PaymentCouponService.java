@@ -63,6 +63,9 @@ public class PaymentCouponService {
         if (coupon.getAssignedUserId() != null && (currentUserId == null || !coupon.getAssignedUserId().equals(currentUserId))) {
             throw new BusinessException("Mã " + coupon.getCode() + " là voucher riêng của khách hàng khác.");
         }
+        if (currentUserId != null && couponDAO.hasUserUsedCoupon(coupon.getCode(), currentUserId, null)) {
+            throw new BusinessException("Bạn đã dùng mã " + coupon.getCode() + " cho một đơn khác. Mỗi tài khoản chỉ dùng mỗi mã 1 lần.");
+        }
         BigDecimal safeSub = subtotal != null ? subtotal : BigDecimal.ZERO;
         if (safeSub.compareTo(coupon.getMinOrderValue()) < 0) {
             throw new BusinessException("Mã " + coupon.getCode() + " yêu cầu đơn tối thiểu " + coupon.getMinOrderValue().longValue() + "đ.");
@@ -101,6 +104,11 @@ public class PaymentCouponService {
         c.setDiscountType(c.getDiscountType().toUpperCase());
         if (c.getMinOrderValue() == null || c.getMinOrderValue().compareTo(BigDecimal.ZERO) < 0) {
             c.setMinOrderValue(BigDecimal.ZERO);
+        }
+        // Muc giam toi da chi co nghia voi ma giam theo %; de trong / 0 = khong gioi han
+        if (!"PERCENT".equals(c.getDiscountType())
+                || c.getMaxDiscountAmount() == null || c.getMaxDiscountAmount().signum() <= 0) {
+            c.setMaxDiscountAmount(null);
         }
         if (c.getUsageLimit() < 0) c.setUsageLimit(0);
         couponDAO.saveCoupon(c, actorStaffId);
@@ -170,8 +178,7 @@ public class PaymentCouponService {
 
         String txnCode = "CASH".equals(normMethod)
                 ? "CASH-" + booking.getBookingCode()
-                : normMethod + "-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
-                  + "-" + ThreadLocalRandom.current().nextInt(100, 999);
+                : normMethod + "-" + txnSuffix();
 
         // Cashier at-store payments complete immediately as PAID; customer online/QR or CASH payments start as PENDING until confirmed
         String status = (actorStaffId != null)
@@ -184,11 +191,11 @@ public class PaymentCouponService {
     }
 
     public BookingPayment getPaymentById(int paymentId) throws SQLException {
-        return paymentRefundDAO.findPaymentById(paymentId);
+        return withGroupAmount(paymentRefundDAO.findPaymentById(paymentId));
     }
 
     public BookingPayment getPaymentByTransactionCode(String txnCode) throws SQLException {
-        return paymentRefundDAO.findPaymentByTransactionCode(txnCode);
+        return withGroupAmount(paymentRefundDAO.findPaymentByTransactionCode(txnCode));
     }
 
     public BookingPayment confirmQrPayment(String txnCode) throws SQLException {
@@ -213,6 +220,10 @@ public class PaymentCouponService {
         }
         if (p == null) {
             throw new BusinessException("Không tìm thấy giao dịch thanh toán với mã: " + txnCode);
+        }
+        if (isGroupQrMaster(txnCode.trim())) {
+            confirmGroupSiblings(txnCode.trim());
+            p = withGroupAmount(p);
         }
         return p;
     }
@@ -258,6 +269,9 @@ public class PaymentCouponService {
         } catch (IllegalArgumentException ex) {
             throw new BusinessException(ex.getMessage(), ex);
         }
+        if ("PROCESSED".equalsIgnoreCase(status) || "REJECTED".equalsIgnoreCase(status)) {
+            CustomerEmailService.refundProcessed(refundId, status.toUpperCase());
+        }
     }
 
     // ===================== THANH TOAN TAI QUAY (TIEN MAT / QR) =====================
@@ -297,8 +311,7 @@ public class PaymentCouponService {
         BigDecimal need = deposit.subtract(booking.getTotalPaid()).max(BigDecimal.ZERO);
         if (need.signum() <= 0) throw new BusinessException("Đơn không cần chuyển khoản tiền cọc.");
         paymentRefundDAO.failPendingPayments(bookingId);
-        String txn = "QR-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
-                + "-" + ThreadLocalRandom.current().nextInt(100, 999);
+        String txn = "QR-" + txnSuffix();
         int paymentId = paymentRefundDAO.recordPayment(bookingId, "DEPOSIT", "QR", txn, need,
                 BookingStatus.PAYMENT_PENDING, actorStaffId);
         return paymentRefundDAO.findPaymentById(paymentId);
@@ -311,9 +324,19 @@ public class PaymentCouponService {
      */
     public CounterPaymentResult processCounterPayment(int bookingId, String method, BigDecimal cashReceived,
                                                       int actorStaffId) throws SQLException {
+        return processCounterPayment(bookingId, method, cashReceived, null, actorStaffId);
+    }
+
+    /**
+     * Nhu tren, them MIXED (Hon hop): khach tra mot phan tien mat (cashPart, phai nho hon so can thu) ->
+     * ghi 1 giao dich CASH da thu cho phan do, roi tao giao dich QR cho (PENDING) cho phan con lai
+     * va chuyen sang man quet QR hien co. Thong ke / hoa don tach dung tien mat va chuyen khoan theo tung giao dich.
+     */
+    public CounterPaymentResult processCounterPayment(int bookingId, String method, BigDecimal cashReceived,
+                                                      BigDecimal cashPart, int actorStaffId) throws SQLException {
         String m = method != null ? method.trim().toUpperCase() : "";
-        if (!"CASH".equals(m) && !"QR".equals(m)) {
-            throw new BusinessException("Chỉ hỗ trợ thanh toán Tiền mặt hoặc Chuyển khoản QR.");
+        if (!"CASH".equals(m) && !"QR".equals(m) && !"MIXED".equals(m)) {
+            throw new BusinessException("Chỉ hỗ trợ thanh toán Tiền mặt, Chuyển khoản QR hoặc Hỗn hợp.");
         }
         Booking booking = bookingDAO.findBookingById(bookingId);
         if (booking == null) throw new BusinessException("Đơn đặt bàn không tồn tại.");
@@ -343,10 +366,169 @@ public class PaymentCouponService {
             return new CounterPaymentResult(paymentId, "CASH", due, cashReceived, change);
         }
 
-        String txn = "QR-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
-                + "-" + ThreadLocalRandom.current().nextInt(100, 999);
-        int paymentId = paymentRefundDAO.recordPayment(bookingId, "REMAINING_AT_STORE", "QR", txn, due,
+        BigDecimal qrAmount = due;
+        if ("MIXED".equals(m)) {
+            BigDecimal part = validateCashPart(cashPart, due);
+            int cashId = paymentRefundDAO.recordPayment(bookingId, "REMAINING_AT_STORE", "CASH",
+                    "CASH-" + booking.getBookingCode() + "-MIX" + ThreadLocalRandom.current().nextInt(100, 999),
+                    part, BookingStatus.PAYMENT_PAID, actorStaffId);
+            paymentRefundDAO.saveCashDetails(cashId, part, BigDecimal.ZERO);
+            qrAmount = due.subtract(part);
+        }
+
+        String txn = "QR-" + txnSuffix();
+        int paymentId = paymentRefundDAO.recordPayment(bookingId, "REMAINING_AT_STORE", "QR", txn, qrAmount,
                 BookingStatus.PAYMENT_PENDING, actorStaffId);
-        return new CounterPaymentResult(paymentId, "QR", due, null, null);
+        return new CounterPaymentResult(paymentId, "QR", qrAmount, "MIXED".equals(m) ? due.subtract(qrAmount) : null, null);
+    }
+
+    /** Phan tien mat cua thanh toan hon hop: lon hon 0, nho hon so can thu, lam tron den dong. */
+    private static BigDecimal validateCashPart(BigDecimal cashPart, BigDecimal due) {
+        if (cashPart == null || cashPart.signum() <= 0) {
+            throw new BusinessException("Vui lòng nhập số tiền khách trả bằng tiền mặt.");
+        }
+        BigDecimal part = cashPart.setScale(0, java.math.RoundingMode.DOWN);
+        if (part.compareTo(due) >= 0) {
+            throw new BusinessException("Phần tiền mặt phải nhỏ hơn số cần thu "
+                    + String.format("%,d", due.longValue()).replace(',', '.') + "đ. Nếu khách trả đủ bằng tiền mặt, chọn Tiền mặt.");
+        }
+        if (part.signum() <= 0) throw new BusinessException("Phần tiền mặt không hợp lệ.");
+        return part;
+    }
+
+    // ================= Thanh toan gop ca nhom ban lien ket =================
+
+    public record GroupPaymentResult(int paymentId, String method, BigDecimal amount,
+                                     BigDecimal cashReceived, BigDecimal change, int tableCount) {}
+
+    /** Ma QR thu gop ca nhom: QRG-yyyyMMddHHmmss-XXXXXXXXXX (ma chinh); cac ban con lai: ma chinh + "-" + bookingId. */
+    public static boolean isGroupQrMaster(String code) {
+        // Ma cu: 3 chu so; ma moi: 10 ky tu ngau nhien. Ma con co them "-bookingId" nen khong khop
+        return code != null && code.matches("QRG-[0-9]{14}-[0-9A-Z]{3,10}");
+    }
+
+    private static final java.security.SecureRandom TXN_RANDOM = new java.security.SecureRandom();
+    private static final char[] TXN_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray();
+
+    /**
+     * Phan duoi ma giao dich: yyyyMMddHHmmss + 10 ky tu ngau nhien (SecureRandom, ~10^15 kha nang moi giay).
+     * Ma QR mo duoc trang xac nhan thanh toan cong khai nen khong duoc doan / do duoc.
+     */
+    static String txnSuffix() {
+        StringBuilder sb = new StringBuilder(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))).append('-');
+        for (int i = 0; i < 10; i++) sb.append(TXN_CHARS[TXN_RANDOM.nextInt(TXN_CHARS.length)]);
+        return sb.toString();
+    }
+
+    /**
+     * Thu mot lan cho ca nhom ban (khach quen nhau, tra chung). Tien duoc chia vao tung don dung so con lai
+     * cua ban do, nen hoa don / bao cao tung ban van chinh xac.
+     *  - CASH: khach dua >= tong con lai ca nhom; tien thoi ghi vao giao dich cuoi.
+     *  - QR: mot ma QR cho tong tien; khach xac nhan 1 lan -> tat ca giao dich cua nhom cung duoc ghi nhan.
+     */
+    public GroupPaymentResult processGroupCounterPayment(List<Integer> bookingIds, String method, BigDecimal cashReceived,
+                                                         int actorStaffId) throws SQLException {
+        return processGroupCounterPayment(bookingIds, method, cashReceived, null, actorStaffId);
+    }
+
+    /**
+     * Nhu tren, them MIXED (Hon hop) cho ca nhom: phan tien mat (nho hon tong con lai) duoc chia lan luot vao tung ban
+     * (ban dau tra du truoc), moi ban 1 giao dich CASH da thu; phan con lai cua cac ban gom vao 1 ma QR gop (QRG-...).
+     */
+    public GroupPaymentResult processGroupCounterPayment(List<Integer> bookingIds, String method, BigDecimal cashReceived,
+                                                         BigDecimal cashPart, int actorStaffId) throws SQLException {
+        String m = method != null ? method.trim().toUpperCase() : "";
+        if (!"CASH".equals(m) && !"QR".equals(m) && !"MIXED".equals(m)) {
+            throw new BusinessException("Chỉ hỗ trợ thanh toán Tiền mặt, Chuyển khoản QR hoặc Hỗn hợp.");
+        }
+        List<Booking> payable = new java.util.ArrayList<>();
+        List<BigDecimal> dues = new java.util.ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        for (Integer id : bookingIds) {
+            Booking b = bookingDAO.findBookingById(id);
+            if (b == null || BookingStatus.CANCELLED.equalsIgnoreCase(b.getBookingStatus())) continue;
+            BookingBillSummary bill = bookingDAO.findBillByBookingId(id);
+            BigDecimal due = bill != null && bill.getRemainingAmount() != null ? bill.getRemainingAmount() : BigDecimal.ZERO;
+            if (due.signum() <= 0) continue;
+            if (BookingStatus.PENDING.equalsIgnoreCase(b.getBookingStatus())) {
+                throw new BusinessException("Bàn " + b.getTableNumber() + " (đơn " + b.getBookingCode()
+                        + ") chưa được xác nhận / chưa thanh toán cọc, không thể thu tiền tại quầy.");
+            }
+            payable.add(b);
+            dues.add(due);
+            total = total.add(due);
+        }
+        if (payable.isEmpty()) throw new BusinessException("Cả nhóm bàn đã được thanh toán đủ.");
+
+        for (Booking b : payable) paymentRefundDAO.failPendingPayments(b.getBookingId());
+
+        if ("CASH".equals(m)) {
+            if (cashReceived == null || cashReceived.compareTo(total) < 0) {
+                throw new BusinessException("Số tiền khách đưa phải từ " + String.format("%,d", total.longValue()).replace(',', '.') + "đ trở lên.");
+            }
+            BigDecimal change = cashReceived.subtract(total);
+            int lastId = 0;
+            for (int i = 0; i < payable.size(); i++) {
+                Booking b = payable.get(i);
+                BigDecimal due = dues.get(i);
+                int pid = paymentRefundDAO.recordPayment(b.getBookingId(), "REMAINING_AT_STORE", "CASH",
+                        "CASH-" + b.getBookingCode() + "-" + ThreadLocalRandom.current().nextInt(100, 999),
+                        due, BookingStatus.PAYMENT_PAID, actorStaffId);
+                boolean last = i == payable.size() - 1;
+                paymentRefundDAO.saveCashDetails(pid, last ? due.add(change) : due, last ? change : BigDecimal.ZERO);
+                lastId = pid;
+            }
+            return new GroupPaymentResult(lastId, "CASH", total, cashReceived, change, payable.size());
+        }
+
+        BigDecimal cashUsed = BigDecimal.ZERO;
+        if ("MIXED".equals(m)) {
+            BigDecimal left = validateCashPart(cashPart, total);
+            cashUsed = left;
+            for (int i = 0; i < payable.size() && left.signum() > 0; i++) {
+                Booking b = payable.get(i);
+                BigDecimal take = left.min(dues.get(i));
+                int pid = paymentRefundDAO.recordPayment(b.getBookingId(), "REMAINING_AT_STORE", "CASH",
+                        "CASH-" + b.getBookingCode() + "-MIX" + ThreadLocalRandom.current().nextInt(100, 999),
+                        take, BookingStatus.PAYMENT_PAID, actorStaffId);
+                paymentRefundDAO.saveCashDetails(pid, take, BigDecimal.ZERO);
+                dues.set(i, dues.get(i).subtract(take));
+                left = left.subtract(take);
+            }
+        }
+
+        String base = "QRG-" + txnSuffix();
+        int masterId = 0;
+        for (int i = 0; i < payable.size(); i++) {
+            if (dues.get(i).signum() <= 0) continue; // ban da tra du bang phan tien mat
+            Booking b = payable.get(i);
+            int pid = paymentRefundDAO.recordPayment(b.getBookingId(), "REMAINING_AT_STORE", "QR",
+                    masterId == 0 ? base : base + "-" + b.getBookingId(), dues.get(i), BookingStatus.PAYMENT_PENDING, actorStaffId);
+            if (masterId == 0) masterId = pid;
+        }
+        return new GroupPaymentResult(masterId, "QR", total.subtract(cashUsed), "MIXED".equals(m) ? cashUsed : null, null, payable.size());
+    }
+
+    /** Ma QR gop: hien tong tien ca nhom thay vi so tien cua rieng ban dau tien. */
+    private BookingPayment withGroupAmount(BookingPayment p) throws SQLException {
+        if (p == null || !isGroupQrMaster(p.getTransactionCode())) return p;
+        BigDecimal sum = BigDecimal.ZERO;
+        for (BookingPayment x : paymentRefundDAO.findPaymentsByCodeBase(p.getTransactionCode())) {
+            if (!"FAILED".equalsIgnoreCase(x.getPaymentStatus()) && x.getAmount() != null) sum = sum.add(x.getAmount());
+        }
+        if (sum.signum() > 0) p.setAmount(sum);
+        return p;
+    }
+
+    /** Khach xac nhan ma QR gop -> ghi nhan luon cac giao dich con lai cua nhom. */
+    private void confirmGroupSiblings(String masterCode) throws SQLException {
+        for (BookingPayment x : paymentRefundDAO.findPaymentsByCodeBase(masterCode)) {
+            if (masterCode.equals(x.getTransactionCode()) || !"PENDING".equalsIgnoreCase(x.getPaymentStatus())) continue;
+            try {
+                paymentRefundDAO.confirmQrPaymentByCode(x.getTransactionCode());
+            } catch (IllegalArgumentException ex) {
+                // ban nay da tra bang cach khac / da huy -> bo qua, cac ban con lai van ghi nhan
+            }
+        }
     }
 }

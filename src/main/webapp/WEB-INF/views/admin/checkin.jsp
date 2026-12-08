@@ -83,6 +83,8 @@
                         <input name="time" type="time" step="300" class="form-control" value="${mapTime}" aria-label="Giờ">
                         <button type="submit" class="btn btn-outline btn-sm">Xem</button>
                         <a href="${ctx}${bookingListPath}" class="btn btn-ghost btn-sm">Bây giờ</a>
+                        <a href="${ctx}${portal == 'staff' ? '/staff/bookings' : '/admin/bookings'}?view=timeline&date=${mapDate}" class="btn btn-ghost btn-sm" title="Dòng thời gian cả ngày theo từng bàn"><i class="fa-solid fa-chart-gantt"></i> Dòng thời gian</a>
+                        <a href="${ctx}${portal == 'staff' ? '/staff/bookings' : '/admin/bookings'}?view=calendar" class="btn btn-ghost btn-sm" title="Lịch đặt bàn cả tháng"><i class="fa-regular fa-calendar"></i> Lịch tháng</a>
                     </form>
                 </div>
                 <div class="card-body">
@@ -91,6 +93,7 @@
                         <span class="badge" style="background: #DBEAFE; color: #1E40AF;">Khách đang ngồi ${countOccupied}</span>
                         <span class="badge badge-primary">Đã đặt ${countBooked}</span>
                         <span class="badge badge-warning">Chờ cọc / xác nhận ${countPending}</span>
+                        <span class="badge" style="background: #FEF9C3; color: #854D0E;">Đang dọn ${empty countCleaning ? 0 : countCleaning}</span>
                         <span class="badge" style="background: #FBEFF3; color: #7B1E3B; border: 1px dashed #7B1E3B;" title="Bàn còn trống lúc này nhưng đã có đơn trong 24 giờ tới">Có đơn sắp tới ${countUpcoming}</span>
                         <span class="text-muted" style="font-size: 0.82rem;">/ ${countTables} bàn<c:if test="${not empty slotName}"> · ca <c:out value="${slotName}"/></c:if></span>
                     </div>
@@ -100,7 +103,7 @@
             <div class="card ck-panel">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chair"></i> Thông tin bàn</h3></div>
                 <div class="card-body" id="fmPanel">
-                    <p class="text-muted mb-0">Bấm vào một bàn trên sơ đồ để xem khách, check-in, đặt bàn trống hoặc gộp / tách bàn.</p>
+                    <p class="text-muted mb-0">Bấm vào một thẻ bàn (hoặc một thanh đơn trên Dòng thời gian) để xem khách, check-in, đổi bàn, lên món, thanh toán hoặc đặt bàn trống. Kéo thẻ bàn thả vào bàn trống để đổi bàn, thả vào bàn có đơn để gộp hóa đơn.</p>
                 </div>
             </div>
         </div>
@@ -216,7 +219,7 @@
     @media (max-width: 1100px) { .ck-layout { grid-template-columns: 1fr; } .ck-panel { position: static; } }
 </style>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261207a"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261208w"></script>
 <script>
 (function () {
     const CTX = '${ctx}';
@@ -237,6 +240,7 @@
     function hidden(name, value) { return '<input type="hidden" name="' + name + '" value="' + esc(value) + '">'; }
     // Ban trong hop le de doi khi check-in (theo tung don): mac dinh ban da dat, kem tang / so cho / phu phi
     const CHECKIN_TABLES = ${empty checkinTablesJson ? '{}' : checkinTablesJson};
+    const QR_WAITING = ${empty qrWaitingJson ? '{}' : qrWaitingJson};
     function checkinTableSelect(b, tableId, tableNumber) {
         const list = CHECKIN_TABLES[b.bookingId] || [];
         const others = list.filter(x => !x.current);
@@ -267,7 +271,9 @@
                 + row('SĐT', esc(b.bookerPhone))
                 + row('Số khách', b.guestCount + ' người')
                 + row('Giờ', esc(b.time))
+                + (b.status === 'ARRIVED' ? row('Đang dùng bữa', b.checkedInAt ? (function () { const m = Math.max(0, Math.floor((Date.now() - Number(b.checkedInAt)) / 60000)); return '<strong>' + (m >= 60 ? Math.floor(m / 60) + ' giờ ' + (m % 60) + ' phút' : m + ' phút') + '</strong> (vào bàn lúc ' + new Date(Number(b.checkedInAt)).toTimeString().slice(0, 5) + ')'; })() : 'Đang ngồi') : '')
                 + row('Trạng thái', esc(b.awaitingDeposit ? 'Đang chờ chuyển khoản cọc' : (STATUS_VI[b.status] || b.status)) + (b.extra ? ' · bàn gộp' : ''))
+                + (b.linkLabel ? row('Bàn liên kết', '<a href="' + DETAIL + '?id=' + b.bookingId + '#linked-tables">🔗 ' + esc(b.linkLabel) + '</a>') : '')
                 + row('Còn phải trả', vnd(b.remaining));
             const canCheckin = IS_TODAY && !b.awaitingDeposit && (b.status === 'CONFIRMED' || b.status === 'PENDING');
             if (canCheckin) {
@@ -282,16 +288,44 @@
                     + '</form>';
             }
             html += '<div style="display: grid; gap: 6px; margin-top: 8px;">';
+            if (b.status === 'ARRIVED' && !b.extra) {
+                // Doi ban nhanh cho khach dang ngoi (ban cu chuyen sang "Dang don")
+                const free = (DATA.tables || []).filter(x => (x.mapStatus === 'AVAILABLE') && String(x.tableId) !== String(t.tableId));
+                if (free.length) {
+                    html += '<form method="post" action="' + LIST + '" style="display: grid; grid-template-columns: 1fr auto; gap: 6px;"'
+                        + ' data-confirm="' + esc('Chuyển khách ' + b.bookerName + ' (đơn ' + b.bookingCode + ') từ Bàn ' + t.tableNumber + ' sang bàn đã chọn? Bàn ' + t.tableNumber + ' sẽ chuyển sang Đang dọn.') + '">'
+                        + hidden('action', 'moveTable') + hidden('bookingId', b.bookingId)
+                        + hidden('returnTo', 'floormap') + hidden('mapDate', MAP_DATE) + hidden('mapTime', MAP_TIME)
+                        + '<select name="targetTableId" class="form-select" required><option value="">Đổi sang bàn trống...</option>'
+                        + free.map(x => '<option value="' + esc(x.tableId) + '"' + (x.capacity < b.guestCount ? ' disabled' : '') + '>Bàn ' + esc(x.tableNumber) + ' · ' + esc(x.areaName) + ' · ' + x.capacity + ' chỗ · +' + Number(x.surcharge || 0).toLocaleString('vi-VN') + 'đ</option>').join('')
+                        + '</select><button type="submit" class="btn btn-outline btn-sm"><i class="fa-solid fa-right-left"></i> Đổi bàn</button></form>';
+                }
+            }
             if (b.status === 'ARRIVED' && b.remaining > 0) {
                 html += '<a class="btn btn-success btn-sm" href="' + BASE + '/bookings/checkout?id=' + b.bookingId + '"><i class="fa-solid fa-cash-register"></i> Thanh toán</a>';
             }
             if (b.status === 'ARRIVED') {
                 html += '<a class="btn btn-outline btn-sm" href="' + DETAIL + '?id=' + b.bookingId + '#service-checklist"><i class="fa-solid fa-bell-concierge"></i> Gọi thêm món / lên đồ</a>';
+                // QR tai ban: in ma cho khach tu goi mon / goi nhan vien; so yeu cau khach dang cho xu ly
+                const qrWait = QR_WAITING[b.bookingId] || 0;
+                if (qrWait > 0) {
+                    html += '<a class="btn btn-primary btn-sm" href="' + DETAIL + '?id=' + b.bookingId + '#qr-requests"><i class="fa-solid fa-bell"></i> ' + qrWait + ' yêu cầu từ QR tại bàn</a>';
+                }
+                html += '<a class="btn btn-outline btn-sm" target="_blank" href="' + BASE + '/table-qr/print?id=' + b.bookingId + '"><i class="fa-solid fa-qrcode"></i> Mở / in mã QR tại bàn</a>';
             }
             if (b.status === 'CONFIRMED' || b.status === 'ARRIVED') {
                 html += '<a class="btn btn-outline btn-sm" href="' + DETAIL + '?id=' + b.bookingId + '#table-ops"><i class="fa-solid fa-object-group"></i> Gộp / tách bàn</a>';
+                html += '<a class="btn btn-outline btn-sm" href="' + DETAIL + '?id=' + b.bookingId + '&companion=1#companion-guests"><i class="fa-solid fa-user-plus"></i> Khách đến thêm</a>';
             }
             html += '<a class="btn btn-ghost btn-sm" href="' + DETAIL + '?id=' + b.bookingId + '">Xem chi tiết đơn</a></div>';
+        } else if (status === 'CLEANING') {
+            const left = Math.max(0, Math.ceil((Number(t.cleaningUntilMs || 0) - Date.now()) / 60000));
+            html += '<div class="mt-2" style="border: 1px dashed #CA8A04; border-radius: 10px; padding: 8px 10px; background: #FEF9C3; font-size: 0.85rem;">'
+                + '<strong style="color: #854D0E;"><i class="fa-solid fa-broom"></i> Bàn đang dọn</strong>'
+                + '<div>Còn khoảng ' + left + ' phút (thời gian dọn bàn giữa 2 lượt khách).</div></div>'
+                + '<form method="post" action="' + LIST + '" class="mt-2" data-confirm="' + esc('Xác nhận Bàn ' + t.tableNumber + ' đã dọn xong?') + '">'
+                + hidden('action', 'finishCleaning') + hidden('tableId', t.tableId) + hidden('mapDate', MAP_DATE) + hidden('mapTime', MAP_TIME)
+                + '<button type="submit" class="btn btn-primary btn-sm w-full"><i class="fa-solid fa-check"></i> Dọn bàn xong sớm</button></form>';
         } else if (status === 'AVAILABLE') {
             const up = t.upcoming;
             if (up) {
@@ -322,6 +356,12 @@
 
     LiveFloorMap.render(document.getElementById('staffFloorMap'), DATA, {
         staffMode: true,
+        ctx: CTX,
+        postUrl: LIST,
+        newBookingUrl: BASE + '/bookings/new',
+        mapDate: MAP_DATE,
+        mapTime: MAP_TIME,
+        isToday: IS_TODAY,
         onTableClick: function (t, status) { showPanel(t, status); return true; }
     });
 })();

@@ -1,0 +1,30 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Dung chung cho invoice.jsp / invoice-group.jsp:
+     (1) tong da thu tach Tien mat / Chuyen khoan; (2) phieu tam tinh: ma QR chuyen khoan so tien con lai --%>
+<c:if test="${not empty paySplit and paySplit.total > 0}">
+    <div class="totals" style="margin-top: 4px; font-size: 0.88rem;">
+        <div class="totals-row" style="color: #555;">
+            <span><i class="fa-solid fa-money-bill-wave"></i> trong đó tiền mặt:</span>
+            <span><fmt:formatNumber value="${paySplit.cash}" type="number" groupingUsed="true"/> đ</span>
+        </div>
+        <div class="totals-row" style="color: #555;">
+            <span><i class="fa-solid fa-building-columns"></i> trong đó chuyển khoản / QR:</span>
+            <span><fmt:formatNumber value="${paySplit.transfer}" type="number" groupingUsed="true"/> đ</span>
+        </div>
+    </div>
+</c:if>
+<c:if test="${provisional and not empty transferAmount}">
+    <div class="prov-qr" style="display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin-top: 20px; padding: 16px 18px; border: 2px dashed #7B1E3B; border-radius: 12px; background: #FFF9FB; page-break-inside: avoid;">
+        <img src="${transferQrImage}" alt="Mã QR chuyển khoản" width="170" height="170"
+             style="display: block; background: #FFF; border: 1px solid #EEE; border-radius: 8px; object-fit: contain;"
+             data-fallback="${transferQrFallback}" onerror="if (this.dataset.fallback &amp;&amp; this.src !== this.dataset.fallback) { this.src = this.dataset.fallback; }">
+        <div style="font-size: 0.9rem; line-height: 1.7;">
+            <div style="font-weight: 800; color: #7B1E3B; font-size: 1rem;">Quét mã để chuyển khoản số tiền còn lại</div>
+            <div>Số tiền: <strong style="font-size: 1.1rem;"><fmt:formatNumber value="${transferAmount}" type="number" groupingUsed="true"/> đ</strong></div>
+            <div>Ngân hàng: <strong><c:out value="${bankName}"/></strong> · STK: <strong><c:out value="${bankAccount}"/></strong></div>
+            <div>Chủ tài khoản: <strong><c:out value="${bankOwner}"/></strong></div>
+            <div>Nội dung: <strong><c:out value="${transferContent}"/></strong></div>
+            <div style="color: #8A7F7B; font-size: 0.8rem;">Đây là phiếu tạm tính, chưa phải hóa đơn thanh toán. Số tiền có thể thay đổi nếu gọi thêm món hoặc ngồi quá giờ.</div>
+        </div>
+    </div>
+</c:if>

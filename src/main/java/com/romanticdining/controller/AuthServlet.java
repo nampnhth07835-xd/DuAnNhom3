@@ -136,7 +136,12 @@ public class AuthServlet extends HttpServlet {
             HttpSession session = establishAuthenticatedSession(req, result.user());
             session.setAttribute("otpResendAvailableAt", System.currentTimeMillis() + 60_000L);
 
-            FlashMessageUtil.setSuccess(req, "Đăng ký thành công! Vui lòng kiểm tra email để lấy mã OTP xác thực.");
+            int counterBookings = authService.countClaimableCounterBookings(phone);
+            FlashMessageUtil.setSuccess(req, "Đăng ký thành công! Vui lòng kiểm tra email để lấy mã OTP xác thực."
+                    + (counterBookings > 0
+                    ? " Có " + counterBookings + " đơn đặt tại quầy dùng số điện thoại này: vào \"Tra cứu đơn\", nhập số điện thoại"
+                    + " + mã đơn (in trên hóa đơn / phiếu) để gắn đơn vào tài khoản."
+                    : ""));
             resp.sendRedirect(req.getContextPath() + "/auth/verify-otp?type=EMAIL");
         } catch (BusinessException ex) {
             req.setAttribute("errorMessage", ex.getMessage());

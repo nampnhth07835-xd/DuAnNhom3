@@ -26,6 +26,16 @@
                 <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}&download=pdf" target="_blank" class="btn btn-outline btn-sm">
                     <i class="fa-solid fa-file-pdf"></i> Tải PDF
                 </a>
+                <c:if test="${isArrived and not empty bill and bill.remainingAmount > 0}">
+                    <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}&provisional=1" target="_blank" class="btn btn-outline btn-sm" title="Phiếu tạm tính kèm mã QR chuyển khoản, đưa khách kiểm tra trước khi thanh toán">
+                        <i class="fa-solid fa-file-invoice"></i> Phiếu tạm tính
+                    </a>
+                </c:if>
+                <c:if test="${isArrived and not empty tableQrToken}">
+                    <a href="${ctx}${portalBase}/table-qr/print?id=${booking.bookingId}" target="_blank" class="btn btn-outline btn-sm" title="Mở / in mã QR đặt trên bàn cho khách tự gọi món, gọi nhân viên">
+                        <i class="fa-solid fa-qrcode"></i> Mã QR tại bàn
+                    </a>
+                </c:if>
                 <c:if test="${booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED'}">
                     <form method="post" action="${ctx}${portalBase}/bookings" style="display: inline;">
                         <input type="hidden" name="action" value="resendEmail">
@@ -187,6 +197,8 @@
                         <input type="hidden" name="bookingId" value="${booking.bookingId}">
                         <input type="hidden" name="bookingStatus" value="COMPLETED">
                         <c:if test="${pendingChecklist > 0}"><input type="hidden" name="confirmPendingServices" value="1"></c:if>
+                        <input type="time" name="leftAt" class="form-control" style="display: inline-block; width: 118px; padding: 3px 6px; font-size: 0.8rem;"
+                               title="Giờ khách thực sự rời bàn (chỉ nhập khi hoàn tất muộn, để trống = bây giờ). Phí ngồi quá giờ tính đến giờ này.">
                         <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-flag-checkered"></i> Hoàn tất đơn</button>
                     </form>
                                 </span>
@@ -204,6 +216,7 @@
         <div class="bd-grid">
             <%-- ============ COT TRAI: thong tin khach, dich vu da dat, phuc vu tai ban ============ --%>
             <div class="bd-col">
+                <%@ include file="/WEB-INF/views/admin/_qr-requests.jspf" %>
                 <div class="card">
                     <div class="card-header"><h3 class="mb-0"><i class="fa-regular fa-address-card"></i> Thông tin khách &amp; đặt bàn</h3></div>
                     <div class="card-body grid grid-2" style="gap: 12px; font-size: 0.9rem;">
@@ -489,9 +502,28 @@
                                         <c:if test="${not mlEditable}"><strong>${ml.quantity} ×</strong></c:if>
                                         <c:out value="${ml.itemName}"/>
                                         <c:if test="${ml.itemSource != 'EXTRA_ITEM'}"><span class="badge badge-info ml-tag" title="Món nằm trong Combo, không sửa / hủy riêng">Thuộc Combo</span></c:if>
-                                        <c:if test="${ml.prepStatus != 'PENDING'}"><span class="badge badge-success ml-tag" title="Bếp đã nhận / đã làm món này, không thể sửa số lượng hay hủy">Đã lên bếp</span></c:if>
+                                        <%-- Tien do tu dong: chua check-in = Cho lam, khach dang ngoi = Dang lam, da len = Da xong --%>
+                                        <c:set var="mlDone" value="${ml.prepStatus == 'COMPLETED' or booking.bookingStatus == 'COMPLETED'}"/>
+                                        <c:choose>
+                                            <c:when test="${mlDone}"><span class="badge badge-success ml-tag"><i class="fa-solid fa-circle-check"></i> Đã xong</span></c:when>
+                                            <c:when test="${isArrived}"><span class="badge badge-warning ml-tag" title="Khách đang ngồi, bếp đang làm món"><i class="fa-solid fa-fire-burner"></i> Đang làm</span></c:when>
+                                            <c:otherwise><span class="badge badge-neutral ml-tag" title="Khách chưa check-in"><i class="fa-regular fa-clock"></i> Chờ làm</span></c:otherwise>
+                                        </c:choose>
                                     </span>
                                     <span class="ml-actions">
+                                        <c:if test="${isArrived}">
+                                            <form method="post" action="${ctx}${portalBase}/bookings" style="display: inline;"
+                                                  data-confirm="${mlDone ? 'Hoàn tác: '.concat(mlName).concat(' quay lại Đang làm?') : 'Xác nhận đã lên '.concat(mlName).concat(' cho khách?')}">
+                                                <input type="hidden" name="action" value="${mlDone ? 'unserveMenuItem' : 'serveMenuItem'}">
+                                                <input type="hidden" name="returnTo" value="${rt}">
+                                                <input type="hidden" name="bookingId" value="${booking.bookingId}">
+                                                <input type="hidden" name="detailId" value="${ml.detailId}">
+                                                <c:choose>
+                                                    <c:when test="${mlDone}"><button type="submit" class="btn btn-ghost btn-sm svc-undo" title="Bấm nhầm? Đưa món về Đang làm"><i class="fa-solid fa-rotate-left"></i></button></c:when>
+                                                    <c:otherwise><button type="submit" class="btn btn-outline btn-sm" style="padding: 2px 10px;"><i class="fa-solid fa-bell-concierge"></i> Lên món</button></c:otherwise>
+                                                </c:choose>
+                                            </form>
+                                        </c:if>
                                         <c:if test="${mlEditable}">
                                             <%-- [-] SL [+] chuan iPOS: moi lan bam doi 1 phan; bot ve 0 = huy mon (hoi xac nhan) --%>
                                             <form method="post" action="${ctx}${portalBase}/bookings" class="qty-stepper" title="Tăng / giảm số phần">
@@ -506,7 +538,11 @@
                                                         <c:if test="${ml.quantity >= 50}">disabled</c:if>><i class="fa-solid fa-plus"></i></button>
                                             </form>
                                         </c:if>
-                                        <strong><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ</strong>
+                                        <c:choose>
+                                            <c:when test="${ml.inCombo and ml.lineTotal > 0}"><span class="text-muted" style="font-size: 0.82rem;" title="Đổi từ <c:out value='${ml.swappedFrom}'/>">trong combo · <strong>+<fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ</strong> đổi món</span></c:when>
+                                            <c:when test="${ml.inCombo}"><span class="text-muted" style="font-size: 0.82rem;">trong combo</span></c:when>
+                                            <c:otherwise><strong><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ</strong></c:otherwise>
+                                        </c:choose>
                                         <c:if test="${mlEditable}">
                                             <form method="post" action="${ctx}${portalBase}/bookings" style="display: inline;"
                                                   data-confirm="Hủy toàn bộ ${ml.quantity} × ${mlName} khỏi đơn và trừ tiền trên hóa đơn?">
@@ -559,10 +595,160 @@
                     </div>
                 </c:if>
 
+                <c:if test="${not empty linkedBookings}">
+                    <div class="card" id="linked-tables" style="border-left: 4px solid var(--color-primary);">
+                        <div class="card-header" style="gap: 10px; flex-wrap: wrap;">
+                            <div>
+                                <h3 class="mb-0"><i class="fa-solid fa-link"></i> Bàn liên kết</h3>
+                                <span class="text-muted" style="font-size: 0.78rem;">Các bàn tách ra / khách đến thêm của cùng một nhóm · có thể in chung một hóa đơn</span>
+                            </div>
+                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                <c:set var="groupDue" value="${0}"/>
+                                <c:forEach var="lk" items="${linkedBookings}"><c:if test="${lk.status != 'CANCELLED'}"><c:set var="groupDue" value="${groupDue + lk.remaining}"/></c:if></c:forEach>
+                                <c:if test="${groupDue > 0}">
+                                    <a class="btn btn-success btn-sm" href="${ctx}${portalBase}/bookings/checkout?id=${booking.bookingId}&group=1"><i class="fa-solid fa-cash-register"></i> Thanh toán cả nhóm · <fmt:formatNumber value="${groupDue}" type="number" groupingUsed="true"/> đ</a>
+                                </c:if>
+                                <a class="btn btn-primary btn-sm" target="_blank" href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}&group=1"><i class="fa-solid fa-print"></i> In hóa đơn gộp cả nhóm</a>
+                                <a class="btn btn-ghost btn-sm" target="_blank" href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}&group=1&download=pdf"><i class="fa-solid fa-file-pdf"></i> PDF</a>
+                            </div>
+                        </div>
+                        <div class="card-body" style="display: grid; gap: 10px; font-size: 0.85rem;">
+                            <c:forEach var="lk" items="${linkedBookings}">
+                                <div style="border: 1px solid var(--color-border); border-radius: 10px; padding: 10px 12px; margin-left: ${lk.depth * 18}px; ${lk.current ? 'background: rgba(200,80,110,0.07); border-color: var(--color-primary);' : ''}">
+                                    <div class="flex-between" style="gap: 8px; flex-wrap: wrap;">
+                                        <span>
+                                            <c:if test="${lk.depth > 0}">↳ </c:if>
+                                            <strong>Bàn <c:out value="${lk.tableNumber}"/></strong>
+                                            <c:if test="${not empty lk.floorName}"><span class="text-muted">· <c:out value="${lk.floorName}"/></span></c:if>
+                                            · <c:out value="${lk.bookingCode}"/>
+                                            <span class="badge ${lk.linkType == 'COMPANION' ? 'badge-info' : (lk.depth == 0 ? 'badge-success' : 'badge-warning')}" style="margin-left: 4px;"><c:out value="${lk.linkLabel}"/></span>
+                                            <c:if test="${not empty lk.parentCode}"><span class="text-muted" style="font-size: 0.76rem;"><i class="fa-solid fa-link"></i> nối đơn <c:out value="${lk.parentCode}"/></span></c:if>
+                                            <c:if test="${lk.current}"><span class="text-muted" style="font-size: 0.76rem;">(đang xem)</span></c:if>
+                                        </span>
+                                        <span>${lk.guestCount} khách ·
+                                            <c:choose>
+                                                <c:when test="${lk.status == 'ARRIVED'}"><span class="badge badge-success">Đang ngồi</span></c:when>
+                                                <c:when test="${lk.status == 'CONFIRMED'}"><span class="badge badge-info">Đã xác nhận</span></c:when>
+                                                <c:when test="${lk.status == 'COMPLETED'}"><span class="badge badge-neutral">Đã hoàn tất</span></c:when>
+                                                <c:when test="${lk.status == 'PENDING' or lk.status == 'PENDING_DEPOSIT'}"><span class="badge badge-warning">Chờ cọc</span></c:when>
+                                                <c:when test="${lk.status == 'CANCELLED'}"><span class="badge badge-danger">Đã hủy</span></c:when>
+                                                <c:when test="${lk.status == 'NO_SHOW'}"><span class="badge badge-danger">Không đến</span></c:when>
+                                                <c:otherwise><c:out value="${lk.status}"/></c:otherwise>
+                                            </c:choose>
+                                        </span>
+                                    </div>
+                                    <div style="margin-top: 4px; display: grid; gap: 2px;">
+                                        <div><span class="text-muted">Món:</span> <c:out value="${empty lk.menuSummary ? 'chưa có món' : lk.menuSummary}"/></div>
+                                        <c:if test="${not empty lk.cakeName or not empty lk.giftName}">
+                                            <div><span class="text-muted">Dịch vụ:</span>
+                                                <c:if test="${not empty lk.cakeName}"><i class="fa-solid fa-cake-candles" style="color: var(--color-primary);"></i> <c:out value="${lk.cakeName}"/>&nbsp;&nbsp;</c:if>
+                                                <c:if test="${not empty lk.giftName}"><i class="fa-solid fa-gift" style="color: var(--color-primary);"></i> <c:out value="${lk.giftName}"/></c:if>
+                                            </div>
+                                        </c:if>
+                                        <div class="flex-between" style="gap: 8px; flex-wrap: wrap;">
+                                            <span><span class="text-muted">Hóa đơn:</span> <strong><fmt:formatNumber value="${lk.total}" type="number" groupingUsed="true"/> đ</strong>
+                                                <span class="text-muted">(còn lại <fmt:formatNumber value="${lk.remaining}" type="number" groupingUsed="true"/> đ)</span></span>
+                                            <c:if test="${not lk.current}">
+                                                <a class="btn btn-ghost btn-sm" href="${ctx}${bookingListPath}/detail?id=${lk.bookingId}"><i class="fa-solid fa-arrow-up-right-from-square"></i> Mở bàn này · gọi thêm</a>
+                                            </c:if>
+                                        </div>
+                                    </div>
+                                </div>
+                            </c:forEach>
+                        </div>
+                    </div>
+                </c:if>
+
+                <c:if test="${booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED'}">
+                    <div class="card" id="companion-guests">
+                        <details class="bd-collapse" ${param.companion == '1' ? 'open' : ''}><summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-user-plus"></i> Khách đến thêm</h3><span class="text-muted" style="font-size: 0.78rem;">Bạn bè / người quen của khách đến sau · bấm để mở <i class="fa-solid fa-chevron-down"></i></span></summary>
+                        <div class="card-body" style="font-size: 0.86rem;">
+                            <form method="post" action="${ctx}${portalBase}/bookings" style="display: grid; gap: 8px;"
+                                  onsubmit="return confirm('Xác nhận xếp chỗ cho khách đến thêm của đơn ${bkRef}?');">
+                                <input type="hidden" name="action" value="companionGuests">
+                                <input type="hidden" name="returnTo" value="${rt}">
+                                <input type="hidden" name="bookingId" value="${booking.bookingId}">
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                                    <label style="font-size: 0.8rem;">Số khách đến thêm
+                                        <input type="number" name="extraGuests" id="cgGuests" min="1" max="30" value="1" class="form-control" required>
+                                    </label>
+                                    <label style="font-size: 0.8rem;">Tên người đại diện (tùy chọn)
+                                        <input type="text" name="representativeName" maxlength="100" class="form-control" placeholder="VD: bạn của khách">
+                                    </label>
+                                </div>
+                                <label style="display: flex; gap: 8px; align-items: flex-start;">
+                                    <input type="radio" name="companionMode" value="JOIN" checked>
+                                    <span><strong>Gộp chung với khách đã đặt</strong> (người quen ngồi cùng bàn) — tăng số khách của đơn.
+                                        <span class="text-muted" id="cgJoinInfo" style="display: block; font-size: 0.78rem;"></span></span>
+                                </label>
+                                <label style="display: flex; gap: 8px; align-items: flex-start;">
+                                    <input type="radio" name="companionMode" value="NEW_TABLE">
+                                    <span><strong>Mở một bàn mới</strong> liên kết <i class="fa-solid fa-link"></i> với đơn này — hóa đơn riêng, gọi món riêng.</span>
+                                </label>
+                                <div id="cgTableBox" style="display: none; gap: 4px;">
+                                    <select name="tableId" id="cgTable" class="form-select">
+                                        <option value="">-- Chọn bàn trống cho khách đến thêm --</option>
+                                        <c:forEach var="ft" items="${freeTables}">
+                                            <option value="${ft.tableId}" data-cap="${ft.capacity}">Bàn <c:out value="${ft.tableNumber}"/> · <c:out value="${ft.floorName}"/> · ${ft.capacity} chỗ · +<fmt:formatNumber value="${ft.surcharge}" type="number" groupingUsed="true"/>đ</option>
+                                        </c:forEach>
+                                    </select>
+                                    <div class="text-muted" id="cgHint" style="font-size: 0.78rem;"></div>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-plus"></i> Xếp chỗ cho khách đến thêm</button>
+                            </form>
+                            <script>
+                            (function () {
+                                var cur = ${booking.guestCount}, seats = ${empty seatCapacity ? 0 : seatCapacity}, chairs = ${empty maxExtraChairs ? 0 : maxExtraChairs};
+                                var g = document.getElementById('cgGuests'), box = document.getElementById('cgTableBox'),
+                                    sel = document.getElementById('cgTable'), hint = document.getElementById('cgHint'),
+                                    join = document.getElementById('cgJoinInfo');
+                                var base = {};
+                                Array.prototype.forEach.call(sel.options, function (o) { base[o.value] = o.text; });
+                                function mode() { var r = document.querySelector('input[name=companionMode]:checked'); return r ? r.value : 'JOIN'; }
+                                function upd() {
+                                    var n = parseInt(g.value, 10) || 0, total = cur + n, best = null;
+                                    if (seats > 0) {
+                                        join.textContent = 'Sau khi gộp: ' + total + ' khách / ' + seats + ' chỗ'
+                                            + (total > seats + chairs ? ' — KHÔNG ĐỦ CHỖ, hãy ghép thêm bàn hoặc mở bàn mới.'
+                                               : (total > seats ? ' — kê thêm ' + (total - seats) + ' ghế (miễn phí).' : ' — đủ chỗ.'));
+                                    }
+                                    var nt = mode() === 'NEW_TABLE';
+                                    box.style.display = nt ? 'grid' : 'none';
+                                    sel.required = nt;
+                                    Array.prototype.forEach.call(sel.options, function (o) {
+                                        if (!o.value) return;
+                                        o.text = base[o.value];
+                                        var c = parseInt(o.getAttribute('data-cap'), 10) || 0;
+                                        if (c >= n && (!best || c < (parseInt(best.getAttribute('data-cap'), 10) || 0))) best = o;
+                                    });
+                                    if (best) {
+                                        best.text = '★ Gợi ý · ' + base[best.value];
+                                        if (!sel.dataset.touched) sel.value = best.value;
+                                        hint.textContent = 'Gợi ý bàn vừa đủ ' + n + ' chỗ: ' + base[best.value] + '.';
+                                    } else {
+                                        hint.textContent = sel.options.length > 1 ? 'Không còn bàn trống đủ ' + n + ' chỗ (có thể kê thêm tối đa ' + chairs + ' ghế).' : 'Không còn bàn trống trong khung giờ này.';
+                                    }
+                                }
+                                sel.addEventListener('change', function () { sel.dataset.touched = '1'; });
+                                g.addEventListener('input', upd);
+                                document.querySelectorAll('input[name=companionMode]').forEach(function (r) { r.addEventListener('change', upd); });
+                                upd();
+                            })();
+                            </script>
+                        </div>
+                        </details>
+                    </div>
+                </c:if>
+
                 <c:if test="${(booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED')}">
                     <div class="card" id="table-ops">
                         <details class="bd-collapse"><summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-object-group"></i> Gộp / tách bàn</h3><span class="text-muted" style="font-size: 0.78rem;">Khách đông hơn hoặc muốn tách hóa đơn · bấm để mở <i class="fa-solid fa-chevron-down"></i></span></summary>
                         <div class="card-body" style="display: grid; gap: 14px; font-size: 0.86rem;">
+                            <div class="bd-tableops-help">
+                                <div><i class="fa-solid fa-table-cells-large"></i> <strong>Ghép bàn</strong>: nhóm khách đông hơn, kê thêm bàn trống <em>cùng tầng</em> sát bàn chính. Phụ thu bàn cộng vào hóa đơn.</div>
+                                <div><i class="fa-solid fa-object-group"></i> <strong>Gộp đơn</strong>: 2 nhóm đã đặt riêng muốn ngồi chung / trả chung. Món, dịch vụ, tiền đã trả gom về đơn này. Khác tầng thì nhóm kia chuyển sang ngồi cùng, bàn cũ được trả lại.</div>
+                                <div><i class="fa-solid fa-arrows-split-up-and-left"></i> <strong>Tách bàn</strong>: một phần khách sang bàn khác (tầng nào cũng được), kèm các món chọn chuyển, hóa đơn riêng.</div>
+                            </div>
                             <c:forEach var="et" items="${extraTables}">
                                 <form method="post" action="${ctx}${portalBase}/bookings" class="flex-between" style="gap: 8px;"
                                       onsubmit="return confirm('Trả lại bàn ${et.tableNumber}? Phụ phí bàn sẽ bị trừ khỏi hóa đơn.');">
@@ -580,12 +766,16 @@
                                 <input type="hidden" name="action" value="addExtraTable">
                                 <input type="hidden" name="returnTo" value="${rt}">
                                 <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                                <label class="form-label mb-0"><strong>Gộp thêm bàn trống</strong> (khách đông hơn, ghép bàn)</label>
+                                <label class="form-label mb-0"><strong>Ghép thêm bàn trống</strong> (khách đông hơn, chỉ bàn cùng tầng)</label>
+                                <c:set var="hasSameFloorFree" value="false"/>
+                                <c:forEach var="ft" items="${freeTables}"><c:if test="${ft.sameFloor}"><c:set var="hasSameFloorFree" value="true"/></c:if></c:forEach>
                                 <div style="display: grid; grid-template-columns: 1fr auto; gap: 6px;">
                                     <select name="tableId" class="form-select" required>
-                                        <option value="">-- Chọn bàn trống cùng ca --</option>
+                                        <option value="">${hasSameFloorFree ? '-- Chọn bàn trống cùng tầng --' : '-- Không còn bàn trống cùng tầng --'}</option>
                                         <c:forEach var="ft" items="${freeTables}">
-                                            <option value="${ft.tableId}">Bàn <c:out value="${ft.tableNumber}"/> · <c:out value="${ft.floorName}"/> · ${ft.capacity} chỗ · +<fmt:formatNumber value="${ft.surcharge}" type="number" groupingUsed="true"/>đ</option>
+                                            <c:if test="${ft.sameFloor}">
+                                                <option value="${ft.tableId}">Bàn <c:out value="${ft.tableNumber}"/> · <c:out value="${ft.floorName}"/> · ${ft.capacity} chỗ · +<fmt:formatNumber value="${ft.surcharge}" type="number" groupingUsed="true"/>đ</option>
+                                            </c:if>
                                         </c:forEach>
                                     </select>
                                     <button type="submit" class="btn btn-outline btn-sm">Gộp bàn</button>
@@ -593,7 +783,7 @@
                             </form>
 
                             <form method="post" action="${ctx}${portalBase}/bookings" style="display: grid; gap: 6px;"
-                                  onsubmit="return confirm('Gộp đơn đã chọn vào đơn này? Món, dịch vụ và tiền đã trả sẽ chuyển về một hóa đơn chung, đơn kia sẽ đóng lại.');">
+                                  data-confirm="Gộp đơn đã chọn vào đơn ${bkRef}? Món, dịch vụ và tiền đã trả chuyển về một hóa đơn chung, đơn kia đóng lại. Nếu đơn kia ở tầng khác, khách bên đó chuyển sang ngồi cùng bàn ${fn:escapeXml(booking.tableNumber)} và bàn cũ được trả lại.">
                                 <input type="hidden" name="action" value="mergeBooking">
                                 <input type="hidden" name="returnTo" value="${rt}">
                                 <input type="hidden" name="bookingId" value="${booking.bookingId}">
@@ -602,35 +792,49 @@
                                     <select name="sourceBookingId" class="form-select" required>
                                         <option value="">-- Chọn đơn cùng ngày --</option>
                                         <c:forEach var="mc" items="${mergeCandidates}">
-                                            <option value="${mc.bookingId}">Bàn <c:out value="${mc.tableNumber}"/> · <c:out value="${mc.bookingCode}"/> · <c:out value="${mc.bookerName}"/> (${mc.guestCount} khách, <fmt:formatNumber value="${mc.total}" type="number" groupingUsed="true"/>đ)</option>
+                                            <option value="${mc.bookingId}">Bàn <c:out value="${mc.tableNumber}"/> · <c:out value="${mc.floorName}"/> · <c:out value="${mc.bookingCode}"/> · <c:out value="${mc.bookerName}"/> (${mc.guestCount} khách, <fmt:formatNumber value="${mc.total}" type="number" groupingUsed="true"/>đ)${mc.sameFloor ? '' : ' · khác tầng: khách chuyển sang bàn này'}</option>
                                         </c:forEach>
                                     </select>
                                     <button type="submit" class="btn btn-outline btn-sm">Gộp đơn</button>
                                 </div>
                             </form>
 
-                            <c:if test="${booking.guestCount > 1}">
-                                <form method="post" action="${ctx}${portalBase}/bookings" style="display: grid; gap: 6px; border-top: 1px dashed var(--color-border); padding-top: 12px;"
-                                      onsubmit="return confirm('Tách khách và các món đã chọn sang bàn mới với hóa đơn riêng?');">
+                            <c:choose>
+                                <c:when test="${booking.guestCount <= splitMinGuests}">
+                                    <div class="text-muted" style="font-size: 0.82rem; border-top: 1px dashed var(--color-border); padding-top: 12px;">
+                                        <i class="fa-solid fa-circle-info"></i> <strong>Tách bàn</strong>: đơn có ${booking.guestCount} khách. Chỉ tách được khi đơn có từ <strong>${splitMinGuests + 1} khách</strong> trở lên.
+                                    </div>
+                                </c:when>
+                                <c:otherwise>
+                                <form method="post" action="${ctx}${portalBase}/bookings" id="splitForm" style="display: grid; gap: 8px; border-top: 1px dashed var(--color-border); padding-top: 12px;"
+                                      onsubmit="return confirm('Tách khách và các món / dịch vụ đã chọn sang bàn mới với hóa đơn riêng?');">
                                     <input type="hidden" name="action" value="splitBooking">
                                     <input type="hidden" name="returnTo" value="${rt}">
                                     <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                                    <label class="form-label mb-0"><strong>Tách bàn</strong> (tách khách + món gọi thêm sang bàn khác, hóa đơn riêng)</label>
-                                    <div style="display: grid; grid-template-columns: 1fr 90px; gap: 6px;">
-                                        <select name="tableId" class="form-select" required>
-                                            <option value="">-- Bàn tách sang --</option>
-                                            <c:forEach var="et" items="${extraTables}">
-                                                <option value="${et.tableId}">Bàn gộp <c:out value="${et.tableNumber}"/> · <c:out value="${et.floorName}"/></option>
-                                            </c:forEach>
-                                            <c:forEach var="ft" items="${freeTables}">
-                                                <option value="${ft.tableId}">Bàn <c:out value="${ft.tableNumber}"/> · <c:out value="${ft.floorName}"/> · ${ft.capacity} chỗ</option>
-                                            </c:forEach>
-                                        </select>
-                                        <input type="number" name="guestCount" min="1" max="${booking.guestCount - 1}" value="1" class="form-control" title="Số khách tách sang" required>
+                                    <label class="form-label mb-0"><strong>Tách bàn</strong> — chọn số khách, bàn mới và những món / dịch vụ chuyển theo (hóa đơn riêng, 2 bàn được móc nối <i class="fa-solid fa-link"></i>)</label>
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                                        <label style="font-size: 0.8rem;">Số khách tách sang
+                                            <input type="number" name="guestCount" id="splitGuests" min="1" max="${booking.guestCount - 1}" value="${booking.guestCount > 3 ? 2 : 1}" class="form-control" required>
+                                            <span class="text-muted" id="splitRemain" style="font-size: 0.76rem;"></span>
+                                        </label>
+                                        <label style="font-size: 0.8rem;">Tên người đại diện bàn mới (tùy chọn)
+                                            <input type="text" name="representativeName" maxlength="100" class="form-control" placeholder="Để trống = tên người đặt">
+                                        </label>
                                     </div>
+                                    <select name="tableId" id="splitTable" class="form-select" required>
+                                        <option value="">-- Bàn tách sang --</option>
+                                        <c:forEach var="et" items="${extraTables}">
+                                            <option value="${et.tableId}" data-cap="${et.capacity}">Bàn gộp <c:out value="${et.tableNumber}"/> · <c:out value="${et.floorName}"/> · ${et.capacity} chỗ</option>
+                                        </c:forEach>
+                                        <c:forEach var="ft" items="${freeTables}">
+                                            <option value="${ft.tableId}" data-cap="${ft.capacity}">Bàn <c:out value="${ft.tableNumber}"/> · <c:out value="${ft.floorName}"/> · ${ft.capacity} chỗ</option>
+                                        </c:forEach>
+                                    </select>
+                                    <div class="text-muted" id="splitHint" style="font-size: 0.78rem;"></div>
                                     <c:set var="hasExtraLine" value="false"/>
                                     <c:forEach var="ml" items="${menuLines}">
                                         <c:if test="${ml.itemSource == 'EXTRA_ITEM'}">
+                                            <c:if test="${not hasExtraLine}"><div style="font-size: 0.8rem; font-weight: 600;">Món gọi thêm chuyển sang bàn mới:</div></c:if>
                                             <c:set var="hasExtraLine" value="true"/>
                                             <div class="flex-between" style="gap: 8px;">
                                                 <span><c:out value="${ml.itemName}"/> <span class="text-muted">(đã gọi ${ml.quantity})</span></span>
@@ -642,11 +846,51 @@
                                         </c:if>
                                     </c:forEach>
                                     <c:if test="${not hasExtraLine}">
-                                        <div class="text-muted" style="font-size: 0.8rem;">Không có món gọi thêm để chia; bàn mới chỉ tính phụ phí bàn. Món trong combo luôn tính cho bàn gốc.</div>
+                                        <div class="text-muted" style="font-size: 0.8rem;">Không có món gọi thêm để chia. Món trong combo luôn tính cho bàn gốc.</div>
+                                    </c:if>
+                                    <c:if test="${not empty bill and (bill.cakeCost > 0 or bill.giftCost > 0)}">
+                                        <div style="font-size: 0.8rem; font-weight: 600;">Dịch vụ chuyển theo bàn mới:</div>
+                                        <c:if test="${not empty bill and bill.cakeCost > 0}">
+                                            <label style="font-size: 0.82rem;"><input type="checkbox" name="moveCake" value="1"> Bánh sự kiện (<fmt:formatNumber value="${bill.cakeCost}" type="number" groupingUsed="true"/> đ) phục vụ ở bàn mới</label>
+                                        </c:if>
+                                        <c:if test="${not empty bill and bill.giftCost > 0}">
+                                            <label style="font-size: 0.82rem;"><input type="checkbox" name="moveGift" value="1"> Hoa &amp; quà (<fmt:formatNumber value="${bill.giftCost}" type="number" groupingUsed="true"/> đ) trao ở bàn mới</label>
+                                        </c:if>
                                     </c:if>
                                     <button type="submit" class="btn btn-outline btn-sm">Tách bàn &amp; tạo hóa đơn riêng</button>
                                 </form>
-                            </c:if>
+                                <script>
+                                (function () {
+                                    var total = ${booking.guestCount};
+                                    var g = document.getElementById('splitGuests'), sel = document.getElementById('splitTable'),
+                                        hint = document.getElementById('splitHint'), remain = document.getElementById('splitRemain');
+                                    if (!g || !sel) return;
+                                    var base = {};
+                                    Array.prototype.forEach.call(sel.options, function (o) { base[o.value] = o.text; });
+                                    function suggest() {
+                                        var n = parseInt(g.value, 10) || 0, best = null;
+                                        remain.textContent = n > 0 && n < total ? ('Bàn gốc còn ' + (total - n) + ' khách') : '';
+                                        Array.prototype.forEach.call(sel.options, function (o) {
+                                            if (!o.value) return;
+                                            o.text = base[o.value];
+                                            var c = parseInt(o.getAttribute('data-cap'), 10) || 0;
+                                            if (c >= n && (!best || c < (parseInt(best.getAttribute('data-cap'), 10) || 0))) best = o;
+                                        });
+                                        if (best) {
+                                            best.text = '★ Gợi ý · ' + base[best.value];
+                                            if (!sel.dataset.touched) sel.value = best.value;
+                                            hint.textContent = 'Gợi ý bàn vừa đủ chỗ cho ' + n + ' khách: ' + base[best.value] + '.';
+                                        } else {
+                                            hint.textContent = n > 0 ? 'Không còn bàn trống đủ ' + n + ' chỗ, có thể chọn bàn nhỏ hơn và kê thêm ghế.' : '';
+                                        }
+                                    }
+                                    sel.addEventListener('change', function () { sel.dataset.touched = '1'; });
+                                    g.addEventListener('input', suggest);
+                                    suggest();
+                                })();
+                                </script>
+                                </c:otherwise>
+                            </c:choose>
                         </div>
                         </details>
                     </div>
@@ -742,6 +986,13 @@
             <input type="hidden" name="returnTo" value="${rt}">
             <input type="hidden" name="bookingId" value="${booking.bookingId}">
             <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Bên hủy đơn <span class="required">*</span></label>
+                    <label style="display: flex; gap: 6px; align-items: flex-start; font-size: 0.88rem; margin-bottom: 4px;">
+                        <input type="radio" name="cancelSide" value="CUSTOMER" checked> <span>Khách yêu cầu hủy: hoàn cọc theo chính sách (hủy muộn có thể mất cọc)</span></label>
+                    <label style="display: flex; gap: 6px; align-items: flex-start; font-size: 0.88rem;">
+                        <input type="radio" name="cancelSide" value="RESTAURANT"> <span>Nhà hàng hủy (sự cố, hết bàn, sai sót...): <strong>hoàn 100%</strong> số khách đã trả</span></label>
+                </div>
                 <div class="form-group mb-0">
                     <label class="form-label">Lý do hủy đơn <span class="required">*</span></label>
                     <textarea name="cancellationReason" rows="3" class="form-textarea" required placeholder="Ghi rõ lý do hủy theo yêu cầu khách hàng hoặc vận hành..."></textarea>

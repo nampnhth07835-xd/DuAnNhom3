@@ -33,6 +33,29 @@
                 </c:if>
                 <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-check"></i> Check-in</button>
             </form>
+            <%-- Khach da den nhung ban da dat chua trong (khach truoc ngoi qua gio...) / het ban: cap so uu tien ★P.. trong hang cho --%>
+            <c:set var="ckOwnFree" value="${checkinTables[b.bookingId] == null}"/>
+            <c:forEach var="ft" items="${checkinTables[b.bookingId]}"><c:if test="${ft.current}"><c:set var="ckOwnFree" value="true"/></c:if></c:forEach>
+            <c:choose>
+                <c:when test="${not empty waitlistCodes[b.bookingId]}">
+                    <a href="${ctx}${portalBase}/waitlist" class="btn btn-ghost btn-sm" title="Khách đang chờ bàn trong hàng chờ">
+                        <i class="fa-solid fa-people-line"></i> Đang chờ ★<c:out value="${waitlistCodes[b.bookingId]}"/></a>
+                </c:when>
+                <c:otherwise>
+                    <form method="post" action="${ctx}${portalBase}/waitlist" style="margin: 0;"
+                          data-confirm="Bàn ${fn:escapeXml(b.tableNumber)} chưa sẵn sàng? Cấp số chờ ưu tiên cho khách ${fn:escapeXml(b.bookerName)} (đơn ${fn:escapeXml(b.bookingCode)}): có bàn trống sẽ gọi khách trước số thường.">
+                        <input type="hidden" name="action" value="create">
+                        <input type="hidden" name="priorityBookingId" value="${b.bookingId}">
+                        <button type="submit" class="btn ${ckOwnFree ? 'btn-ghost' : 'btn-gold'} btn-sm"
+                                title="${ckOwnFree ? 'Bàn đã đặt đang trống, thường không cần. Dùng khi bàn chưa dọn xong.' : 'Bàn đã đặt đang có khách / chưa sẵn sàng: cho khách lấy số chờ ưu tiên'}">
+                            <i class="fa-solid fa-ticket"></i> Cấp số chờ
+                        </button>
+                    </form>
+                    <c:if test="${not ckOwnFree}">
+                        <span class="text-muted" style="font-size: 0.76rem;">Bàn ${fn:escapeXml(b.tableNumber)} đang có khách</span>
+                    </c:if>
+                </c:otherwise>
+            </c:choose>
         </c:when>
         <c:when test="${b.bookingStatus == 'PENDING'}">
             <form method="post" action="${ctx}${bookingListPath}"
@@ -54,6 +77,8 @@
                 <input type="hidden" name="bookingId" value="${b.bookingId}">
                 <input type="hidden" name="bookingStatus" value="COMPLETED">
                 <input type="hidden" name="returnTo" value="checkin">
+                <input type="time" name="leftAt" class="form-control" style="width: 108px; padding: 3px 6px; font-size: 0.78rem;"
+                       title="Giờ khách thực sự rời bàn (chỉ nhập khi hoàn tất muộn, để trống = bây giờ)">
                 <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-flag-checkered"></i> Hoàn tất</button>
             </form>
         </c:when>

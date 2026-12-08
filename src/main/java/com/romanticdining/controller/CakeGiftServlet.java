@@ -61,7 +61,18 @@ public class CakeGiftServlet extends HttpServlet {
         req.setAttribute("minPrice", minPrice);
         req.setAttribute("maxPrice", maxPrice);
         req.setAttribute("sortBy", sortBy);
-        req.setAttribute("draft", getOrCreateDraft(req));
+        BookingDraft stayDraft = getOrCreateDraft(req);
+        req.setAttribute("draft", stayDraft);
+        com.romanticdining.util.StayWindow.exposeTo(req, stayDraft);
+        // Bang tuy chinh banh / hoa (gia tinh lai o server theo CakeGiftOptions)
+        req.setAttribute("cakeSizeFees", com.romanticdining.service.CakeGiftOptions.CAKE_SIZE_FEE);
+        req.setAttribute("cakeSizeLabels", com.romanticdining.service.CakeGiftOptions.CAKE_SIZE_LABEL);
+        req.setAttribute("candleFees", com.romanticdining.service.CakeGiftOptions.CANDLE_FEE);
+        req.setAttribute("cakeFlavors", com.romanticdining.service.CakeGiftOptions.CAKE_FLAVORS);
+        req.setAttribute("flavorLabels", com.romanticdining.service.CakeGiftOptions.CAKE_FLAVOR_LABEL);
+        req.setAttribute("giftSizeFactors", com.romanticdining.service.CakeGiftOptions.GIFT_SIZE_FACTOR);
+        req.setAttribute("giftSizeLabels", com.romanticdining.service.CakeGiftOptions.GIFT_SIZE_LABEL);
+        req.setAttribute("giftColorTones", com.romanticdining.service.CakeGiftOptions.GIFT_COLOR_TONES);
         req.setAttribute("pageTitle", "Bánh sự kiện, hoa tươi & quà tặng | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/cakes/catalog.jsp").forward(req, resp);
     }
@@ -83,7 +94,9 @@ public class CakeGiftServlet extends HttpServlet {
                     Part part = req.getPart("cakeRefImage");
                     refImgUrl = FileUploadUtil.saveImage(part, getServletContext(), "cakes");
                 }
-                service.applyCakeToDraft(draft, cakeId, writtenText, refImgUrl, candleType, surpriseTime);
+                service.applyCakeToDraft(draft, cakeId, writtenText, refImgUrl, candleType, surpriseTime,
+                        req.getParameter("cakeSize"), req.getParameter("cakeFlavor"), req.getParameter("cakeColor"),
+                        req.getParameter("cakeSpecialRequest"));
                 FlashMessageUtil.setSuccess(req, "Đã thêm bánh sự kiện vào đơn đặt bàn!");
 
             } else if ("clearCake".equals(action)) {
@@ -94,7 +107,8 @@ public class CakeGiftServlet extends HttpServlet {
                 Integer giftId = ValidationUtil.parseIntOrNull(req.getParameter("giftId"));
                 String cardMessage = req.getParameter("cardMessage");
                 LocalTime deliveryTime = ValidationUtil.parseTimeOrNull(req.getParameter("deliveryTimeSpot"));
-                service.applyGiftToDraft(draft, giftId, cardMessage, deliveryTime);
+                service.applyGiftToDraft(draft, giftId, cardMessage, deliveryTime,
+                        req.getParameter("giftSize"), req.getParameter("giftColorTone"), req.getParameter("giftSpecialRequest"));
                 FlashMessageUtil.setSuccess(req, "Đã thêm hoa / quà tặng kèm thiệp vào đơn đặt bàn!");
 
             } else if ("clearGift".equals(action)) {

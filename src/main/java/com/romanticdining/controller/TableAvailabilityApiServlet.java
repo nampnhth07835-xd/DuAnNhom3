@@ -124,12 +124,11 @@ public class TableAvailabilityApiServlet extends HttpServlet {
             payload.put("slotId", slotId);
             payload.put("bookingDate", bookingDate);
             payload.put("availableCount", availableCount);
-            payload.put("tables", tables);
+            // Ban kem khu vuc, do rieng tu, anh goc ngoi, tieu chi hen ho (cua so / view / rem / yen tinh)
+            payload.put("tables", FloorMapJson.tables(tables));
             if ("1".equals(req.getParameter("withLayout"))) {
-                // Du lieu ve so do nhieu tang (khu vuc, tuong, duong bao) cho trang dat ban
-                payload.put("areas", spaceService.getAreasByRestaurant(restaurantId));
-                payload.put("walls", spaceService.getFloorPlanWalls(restaurantId));
-                payload.put("boundary", parseBoundary(spaceService.getRestaurantFloorShape(restaurantId)[1]));
+                // Tang & khu vuc (anh khong gian, do rieng tu, mo ta) cho the ban o trang dat ban
+                payload.put("areas", FloorMapJson.areas(spaceService.getAreasByRestaurant(restaurantId)));
             }
             JsonResponseUtil.sendSuccess(resp, "Đã cập nhật trạng thái bàn theo khung giờ.", payload);
         } catch (SQLException ex) {

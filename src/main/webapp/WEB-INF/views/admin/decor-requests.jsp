@@ -95,6 +95,13 @@
                                             <c:otherwise>Chờ duyệt</c:otherwise>
                                         </c:choose>
                                     </span>
+                                    <%-- Tien do thi cong tai ban (tu dong theo don): Cho lam -> Dang lam -> Da xong --%>
+                                    <c:if test="${not empty r.progressStatus}">
+                                        <div class="mt-1" style="white-space: nowrap;">
+                                            <c:set var="progress" value="${r.progressStatus}"/>
+                                            <%@ include file="/WEB-INF/views/son/progress-badge.jspf" %>
+                                        </div>
+                                    </c:if>
                                     <c:if test="${not empty r.customDesignProofUrl}">
                                         <div class="mt-1">
                                             <a href="${ctx}${r.customDesignProofUrl}" target="_blank" style="font-size: 0.74rem;">Xem ảnh duyệt</a>

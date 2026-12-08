@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%--
   Dat ban do nhan su thuc hien:
    - Cong Quan ly  : "Dat ban cho khach" - khach da co tai khoan; co dich vu -> can coc (hoac bam "Khong can coc" khi khach dang o quan).
@@ -9,7 +10,8 @@
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body class="dashboard-body">
 <%@ include file="/WEB-INF/views/layout/sidebar-admin.jspf" %>
-<c:set var="isStaffPortal" value="${portal == 'staff'}"/>
+<%-- isStaffPortal = che do "Dat nhanh tai quay" (ca Quan ly va Nhan vien deu chon duoc 2 che do) --%>
+<c:set var="isStaffPortal" value="${walkInMode}"/>
 
 <style>
     .nb-grid { display: grid; grid-template-columns: 1.5fr 0.8fr; gap: 20px; align-items: start; }
@@ -23,12 +25,28 @@
     .nb-sum-lines { max-height: 340px; overflow-y: auto; }
     .nb-line { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--color-border); font-size: 0.86rem; }
     .nb-line:last-child { border-bottom: 0; }
+    .nb-swap-box { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--color-border); border-radius: 10px; display: grid; gap: 8px; }
+    .nb-swap-title { font-weight: 600; font-size: 0.86rem; }
+    .nb-swap-row { display: grid; grid-template-columns: minmax(140px, 1fr) 2fr; gap: 8px; align-items: center; }
+    .nb-swap-label { font-size: 0.84rem; margin: 0; }
+    @media (max-width: 640px) { .nb-swap-row { grid-template-columns: 1fr; } }
+    .nb-wait-box { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #FFF8E6; border: 1px solid #F1D79B; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 0.84rem; }
+    .nb-opt-box { margin-top: 8px; padding: 10px 12px; border: 1px dashed var(--color-border); border-radius: 10px; }
+    .nb-opt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 10px; }
+    .nb-opt-grid .form-label { font-size: 0.8rem; margin-bottom: 2px; }
+    .nb-opt-box .form-text, .nb-swap-box .form-text { font-size: 0.76rem; line-height: 1.4; margin-top: 6px; color: var(--color-text-muted, #8a7f7a); }
     .nb-line .nm { min-width: 0; }
     .nb-line .nm small { display: block; color: var(--color-text-muted, #8a7f78); font-size: 0.76rem; }
     .nb-line .pr { white-space: nowrap; font-weight: 700; }
     .nb-sum-empty { color: var(--color-text-muted, #8a7f78); font-size: 0.84rem; padding: 4px 0 8px; }
     .nb-lookup-ok { color: var(--color-success); }
     .nb-lookup-err { color: var(--color-danger); }
+    .nb-account-msg { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+                      font-size: 0.85rem; background: #F5F3FF; border: 1px solid #DDD6FE; color: #4C1D95; }
+    .nb-account-msg[hidden] { display: none; }
+    .nb-account-msg.ok { background: #F0FDF4; border-color: #BBF7D0; color: #166534; }
+    .nb-account-msg.guest { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }
+    .nb-account-msg.block { background: #FEF2F2; border-color: #FECACA; color: #991B1B; }
     #nbName[readonly], #nbEmail[readonly] { background: var(--color-surface-alt); cursor: not-allowed; }
     .nb-lookup-wrap { position: relative; flex: 1; }
     .nb-guest-toggle { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 11px 14px; border: 1px dashed var(--adm-line, #E6D9D1); border-radius: 12px; cursor: pointer; background: #FFFCFA; transition: border-color .15s ease, background .15s ease; }
@@ -45,6 +63,13 @@
     .nb-suggest-text strong { font-size: 0.88rem; color: var(--color-text); }
     .nb-suggest-text small { font-size: 0.78rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .nb-suggest-empty { padding: 10px 12px; font-size: 0.84rem; color: var(--color-text-muted); }
+    .nb-mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    @media (max-width: 700px) { .nb-mode-tabs { grid-template-columns: 1fr; } }
+    .nb-mode { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: #FFF; color: var(--color-text); text-decoration: none; }
+    .nb-mode i { font-size: 1.2rem; color: var(--color-primary); margin-top: 2px; }
+    .nb-mode strong { display: block; font-size: 0.92rem; }
+    .nb-mode small { display: block; font-size: 0.78rem; color: var(--color-text-muted); }
+    .nb-mode.active { border-color: var(--color-primary); background: var(--color-primary-soft); box-shadow: 0 0 0 2px var(--color-primary-soft); }
 </style>
 
 <div class="admin-main">
@@ -53,11 +78,18 @@
     <main class="admin-content">
         <div class="mb-3">
             <a href="${ctx}${bookingListPath}" class="btn btn-ghost btn-sm"><i class="fa-solid fa-arrow-left"></i> Quay lại</a>
+            <div class="nb-mode-tabs">
+                <a href="${ctx}${portalBase}/bookings/new?mode=customer${not empty param.tableId ? '&tableId='.concat(fn:escapeXml(param.tableId)) : ''}" class="nb-mode ${isStaffPortal ? '' : 'active'}">
+                    <i class="fa-regular fa-calendar-check"></i><span><strong>Đặt bàn cho khách</strong><small>Khách gọi điện / nhờ đặt trước, chọn ngày giờ, có cọc</small></span></a>
+                <a href="${ctx}${portalBase}/bookings/new?mode=walkin${not empty param.tableId ? '&tableId='.concat(fn:escapeXml(param.tableId)) : ''}" class="nb-mode ${isStaffPortal ? 'active' : ''}">
+                    <i class="fa-solid fa-person-walking-arrow-right"></i><span><strong>Đặt nhanh tại quầy</strong><small>Khách đến trực tiếp, vào bàn ngay, thanh toán sau bữa</small></span></a>
+            </div>
         </div>
 
         <form method="post" action="${ctx}${portalBase}/bookings" id="newBookingForm" novalidate>
             <input type="hidden" name="action" value="counterBooking">
             <input type="hidden" name="depositMode" id="nbDepositMode" value="REQUIRED">
+            <input type="hidden" name="bookingMode" value="${isStaffPortal ? 'walkin' : 'customer'}">
 
             <div class="nb-grid">
                 <div style="display: grid; gap: 16px;">
@@ -96,6 +128,12 @@
                                     <input id="nbEmail" name="customerEmail" type="email" class="form-control" autocomplete="off" ${isStaffPortal ? '' : 'readonly placeholder="Tự điền sau khi tìm"'}>
                                 </div>
                             </div>
+                            <%-- Kiem tra SDT / email khach ngay khi go: co tai khoan web chua, co dang giu don nao khong --%>
+                            <div id="nbAccountMsg" class="nb-account-msg" ${isStaffPortal ? '' : 'hidden'}>
+                                <i class="fa-solid fa-circle-info"></i>
+                                <span>Khách <strong>chưa có tài khoản web</strong> vẫn đặt bình thường: chỉ cần họ tên và số điện thoại.
+                                    Nếu số điện thoại trùng một tài khoản web, đơn tự vào lịch sử của khách đó.</span>
+                            </div>
                         </div>
                     </div>
 
@@ -104,6 +142,7 @@
                         <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chair"></i> Bàn</h3></div>
                         <div class="card-body">
                             <div class="grid grid-4" style="gap: 12px;">
+                                <c:set var="prefDate" value="${not empty param.bookingDate ? param.bookingDate : param.date}"/>
                                 <c:choose>
                                     <c:when test="${isStaffPortal}">
                                         <input type="hidden" id="nbDate" name="bookingDate" value="${todayDate}">
@@ -112,7 +151,7 @@
                                     <c:otherwise>
                                         <div class="form-group mb-0">
                                             <label class="form-label" for="nbDate">Ngày <span class="required">*</span></label>
-                                            <input id="nbDate" name="bookingDate" type="date" class="form-control" value="${not empty param.date and param.date >= todayDate.toString() ? fn:escapeXml(fn:substring(param.date, 0, 10)) : todayDate}" min="${todayDate}" max="${maxDate}">
+                                            <input id="nbDate" name="bookingDate" type="date" class="form-control" value="${not empty prefDate and prefDate >= todayDate.toString() ? fn:escapeXml(fn:substring(prefDate, 0, 10)) : todayDate}" min="${todayDate}" max="${maxDate}">
                                         </div>
                                         <div class="form-group mb-0">
                                             <label class="form-label" for="nbTime">Giờ đến <span class="required">*</span></label>
@@ -140,6 +179,24 @@
                                     <option value="" data-surcharge="0">-- Chọn ngày giờ để xem bàn trống --</option>
                                 </select>
                                 <div id="nbTableHint" class="text-muted mt-1" style="font-size: 0.8rem;"></div>
+                                <%-- Dat nhanh tai quay ma het ban: chuyen khach sang hang cho, dien san ten / SDT / so khach --%>
+                                <div id="nbWaitBox" class="nb-wait-box" style="display: none;">
+                                    <div><i class="fa-solid fa-people-line"></i> <strong>Hết bàn trống cho khách.</strong>
+                                        Cho khách lấy số chờ: có bàn trống sẽ gọi khách, khách quét QR trên phiếu để xem lượt và gọi món trước.</div>
+                                    <a id="nbWaitLink" href="${ctx}${portalBase}/waitlist" class="btn btn-gold btn-sm"><i class="fa-solid fa-ticket"></i> Cho khách lấy số chờ</a>
+                                </div>
+                                <div id="nbExtraBox" class="nb-extra" style="display: none;">
+                                    <div class="nb-extra-head">
+                                        <strong><i class="fa-solid fa-table-cells-large"></i> Ghép thêm bàn cho đoàn đông</strong>
+                                        <span id="nbExtraSeats" class="nb-extra-seats"></span>
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.78rem;">Chỉ hiện bàn trống cùng tầng với bàn chính, nhân viên sẽ kê sát lại thành 1 bàn dài. Phụ thu của từng bàn ghép được cộng vào hóa đơn.</div>
+                                    <div id="nbExtraList" class="nb-extra-list"></div>
+                                    <label class="nb-guest-toggle" for="nbChairs" id="nbChairsBox" style="display: none;">
+                                        <input type="checkbox" id="nbChairs" name="allowExtraChairs" value="1">
+                                        <span><strong>Kê thêm ghế (miễn phí)</strong><small>Hết bàn phù hợp và không ghép thêm được: kê thêm tối đa ${maxExtraChairs} ghế cho đủ chỗ, không thu phí. Ghi chú sẽ tự thêm vào đơn.</small></span>
+                                    </label>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -158,6 +215,57 @@
                                         </option>
                                     </c:forEach>
                                 </select>
+                                <%-- Doi mon trong combo: chi mon Admin danh dau "Cho phep doi", sang mon CUNG LOAI; mon dat hon cong chenh lech, re hon khong hoan --%>
+                                <c:forEach var="cb" items="${combos}">
+                                    <c:set var="hasSwap" value="false"/>
+                                    <c:forEach var="cd" items="${cb.details}"><c:if test="${cd.optionalSwap}"><c:set var="hasSwap" value="true"/></c:if></c:forEach>
+                                    <c:if test="${hasSwap}">
+                                        <div class="nb-swap-box" data-swap-combo="${cb.comboId}" style="display: none;">
+                                            <div class="nb-swap-title"><i class="fa-solid fa-right-left"></i> Đổi món trong combo (nếu khách muốn)</div>
+                                            <c:forEach var="cd" items="${cb.details}">
+                                                <c:if test="${cd.optionalSwap}">
+                                                    <div class="nb-swap-row">
+                                                        <label class="nb-swap-label">${cd.quantity}x <c:out value="${cd.itemName}"/>
+                                                            <span class="text-muted">(<fmt:formatNumber value="${cd.itemUnitPrice}" type="number" groupingUsed="true"/>đ)</span></label>
+                                                        <select name="swap_${cb.comboId}_${cd.itemId}" class="form-select nb-swap" data-qty="${cd.quantity}" disabled>
+                                                            <option value="" data-surcharge="0">Giữ nguyên</option>
+                                                            <c:forEach var="alt" items="${menuItems}">
+                                                                <c:if test="${alt.itemId != cd.itemId and not empty alt.category and not empty cd.itemCategory
+                                                                              and fn:toUpperCase(fn:trim(alt.category)) == fn:toUpperCase(fn:trim(cd.itemCategory))}">
+                                                                    <c:set var="swapExtra" value="${alt.unitPrice - cd.itemUnitPrice}"/>
+                                                                    <c:if test="${swapExtra < 0}"><c:set var="swapExtra" value="0"/></c:if>
+                                                                    <option value="${alt.itemId}" data-surcharge="${swapExtra}" data-name="<c:out value='${alt.itemName}'/>" data-orig="<c:out value='${cd.itemName}'/>">
+                                                                        Đổi sang: <c:out value="${alt.itemName}"/>
+                                                                        <c:choose>
+                                                                            <c:when test="${swapExtra > 0}">(+<fmt:formatNumber value="${swapExtra}" type="number" groupingUsed="true"/>đ/phần)</c:when>
+                                                                            <c:otherwise>(không phụ thu)</c:otherwise>
+                                                                        </c:choose>
+                                                                    </option>
+                                                                </c:if>
+                                                            </c:forEach>
+                                                        </select>
+                                                        <c:if test="${cd.quantity > 1}">
+                                                            <span></span>
+                                                            <select name="swapqty_${cb.comboId}_${cd.itemId}" class="form-select nb-swap-qty" data-for="swap_${cb.comboId}_${cd.itemId}" disabled style="display: none;">
+                                                                <c:forEach var="k" begin="1" end="${cd.quantity}">
+                                                                    <c:set var="kk" value="${cd.quantity - k + 1}"/>
+                                                                    <option value="${kk}">
+                                                                        <c:choose>
+                                                                            <c:when test="${kk == cd.quantity}">Đổi cả ${kk} phần</c:when>
+                                                                            <c:otherwise>Chỉ đổi ${kk} phần, giữ ${cd.quantity - kk} phần <c:out value="${cd.itemName}"/></c:otherwise>
+                                                                        </c:choose>
+                                                                    </option>
+                                                                </c:forEach>
+                                                            </select>
+                                                        </c:if>
+                                                    </div>
+                                                </c:if>
+                                            </c:forEach>
+                                            <div class="form-text">Chỉ đổi sang món cùng loại. Món mới đắt hơn thì cộng phần chênh lệch; rẻ hơn không được hoàn tiền.</div>
+                                        </div>
+                                    </c:if>
+                                </c:forEach>
+
                             </div>
 
                             <div>
@@ -216,29 +324,106 @@
                                         </c:forEach>
                                     </select>
                                 </div>
+                                <%-- Banh: tuy chinh giong trang khach (co, vi, mau kem, nen, gio mang ra); gia tinh lai o may chu --%>
                                 <div>
                                     <label class="form-label" for="nbCake">Bánh</label>
                                     <select id="nbCake" name="cakeId" class="form-select js-price">
                                         <option value="" data-price="0">Không chọn</option>
                                         <c:forEach var="ck" items="${cakes}">
-                                            <option value="${ck.cakeId}" data-price="${ck.basePrice}">
-                                                <c:out value="${ck.cakeName}"/> · <fmt:formatNumber value="${ck.basePrice}" type="number" groupingUsed="true"/>đ
+                                            <option value="${ck.cakeId}" data-price="${ck.basePrice}" data-size="<c:out value='${ck.size}'/>" data-flavor="<c:out value='${ck.flavor}'/>">
+                                                <c:out value="${ck.cakeName}"/> (<c:out value="${ck.size}"/>, <c:out value="${ck.flavor}"/>) · <fmt:formatNumber value="${ck.basePrice}" type="number" groupingUsed="true"/>đ
                                             </option>
                                         </c:forEach>
                                     </select>
-                                    <input type="text" name="cakeWrittenText" class="form-control mt-1" placeholder="Chữ trên bánh">
+                                    <input type="text" name="cakeWrittenText" class="form-control mt-1" maxlength="40" placeholder="Chữ trên bánh (tối đa 40 ký tự)">
+                                    <div id="nbCakeOpts" class="nb-opt-box" style="display: none;">
+                                        <div class="nb-opt-grid">
+                                            <div>
+                                                <label class="form-label" for="nbCakeSize">Kích cỡ</label>
+                                                <select id="nbCakeSize" name="cakeSize" class="form-select">
+                                                    <option value="" data-fee="">Giữ cỡ mẫu</option>
+                                                    <c:forEach var="sz" items="${cakeSizeFees}">
+                                                        <option value="${sz.key}" data-fee="${sz.value}"><c:out value="${cakeSizeLabels[sz.key]}"/></option>
+                                                    </c:forEach>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="form-label" for="nbCakeFlavor">Vị bánh</label>
+                                                <select id="nbCakeFlavor" name="cakeFlavor" class="form-select">
+                                                    <option value="">Giữ vị mẫu</option>
+                                                    <c:forEach var="fl" items="${cakeFlavors}">
+                                                        <option value="${fl}"><c:out value="${flavorLabels[fl]}"/></option>
+                                                    </c:forEach>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="form-label" for="nbCandle">Nến</label>
+                                                <select id="nbCandle" name="candleType" class="form-select">
+                                                    <c:forEach var="cd" items="${candleFees}">
+                                                        <option value="${cd.key}" data-fee="${cd.value}" ${cd.key == 'Không dùng nến' ? 'selected' : ''}>
+                                                            <c:out value="${cd.key}"/><c:if test="${cd.value > 0}"> (+<fmt:formatNumber value="${cd.value}" type="number" groupingUsed="true"/>đ)</c:if>
+                                                        </option>
+                                                    </c:forEach>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="form-label" for="nbCakeTime">Giờ mang bánh ra</label>
+                                                <input id="nbCakeTime" type="time" name="cakeServingTime" class="form-control">
+                                            </div>
+                                            <div>
+                                                <label class="form-label" for="nbCakeColor">Màu kem</label>
+                                                <input id="nbCakeColor" type="text" name="cakeColor" class="form-control" maxlength="50" placeholder="VD: hồng pastel">
+                                            </div>
+                                            <div>
+                                                <label class="form-label" for="nbCakeReq">Yêu cầu thêm</label>
+                                                <input id="nbCakeReq" type="text" name="cakeSpecialRequest" class="form-control" maxlength="300" placeholder="VD: ít ngọt, thêm dâu">
+                                            </div>
+                                        </div>
+                                        <div class="form-text" id="nbCakeNote">Đổi cỡ thì cộng / trừ chênh lệch (tối thiểu 50% giá mẫu); đổi vị, màu kem miễn phí.</div>
+                                    </div>
                                 </div>
+                                <%-- Hoa / qua: co bo hoa (chi hoa: Lon +30%, Dac biet +60%), tong mau, gio trao, yeu cau them --%>
                                 <div>
                                     <label class="form-label" for="nbGift">Hoa / quà</label>
                                     <select id="nbGift" name="giftId" class="form-select js-price">
                                         <option value="" data-price="0">Không chọn</option>
                                         <c:forEach var="gf" items="${gifts}">
-                                            <option value="${gf.giftId}" data-price="${gf.price}">
+                                            <option value="${gf.giftId}" data-price="${gf.price}" data-category="<c:out value='${gf.category}'/>">
                                                 <c:out value="${gf.giftName}"/> · <fmt:formatNumber value="${gf.price}" type="number" groupingUsed="true"/>đ
                                             </option>
                                         </c:forEach>
                                     </select>
-                                    <input type="text" name="giftCardMessage" class="form-control mt-1" placeholder="Lời nhắn trên thiệp">
+                                    <input type="text" name="giftCardMessage" class="form-control mt-1" maxlength="500" placeholder="Lời nhắn trên thiệp">
+                                    <div id="nbGiftOpts" class="nb-opt-box" style="display: none;">
+                                        <div class="nb-opt-grid">
+                                            <div>
+                                                <label class="form-label" for="nbGiftSize">Cỡ bó hoa</label>
+                                                <select id="nbGiftSize" name="giftSize" class="form-select">
+                                                    <c:forEach var="gs" items="${giftSizeFactors}">
+                                                        <option value="${gs.key}" data-factor="${gs.value}"><c:out value="${giftSizeLabels[gs.key]}"/></option>
+                                                    </c:forEach>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="form-label" for="nbGiftTone">Tông màu</label>
+                                                <select id="nbGiftTone" name="giftColorTone" class="form-select">
+                                                    <option value="">Như mẫu</option>
+                                                    <c:forEach var="tn" items="${giftColorTones}">
+                                                        <option value="${tn}"><c:out value="${tn}"/></option>
+                                                    </c:forEach>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="form-label" for="nbGiftTime">Giờ trao hoa / quà</label>
+                                                <input id="nbGiftTime" type="time" name="giftDeliveryTime" class="form-control">
+                                            </div>
+                                            <div>
+                                                <label class="form-label" for="nbGiftReq">Yêu cầu thêm</label>
+                                                <input id="nbGiftReq" type="text" name="giftSpecialRequest" class="form-control" maxlength="300" placeholder="VD: thêm baby trắng">
+                                            </div>
+                                        </div>
+                                        <div class="form-text" id="nbGiftNote">Chỉ bó hoa / hộp hoa hồng mới đổi được cỡ. Đổi tông màu, yêu cầu thêm miễn phí.</div>
+                                    </div>
                                 </div>
                                 <div style="grid-column: 1 / -1;">
                                     <label class="form-label" for="nbNotes">Ghi chú</label>
@@ -275,6 +460,7 @@
                                     <div>
                                         <label class="form-label" for="nbPlayTime">Thời điểm phát nhạc / thực hiện bất ngờ</label>
                                         <input id="nbPlayTime" name="playTimeSpot" type="time" class="form-control">
+                                        <div id="nbPlayHint" class="text-muted mt-1" style="font-size: 0.78rem;"></div>
                                     </div>
                                     <div>
                                         <label class="form-label" for="nbVideo">Link video / ảnh kỷ niệm</label>
@@ -284,18 +470,17 @@
                                         <label class="form-label" for="nbPhoto">Chụp ảnh / quay phim</label>
                                         <select id="nbPhoto" name="photoServiceType" class="form-select">
                                             <option value="">Không cần</option>
-                                            <option value="STAFF_TAKE_PHOTO">Nhân viên hỗ trợ chụp (miễn phí 30 phút, dài hơn 100.000đ)</option>
-                                            <option value="PRO_PHOTOGRAPHER">Nhiếp ảnh gia chuyên nghiệp (500.000đ, từ 60 phút 800.000đ)</option>
-                                            <option value="PRO_VIDEOGRAPHER">Quay phim chuyên nghiệp (1.000.000đ, từ 90 phút 1.500.000đ)</option>
+                                            <c:forEach var="e" items="${photoPricing}">
+                                                <option value="${e.key}" data-base="${e.value.base}" data-included="${e.value.included}" data-extra="${e.value.extraPer30}">
+                                                    <c:choose><c:when test="${e.key == 'STAFF_TAKE_PHOTO'}">Nhân viên hỗ trợ chụp (miễn phí ${e.value.included} phút, mỗi 30 phút thêm <fmt:formatNumber value="${e.value.extraPer30}" type="number" groupingUsed="true"/>đ)</c:when><c:when test="${e.key == 'PRO_PHOTOGRAPHER'}">Nhiếp ảnh gia (<fmt:formatNumber value="${e.value.base}" type="number" groupingUsed="true"/>đ / ${e.value.included} phút, mỗi 30 phút thêm <fmt:formatNumber value="${e.value.extraPer30}" type="number" groupingUsed="true"/>đ)</c:when><c:otherwise>Quay phim (<fmt:formatNumber value="${e.value.base}" type="number" groupingUsed="true"/>đ / ${e.value.included} phút, mỗi 30 phút thêm <fmt:formatNumber value="${e.value.extraPer30}" type="number" groupingUsed="true"/>đ)</c:otherwise></c:choose>
+                                                </option>
+                                            </c:forEach>
                                         </select>
                                     </div>
                                     <div>
                                         <label class="form-label" for="nbPhotoDur">Thời lượng chụp / quay</label>
                                         <select id="nbPhotoDur" name="photoDurationMinutes" class="form-select">
-                                            <option value="30">30 phút</option>
-                                            <option value="45">45 phút</option>
-                                            <option value="60">60 phút</option>
-                                            <option value="90">90 phút</option>
+                                            <c:forEach var="m" begin="30" end="${photoMaxMinutes}" step="30"><option value="${m}">${m} phút</option></c:forEach>
                                         </select>
                                     </div>
                                     <div>
@@ -368,19 +553,132 @@
     function servicesTotal() {
         let total = 0;
         document.querySelectorAll('select.js-price').forEach(s => {
+            if (s.id === 'nbCake' || s.id === 'nbGift') return; // tinh rieng theo tuy chinh
             const o = s.selectedOptions[0]; if (o && o.value) total += Number(o.dataset.price || 0);
         });
+        total += cakeFee() + giftFee();
         document.querySelectorAll('input.js-qty').forEach(i => { total += Number(i.value || 0) * Number(i.dataset.price || 0); });
-        return total + photoFee();
+        return total + photoFee() + swapLines().reduce((s, x) => s + x.fee, 0);
+    }
+    /** Co banh trong danh muc -> khoa bang phu thu (giong CakeGiftOptions.cakeSizeKey o may chu) */
+    function cakeSizeKey(size) {
+        if (!size) return null;
+        const s = size.toLowerCase().replace(/ /g, '');
+        if (s.indexOf('2tầng') >= 0 || s.indexOf('2tang') >= 0) return '2 tầng';
+        const keys = ['14cm', '16cm', '18cm'];
+        for (let i = 0; i < keys.length; i++) if (s.indexOf(keys[i]) >= 0) return keys[i];
+        return null;
+    }
+    /** Gia banh = gia mau + chenh lech co (toi thieu 50% gia mau) + phu thu nen (CakeGiftOptions.catalogCakePriceLenient) */
+    function cakeFee() {
+        const o = selected('nbCake');
+        if (!o) return 0;
+        const base = Number(o.dataset.price || 0);
+        let cake = base;
+        const sz = el('nbCakeSize').selectedOptions[0];
+        const from = cakeSizeKey(o.dataset.size);
+        if (sz && sz.value && from) {
+            const fromOpt = el('nbCakeSize').querySelector('option[value="' + from + '"]');
+            cake = Math.max(base + Number(sz.dataset.fee || 0) - Number(fromOpt ? fromOpt.dataset.fee || 0 : 0), base * 0.5);
+        }
+        const cd = el('nbCandle').selectedOptions[0];
+        return Math.round(cake + (cd ? Number(cd.dataset.fee || 0) : 0));
+    }
+    /** Gia hoa / qua = gia mau x he so co (chi hoa), lam tron 1.000d (CakeGiftOptions.giftPrice) */
+    function giftFee() {
+        const o = selected('nbGift');
+        if (!o) return 0;
+        const base = Number(o.dataset.price || 0);
+        const gs = el('nbGiftSize').selectedOptions[0];
+        const factor = gs && !el('nbGiftSize').disabled ? Number(gs.dataset.factor || 1) : 1;
+        return factor === 1 ? base : Math.round(base * factor / 1000) * 1000;
+    }
+    /** Hien o tuy chinh khi da chon banh / hoa; khoa o doi co khi mau khong doi co duoc */
+    function syncCakeGiftOpts() {
+        const cake = selected('nbCake');
+        el('nbCakeOpts').style.display = cake ? '' : 'none';
+        if (cake) {
+            const key = cakeSizeKey(cake.dataset.size);
+            el('nbCakeSize').disabled = !key;
+            if (!key) el('nbCakeSize').value = '';
+            el('nbCakeSize').options[0].textContent = 'Giữ cỡ mẫu (' + (cake.dataset.size || '?') + ')';
+            el('nbCakeFlavor').options[0].textContent = 'Giữ vị mẫu (' + (cake.dataset.flavor || '?') + ')';
+            el('nbCakeNote').textContent = key
+                ? 'Đổi cỡ thì cộng / trừ chênh lệch (tối thiểu 50% giá mẫu); đổi vị, màu kem miễn phí.'
+                : 'Mẫu bánh này không đổi được cỡ. Đổi vị, màu kem miễn phí.';
+        }
+        const gift = selected('nbGift');
+        el('nbGiftOpts').style.display = gift ? '' : 'none';
+        if (gift) {
+            const cat = (gift.dataset.category || '').toUpperCase();
+            const resizable = cat === 'FLOWER_BOUQUET' || cat === 'ROSE_BOX';
+            el('nbGiftSize').disabled = !resizable;
+            if (!resizable) el('nbGiftSize').selectedIndex = 0;
+            el('nbGiftNote').textContent = resizable
+                ? 'Cỡ Lớn +30%, Đặc biệt +60%. Đổi tông màu, yêu cầu thêm miễn phí.'
+                : 'Sản phẩm này không đổi được cỡ (chỉ bó hoa / hộp hoa hồng). Đổi tông màu, yêu cầu thêm miễn phí.';
+        }
+    }
+    /** Ghi chu tuy chinh banh / hoa cho khung Tam tinh */
+    function cakeGiftNote(isCake) {
+        const parts = [];
+        const pick = (id) => { const s = el(id); const o = s && !s.disabled && s.selectedOptions[0]; return o && o.value ? o.textContent.trim() : ''; };
+        if (isCake) {
+            if (pick('nbCakeSize')) parts.push('cỡ ' + el('nbCakeSize').value);
+            if (pick('nbCakeFlavor')) parts.push('vị ' + pick('nbCakeFlavor'));
+            if (val('nbCakeColor')) parts.push('kem ' + val('nbCakeColor'));
+            if (el('nbCandle').value && el('nbCandle').value !== 'Không dùng nến') parts.push(el('nbCandle').value);
+            if (val('nbCakeTime')) parts.push('mang ra lúc ' + val('nbCakeTime'));
+            if (val('nbCakeReq')) parts.push(val('nbCakeReq'));
+        } else {
+            if (el('nbGiftSize').value && el('nbGiftSize').value !== 'Tiêu chuẩn' && !el('nbGiftSize').disabled) parts.push('cỡ ' + el('nbGiftSize').value);
+            if (val('nbGiftTone')) parts.push('tông ' + val('nbGiftTone'));
+            if (val('nbGiftTime')) parts.push('trao lúc ' + val('nbGiftTime'));
+            if (val('nbGiftReq')) parts.push(val('nbGiftReq'));
+        }
+        return parts.join(' · ');
+    }
+    /** Cac lan doi mon cua combo dang chon: [{text, fee}] (phu thu = chenh lech/phan x so phan, re hon thi 0) */
+    function swapLines() {
+        const out = [];
+        document.querySelectorAll('select.nb-swap:not([disabled])').forEach(s => {
+            const o = s.selectedOptions[0];
+            if (!o || !o.value) return;
+            const total = Number(s.dataset.qty || 1);
+            const qs = document.querySelector('select.nb-swap-qty[data-for="' + s.name + '"]');
+            const qty = qs && !qs.disabled ? Number(qs.value) : total;
+            out.push({ text: 'Đổi ' + o.dataset.orig + ' → ' + o.dataset.name
+                             + (total > 1 ? ' (' + qty + '/' + total + ' phần)' : ''),
+                       fee: Number(o.dataset.surcharge || 0) * qty });
+        });
+        return out;
+    }
+    /** Chi hien (va chi gui len) o doi mon cua combo dang chon */
+    function syncSwapBoxes() {
+        const cid = el('nbCombo') ? el('nbCombo').value : '';
+        document.querySelectorAll('.nb-swap-box').forEach(box => {
+            const on = box.dataset.swapCombo === cid;
+            box.style.display = on ? '' : 'none';
+            box.querySelectorAll('select.nb-swap').forEach(s => { s.disabled = !on; if (!on) s.value = ''; });
+        });
+        // O "so phan doi": chi hien / gui len khi mon do dang duoc doi
+        document.querySelectorAll('select.nb-swap-qty').forEach(q => {
+            const s = document.querySelector('select[name="' + q.dataset.for + '"]');
+            const on = !!(s && !s.disabled && s.value);
+            q.disabled = !on;
+            q.style.display = on ? '' : 'none';
+            if (!on) q.selectedIndex = 0;
+        });
     }
     /** Phi chup / quay: cung cong thuc voi SurpriseDAO.resolvePhotoServiceFee o may chu */
     function photoFee() {
         const type = el('nbPhoto') ? el('nbPhoto').value : '';
         const dur = el('nbPhotoDur') ? (Number(el('nbPhotoDur').value) || 30) : 30;
-        if (type === 'STAFF_TAKE_PHOTO') return dur > 30 ? 100000 : 0;
-        if (type === 'PRO_PHOTOGRAPHER') return dur >= 60 ? 800000 : 500000;
-        if (type === 'PRO_VIDEOGRAPHER') return dur >= 90 ? 1500000 : 1000000;
-        return 0;
+        const o = el('nbPhoto') ? el('nbPhoto').selectedOptions[0] : null;
+        if (!type || !o) return 0;
+        // Gia goi cho so phut dau + moi block 30 phut them (le phut tinh tron 1 block) - giong SurpriseDAO.resolvePhotoServiceFee
+        const blocks = Math.ceil(Math.max(0, dur - Number(o.dataset.included || 0)) / 30);
+        return Number(o.dataset.base || 0) + blocks * Number(o.dataset.extra || 0);
     }
     function hasServices() {
         let any = false;
@@ -417,9 +715,13 @@
         // Tung muc
         let html = '';
         const t = selected('nbTable');
-        if (t) html += line(optName(t), tableFee, 'Phụ thu bàn');
+        const extras = checkedExtras();
+        const extraFee = extras.reduce((s, x) => s + Number(x.dataset.surcharge || 0), 0);
+        if (t) html += line(optName(t), tableFee - extraFee, 'Phụ thu bàn');
+        extras.forEach(x => { html += line('Bàn ghép ' + x.dataset.label, Number(x.dataset.surcharge || 0), 'Phụ thu bàn ghép'); });
         const combo = selected('nbCombo');
         if (combo) html += line('Combo: ' + optName(combo), Number(combo.dataset.price || 0));
+        swapLines().forEach(x => { html += line(x.text, x.fee, x.fee > 0 ? 'Phụ thu đổi món' : 'Không phụ thu'); });
         document.querySelectorAll('input.js-qty').forEach(i => {
             const q = Number(i.value || 0);
             if (q > 0) {
@@ -435,12 +737,14 @@
         const cake = selected('nbCake');
         if (cake) {
             const txt = (document.querySelector('[name="cakeWrittenText"]') || {}).value;
-            html += line('Bánh: ' + optName(cake), Number(cake.dataset.price || 0), txt ? 'Chữ trên bánh: “' + txt.trim() + '”' : '');
+            const cNote = [txt && txt.trim() ? 'Chữ trên bánh: “' + txt.trim() + '”' : '', cakeGiftNote(true)].filter(Boolean).join(' · ');
+            html += line('Bánh: ' + optName(cake), cakeFee(), cNote);
         }
         const gift = selected('nbGift');
         if (gift) {
             const msg = (document.querySelector('[name="giftCardMessage"]') || {}).value;
-            html += line('Hoa / quà: ' + optName(gift), Number(gift.dataset.price || 0), msg ? 'Thiệp: “' + msg.trim() + '”' : '');
+            const gNote = [msg && msg.trim() ? 'Thiệp: “' + msg.trim() + '”' : '', cakeGiftNote(false)].filter(Boolean).join(' · ');
+            html += line('Hoa / quà: ' + optName(gift), giftFee(), gNote);
         }
         const script = selected('nbScript');
         const surpriseNote = [
@@ -495,29 +799,39 @@
     function recalc() {
         const t = el('nbTable').selectedOptions[0];
         nbRenderDuration();
-        const tableFee = (t ? Number(t.dataset.surcharge || 0) : 0) + nbOvertimeFee();
+        const tableFee = (t ? Number(t.dataset.surcharge || 0) : 0) + nbOvertimeFee()
+            + checkedExtras().reduce((s, x) => s + Number(x.dataset.surcharge || 0), 0);
         const svc = servicesTotal();
         const total = tableFee + svc;
         renderSummary(tableFee);
         el('sumTotal').textContent = fmt(total);
-        const needDeposit = !IS_STAFF && (hasServices() || nbOvertime()) && DEPOSIT_PCT > 0;
+        // Phu thu cua ban chinh + ban ghep (khong tinh phi ngoi qua gio)
+        const tableSurcharge = tableFee - nbOvertimeFee();
+        const depositReasons = [];
+        if (hasServices()) depositReasons.push('có chọn dịch vụ');
+        if (tableSurcharge > 0) depositReasons.push('bàn có phụ thu ' + fmt(tableSurcharge));
+        if (nbOvertime()) depositReasons.push('ngồi quá ' + nbDurLabel(FREE_STAY_HOURS));
+        const needDeposit = !IS_STAFF && depositReasons.length > 0 && DEPOSIT_PCT > 0;
         el('nbSumDepositRow').style.display = needDeposit ? '' : 'none';
         el('sumDeposit').textContent = fmt(total * DEPOSIT_PCT / 100);
         const notice = el('nbDepositNotice');
         if (IS_STAFF) {
+            notice.style.display = '';
             notice.className = 'alert alert-info mt-2 mb-2';
             notice.textContent = 'Đặt tại quầy: không cần cọc, khách vào bàn ngay và thanh toán sau khi dùng bữa.';
             return;
         }
-        if (hasServices() || nbOvertime()) {
+        if (depositReasons.length > 0) {
+            notice.style.display = '';
             notice.className = 'alert alert-warning mt-2 mb-2';
-            notice.textContent = (hasServices() ? 'Có chọn dịch vụ' : 'Ngồi quá ' + nbDurLabel(FREE_STAY_HOURS)) + ' nên cần đặt cọc. Khách có ' + DEPOSIT_MIN
+            const why = depositReasons.join(', ');
+            notice.textContent = why.charAt(0).toUpperCase() + why.slice(1) + ' nên cần đặt cọc. Khách có ' + DEPOSIT_MIN
                 + ' phút để chuyển khoản QR (gửi link qua email). Nếu khách đang ở quán, chọn "Không cần cọc".';
             el('nbSubmitLabel').textContent = 'Đặt bàn & chuyển khoản cọc';
             el('nbSubmitNoDeposit').style.display = '';
         } else {
-            notice.className = 'alert alert-success mt-2 mb-2';
-            notice.textContent = 'Chỉ đặt bàn (không chọn dịch vụ): không cần cọc, đơn được xác nhận ngay.';
+            notice.style.display = 'none';
+            notice.textContent = '';
             el('nbSubmitLabel').textContent = 'Đặt bàn & xác nhận';
             el('nbSubmitNoDeposit').style.display = 'none';
         }
@@ -544,6 +858,65 @@
         return '';
     }
 
+    // ---- Doan dong hon ban lon nhat con trong: chon 1 ban chinh + tich them ban ghep cung tang ----
+    let lastTables = [];
+    let needMerge = false;
+    let noFreeTable = false;
+    /** Dat nhanh tai quay + het ban: hien nut sang hang cho, link mang theo ten / SDT / so khach dang nhap */
+    function syncWaitBox() {
+        const box = el('nbWaitBox');
+        if (!box) return;
+        box.style.display = IS_STAFF && noFreeTable ? '' : 'none';
+        const q = [];
+        if (val('nbName')) q.push('name=' + encodeURIComponent(val('nbName')));
+        if (val('nbPhone')) q.push('phone=' + encodeURIComponent(val('nbPhone')));
+        if (val('nbGuests')) q.push('guests=' + encodeURIComponent(val('nbGuests')));
+        el('nbWaitLink').href = '${ctx}${portalBase}/waitlist' + (q.length ? '?' + q.join('&') : '') + '#wlName';
+    }
+    const MAX_CHAIRS = Number('${maxExtraChairs}' || 0);
+    function checkedExtras() { return Array.from(document.querySelectorAll('#nbExtraList input[name="extraTableIds"]:checked')); }
+    function guestsNow() { return Number(el('nbGuests').value || 1); }
+    function seatsNow() {
+        const t = selected('nbTable');
+        return (t ? Number(t.dataset.cap || 0) : 0) + checkedExtras().reduce((s, x) => s + Number(x.dataset.cap || 0), 0);
+    }
+    function renderExtraSeats() {
+        const box = el('nbExtraSeats');
+        if (!box) return;
+        const seats = seatsNow(), guests = guestsNow();
+        box.className = 'nb-extra-seats ' + (seats >= guests ? 'ok' : 'short');
+        box.textContent = seats >= guests ? ('Đủ chỗ: ' + seats + ' ghế / ' + guests + ' khách')
+            : ('Còn thiếu ' + (guests - seats) + ' chỗ (' + seats + '/' + guests + ')');
+        const short = guests - seats;
+        const chairsBox = el('nbChairsBox');
+        if (chairsBox) {
+            chairsBox.style.display = short > 0 && short <= MAX_CHAIRS ? '' : 'none';
+            if (short <= 0 || short > MAX_CHAIRS) el('nbChairs').checked = false;
+            else if (el('nbChairs').checked) box.textContent = 'Kê thêm ' + short + ' ghế: ' + guests + '/' + guests + ' khách';
+        }
+    }
+    function renderExtras() {
+        const box = el('nbExtraBox'), list = el('nbExtraList');
+        const main = selected('nbTable');
+        if (!needMerge || !main) { box.style.display = 'none'; list.innerHTML = ''; return; }
+        const keep = new Set(checkedExtras().map(x => x.value));
+        const floor = main.dataset.floor;
+        const cands = lastTables.filter(t => !t.locked && String(t.tableId) !== main.value && String(t.floorNumber) === floor);
+        box.style.display = '';
+        list.innerHTML = cands.length ? '' : '<div class="text-muted" style="font-size: 0.82rem;">Tầng này không còn bàn trống nào khác để ghép. Chọn bàn chính ở tầng khác.</div>';
+        cands.forEach(t => {
+            const lab = document.createElement('label');
+            lab.className = 'nb-extra-item';
+            lab.innerHTML = '<input type="checkbox" name="extraTableIds" value="' + t.tableId + '"'
+                + ' data-cap="' + (Number(t.capacity) || 0) + '" data-surcharge="' + (Number(t.surcharge) || 0) + '"'
+                + ' data-label="' + esc(t.tableNumber) + '"' + (keep.has(String(t.tableId)) ? ' checked' : '') + '>'
+                + '<span>Bàn ' + esc(t.tableNumber) + ' · ' + (Number(t.capacity) || 0) + ' chỗ'
+                + (Number(t.surcharge) > 0 ? ' · +' + fmt(Number(t.surcharge)) : '') + '</span>';
+            list.appendChild(lab);
+        });
+        renderExtraSeats();
+    }
+
     async function loadTables() {
         const sel = el('nbTable');
         const date = el('nbDate').value;
@@ -567,23 +940,42 @@
             sel.innerHTML = '<option value="" data-surcharge="0">-- Chọn bàn --</option>';
             if (!json.success) { el('nbTableHint').textContent = json.message || 'Không tải được bàn.'; recalc(); return; }
             let free = 0;
-            (json.data.tables || []).forEach(t => {
-                const locked = t.currentSlotStatus === 'BOOKED' || t.currentSlotStatus === 'BLOCKED' || t.status !== 'AVAILABLE';
+            lastTables = (json.data.tables || []).map(t => Object.assign({}, t, {
+                locked: t.currentSlotStatus === 'BOOKED' || t.currentSlotStatus === 'BLOCKED' || t.status !== 'AVAILABLE'
+            }));
+            const maxCap = lastTables.filter(t => !t.locked).reduce((m, t) => Math.max(m, Number(t.capacity) || 0), 0);
+            // Khong con ban nao du cho ca doan -> cho chon ban nho lam ban chinh roi ghep them ban cung tang
+            needMerge = maxCap > 0 && guests > maxCap;
+            // Goi y ban vua nhat: ban trong nho nhat van du cho (it lang phi cho ngoi nhat)
+            const bestFit = lastTables.filter(t => !t.locked && Number(t.capacity) >= guests)
+                .sort((a, b) => Number(a.capacity) - Number(b.capacity) || Number(a.surcharge || 0) - Number(b.surcharge || 0))[0];
+            lastTables.forEach(t => {
+                const locked = t.locked;
                 const small = Number(t.capacity) < guests;
                 const opt = document.createElement('option');
                 opt.value = t.tableId;
                 opt.dataset.surcharge = t.surcharge || 0;
-                opt.disabled = locked || small;
+                opt.dataset.cap = Number(t.capacity) || 0;
+                opt.dataset.floor = t.floorNumber;
+                opt.disabled = locked || (small && !needMerge);
                 opt.textContent = 'Bàn ' + t.tableNumber + ' · ' + (t.floorName || '') + ' · ' + (t.areaName || '') + ' · ' + (t.tableTypeLabel || (t.capacity + ' người'))
-                    + (locked ? ' (đã có khách)' : (small ? ' (không đủ chỗ)' : ''));
+                    + (locked ? ' (đã có khách)' : (small ? (needMerge ? ' · ' + t.capacity + ' chỗ, cần ghép thêm' : ' (không đủ chỗ)') : ''))
+                    + (bestFit && t.tableId === bestFit.tableId ? '  ★ Gợi ý: vừa ' + guests + ' khách' : '');
                 if (!opt.disabled) free++;
                 if (!opt.disabled && (String(t.tableId) === prev || (!prev && String(t.tableId) === PREFILL_TABLE))) opt.selected = true;
+                else if (!opt.disabled && !prev && !PREFILL_TABLE && bestFit && t.tableId === bestFit.tableId) opt.selected = true;
                 sel.appendChild(opt);
             });
-            el('nbTableHint').textContent = free > 0 ? ('Còn ' + free + ' bàn phù hợp.') : 'Không còn bàn phù hợp.';
+            el('nbTableHint').textContent = needMerge
+                ? ('Đoàn ' + guests + ' người đông hơn bàn lớn nhất còn trống (' + maxCap + ' chỗ). Chọn 1 bàn chính rồi tích thêm bàn ghép cùng tầng bên dưới cho đủ chỗ.')
+                : (free > 0 ? ('Còn ' + free + ' bàn phù hợp.' + (bestFit ? ' Gợi ý bàn ' + bestFit.tableNumber + ' (' + bestFit.capacity + ' chỗ) vừa với ' + guests + ' khách.' : '')) : 'Không còn bàn phù hợp.');
+            noFreeTable = free === 0;
+            syncWaitBox();
         } catch (e) {
+            lastTables = []; needMerge = false;
             el('nbTableHint').textContent = 'Không tải được danh sách bàn.';
         }
+        renderExtras();
         recalc();
     }
 
@@ -595,6 +987,72 @@
     const looksComplete = (q) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(q) || /^0\d{9}$/.test(q.replace(/[\s.]/g, ''));
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+    // ---- Kiem tra SDT / email khach: da co tai khoan web chua, co dang giu don chua hoan tat khong ----
+    let accountCheck = null;
+    let accountTimer = null;
+    let accountSeq = 0;
+    function renderAccount(d) {
+        const box = el('nbAccountMsg');
+        if (!box) return;
+        box.hidden = false;
+        let cls = 'nb-account-msg', html;
+        if (d && d.staffAccount) {
+            cls += ' block';
+            html = 'Số điện thoại / email này thuộc <strong>tài khoản nhân viên</strong>, vui lòng dùng thông tin khác của khách.';
+        } else if (d && d.openBooking) {
+            const ob = d.openBooking;
+            cls += ' block';
+            html = (d.registered ? 'Tài khoản web của <strong>' + esc(d.fullName) + '</strong>' : 'Khách (số điện thoại này)')
+                + ' đang có đơn <a href="' + CTX + PORTAL_BASE + '/bookings/detail?id=' + ob.bookingId + '"><strong>' + esc(ob.bookingCode) + '</strong></a>'
+                + ' (' + esc(ob.statusLabel) + (ob.bookingDate ? ', ngày ' + esc(ob.bookingDate) : '') + ') chưa hoàn tất.'
+                + ' Mỗi tài khoản chỉ giữ 1 đơn: mở đơn đó để thêm món / đổi giờ, hoặc hoàn tất / hủy trước khi đặt đơn mới.';
+        } else if (d && d.registered) {
+            cls += ' ok';
+            html = 'Số này là <strong>tài khoản web của ' + esc(d.fullName) + '</strong>'
+                + (d.email ? ' (' + esc(d.email) + ')' : '') + ': đơn sẽ vào lịch sử đặt bàn của khách' + (d.email ? ' và gửi email xác nhận.' : '.');
+        } else {
+            cls += ' guest';
+            html = '<strong>Khách chưa có tài khoản web</strong>: vẫn đặt bình thường. '
+                + (el('nbEmail').value.trim() ? 'Email xác nhận gửi tới địa chỉ vừa nhập. ' : 'Nhập email nếu khách muốn nhận xác nhận qua email. ')
+                + 'Sau này khách đăng ký web bằng đúng số điện thoại này, vào <em>Tra cứu đơn</em> nhập mã đơn để gắn đơn vào tài khoản.';
+        }
+        box.className = cls;
+        box.innerHTML = '<i class="fa-solid ' + (cls.indexOf('block') >= 0 ? 'fa-triangle-exclamation' : (cls.indexOf('ok') >= 0 ? 'fa-circle-check' : 'fa-circle-info'))
+            + '"></i><span>' + html + '</span>';
+    }
+    async function checkAccount() {
+        const phone = el('nbPhone').value.replace(/[\s.]/g, '');
+        const email = el('nbEmail').value.trim();
+        const phoneOk = /^0\d{9}$/.test(phone), emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+        if (!phoneOk && !emailOk) { accountCheck = null; if (IS_STAFF) renderAccountDefault(); else if (el('nbAccountMsg')) el('nbAccountMsg').hidden = true; return; }
+        const seq = ++accountSeq;
+        try {
+            const res = await fetch(CTX + PORTAL_BASE + '/bookings/customer-lookup?check=1&phone=' + encodeURIComponent(phoneOk ? phone : '')
+                + '&email=' + encodeURIComponent(emailOk ? email : ''), { headers: { 'Accept': 'application/json' } });
+            const json = await res.json();
+            if (seq !== accountSeq || !json.success) return;
+            accountCheck = json.data;
+            renderAccount(json.data);
+            // Dat tai quay: SDT trung tai khoan web -> tu dien ten / email neu nhan vien chua nhap
+            if (IS_STAFF && json.data.registered) {
+                if (!el('nbName').value.trim() && json.data.fullName) el('nbName').value = json.data.fullName;
+                if (!el('nbEmail').value.trim() && json.data.email) el('nbEmail').value = json.data.email;
+                recalc();
+            }
+        } catch (e) { /* bo qua: may chu se kiem tra lai khi luu */ }
+    }
+    let accountDefaultHtml = el('nbAccountMsg') ? el('nbAccountMsg').innerHTML : '';
+    function renderAccountDefault() {
+        const box = el('nbAccountMsg');
+        if (!box) return;
+        box.className = 'nb-account-msg';
+        box.innerHTML = accountDefaultHtml;
+    }
+    ['nbPhone', 'nbEmail'].forEach(id => el(id).addEventListener('input', () => {
+        clearTimeout(accountTimer);
+        accountTimer = setTimeout(checkAccount, 400);
+    }));
+
     /** Dien thong tin tai khoan da chon vao form. */
     function selectCustomer(c) {
         const msg = el('nbLookupMsg');
@@ -605,6 +1063,7 @@
         lastLookup = el('nbLookup').value.trim();
         hideSuggest();
         recalc();
+        checkAccount();
         if (c.phone) {
             msg.className = 'mt-1 nb-lookup-ok';
             msg.textContent = 'Đã chọn tài khoản: ' + (c.fullName || '') + ' · ' + (c.email || '') + ' · ' + c.phone;
@@ -644,6 +1103,7 @@
             msg.textContent = 'Tìm tài khoản theo tên, email hoặc số điện thoại.';
         }
         recalc();
+        checkAccount();
     }
 
     async function lookup(silent) {
@@ -717,11 +1177,13 @@
     }
 
     if (!IS_STAFF) {
-        el('nbTime').value = nextTime();
+        // Mo tu dong thoi gian cua so do ban (?arrivalTime=HH:mm) -> dien san gio da bam
+        const PREFILL_TIME = new URLSearchParams(location.search).get('arrivalTime');
+        el('nbTime').value = (PREFILL_TIME && /^[0-2][0-9]:[0-5][0-9]$/.test(PREFILL_TIME)) ? PREFILL_TIME : nextTime();
         // De trang mo lau ma gio den troi qua -> bo ban da chon, bao chon lai gio
         setInterval(() => { if (arrivalIssue() && el('nbTable').value) loadTables(); }, 30000);
         el('nbLookupBtn').addEventListener('click', lookup);
-        el('nbGuestMode').addEventListener('change', e => setGuestMode(e.target.checked));
+        el('nbGuestMode').addEventListener('change', e => { guestConflict = null; setGuestMode(e.target.checked); });
         el('nbLookup').addEventListener('keydown', e => {
             const open = !el('nbSuggest').hidden && suggestItems.length;
             if (e.key === 'ArrowDown' && open) { e.preventDefault(); highlight((suggestIndex + 1) % suggestItems.length); }
@@ -755,8 +1217,51 @@
     }
     el('nbGuests').addEventListener('change', loadTables);
     if (el('nbDuration')) el('nbDuration').addEventListener('change', () => { loadTables(); recalc(); });
-    el('nbTable').addEventListener('change', recalc);
-    document.querySelectorAll('select.js-price, input.js-qty').forEach(i => i.addEventListener('change', recalc));
+    el('nbTable').addEventListener('change', () => { renderExtras(); recalc(); });
+    el('nbExtraList').addEventListener('change', () => { renderExtraSeats(); recalc(); });
+    document.querySelectorAll('select.js-price, input.js-qty, select.nb-swap-qty').forEach(i => i.addEventListener('change', recalc));
+    document.querySelectorAll('select.nb-swap').forEach(i => i.addEventListener('change', () => { syncSwapBoxes(); recalc(); }));
+    if (el('nbCombo')) el('nbCombo').addEventListener('change', () => { syncSwapBoxes(); recalc(); });
+    syncSwapBoxes();
+    ['nbName', 'nbPhone', 'nbGuests'].forEach(id => el(id) && el(id).addEventListener('input', syncWaitBox));
+    ['nbCake', 'nbGift'].forEach(id => el(id).addEventListener('change', () => { syncCakeGiftOpts(); recalc(); }));
+    ['nbCakeSize', 'nbCakeFlavor', 'nbCandle', 'nbGiftSize', 'nbGiftTone'].forEach(id => el(id).addEventListener('change', recalc));
+    ['nbCakeColor', 'nbCakeTime', 'nbCakeReq', 'nbGiftTime', 'nbGiftReq'].forEach(id => el(id).addEventListener('input', recalc));
+    syncCakeGiftOpts();
+    // Khach chua co tai khoan web: nhap email / SDT da thuoc 1 tai khoan -> canh bao ngay + nut dung tai khoan do
+    let guestConflict = null;
+    async function checkGuestConflict(value) {
+        if (IS_STAFF || !guestMode) return;
+        const v = (value || '').trim().replace(/[\s.]/g, '');
+        if (!v || !(/@/.test(v) || /^0\d{9}$/.test(v))) return;
+        try {
+            const res = await fetch(CTX + PORTAL_BASE + '/bookings/customer-lookup?q=' + encodeURIComponent(v), { headers: { 'Accept': 'application/json' } });
+            const json = await res.json();
+            if (!guestMode) return;
+            const msg = el('nbLookupMsg');
+            if (json.success && json.data) {
+                guestConflict = json.data;
+                msg.className = 'mt-1 nb-lookup-err';
+                msg.innerHTML = (/@/.test(v) ? 'Email' : 'Số điện thoại') + ' <strong>' + esc(v) + '</strong> đã có tài khoản web của khách <strong>'
+                    + esc(json.data.fullName || '') + '</strong>. Đơn phải đặt theo tài khoản đó. '
+                    + '<button type="button" class="btn btn-outline btn-sm" id="nbUseAccount" style="margin-left:4px;">Dùng tài khoản này</button>';
+                el('nbUseAccount').addEventListener('click', () => {
+                    const c = guestConflict;
+                    el('nbGuestMode').checked = false;
+                    setGuestMode(false);
+                    guestConflict = null;
+                    el('nbLookup').value = c.email || c.phone || '';
+                    selectCustomer(c);
+                });
+            } else if (guestConflict) {
+                guestConflict = null;
+                msg.className = 'mt-1 text-muted';
+                msg.textContent = 'Đặt cho khách chưa có tài khoản: nhập đủ họ tên, số điện thoại và email để khách nhận xác nhận.';
+            }
+        } catch (e) { /* loi mang: server van chan khi luu */ }
+    }
+    ['nbEmail', 'nbPhone'].forEach(id => el(id).addEventListener('change', e => checkGuestConflict(e.target.value)));
+
     document.querySelectorAll('input.js-qty').forEach(i => i.addEventListener('input', recalc));
     // Ten, SDT, ngay gio, so nguoi, chu tren banh, loi nhan, ghi chu... -> cap nhat khung Tam tinh ngay
     el('newBookingForm').addEventListener('input', recalc);
@@ -768,7 +1273,10 @@
     el('newBookingForm').addEventListener('submit', function (e) {
         const errs = [];
         if (!IS_STAFF && !lookedUp && !guestMode) errs.push('Tìm và chọn tài khoản khách trước, hoặc tích "Khách chưa có tài khoản web".');
+        if (!IS_STAFF && guestMode && guestConflict) errs.push('Email / số điện thoại này đã có tài khoản của khách ' + (guestConflict.fullName || '') + '. Bấm "Dùng tài khoản này" để đặt theo tài khoản đó.');
         if (!IS_STAFF && guestMode && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(el('nbEmail').value.trim())) errs.push('Nhập email hợp lệ của khách để gửi xác nhận.');
+        if (accountCheck && accountCheck.openBooking) errs.push('Khách đang có đơn ' + accountCheck.openBooking.bookingCode + ' chưa hoàn tất, không đặt thêm đơn mới được.');
+        if (accountCheck && accountCheck.staffAccount) errs.push('Số điện thoại / email này thuộc tài khoản nhân viên.');
         if (el('nbName').value.trim().length < 2) errs.push('Nhập họ tên khách.');
         if (!/^0\d{9}$/.test(el('nbPhone').value.replace(/\s+/g, ''))) errs.push('Số điện thoại không hợp lệ.');
         if (!IS_STAFF) {
@@ -779,6 +1287,7 @@
             el('nbTime').value = nowTime();
         }
         if (!el('nbTable').value) errs.push('Chọn bàn.');
+        else if (needMerge && seatsNow() < guestsNow() && !(el('nbChairs').checked && guestsNow() - seatsNow() <= MAX_CHAIRS)) errs.push('Đoàn ' + guestsNow() + ' người: bàn chính + bàn ghép mới đủ ' + seatsNow() + ' chỗ. Tích thêm bàn ghép cho đủ chỗ.');
         if (errs.length) {
             e.preventDefault();
             if (window.App && App.toast) App.toast(errs[0], 'error'); else alert(errs[0]);
@@ -789,6 +1298,44 @@
     });
 
     loadTables();
+})();
+
+/* Gio phat nhac / thuc hien bat ngo phai nam trong luc khach ngoi tai ban (gio den -> gio den + so gio dung bua) */
+(function () {
+    var play = document.getElementById('nbPlayTime');
+    var tm = document.getElementById('nbTime');
+    var dur = document.getElementById('nbDuration');
+    var hint = document.getElementById('nbPlayHint');
+    if (!play || !tm) return;
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    function hm(m) { m = ((m % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+    function sync() {
+        var t = tm.value;
+        if (!t && tm.type === 'hidden') { var d = new Date(); t = pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+        if (!/^[0-2][0-9]:[0-5][0-9]/.test(t || '')) {
+            play.removeAttribute('min');
+            play.removeAttribute('max');
+            if (hint) hint.textContent = 'Chọn giờ đến trước; giờ này phải nằm trong lúc khách ngồi tại bàn.';
+            return;
+        }
+        var start = parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3, 5), 10);
+        var hours = parseFloat(dur && dur.value) || 2;
+        var lo = hm(start), hi = hm(start + Math.round(hours * 60));
+        play.min = lo;
+        play.max = hi;
+        if (hint) hint.textContent = 'Trong lúc khách ngồi tại bàn: ' + lo + ' – ' + hi;
+        if (play.value) {
+            var v = parseInt(play.value.slice(0, 2), 10) * 60 + parseInt(play.value.slice(3, 5), 10);
+            var a = start % 1440, b = (start + Math.round(hours * 60)) % 1440;
+            var ok = a <= b ? (v >= a && v <= b) : (v >= a || v <= b);
+            if (!ok) { play.value = ''; if (window.App && App.toast) App.toast('Giờ phát nhạc cũ nằm ngoài khung ' + lo + ' – ' + hi + ', vui lòng chọn lại.', 'warning'); }
+        }
+    }
+    ['change', 'input'].forEach(function (ev) {
+        tm.addEventListener(ev, sync);
+        if (dur) dur.addEventListener(ev, sync);
+    });
+    sync();
 })();
 </script>
 <script src="${ctx}/assets/js/menu-picker.js?v=20261207b"></script>

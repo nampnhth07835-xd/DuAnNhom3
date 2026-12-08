@@ -730,6 +730,36 @@
                                     </tbody>
                                 </table>
                             </div>
+                            <div id="customer-email-log" style="margin-top: 16px;">
+                                <h4 style="font-size: 0.95rem; margin-bottom: 4px;"><i class="fa-solid fa-paper-plane"></i> Nhật ký email gửi khách (xác nhận đặt bàn, nhắc lịch, hủy đơn, OTP...)</h4>
+                                <div class="text-muted" style="font-size: 0.78rem; margin-bottom: 6px;">100 email gần nhất từ lúc khởi động máy chủ. Dòng đỏ là lỗi: đọc cột lý do (lời từ máy chủ Gmail) để biết vì sao khách không nhận được.
+                                    Dòng xanh nghĩa là Gmail đã nhận thư - nếu khách vẫn không thấy, nhờ khách xem mục <strong>Thư rác (Spam)</strong> / <strong>Quảng cáo</strong>.</div>
+                                <div class="table-responsive">
+                                    <table class="data-table">
+                                        <thead><tr><th>Thời gian</th><th>Người nhận</th><th>Tiêu đề</th><th>Kết quả</th></tr></thead>
+                                        <tbody>
+                                            <c:choose>
+                                                <c:when test="${empty customerEmailLog}">
+                                                    <tr><td colspan="4" class="text-center text-muted">Chưa có email nào được gửi cho khách kể từ lần khởi động này.</td></tr>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <c:forEach var="ml" items="${customerEmailLog}">
+                                                        <tr>
+                                                            <td style="white-space: nowrap; font-size: 0.78rem;"><c:out value="${ml.sentAt}"/></td>
+                                                            <td style="font-size: 0.8rem;"><c:out value="${ml.to}"/></td>
+                                                            <td style="font-size: 0.8rem;"><c:out value="${ml.subject}"/></td>
+                                                            <td style="font-size: 0.78rem;">
+                                                                <span class="badge ${ml.success ? 'badge-success' : 'badge-danger'}">${ml.success ? 'Đã gửi' : 'Không gửi được'}</span>
+                                                                <c:if test="${not empty ml.error}"><div class="text-muted"><c:out value="${ml.error}"/></div></c:if>
+                                                            </td>
+                                                        </tr>
+                                                    </c:forEach>
+                                                </c:otherwise>
+                                            </c:choose>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

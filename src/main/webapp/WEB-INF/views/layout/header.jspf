@@ -36,6 +36,9 @@
         </c:if>
 
         <div class="header-actions">
+            <a href="${ctx}/booking/lookup" class="btn btn-ghost btn-sm" title="Tra cứu đơn đặt bàn bằng số điện thoại (không cần đăng nhập)">
+                <i class="fa-solid fa-magnifying-glass"></i> Tra cứu đơn
+            </a>
             <c:if test="${not restaurantInactive}">
                 <a href="${ctx}/booking/create" class="btn btn-primary btn-sm">
                     <i class="fa-regular fa-calendar-check"></i> Đặt bàn ngay
@@ -69,6 +72,15 @@
                             </a>
                             <a href="${ctx}/booking/my-bookings" class="dropdown-item">
                                 <i class="fa-solid fa-receipt"></i> Đơn đặt bàn của tôi
+                            </a>
+                            <a href="${ctx}/booking_cake_order/hien-thi" class="dropdown-item">
+                                <i class="fa-solid fa-cake-candles"></i> Đặt bánh cho đơn đã đặt
+                            </a>
+                            <a href="${ctx}/booking_gift_orders/hien-thi" class="dropdown-item">
+                                <i class="fa-solid fa-gift"></i> Đặt hoa &amp; quà cho đơn
+                            </a>
+                            <a href="${ctx}/booking_reviews_client/hien-thi" class="dropdown-item">
+                                <i class="fa-regular fa-star"></i> Đánh giá buổi hẹn
                             </a>
                             <a href="${ctx}/account/vouchers" class="dropdown-item">
                                 <i class="fa-solid fa-ticket"></i> Phiếu giảm giá
@@ -106,6 +118,11 @@
         <a href="${ctx}/cakes-gifts" class="nav-link ${activeNav == 'cakes' ? 'active' : ''}"><i class="fa-solid fa-cake-candles"></i> Bánh sự kiện, hoa &amp; quà tặng</a>
         <a href="${ctx}/menu" class="nav-link ${activeNav == 'menu' ? 'active' : ''}"><i class="fa-solid fa-wine-glass"></i> Thực đơn &amp; combo cặp đôi</a>
         <a href="${ctx}/surprises" class="nav-link ${activeNav == 'surprises' ? 'active' : ''}"><i class="fa-solid fa-heart"></i> Kịch bản bất ngờ &amp; chụp ảnh</a>
+        <c:if test="${not empty currentUser}">
+            <a href="${ctx}/booking_cake_order/hien-thi" class="nav-link"><i class="fa-solid fa-cake-candles"></i> Đặt bánh / quà cho đơn đã đặt</a>
+            <a href="${ctx}/booking_reviews_client/hien-thi" class="nav-link"><i class="fa-regular fa-star"></i> Đánh giá buổi hẹn</a>
+        </c:if>
+        <a href="${ctx}/booking/lookup" class="nav-link"><i class="fa-solid fa-magnifying-glass"></i> Tra cứu đơn đặt bàn</a>
         <div class="dropdown-divider"></div>
         <a href="${ctx}/booking/create" class="btn btn-primary w-full"><i class="fa-regular fa-calendar-check"></i> Đặt bàn hẹn hò ngay</a>
         <c:if test="${empty currentUser}">

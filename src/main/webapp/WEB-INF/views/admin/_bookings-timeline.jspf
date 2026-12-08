@@ -1,0 +1,45 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Tab Dong thoi gian (trang Quan ly dat ban): truc gio mo -> dong cua, vach do "bay gio", moi ban 1 hang theo tang / khu.
+     Thanh don to mau theo trang thai, dai tu gio bat dau den gio ket thuc + thoi gian don ban.
+     Bam thanh don -> chi tiet don; bam khoang trong -> dat ban nhanh dien san ban + gio. --%>
+<div class="card">
+    <div class="card-body" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: space-between;">
+        <form method="get" action="${ctx}${bookingListPath}" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0;">
+            <input type="hidden" name="view" value="timeline">
+            <a class="btn btn-ghost btn-sm" href="${ctx}${bookingListPath}?view=timeline&date=${tlPrev}" title="Ngày trước"><i class="fa-solid fa-chevron-left"></i></a>
+            <input type="date" name="date" class="form-control" value="${tlDate}" style="max-width: 170px;" onchange="this.form.submit()" aria-label="Ngày xem">
+            <a class="btn btn-ghost btn-sm" href="${ctx}${bookingListPath}?view=timeline&date=${tlNext}" title="Ngày sau"><i class="fa-solid fa-chevron-right"></i></a>
+            <c:if test="${not isToday}"><a class="btn btn-outline btn-sm" href="${ctx}${bookingListPath}?view=timeline">Hôm nay</a></c:if>
+        </form>
+        <div class="text-muted" style="font-size: .84rem;">
+            <i class="fa-solid fa-circle-info"></i> Bấm thanh đơn để mở chi tiết · bấm khoảng trống trên hàng của bàn để đặt bàn nhanh tại giờ đó
+        </div>
+    </div>
+</div>
+<div class="card">
+    <div class="card-body">
+        <div id="bkTimeline"></div>
+    </div>
+</div>
+<script src="${ctx}/assets/js/floor-map.js?v=20261208w"></script>
+<script>
+(function () {
+    var CTX = '${ctx}';
+    var DETAIL = '${opsDetailUrl}';
+    var DATA = ${floorMapJson};
+    LiveFloorMap.render(document.getElementById('bkTimeline'), DATA, {
+        staffMode: true,
+        view: 'timeline',
+        ctx: CTX,
+        newBookingUrl: CTX + '${portalBase}/bookings/new',
+        mapDate: '${mapDate}',
+        mapTime: '${mapTime}',
+        isToday: ${isToday ? 'true' : 'false'},
+        onTableClick: function (t) {
+            var b = t && t.booking;
+            if (b && b.bookingId) { window.location.href = DETAIL + '?id=' + encodeURIComponent(b.bookingId); return false; }
+            return true;
+        }
+    });
+})();
+</script>

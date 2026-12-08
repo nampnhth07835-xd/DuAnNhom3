@@ -340,6 +340,8 @@
         return 'var(--svg-avail)';
     }
 
+    var tableFontScale = (function () { try { return parseFloat(localStorage.getItem('lfmFontScale')) || 1; } catch (e) { return 1; } })();
+
     function updateSvgElementGeometry(g) {
         if (!g || !g.dataset) return;
         var type = g.dataset.itemType;
@@ -420,6 +422,7 @@
             } else if (type === 'T') {
                 labelEl.setAttribute('x', cx);
                 labelEl.setAttribute('y', cy + 2);
+                labelEl.setAttribute('font-size', String(12.5 * tableFontScale));
                 labelEl.textContent = g.dataset.label || 'Bàn';
             }
         }
@@ -463,7 +466,8 @@
         }
         if (subLabelEl && type === 'T') {
             subLabelEl.setAttribute('x', cx);
-            subLabelEl.setAttribute('y', cy + 16);
+            subLabelEl.setAttribute('y', cy + 2 + 13 * tableFontScale);
+            subLabelEl.setAttribute('font-size', String(9.5 * tableFontScale));
             subLabelEl.textContent = (g.dataset.capacity || '2') + ' khách';
         }
         if (selBox) {
@@ -1150,7 +1154,29 @@
         renderFloorPolygonOnStage('guest-floor-stage', false);
     }
 
+    function applyTableFontScale() {
+        document.querySelectorAll('g[data-item-type="T"]').forEach(function (g) {
+            var cx = Number(g.dataset.x || 0) + Number(g.dataset.w || 0) / 2;
+            var main = g.querySelector('.svg-main-label'), sub = g.querySelector('.svg-sub-label');
+            if (main) main.setAttribute('font-size', String(12.5 * tableFontScale));
+            if (sub) {
+                sub.setAttribute('font-size', String(9.5 * tableFontScale));
+                if (main && main.getAttribute('y')) sub.setAttribute('y', Number(main.getAttribute('y')) + 13 * tableFontScale);
+            }
+        });
+        var sel = document.getElementById('svgFontScale');
+        if (sel) sel.value = String(tableFontScale);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyTableFontScale);
+    else setTimeout(applyTableFontScale, 0);
+
     window.SvgFloorPlan = {
+        /** Chinh co chu ten ban / so khach tren so do (luu trong trinh duyet, dung chung voi so do check-in). */
+        setTableFontScale: function (s) {
+            tableFontScale = parseFloat(s) || 1;
+            try { localStorage.setItem('lfmFontScale', String(tableFontScale)); } catch (e) { /* bo qua */ }
+            applyTableFontScale();
+        },
         applyPreset: function (presetKey) {
             if (!FLOOR_PRESETS[presetKey]) return;
             currentFloorPreset = presetKey;

@@ -151,11 +151,25 @@ public class QrPaymentServlet extends BaseServlet {
     }
 
     public static String buildLanConfirmUrl(HttpServletRequest req, String txnCode) {
-        String path = "/payments/qr-confirm?code=" + URLEncoder.encode(txnCode, StandardCharsets.UTF_8);
-        // Admin co the dat dia chi co dinh (VD: http://192.168.1.9:8080/romantic-dining-store hoac link ngrok)
+        return com.romanticdining.config.AppConfig.getPublicBaseUrl(req)
+                + "/payments/qr-confirm?code=" + URLEncoder.encode(txnCode, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Dia chi web (gom context path, khong co "/" cuoi) ma dien thoai cua khach mo duoc:
+     *  1. May dang chay ngrok tro ve chinh web nay -> link ngrok cua CHINH MAY NAY
+     *     (tranh truong hop tham so public_base_url con luu link ngrok cua may khac sau khi dong bo database)
+     *  2. Tham so public_base_url do Admin dat (VD: http://192.168.1.9:8080/romantic-dining-store)
+     *  3. IP Wi-Fi / LAN cua may chu (khi dang mo bang localhost)
+     */
+    public static String resolvePublicBaseUrl(HttpServletRequest req) {
+        String ngrok = detectLocalNgrokUrl(req.getLocalPort());
+        if (ngrok != null) {
+            return ngrok + req.getContextPath();
+        }
         String base = com.romanticdining.dao.SystemParameterDAO.get("public_base_url");
         if (base != null && base.matches("(?i)https?://\\S+")) {
-            return base.replaceAll("/+$", "") + path;
+            return base.replaceAll("/+$", "");
         }
         String host = req.getServerName();
         if ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host) || "0:0:0:0:0:0:0:1".equals(host)) {
@@ -165,8 +179,51 @@ public class QrPaymentServlet extends BaseServlet {
         int port = req.getServerPort();
         boolean isDefaultPort = ("http".equalsIgnoreCase(req.getScheme()) && port == 80)
                 || ("https".equalsIgnoreCase(req.getScheme()) && port == 443);
-        return req.getScheme() + "://" + host + (isDefaultPort ? "" : ":" + port)
-                + req.getContextPath() + path;
+        return req.getScheme() + "://" + host + (isDefaultPort ? "" : ":" + port) + req.getContextPath();
+    }
+
+    private static volatile String cachedNgrokUrl;
+    private static volatile long cachedNgrokAt;
+    private static volatile int cachedNgrokPort = -1;
+
+    /**
+     * Hoi ngrok agent dang chay tren may nay (API cuc bo http://127.0.0.1:4040/api/tunnels) xem co duong ham https
+     * nao tro ve cong cua web (vd. localhost:8080) khong. Co -> tra ve link cong khai (https://xxx.ngrok-free.dev).
+     * Khong chay ngrok / khong tro ve web nay -> null. Ket qua luu tam 15 giay de khong hoi lai moi lan tao QR.
+     */
+    static String detectLocalNgrokUrl(int localPort) {
+        long now = System.currentTimeMillis();
+        if (localPort == cachedNgrokPort && now - cachedNgrokAt < 15_000) return cachedNgrokUrl;
+        String found = null;
+        try {
+            java.net.HttpURLConnection con = (java.net.HttpURLConnection)
+                    java.net.URI.create("http://127.0.0.1:4040/api/tunnels").toURL().openConnection();
+            con.setConnectTimeout(300);
+            con.setReadTimeout(800);
+            if (con.getResponseCode() == 200) {
+                String body = new String(con.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                com.google.gson.JsonArray tunnels = com.google.gson.JsonParser.parseString(body)
+                        .getAsJsonObject().getAsJsonArray("tunnels");
+                for (com.google.gson.JsonElement e : tunnels) {
+                    com.google.gson.JsonObject t = e.getAsJsonObject();
+                    String pub = t.has("public_url") ? t.get("public_url").getAsString() : "";
+                    String addr = t.has("config") && t.getAsJsonObject("config").has("addr")
+                            ? t.getAsJsonObject("config").get("addr").getAsString() : "";
+                    // addr dang "http://localhost:8080" hoac "localhost:8080" hoac "8080"
+                    if (pub.startsWith("https://") && addr.matches("(?i)(.*[:/])?" + localPort + "/?")) {
+                        found = pub.replaceAll("/+$", "");
+                        break;
+                    }
+                }
+            }
+            con.disconnect();
+        } catch (Exception ignored) {
+            // khong chay ngrok -> dung tham so / IP Wi-Fi
+        }
+        cachedNgrokUrl = found;
+        cachedNgrokAt = now;
+        cachedNgrokPort = localPort;
+        return found;
     }
 
     /**

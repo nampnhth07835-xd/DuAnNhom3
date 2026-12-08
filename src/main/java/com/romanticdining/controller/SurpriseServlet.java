@@ -46,7 +46,11 @@ public class SurpriseServlet extends HttpServlet {
         }
 
         req.setAttribute("typeFilter", typeFilter);
-        req.setAttribute("draft", getOrCreateDraft(req));
+        req.setAttribute("photoPricing", com.romanticdining.dao.SurpriseDAO.photoPricing());
+        req.setAttribute("photoMaxMinutes", com.romanticdining.dao.SurpriseDAO.photoMaxMinutes());
+        BookingDraft stayDraft = getOrCreateDraft(req);
+        req.setAttribute("draft", stayDraft);
+        com.romanticdining.util.StayWindow.exposeTo(req, stayDraft);
         req.setAttribute("pageTitle", "Kịch bản bất ngờ, nhạc/video & chụp ảnh | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/surprises/catalog.jsp").forward(req, resp);
     }

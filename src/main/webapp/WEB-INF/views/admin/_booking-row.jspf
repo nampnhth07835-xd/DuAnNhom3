@@ -15,6 +15,7 @@
         <div class="bk-chips">
             <span class="bk-channel is-${empty b.bookingChannel ? 'online' : fn:toLowerCase(b.bookingChannel)}"><c:out value="${b.bookingChannelLabel}"/></span>
             <c:if test="${b.awaitingDeposit}"><span class="bk-channel is-deposit">Chờ cọc</span></c:if>
+            <c:if test="${not empty linkCodes and not empty linkCodes[b.bookingId]}"><a class="bk-channel" href="${detailUrl}?id=${b.bookingId}#linked-tables" title="Bàn tách / khách đến thêm" style="background: #FBEFF3; color: #7B1E3B;">🔗 <c:out value="${linkCodes[b.bookingId]}"/></a></c:if>
         </div>
     </td>
     <td>
@@ -45,5 +46,9 @@
     </td>
     <td style="text-align: right;">
         <a href="${detailUrl}?id=${b.bookingId}" class="btn btn-outline btn-sm btn-detail" title="Mở chi tiết đơn"><i class="fa-regular fa-file-lines"></i> Chi tiết</a>
+        <c:if test="${b.modifiable and portalBase == '/admin'}">
+            <button type="button" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" title="Hủy đơn (khách chưa check-in), gửi email báo hủy"
+                    data-id="${b.bookingId}" data-code="<c:out value='${b.bookingCode}'/>" onclick="openListCancel(this)"><i class="fa-solid fa-ban"></i> Hủy</button>
+        </c:if>
     </td>
 </tr>

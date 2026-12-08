@@ -141,7 +141,7 @@ public class AdminMenuComboServlet extends HttpServlet {
 
             long outOfStockCount = allMenuItems.stream().filter(i -> "OUT_OF_STOCK".equalsIgnoreCase(i.getStatus())).count();
             long activePromoCount = combos.stream().filter(CoupleCombo::isPromoActiveNow).count();
-            long pendingKitchenCount = kitchenQueue.stream().filter(q -> "PENDING".equals(q.get("prepStatus"))).count();
+            long pendingKitchenCount = kitchenQueue.stream().filter(q -> "PREPARING".equals(q.get("prepStatus"))).count(); // khach dang ngoi, can lam ngay
 
             req.setAttribute("primaryRestaurant", primaryRestaurant);
             req.setAttribute("restaurants", List.of(primaryRestaurant));
@@ -309,7 +309,8 @@ public class AdminMenuComboServlet extends HttpServlet {
                         req.getParameter("prepStatus"),
                         actor.getUserId()
                 );
-                FlashMessageUtil.setSuccess(req, "Đã cập nhật tiến độ chế biến bếp.");
+                FlashMessageUtil.setSuccess(req, "COMPLETED".equalsIgnoreCase(req.getParameter("prepStatus"))
+                        ? "Đã lên món, món chuyển sang Đã xong." : "Đã hoàn tác, món quay lại Đang làm.");
 
             // [VŨ - R208] Kích hoạt thủ công Job ngầm rà soát Combo (tự gỡ khuyến mãi quá hạn & đếm cảnh báo)
             } else if ("runComboJob".equals(action)) {

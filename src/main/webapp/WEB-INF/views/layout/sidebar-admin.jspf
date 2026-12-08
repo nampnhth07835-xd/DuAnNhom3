@@ -36,6 +36,12 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
         <a href="${ctx}/admin/bookings" class="sidebar-link ${activeSidebar == 'bookings' ? 'active' : ''}" title="Tra cứu, xem chi tiết và thao tác toàn bộ đơn đặt bàn">
             <i class="fa-solid fa-calendar-check"></i> Quản lý đặt bàn
         </a>
+        <a href="${ctx}/admin/waitlist" class="sidebar-link ${activeSidebar == 'waitlist' ? 'active' : ''}" title="Lấy số chờ bàn, gọi khách, xếp bàn khi có bàn trống">
+            <i class="fa-solid fa-people-line"></i> Hàng chờ
+        </a>
+        <a href="${ctx}/admin/chat" class="sidebar-link ${activeSidebar == 'chat' ? 'active' : ''}" title="Trò chuyện trực tiếp với khách trên website">
+            <i class="fa-regular fa-comments"></i> Tin nhắn
+        </a>
 
         <div class="sidebar-group" data-group="finance">
             <button type="button" class="sidebar-group-toggle" onclick="toggleSidebarGroup('finance')">
@@ -65,7 +71,7 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
                     <i class="fa-solid fa-store"></i> Nhà hàng &amp; chính sách
                 </a>
                 <a href="${ctx}/admin/areas" class="sidebar-link ${activeSidebar == 'areas' ? 'active' : ''}">
-                    <i class="fa-solid fa-door-closed"></i> Tầng, khu vực &amp; sơ đồ 2D
+                    <i class="fa-solid fa-door-closed"></i> Tầng, khu vực &amp; bàn
                 </a>
                 <a href="${ctx}/admin/slots" class="sidebar-link ${activeSidebar == 'slots' ? 'active' : ''}">
                     <i class="fa-regular fa-clock"></i> Khung giờ phục vụ
@@ -91,8 +97,14 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
                 <a href="${ctx}/admin/decor/requests" class="sidebar-link ${activeSidebar == 'decor-requests' ? 'active' : ''}">
                     <i class="fa-solid fa-clipboard-check"></i> Duyệt mẫu trang trí
                 </a>
-                <a href="${ctx}/admin/cakes" class="sidebar-link ${activeSidebar == 'cakes' ? 'active' : ''}">
-                    <i class="fa-solid fa-cake-candles"></i> Bánh, hoa &amp; quà tặng
+                <a href="${ctx}/admin/cake_catalog/hien-thi" class="sidebar-link ${activeSidebar == 'cakes' ? 'active' : ''}">
+                    <i class="fa-solid fa-cake-candles"></i> Bánh kem
+                </a>
+                <a href="${ctx}/admin/custom_cake_management/hien-thi" class="sidebar-link ${activeSidebar == 'custom-cakes' ? 'active' : ''}">
+                    <i class="fa-solid fa-pen-ruler"></i> Đơn bánh thiết kế riêng
+                </a>
+                <a href="${ctx}/admin/gift_catalog/hien-thi" class="sidebar-link ${activeSidebar == 'gifts' ? 'active' : ''}">
+                    <i class="fa-solid fa-spa"></i> Hoa &amp; quà tặng
                 </a>
                 <a href="${ctx}/admin/menu" class="sidebar-link ${activeSidebar == 'menu' ? 'active' : ''}">
                     <i class="fa-solid fa-utensils"></i> Thực đơn &amp; combo
@@ -121,8 +133,11 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
                 <a href="${ctx}/admin/events" class="sidebar-link ${activeSidebar == 'events' ? 'active' : ''}">
                     <i class="fa-solid fa-champagne-glasses"></i> Tiến độ dịch vụ
                 </a>
-                <a href="${ctx}/admin/reviews" class="sidebar-link ${activeSidebar == 'reviews' ? 'active' : ''}">
-                    <i class="fa-solid fa-star"></i> Đánh giá &amp; khiếu nại
+                <a href="${ctx}/admin/review_photo/hien-thi" class="sidebar-link ${activeSidebar == 'reviews' ? 'active' : ''}">
+                    <i class="fa-solid fa-star"></i> Đánh giá
+                </a>
+                <a href="${ctx}/admin/customer_complaints/hien-thi" class="sidebar-link ${activeSidebar == 'complaints' ? 'active' : ''}">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Khiếu nại &amp; bồi hoàn
                 </a>
             </div>
         </div>

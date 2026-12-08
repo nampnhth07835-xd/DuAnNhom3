@@ -964,9 +964,16 @@ public class MenuComboDAO extends BaseDAO {
         String sql = """
                 SELECT d.[menu_item_detail_id], d.[item_id], d.[quantity], d.[unit_price],
                        d.[item_source], d.[serving_time_note], d.[prep_status],
-                       m.[item_name], m.[category], m.[status] AS item_status, m.[allergen_ingredients]
+                       m.[item_name], m.[category], m.[status] AS item_status, m.[allergen_ingredients],
+                       ISNULL(d.[swap_surcharge], 0) AS swap_surcharge, d.[original_item_id],
+                       om.[item_name] AS original_item_name, ISNULL(om.[unit_price], m.[unit_price]) AS base_price,
+                       CASE WHEN EXISTS (SELECT 1 FROM [combo_details] cd WHERE cd.[combo_id] = mo.[combo_id]
+                                         AND cd.[item_id] = ISNULL(d.[original_item_id], d.[item_id]) AND cd.[is_optional_swap] = 1)
+                            THEN 1 ELSE 0 END AS swappable
                 FROM [booking_menu_item_details] d
                 INNER JOIN [menu_items] m ON d.[item_id] = m.[item_id]
+                INNER JOIN [booking_menu_orders] mo ON mo.[menu_order_id] = d.[menu_order_id]
+                LEFT JOIN [menu_items] om ON om.[item_id] = d.[original_item_id]
                 WHERE d.[menu_order_id] = ?
                 ORDER BY CASE d.[item_source] WHEN 'COMBO_DEFAULT' THEN 1 WHEN 'COMBO_SWAPPED' THEN 2 ELSE 3 END, d.[menu_item_detail_id] ASC
                 """;
@@ -987,6 +994,11 @@ public class MenuComboDAO extends BaseDAO {
                     m.put("category", rs.getNString("category"));
                     m.put("itemStatus", rs.getNString("item_status"));
                     m.put("allergenIngredients", rs.getNString("allergen_ingredients"));
+                    m.put("swapSurcharge", getBigDecimalOrZero(rs, "swap_surcharge"));
+                    m.put("originalItemId", getNullableInt(rs, "original_item_id"));
+                    m.put("originalItemName", rs.getNString("original_item_name"));
+                    m.put("basePrice", getBigDecimalOrZero(rs, "base_price"));
+                    m.put("swappable", rs.getInt("swappable") == 1);
                     items.add(m);
                 }
             }
@@ -1116,30 +1128,108 @@ public class MenuComboDAO extends BaseDAO {
         });
     }
 
+    // ===================== DOI MON TRONG COMBO: CUNG LOAI + PHU THU CHENH LECH =====================
+
     /**
-     * [VŨ - R219] Đổi 1 món trực tiếp trong [booking_menu_item_details] sang món thay thế AVAILABLE (item_source -> COMBO_SWAPPED).
-     * Chỉ cho phép đổi khi đơn đang PENDING/CONFIRMED và bếp chưa bắt đầu chế biến (prep_status = PENDING).
+     * Mot lan doi mon hop le: mon thay the + gia cua no + phu thu / 1 phan.
+     * Phu thu = max(0, gia mon moi - gia mon goc): doi sang mon dat hon thi khach tra them chenh lech,
+     * doi sang mon re hon hoac bang gia thi khong phu thu va khong hoan chenh lech (combo da la gia uu dai).
      */
-    public void swapItemInBookingMenu(int userId, int detailId, int replacementItemId) throws SQLException {
-        DBContext.executeInTransactionVoid(conn -> {
+    public record SwapQuote(int itemId, String itemName, BigDecimal unitPrice, BigDecimal surchargePerUnit) { }
+
+    /**
+     * Tong tien phan thuc don ngoai gia combo cua 1 don thuc don: mon goi them (so luong x don gia)
+     * + phu thu doi mon cua cac mon trong combo (so luong x phu thu / phan). Tham so: menu_order_id.
+     */
+    public static final String MENU_EXTRAS_COST_SQL = """
+            SELECT ISNULL(SUM(CASE WHEN [item_source] = 'EXTRA_ITEM' THEN [quantity] * [unit_price]
+                                   ELSE [quantity] * ISNULL([swap_surcharge], 0) END), 0)
+            FROM [booking_menu_item_details] WHERE [menu_order_id] = ?
+            """;
+
+    /** Kiem tra doi mon (mo ket noi rieng) - dung khi khach chon mon doi trong gio thuc don. */
+    public SwapQuote quoteSwap(int comboId, int originalItemId, int replacementItemId) throws SQLException {
+        try (Connection conn = DBContext.getConnection()) {
+            return quoteSwap(conn, comboId, originalItemId, replacementItemId);
+        }
+    }
+
+    /**
+     * Kiem tra 1 lan doi mon trong combo. Hop le khi: mon goc thuoc combo va duoc danh dau "cho phep doi",
+     * mon moi khac mon goc, dang ban (AVAILABLE) va CUNG LOAI MON (khai vi / mon chinh / trang mieng / do uong...).
+     * @return null neu khong hop le
+     */
+    private SwapQuote quoteSwap(Connection conn, int comboId, int originalItemId, int replacementItemId) throws SQLException {
+        if (originalItemId == replacementItemId) return null;
+        try (PreparedStatement ps = conn.prepareStatement("""
+                SELECT TOP 1 cd.[is_optional_swap], o.[category] AS o_cat, o.[unit_price] AS o_price,
+                       r.[category] AS r_cat, r.[unit_price] AS r_price, r.[status] AS r_status, r.[item_name] AS r_name
+                FROM [combo_details] cd
+                INNER JOIN [menu_items] o ON o.[item_id] = cd.[item_id]
+                CROSS JOIN [menu_items] r
+                WHERE cd.[combo_id] = ? AND cd.[item_id] = ? AND r.[item_id] = ?
+                ORDER BY cd.[is_optional_swap] DESC
+                """)) {
+            ps.setInt(1, comboId);
+            ps.setInt(2, originalItemId);
+            ps.setInt(3, replacementItemId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next() || !rs.getBoolean("is_optional_swap")) return null;
+                if (!"AVAILABLE".equalsIgnoreCase(rs.getString("r_status"))) return null;
+                String oCat = rs.getString("o_cat"), rCat = rs.getString("r_cat");
+                if (oCat == null || rCat == null || !oCat.trim().equalsIgnoreCase(rCat.trim())) return null;
+                BigDecimal oPrice = getBigDecimalOrZero(rs, "o_price"), rPrice = getBigDecimalOrZero(rs, "r_price");
+                BigDecimal surcharge = rPrice.subtract(oPrice).max(BigDecimal.ZERO);
+                return new SwapQuote(replacementItemId, rs.getNString("r_name"), rPrice, surcharge);
+            }
+        }
+    }
+
+    /** Ghi mon goc + phu thu doi mon cho 1 dong mon trong combo. */
+    private void setSwapInfo(Connection conn, int detailId, Integer originalItemId, BigDecimal surchargePerUnit) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE [booking_menu_item_details] SET [original_item_id] = ?, [swap_surcharge] = ? WHERE [menu_item_detail_id] = ?")) {
+            setNullableInt(ps, 1, originalItemId);
+            ps.setBigDecimal(2, surchargePerUnit != null ? surchargePerUnit : BigDecimal.ZERO);
+            ps.setInt(3, detailId);
+            ps.executeUpdate();
+        }
+    }
+
+    /**
+     * [VŨ - R219] Khach doi 1 mon trong combo tren don da dat (truoc khi den, bep chua lam).
+     * Chi doi duoc mon combo cho phep doi, sang mon CUNG LOAI dang ban; mon dat hon thi cong phu thu chenh lech vao hoa don
+     * (phan chenh lech cong vao so tien con phai tra). Chon lai dung mon goc = huy doi mon, bo phu thu.
+     * @return phu thu / 1 phan sau khi doi
+     */
+    public BigDecimal swapItemInBookingMenu(int userId, int detailId, int replacementItemId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
             String checkSql = """
-                    SELECT b.[booking_id], b.[booking_status], d.[menu_order_id], d.[prep_status]
+                    SELECT b.[booking_id], b.[booking_status], d.[menu_order_id], d.[prep_status], d.[item_source],
+                           d.[item_id], d.[original_item_id], o.[combo_id]
                     FROM [booking_menu_item_details] d
+                    INNER JOIN [booking_menu_orders] o ON o.[menu_order_id] = d.[menu_order_id]
                     INNER JOIN [booking_service_links] l ON d.[menu_order_id] = l.[menu_order_id]
                     INNER JOIN [bookings] b ON l.[booking_id] = b.[booking_id]
                     WHERE d.[menu_item_detail_id] = ? AND b.[user_id] = ?
                     """;
-            int bookingId;
-            String bookingStatus;
-            String prepStatus;
+            int bookingId, menuOrderId, currentItemId, originalItemId;
+            Integer comboId;
+            String bookingStatus, prepStatus, source;
             try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
                 ps.setInt(1, detailId);
                 ps.setInt(2, userId);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy món ăn trong đơn đặt bàn của bạn.");
                     bookingId = rs.getInt("booking_id");
+                    menuOrderId = rs.getInt("menu_order_id");
                     bookingStatus = rs.getNString("booking_status");
                     prepStatus = rs.getString("prep_status");
+                    source = rs.getString("item_source");
+                    currentItemId = rs.getInt("item_id");
+                    Integer orig = getNullableInt(rs, "original_item_id");
+                    originalItemId = orig != null ? orig : currentItemId;
+                    comboId = getNullableInt(rs, "combo_id");
                 }
             }
             if (!"PENDING".equalsIgnoreCase(bookingStatus) && !"CONFIRMED".equalsIgnoreCase(bookingStatus)) {
@@ -1148,22 +1238,59 @@ public class MenuComboDAO extends BaseDAO {
             if (!"PENDING".equalsIgnoreCase(prepStatus)) {
                 throw new IllegalArgumentException("Món này bếp đã bắt đầu chế biến nên không thể đổi.");
             }
-            // Verify replacement item exists & AVAILABLE
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT [item_name] FROM [menu_items] WHERE [item_id] = ? AND [status] = 'AVAILABLE'")) {
-                ps.setInt(1, replacementItemId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) throw new IllegalArgumentException("Món thay thế hiện không có sẵn.");
+            if ("EXTRA_ITEM".equalsIgnoreCase(source) || comboId == null) {
+                throw new IllegalArgumentException("Chỉ đổi được món nằm trong combo. Món gọi thêm thì hủy và gọi món khác.");
+            }
+            if (replacementItemId == currentItemId) {
+                throw new IllegalArgumentException("Món này đang được chọn rồi.");
+            }
+
+            BigDecimal surcharge;
+            String newSource;
+            Integer newOriginal;
+            BigDecimal unitPrice;
+            String newName;
+            if (replacementItemId == originalItemId) {
+                // Doi lai dung mon goc cua combo -> bo doi mon, bo phu thu
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT [item_name], [unit_price] FROM [menu_items] WHERE [item_id] = ?")) {
+                    ps.setInt(1, originalItemId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy món gốc của combo.");
+                        newName = rs.getNString("item_name");
+                        unitPrice = getBigDecimalOrZero(rs, "unit_price");
+                    }
                 }
+                surcharge = BigDecimal.ZERO;
+                newSource = "COMBO_DEFAULT";
+                newOriginal = null;
+            } else {
+                SwapQuote q = quoteSwap(conn, comboId, originalItemId, replacementItemId);
+                if (q == null) {
+                    throw new IllegalArgumentException("Món này không đổi được: chỉ đổi sang món CÙNG LOẠI đang phục vụ, "
+                            + "và combo phải cho phép đổi món này.");
+                }
+                surcharge = q.surchargePerUnit();
+                newSource = "COMBO_SWAPPED";
+                newOriginal = originalItemId;
+                unitPrice = q.unitPrice();
+                newName = q.itemName();
             }
             try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE [booking_menu_item_details] SET [item_id] = ?, [item_source] = 'COMBO_SWAPPED' WHERE [menu_item_detail_id] = ?")) {
+                    "UPDATE [booking_menu_item_details] SET [item_id] = ?, [item_source] = ?, [unit_price] = ? WHERE [menu_item_detail_id] = ?")) {
                 ps.setInt(1, replacementItemId);
-                ps.setInt(2, detailId);
+                ps.setString(2, newSource);
+                ps.setBigDecimal(3, unitPrice);
+                ps.setInt(4, detailId);
                 ps.executeUpdate();
             }
+            setSwapInfo(conn, detailId, newOriginal, surcharge);
+            BigDecimal total = recalculateMenuOrderAndSyncBill(conn, bookingId, menuOrderId);
             insertProgressLog(conn, bookingId, "MENU_SWAPPED",
-                    "Khách hàng đổi món chi tiết #" + detailId + " sang món #" + replacementItemId + ".");
+                    "Khách hàng đổi món chi tiết #" + detailId + " sang " + newName
+                            + (surcharge.signum() > 0 ? " (phụ thu " + surcharge.toBigInteger() + "đ/phần)" : "")
+                            + ". Chi phí thực đơn: " + total.toBigInteger() + "đ.");
+            return surcharge;
         });
     }
 
@@ -1334,10 +1461,11 @@ public class MenuComboDAO extends BaseDAO {
     public List<Map<String, Object>> findBookingMenuLines(int bookingId) throws SQLException {
         String sql = """
                 SELECT d.[menu_item_detail_id], d.[quantity], d.[unit_price], d.[item_source], d.[prep_status],
-                       mi.[item_name]
+                       mi.[item_name], ISNULL(d.[swap_surcharge], 0) AS swap_surcharge, om.[item_name] AS original_item_name
                 FROM [booking_service_links] l
                 INNER JOIN [booking_menu_item_details] d ON d.[menu_order_id] = l.[menu_order_id]
                 INNER JOIN [menu_items] mi ON d.[item_id] = mi.[item_id]
+                LEFT JOIN [menu_items] om ON om.[item_id] = d.[original_item_id]
                 WHERE l.[booking_id] = ?
                 ORDER BY d.[menu_item_detail_id] ASC
                 """;
@@ -1352,8 +1480,18 @@ public class MenuComboDAO extends BaseDAO {
                     m.put("itemName", rs.getNString("item_name"));
                     m.put("quantity", rs.getInt("quantity"));
                     m.put("unitPrice", getBigDecimalOrZero(rs, "unit_price"));
-                    m.put("lineTotal", getBigDecimalOrZero(rs, "unit_price").multiply(BigDecimal.valueOf(rs.getInt("quantity"))));
-                    m.put("itemSource", rs.getString("item_source"));
+                    // Mon trong combo da tinh trong gia combo -> chi tinh phu thu doi mon (neu doi sang mon dat hon);
+                    // mon goi them tinh so luong x don gia (giong recalcMenu)
+                    String source = rs.getString("item_source");
+                    boolean inCombo = !"EXTRA_ITEM".equalsIgnoreCase(source);
+                    m.put("inCombo", inCombo);
+                    BigDecimal qtyBd = BigDecimal.valueOf(rs.getInt("quantity"));
+                    BigDecimal swapSurcharge = getBigDecimalOrZero(rs, "swap_surcharge");
+                    m.put("swapSurcharge", inCombo ? swapSurcharge : BigDecimal.ZERO);
+                    m.put("swappedFrom", inCombo ? rs.getNString("original_item_name") : null);
+                    m.put("lineTotal", inCombo ? swapSurcharge.multiply(qtyBd)
+                            : getBigDecimalOrZero(rs, "unit_price").multiply(qtyBd));
+                    m.put("itemSource", source);
                     m.put("prepStatus", rs.getString("prep_status"));
                     list.add(m);
                 }
@@ -1650,7 +1788,7 @@ public class MenuComboDAO extends BaseDAO {
 
         BigDecimal extrasCost = BigDecimal.ZERO;
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT ISNULL(SUM([quantity] * [unit_price]), 0) FROM [booking_menu_item_details] WHERE [menu_order_id] = ? AND [item_source] = 'EXTRA_ITEM'")) {
+                MENU_EXTRAS_COST_SQL)) { // mon goi them + phu thu doi mon
             ps.setInt(1, menuOrderId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) extrasCost = rs.getBigDecimal(1) != null ? rs.getBigDecimal(1) : BigDecimal.ZERO;
@@ -1666,6 +1804,10 @@ public class MenuComboDAO extends BaseDAO {
         }
         syncBookingBillMenuCost(conn, bookingId, totalMenu);
         return totalMenu;
+    }
+
+    private static String vndText(BigDecimal v) {
+        return String.format("%,d", (v == null ? BigDecimal.ZERO : v).longValue()).replace(',', '.') + " đ";
     }
 
     private void syncBookingBillMenuCost(Connection conn, int bookingId, BigDecimal menuCost) throws SQLException {
@@ -1691,6 +1833,15 @@ public class MenuComboDAO extends BaseDAO {
             }
         }
 
+        BigDecimal oldTotal = BigDecimal.ZERO;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT [total_amount] FROM [booking_bill_summaries] WHERE [booking_id] = ?")) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) oldTotal = getBigDecimalOrZero(rs, "total_amount");
+            }
+        }
+
         String updTotal = """
                 UPDATE [booking_bill_summaries]
                 SET [menu_cost] = ?,
@@ -1706,6 +1857,8 @@ public class MenuComboDAO extends BaseDAO {
             ps.setInt(4, bookingId);
             ps.executeUpdate();
         }
+        // Ma giam gia da ap: tinh lai theo gia tri moi (duoi muc toi thieu -> khong con giam)
+        new CouponDAO().resyncDiscountInTransaction(conn, bookingId);
 
         BigDecimal newTotal = BigDecimal.ZERO;
         try (PreparedStatement ps = conn.prepareStatement(
@@ -1714,6 +1867,11 @@ public class MenuComboDAO extends BaseDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) newTotal = getBigDecimalOrZero(rs, "total_amount");
             }
+        }
+        // Bot mon lam tong thap hon so tien khach da tra -> chan (truoc day tien thua bi "nuot", khong ai hoan)
+        if (newTotal.compareTo(oldTotal) < 0 && paidTotal.compareTo(newTotal) > 0) {
+            throw new IllegalArgumentException("Khách đã thanh toán " + vndText(paidTotal) + ", nhiều hơn tổng đơn sau khi bớt ("
+                    + vndText(newTotal) + "). Không thể bớt món này; vui lòng liên hệ nhà hàng để được hỗ trợ hoàn tiền.");
         }
         BigDecimal currentDeposit = BigDecimal.ZERO;
         try (PreparedStatement ps = conn.prepareStatement(
@@ -1761,13 +1919,18 @@ public class MenuComboDAO extends BaseDAO {
     // [VŨ - R209] Truy vấn hàng đợi chế biến cho Bếp (JOIN booking_menu_item_details + bookings + dietary_requirements)
     // Sắp xếp ưu tiên: PENDING (Chờ làm) -> PREPARING (Đang chế biến) -> SERVED (Đã lên món)
     public List<Map<String, Object>> findKitchenQueue(Integer restaurantId, String prepStatusFilter, String keyword) throws SQLException {
+        // Tien do bep tu dong theo don: chua check-in = Cho lam, khach da ngoi = Dang lam, da bam len mon = Da xong
+        String eff = EventOperationsDAO.menuProgressSql("d", "b");
         StringBuilder sql = new StringBuilder("""
                 SELECT d.[menu_item_detail_id], d.[quantity], d.[unit_price], d.[item_source],
-                       d.[serving_time_note], d.[prep_status],
+                       d.[serving_time_note], """ + eff + """
+                 AS [eff_status],
                        m.[item_name], m.[allergen_ingredients],
+                       b.[booking_id], b.[booking_status],
                        b.[booking_code], b.[booking_date], b.[booker_name], r.[restaurant_name],
                        o.[serving_schedule_note],
-                       dr.[food_allergies], dr.[is_vegetarian], dr.[excluded_ingredients], dr.[seasoning_request]
+                       dr.[food_allergies], dr.[is_vegetarian], dr.[excluded_ingredients], dr.[seasoning_request],
+                       MAX(d.[menu_item_detail_id]) OVER (PARTITION BY COALESCE(b.[booking_id], -o.[menu_order_id])) AS [latest_in_booking]
                 FROM [booking_menu_item_details] d
                 INNER JOIN [booking_menu_orders] o ON d.[menu_order_id] = o.[menu_order_id]
                 INNER JOIN [menu_items] m ON d.[item_id] = m.[item_id]
@@ -1784,15 +1947,20 @@ public class MenuComboDAO extends BaseDAO {
             params.add(restaurantId);
         }
         if (prepStatusFilter != null && !prepStatusFilter.isBlank()) {
-            sql.append(" AND d.[prep_status] = ? ");
+            sql.append(" AND (").append(eff).append(") = ? ");
             params.add(prepStatusFilter.trim().toUpperCase());
+        } else {
+            // Mac dinh an mon cua don da huy / khong den
+            sql.append(" AND (").append(eff).append(") <> 'CANCELLED' ");
         }
         if (keyword != null && !keyword.isBlank()) {
             sql.append(" AND (b.[booking_code] LIKE ? OR b.[booker_name] LIKE ? OR m.[item_name] LIKE ? OR r.[restaurant_name] LIKE ?) ");
             String kw = "%" + keyword.trim() + "%";
             params.add(kw); params.add(kw); params.add(kw); params.add(kw);
         }
-        sql.append(" ORDER BY CASE d.[prep_status] WHEN 'PENDING' THEN 1 WHEN 'PREPARING' THEN 2 ELSE 3 END, d.[menu_item_detail_id] DESC");
+        // Don moi nhat len dau: xep theo lan goi mon gan nhat cua moi don (dat moi hoac vua goi them mon
+        // deu nhay len tren cung), cac mon cung don dung lien nhau, mon goi sau nam tren
+        sql.append(" ORDER BY [latest_in_booking] DESC, d.[menu_item_detail_id] DESC");
 
         List<Map<String, Object>> list = new ArrayList<>();
         try (Connection conn = DBContext.getConnection();
@@ -1807,7 +1975,9 @@ public class MenuComboDAO extends BaseDAO {
                     String note = rs.getNString("serving_time_note");
                     if (note == null || note.isBlank()) note = rs.getNString("serving_schedule_note");
                     row.put("servingTimeNote", note);
-                    row.put("prepStatus", rs.getString("prep_status"));
+                    row.put("prepStatus", rs.getString("eff_status"));
+                    row.put("bookingId", rs.getObject("booking_id") != null ? rs.getInt("booking_id") : null);
+                    row.put("bookingStatus", rs.getString("booking_status"));
                     row.put("itemName", rs.getNString("item_name"));
                     row.put("itemAllergens", rs.getNString("allergen_ingredients"));
                     row.put("bookingCode", rs.getString("booking_code"));
@@ -1827,15 +1997,67 @@ public class MenuComboDAO extends BaseDAO {
 
     // [VŨ - R209] Cập nhật trạng thái chế biến của 1 dòng món ăn trong hàng đợi bếp (PENDING -> PREPARING -> SERVED)
     public void updateKitchenPrepStatus(int detailId, String prepStatus, int actorStaffId) throws SQLException {
-        DBContext.executeInTransactionVoid(conn -> {
+        setMenuItemServed(null, detailId, "COMPLETED".equalsIgnoreCase(prepStatus), actorStaffId);
+    }
+
+    /**
+     * Len mon (served = true) hoac hoan tac (false) cho 1 dong mon. Chi lam duoc khi khach da check-in (ARRIVED):
+     * truoc do mon hien "Cho lam", khach ngoi vao ban thi "Dang lam", len mon xong thi "Da xong".
+     * Sau khi doi, hang muc "Bep / thuc don" cua don tu dong khop (het mon chua len -> da xong).
+     * @param expectedBookingId neu khac null: mon phai thuoc don nay (goi tu trang chi tiet don)
+     * @return ten mon
+     */
+    public String setMenuItemServed(Integer expectedBookingId, int detailId, boolean served, int actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            Integer bookingId = null;
+            String status = null, itemName = null, prep = null;
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT b.[booking_id], b.[booking_status], m.[item_name], d.[prep_status]
+                    FROM [booking_menu_item_details] d WITH (UPDLOCK)
+                    INNER JOIN [menu_items] m ON m.[item_id] = d.[item_id]
+                    LEFT JOIN [booking_service_links] l ON l.[menu_order_id] = d.[menu_order_id]
+                    LEFT JOIN [bookings] b ON b.[booking_id] = l.[booking_id]
+                    WHERE d.[menu_item_detail_id] = ?
+                    """)) {
+                ps.setInt(1, detailId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy món #" + detailId + ".");
+                    bookingId = rs.getObject(1) != null ? rs.getInt(1) : null;
+                    status = rs.getString(2);
+                    itemName = rs.getNString(3);
+                    prep = rs.getString(4);
+                }
+            }
+            if (bookingId == null) throw new IllegalArgumentException("Món này chưa gắn với đơn đặt bàn nào.");
+            if (expectedBookingId != null && !expectedBookingId.equals(bookingId)) {
+                throw new IllegalArgumentException("Món không thuộc đơn này.");
+            }
+            if (!"ARRIVED".equalsIgnoreCase(status)) {
+                throw new IllegalArgumentException("COMPLETED".equalsIgnoreCase(status)
+                        ? "Đơn đã hoàn tất, món đã tính là đã xong."
+                        : "Khách chưa check-in nên món đang ở trạng thái Chờ làm. Chỉ lên món khi khách đã ngồi vào bàn.");
+            }
+            if (served == "COMPLETED".equalsIgnoreCase(prep)) {
+                throw new IllegalArgumentException(served ? "Món \"" + itemName + "\" đã lên rồi." : "Món \"" + itemName + "\" chưa lên.");
+            }
             try (PreparedStatement ps = conn.prepareStatement(
                     "UPDATE [booking_menu_item_details] SET [prep_status] = ? WHERE [menu_item_detail_id] = ?")) {
-                ps.setString(1, prepStatus);
+                ps.setString(1, served ? "COMPLETED" : "PENDING");
                 ps.setInt(2, detailId);
                 ps.executeUpdate();
             }
+            EventOperationsDAO.syncMenuChecklist(conn, bookingId, actorStaffId);
+            if (served) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "INSERT INTO [event_progress_logs] ([booking_id], [status_step], [note]) VALUES (?, N'MENU_SERVED', ?)")) {
+                    ps.setInt(1, bookingId);
+                    ps.setNString(2, "Đã lên món: " + itemName);
+                    ps.executeUpdate();
+                }
+            }
             logStaffAudit(conn, actorStaffId, "UPDATE", "booking_menu_item_details", detailId,
-                    "Cập nhật tiến độ bếp món #" + detailId + " -> " + prepStatus);
+                    (served ? "Lên món " : "Hoàn tác lên món ") + itemName + " (đơn #" + bookingId + ")");
+            return itemName;
         });
     }
 
@@ -1885,6 +2107,57 @@ public class MenuComboDAO extends BaseDAO {
             }
         }
 
+        // Mon trong combo (kem mon khach doi): kiem tra lai tung lan doi o server (cung loai mon, combo cho phep doi,
+        // mon moi dang ban) va cong phu thu chenh lech vao tong thuc don TRUOC khi ghi don thuc don.
+        List<Object[]> comboLines = new ArrayList<>(); // {itemId, qty, unitPrice, source, surchargePerUnit, originalItemId}
+        if (combo != null) {
+            String cdSql = """
+                    SELECT cd.[item_id], cd.[quantity], m.[unit_price], cd.[is_optional_swap]
+                    FROM [combo_details] cd
+                    INNER JOIN [menu_items] m ON cd.[item_id] = m.[item_id]
+                    WHERE cd.[combo_id] = ?
+                    """;
+            List<Object[]> raw = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(cdSql)) {
+                ps.setInt(1, combo.getComboId());
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        raw.add(new Object[]{rs.getInt("item_id"), rs.getInt("quantity"), getBigDecimalOrZero(rs, "unit_price"),
+                                rs.getBoolean("is_optional_swap")});
+                    }
+                }
+            }
+            // So phan con duoc doi cua tung mon goc (khach chon doi 1 trong 2 phan...); khong chon = doi het
+            Map<Integer, Integer> swapLeft = new LinkedHashMap<>(draft.getSwappedComboQty());
+            for (Object[] r : raw) {
+                int origItemId = (Integer) r[0];
+                int qty = (Integer) r[1];
+                BigDecimal unitPrice = (BigDecimal) r[2];
+                boolean lineSwappable = (Boolean) r[3];
+                Integer swappedId = !lineSwappable ? null : draft.getSwappedComboItems() != null ? draft.getSwappedComboItems().get(origItemId) : null;
+                SwapQuote q = swappedId != null && swappedId > 0 && swappedId != origItemId
+                        ? quoteSwap(conn, combo.getComboId(), origItemId, swappedId) : null;
+                // q == null: khong doi, hoac doi khong hop le (khac loai, combo khong cho doi, het hang) -> giu mon goc
+                if (q != null) {
+                    int swapQty = qty;
+                    Integer left = swapLeft.get(origItemId);
+                    if (left != null) {
+                        swapQty = Math.max(0, Math.min(left, qty));
+                        swapLeft.put(origItemId, left - swapQty);
+                    }
+                    if (swapQty > 0) {
+                        comboLines.add(new Object[]{q.itemId(), swapQty, q.unitPrice(), "COMBO_SWAPPED", q.surchargePerUnit(), origItemId});
+                        totalMenuCost = totalMenuCost.add(q.surchargePerUnit().multiply(BigDecimal.valueOf(swapQty)));
+                    }
+                    if (qty - swapQty > 0) {
+                        comboLines.add(new Object[]{origItemId, qty - swapQty, unitPrice, "COMBO_DEFAULT", BigDecimal.ZERO, null});
+                    }
+                } else {
+                    comboLines.add(new Object[]{origItemId, qty, unitPrice, "COMBO_DEFAULT", BigDecimal.ZERO, null});
+                }
+            }
+        }
+
         int menuOrderId;
         String insOrder = """
                 INSERT INTO [booking_menu_orders] ([combo_id], [serving_schedule_note], [total_menu_price])
@@ -1906,44 +2179,22 @@ public class MenuComboDAO extends BaseDAO {
                     ([menu_order_id], [item_id], [quantity], [unit_price], [item_source], [serving_time_note], [prep_status])
                 VALUES (?, ?, ?, ?, ?, ?, 'PENDING')
                 """;
-        if (combo != null) {
-            String cdSql = """
-                    SELECT cd.[item_id], cd.[quantity], cd.[is_optional_swap], m.[unit_price]
-                    FROM [combo_details] cd
-                    INNER JOIN [menu_items] m ON cd.[item_id] = m.[item_id]
-                    WHERE cd.[combo_id] = ?
-                    """;
-            try (PreparedStatement ps = conn.prepareStatement(cdSql)) {
-                ps.setInt(1, combo.getComboId());
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        int origItemId = rs.getInt("item_id");
-                        int qty = rs.getInt("quantity");
-                        boolean canSwap = rs.getBoolean("is_optional_swap");
-                        BigDecimal unitPrice = getBigDecimalOrZero(rs, "unit_price");
-
-                        int finalItemId = origItemId;
-                        String source = "COMBO_DEFAULT";
-                        if (canSwap && draft.getSwappedComboItems() != null
-                                && draft.getSwappedComboItems().containsKey(origItemId)) {
-                            Integer swappedId = draft.getSwappedComboItems().get(origItemId);
-                            if (swappedId != null && swappedId > 0 && swappedId != origItemId) {
-                                finalItemId = swappedId;
-                                source = "COMBO_SWAPPED";
-                            }
-                        }
-
-                        try (PreparedStatement insPs = conn.prepareStatement(insDetail)) {
-                            insPs.setInt(1, menuOrderId);
-                            insPs.setInt(2, finalItemId);
-                            insPs.setInt(3, qty);
-                            insPs.setBigDecimal(4, unitPrice);
-                            insPs.setString(5, source);
-                            setNullableNString(insPs, 6, draft.getServingScheduleNote());
-                            insPs.executeUpdate();
-                        }
-                    }
+        for (Object[] line : comboLines) {
+            int detailId;
+            try (PreparedStatement insPs = conn.prepareStatement(insDetail, Statement.RETURN_GENERATED_KEYS)) {
+                insPs.setInt(1, menuOrderId);
+                insPs.setInt(2, (Integer) line[0]);
+                insPs.setInt(3, (Integer) line[1]);
+                insPs.setBigDecimal(4, (BigDecimal) line[2]);
+                insPs.setString(5, (String) line[3]);
+                setNullableNString(insPs, 6, draft.getServingScheduleNote());
+                insPs.executeUpdate();
+                try (ResultSet keys = insPs.getGeneratedKeys()) {
+                    detailId = keys.next() ? keys.getInt(1) : 0;
                 }
+            }
+            if (line[5] != null && detailId > 0) {
+                setSwapInfo(conn, detailId, (Integer) line[5], (BigDecimal) line[4]);
             }
         }
 

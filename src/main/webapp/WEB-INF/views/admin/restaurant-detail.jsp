@@ -15,7 +15,7 @@
                     <i class="fa-solid fa-store"></i> Thông tin &amp; ảnh đại diện
                 </button>
                 <button type="button" id="btnRestTabPolicy" class="btn btn-outline btn-sm" onclick="switchRestDetailTab('policy')">
-                    <i class="fa-solid fa-shield-halved"></i> Chính sách &amp; phí dịch vụ
+                    <i class="fa-solid fa-shield-halved"></i> Chính sách cọc &amp; hoàn tiền
                 </button>
             </div>
             <div class="flex gap-sm">
@@ -124,7 +124,7 @@
             </div>
         </div>
 
-        <!-- TAB 2: POLICY & SERVICE FEES -->
+        <!-- TAB 2: CHINH SACH COC & HOAN TIEN -->
         <div id="restPolicyPanel" class="grid grid-2" style="align-items: start; display: none;">
             <!-- Policy Configuration -->
             <div class="card">
@@ -170,52 +170,25 @@
                 </div>
             </div>
 
-            <!-- Service Fees -->
+            <!-- Cac khoan phi khac: cai o dau -->
             <div class="card">
-                <div class="card-header"><h3 class="mb-0">Bảng phụ phí dịch vụ</h3></div>
-                <div class="card-body">
-                    <form method="post" action="${ctx}/admin/restaurants/detail" class="grid grid-2 mb-3" style="gap: 10px; align-items: end;" data-validate="true" novalidate>
-                        <input type="hidden" name="action" value="addServiceFee">
-                        <input type="hidden" name="restaurantId" value="${restaurant.restaurantId}">
-                        <div>
-                            <label class="form-label">Tên khoản phụ phí</label>
-                            <input name="feeName" type="text" class="form-control" placeholder="VD: Phí phòng riêng VIP" data-rules="required">
-                        </div>
-                        <div>
-                            <label class="form-label">Mức phí (VNĐ hoặc %)</label>
-                            <input name="amount" type="number" step="1" min="0" class="form-control" placeholder="300000" data-rules="required|nonNegative">
-                        </div>
-                        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.86rem;">
-                            <input type="checkbox" name="isPercentage" value="1"> Tính theo % hóa đơn
-                        </label>
-                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Thêm phụ phí</button>
-                    </form>
-
-                    <div class="table-responsive">
-                        <table class="data-table">
-                            <thead><tr><th>Tên phụ phí</th><th>Mức áp dụng</th><th></th></tr></thead>
-                            <tbody>
-                                <c:forEach var="f" items="${serviceFees}">
-                                    <tr>
-                                        <td><c:out value="${f.feeName}"/></td>
-                                        <td>
-                                            <c:choose>
-                                                <c:when test="${f.percentage}">${f.amount}%</c:when>
-                                                <c:otherwise><fmt:formatNumber value="${f.amount}" type="number" groupingUsed="true"/> đ</c:otherwise>
-                                            </c:choose>
-                                        </td>
-                                        <td style="text-align: right;">
-                                            <form method="post" action="${ctx}/admin/restaurants/detail" onsubmit="return confirm('Xóa phụ phí này?');">
-                                                <input type="hidden" name="action" value="deleteServiceFee">
-                                                <input type="hidden" name="restaurantId" value="${restaurant.restaurantId}">
-                                                <input type="hidden" name="feeId" value="${f.feeId}">
-                                                <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-trash"></i></button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                </c:forEach>
-                            </tbody>
-                        </table>
+                <div class="card-header"><h3 class="mb-0">Các khoản phí khác cài ở đâu?</h3></div>
+                <div class="card-body" style="display: grid; gap: 12px; font-size: 0.88rem;">
+                    <div>
+                        <strong><i class="fa-solid fa-chair"></i> Phụ thu từng bàn</strong> (bàn view đẹp, VIP...)
+                        <div class="text-muted">Cài ở mục <a href="${ctx}/admin/areas">Tầng, khu vực &amp; sơ đồ 2D</a>, trong thông tin từng bàn.</div>
+                    </div>
+                    <div>
+                        <strong><i class="fa-regular fa-clock"></i> Phí ngồi quá giờ, thời hạn chuyển cọc, giờ đặt trước...</strong>
+                        <div class="text-muted">Cài ở mục <a href="${ctx}/admin/parameters">Tham số hệ thống</a>.</div>
+                    </div>
+                    <div>
+                        <strong><i class="fa-solid fa-cake-candles"></i> Giá trang trí, bánh, quà, chụp ảnh, món ăn</strong>
+                        <div class="text-muted">Cài trong từng danh mục dịch vụ tương ứng.</div>
+                    </div>
+                    <div class="text-muted" style="font-size: 0.8rem; border-top: 1px dashed var(--color-border); padding-top: 10px;">
+                        <i class="fa-solid fa-circle-info"></i> Mọi khoản trên đều tự cộng vào hóa đơn khi khách đặt hoặc gọi thêm.
+                        Chính sách bên trái quyết định tiền cọc khi đặt và tiền hoàn khi khách hủy.
                     </div>
                 </div>
             </div>

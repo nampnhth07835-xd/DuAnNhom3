@@ -78,6 +78,7 @@ public class AdminCouponServlet extends BaseAdminServlet {
                 c.setDiscountType(req.getParameter("discountType"));
                 c.setDiscountValue(getDecimal(req, "discountValue"));
                 c.setMinOrderValue(getDecimal(req, "minOrderValue"));
+                c.setMaxDiscountAmount(getDecimal(req, "maxDiscountAmount"));
                 LocalDate sd = getDate(req, "startDate");
                 LocalDate ed = getDate(req, "endDate");
                 c.setStartDate(sd != null ? sd.atStartOfDay() : null);

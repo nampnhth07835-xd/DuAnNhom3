@@ -135,7 +135,11 @@ public class AccountProfileServlet extends HttpServlet {
                         req.getParameter("newPassword"),
                         req.getParameter("confirmPassword")
                 );
-                FlashMessageUtil.setSuccess(req, "Đổi mật khẩu thành công.");
+                // Bat buoc dang nhap lai bang mat khau moi; phien o thiet bi khac cung tu dang xuat (AuthFilter so mat khau)
+                SessionKeys.clearPortalSession(req, "customer");
+                FlashMessageUtil.setSuccess(req, "Đổi mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới.");
+                resp.sendRedirect(req.getContextPath() + "/auth/login");
+                return;
 
             } else if ("requestOtp".equals(action)) {
                 redirectTab = "security";

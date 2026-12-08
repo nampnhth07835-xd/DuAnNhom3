@@ -395,7 +395,10 @@
         }
         let cur = toMin(inp.value);
         let hour = cur != null ? Math.floor(cur / 60) : null;
-        const okRange = v => (min == null || v >= min) && (max == null || v <= max);
+        // min > max: khung gio qua nua dem (VD 22:00 -> 01:00)
+        const okRange = v => (min != null && max != null && min > max)
+            ? (v >= min || v <= max)
+            : (min == null || v >= min) && (max == null || v <= max);
 
         const panel = document.createElement('div');
         panel.className = 'ux-time-pop';
@@ -418,7 +421,10 @@
             html += '</div></div>';
             panel.innerHTML = html;
             panel.querySelectorAll('.ux-time-col').forEach(col => {
-                const s = col.querySelector('.is-selected');
+                // Chua chon gio: cuon toi o dau tien duoc phep (VD khung 19:00 - 21:00 thi hien ngay 19)
+                const s = col.querySelector('.is-selected')
+                    || (col.dataset.col === 'h' && min != null ? col.querySelector('[data-h="' + Math.floor(min / 60) + '"]:not([disabled])') : null)
+                    || col.querySelector('.ux-time-cell:not([disabled])');
                 if (s) col.scrollTop = s.offsetTop - col.clientHeight / 2 + s.offsetHeight / 2;
             });
         }

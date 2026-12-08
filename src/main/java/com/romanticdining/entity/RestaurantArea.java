@@ -28,8 +28,11 @@ public class RestaurantArea implements Serializable {
     private boolean lockedByBooking;
     private int floorNumber = 1;
     private String floorName;
+    private String coverImageUrl; // anh dai dien khong gian khu vuc
     private List<DiningTable> tables = new ArrayList<>();
 
+    public String getCoverImageUrl() { return coverImageUrl; }
+    public void setCoverImageUrl(String coverImageUrl) { this.coverImageUrl = coverImageUrl; }
     public int getAreaId() { return areaId; }
     public void setAreaId(int areaId) { this.areaId = areaId; }
     public int getRestaurantId() { return restaurantId; }

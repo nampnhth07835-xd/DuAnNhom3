@@ -44,11 +44,10 @@ public class AdminRestaurantServlet extends BaseAdminServlet {
                 req.setAttribute("restaurant", r);
                 req.setAttribute("mediaList", spaceService.getRestaurantMedia(id));
                 req.setAttribute("policy", spaceService.getRestaurantPolicy(id));
-                req.setAttribute("serviceFees", spaceService.getRestaurantServiceFees(id));
                 forwardAdminView(req, resp, "/WEB-INF/views/admin/restaurant-detail.jsp", "restaurants",
                         "Cấu hình nhà hàng | L'Amour Ops",
                         "Cấu hình: " + r.getRestaurantName(),
-                        "Chính sách cọc/hoàn tiền, bảng phụ phí dịch vụ và thư viện hình ảnh không gian");
+                        "Chính sách cọc/hoàn tiền và thư viện hình ảnh không gian");
             } catch (Exception ex) {
                 handleWriteError(req, LOGGER, "Admin restaurant detail error", ex,
                         "Lỗi tải thông tin nhà hàng.");
@@ -68,7 +67,7 @@ public class AdminRestaurantServlet extends BaseAdminServlet {
         forwardAdminView(req, resp, "/WEB-INF/views/admin/restaurants.jsp", "restaurants",
                 "Quản lý nhà hàng & chính sách | L'Amour Ops",
                 "Quản lý nhà hàng & chính sách",
-                "Quản lý danh mục nhà hàng, media không gian, tỷ lệ cọc/hoàn tiền và phụ phí");
+                "Quản lý danh mục nhà hàng, media không gian và tỷ lệ cọc/hoàn tiền");
     }
 
     @Override
@@ -103,23 +102,6 @@ public class AdminRestaurantServlet extends BaseAdminServlet {
                 p.setPolicyTerms(req.getParameter("policyTerms"));
                 spaceService.savePolicy(p, actorId);
                 FlashMessageUtil.setSuccess(req, "Đã lưu chính sách đặt bàn, cọc & hoàn tiền.");
-
-            } else if ("addServiceFee".equals(action)) {
-                if (restaurantId == null) throw new BusinessException("Thiếu mã nhà hàng.");
-                spaceService.addServiceFee(
-                        restaurantId,
-                        req.getParameter("feeName"),
-                        getDecimal(req, "amount"),
-                        "1".equals(req.getParameter("isPercentage")) || "on".equals(req.getParameter("isPercentage")),
-                        actorId
-                );
-                FlashMessageUtil.setSuccess(req, "Đã thêm khoản phụ phí dịch vụ.");
-
-            } else if ("deleteServiceFee".equals(action)) {
-                Integer feeId = getIntOrNull(req, "feeId");
-                if (restaurantId == null || feeId == null) throw new BusinessException("Thiếu mã phụ phí.");
-                spaceService.deleteServiceFee(feeId, restaurantId, actorId);
-                FlashMessageUtil.setSuccess(req, "Đã xóa khoản phụ phí.");
 
             } else if ("addMedia".equals(action)) {
                 if (restaurantId == null) throw new BusinessException("Thiếu mã nhà hàng.");

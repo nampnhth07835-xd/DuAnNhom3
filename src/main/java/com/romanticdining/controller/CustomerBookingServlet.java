@@ -69,6 +69,11 @@ public class CustomerBookingServlet extends HttpServlet {
         Integer ownerGuard = (currentUser != null && currentUser.isStaff()
                 && (SessionKeys.getCustomerUser(req) == null || "staff".equalsIgnoreCase(req.getParameter("portal")) || "admin".equalsIgnoreCase(req.getParameter("portal"))))
                 ? null : currentUser.getUserId();
+        // Phieu tam tinh: khach dang ngoi ban (ARRIVED), chua thanh toan het. Nhan vien mo -> cap nhat phi ngoi qua gio truoc.
+        boolean provisional = "/booking/invoice".equals(path) && "1".equals(req.getParameter("provisional"));
+        if (provisional && ownerGuard == null) {
+            try { new BookingDAO().syncStayOvertime(bookingId); } catch (Exception ignored) { /* khong chan in phieu */ }
+        }
         try {
             BookingService.BookingDetailBundle bundle = bookingService.getBookingDetail(bookingId, ownerGuard);
             req.setAttribute("booking", bundle.booking());
@@ -76,6 +81,30 @@ public class CustomerBookingServlet extends HttpServlet {
             req.setAttribute("linkedServices", bundle.linkedServices());
             req.setAttribute("payments", bundle.payments());
             req.setAttribute("refunds", bundle.refunds());
+            if (provisional && !"ARRIVED".equalsIgnoreCase(bundle.booking().getBookingStatus())) {
+                provisional = false; // chi don dang phuc vu moi co phieu tam tinh
+            }
+            req.setAttribute("provisional", provisional);
+            req.setAttribute("paySplit", paymentSplit(bundle.payments()));
+
+            boolean wantGroup = "1".equals(req.getParameter("group")) || provisional;
+            if ("/booking/invoice".equals(path) && wantGroup
+                    && buildGroupInvoice(req, bookingId, ownerGuard, provisional && ownerGuard == null)) {
+                // Hoa don gop: ca nhom ban lien ket (don goc + khach den them + ban tach) in chung 1 to
+                java.util.Map<?, ?> totals = (java.util.Map<?, ?>) req.getAttribute("groupTotals");
+                Object rootCode = totals.get("rootCode");
+                if (provisional) {
+                    java.math.BigDecimal remain = (java.math.BigDecimal) totals.get("remaining");
+                    setTransferQr(req, remain, String.valueOf(rootCode));
+                }
+                req.setAttribute("pageTitle", (provisional ? "Phiếu tạm tính " : "Hóa đơn gộp ") + rootCode + " | L'Amour Dining");
+                req.getRequestDispatcher("/WEB-INF/views/booking/invoice-group.jsp").forward(req, resp);
+                return;
+            }
+            if (provisional) {
+                setTransferQr(req, bundle.bill() != null ? bundle.bill().getRemainingAmount() : null,
+                        bundle.booking().getBookingCode());
+            }
 
             if ("/booking/invoice".equals(path)) {
                 // Hoa don chi tiet: liet ke tung mon da goi
@@ -85,7 +114,7 @@ public class CustomerBookingServlet extends HttpServlet {
                 } catch (Exception ignored) {
                     // khong chan in hoa don neu khong doc duoc chi tiet mon
                 }
-                req.setAttribute("pageTitle", "Hóa đơn " + bundle.booking().getBookingCode() + " | L'Amour Dining");
+                req.setAttribute("pageTitle", (provisional ? "Phiếu tạm tính " : "Hóa đơn ") + bundle.booking().getBookingCode() + " | L'Amour Dining");
                 req.getRequestDispatcher("/WEB-INF/views/booking/invoice.jsp").forward(req, resp);
                 return;
             }
@@ -128,9 +157,15 @@ public class CustomerBookingServlet extends HttpServlet {
                 int newSlotId = ValidationUtil.parseIntOrDefault(req.getParameter("newSlotId"), 0);
                 int newTableId = ValidationUtil.parseIntOrDefault(req.getParameter("newTableId"), 0);
                 int newGuests = ValidationUtil.parseIntOrDefault(req.getParameter("newGuestCount"), 2);
-                bookingService.rescheduleBooking(bookingId, currentUser.getUserId(),
+                java.math.BigDecimal depositDue = bookingService.rescheduleBooking(bookingId, currentUser.getUserId(),
                         newDate, newSlotId, newTableId, newGuests, null);
-                FlashMessageUtil.setSuccess(req, "Đã cập nhật lịch hẹn / vị trí bàn và đồng bộ hóa đơn thành công!");
+                if (depositDue != null && depositDue.signum() > 0) {
+                    FlashMessageUtil.setInfo(req, "Đã đổi lịch. Lựa chọn mới yêu cầu đặt cọc thêm "
+                            + String.format("%,d", depositDue.longValue()).replace(',', '.')
+                            + " đ: vui lòng thanh toán cọc ở mục \"Thanh toán trực tuyến\" bên dưới để giữ bàn.");
+                } else {
+                    FlashMessageUtil.setSuccess(req, "Đã cập nhật lịch hẹn / vị trí bàn và đồng bộ hóa đơn thành công!");
+                }
 
             } else if ("/booking/cancel".equals(path)) {
                 String reason = req.getParameter("cancellationReason");
@@ -151,5 +186,83 @@ public class CustomerBookingServlet extends HttpServlet {
         }
 
         resp.sendRedirect(req.getContextPath() + "/booking/detail?id=" + bookingId);
+    }
+
+    /**
+     * Hoa don gop cho nhom ban lien ket (don goc + khach den them + ban tach): moi ban mot muc rieng,
+     * cong don tong tien / da tra / con lai. Tra ve false neu don khong thuoc nhom nao (in hoa don thuong).
+     * Khach hang chi thay cac ban do chinh minh dat; nhan vien thay ca nhom.
+     */
+    private boolean buildGroupInvoice(HttpServletRequest req, int bookingId, Integer ownerGuard, boolean syncOvertime) {
+        try {
+            com.romanticdining.service.GroupBillService.GroupBill g =
+                    new com.romanticdining.service.GroupBillService().load(bookingId, ownerGuard, syncOvertime);
+            if (g == null) return false;
+            req.setAttribute("groupSections", g.sections());
+            req.setAttribute("groupTotals", g.totals());
+            // Tach tien mat / chuyen khoan cho ca nhom
+            java.util.List<com.romanticdining.entity.BookingPayment> all = new java.util.ArrayList<>();
+            for (java.util.Map<String, Object> sec : g.sections()) {
+                Object ps = sec.get("payments");
+                if (ps instanceof java.util.List<?> l) {
+                    for (Object o : l) if (o instanceof com.romanticdining.entity.BookingPayment bp) all.add(bp);
+                }
+            }
+            req.setAttribute("paySplit", paymentSplit(all));
+            return true;
+        } catch (SQLException ex) {
+            LOGGER.error("Cannot build group invoice for booking {}", bookingId, ex);
+            return false;
+        }
+    }
+
+    /** Tong tien da thu theo phuong thuc (chi giao dich PAID): cash = tien mat, transfer = chuyen khoan / QR / cong online. */
+    private static java.util.Map<String, java.math.BigDecimal> paymentSplit(
+            java.util.List<com.romanticdining.entity.BookingPayment> payments) {
+        java.math.BigDecimal cash = java.math.BigDecimal.ZERO, transfer = java.math.BigDecimal.ZERO, deposit = java.math.BigDecimal.ZERO;
+        if (payments != null) {
+            for (com.romanticdining.entity.BookingPayment p : payments) {
+                if (p == null || p.getAmount() == null || !"PAID".equalsIgnoreCase(p.getPaymentStatus())) continue;
+                if ("DEPOSIT".equalsIgnoreCase(p.getPaymentType())) deposit = deposit.add(p.getAmount());
+                if ("CASH".equalsIgnoreCase(p.getPaymentMethod())) cash = cash.add(p.getAmount());
+                else transfer = transfer.add(p.getAmount());
+            }
+        }
+        java.util.Map<String, java.math.BigDecimal> m = new java.util.LinkedHashMap<>();
+        m.put("cash", cash);
+        m.put("transfer", transfer);
+        m.put("total", cash.add(transfer));
+        m.put("deposit", deposit);
+        return m;
+    }
+
+    /**
+     * Ma QR chuyen khoan cho phieu tam tinh: anh VietQR (so tai khoan + so tien + noi dung),
+     * kem anh du phong (QR chua thong tin chuyen khoan dang chu) neu dich vu VietQR khong tai duoc.
+     */
+    private static void setTransferQr(HttpServletRequest req, java.math.BigDecimal amount, String code) {
+        if (amount == null || amount.signum() <= 0) return;
+        long vnd = amount.setScale(0, java.math.RoundingMode.HALF_UP).longValue();
+        String bank = com.romanticdining.config.AppConfig.getBankName();
+        String acct = com.romanticdining.config.AppConfig.getBankAccount();
+        String owner = com.romanticdining.config.AppConfig.getBankOwner();
+        String content = "TT " + code;
+        String enc = java.nio.charset.StandardCharsets.UTF_8.name();
+        try {
+            String bankId = bank == null ? "" : bank.replaceAll("[^A-Za-z0-9]", "");
+            String vietQr = "https://img.vietqr.io/image/" + java.net.URLEncoder.encode(bankId, enc) + "-"
+                    + java.net.URLEncoder.encode(acct == null ? "" : acct.trim(), enc) + "-compact2.png?amount=" + vnd
+                    + "&addInfo=" + java.net.URLEncoder.encode(content, enc)
+                    + "&accountName=" + java.net.URLEncoder.encode(owner == null ? "" : owner, enc);
+            req.setAttribute("transferQrImage", vietQr);
+        } catch (java.io.UnsupportedEncodingException ignored) { /* UTF-8 luon co */ }
+        req.setAttribute("transferQrFallback", com.romanticdining.config.AppConfig.qrImageUrl(
+                "Ngan hang: " + bank + " | STK: " + acct + " | Chu TK: " + owner
+                        + " | So tien: " + vnd + " | Noi dung: " + content, 220));
+        req.setAttribute("transferAmount", vnd);
+        req.setAttribute("transferContent", content);
+        req.setAttribute("bankName", bank);
+        req.setAttribute("bankAccount", acct);
+        req.setAttribute("bankOwner", owner);
     }
 }

@@ -1,0 +1,223 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Khung chat noi o trang khach: tro ly tu dong (du lieu that tu DB) + chuyen nhan vien tu van. Hoi tin moi 2,5 giay/lan khi mo. --%>
+<style>
+    .lc-fab { position: fixed; right: 20px; bottom: 20px; z-index: 1200; width: 58px; height: 58px; border-radius: 50%; border: 0; cursor: pointer;
+        background: linear-gradient(135deg, #7B1E3B, #B83B5E); color: #fff; font-size: 1.45rem; box-shadow: 0 10px 28px rgba(123, 30, 59, .35); }
+    .lc-fab:hover { transform: translateY(-2px); }
+    .lc-fab .lc-badge { position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px; border-radius: 999px; background: #DC2626; color: #fff;
+        font-size: .72rem; font-weight: 800; line-height: 20px; padding: 0 5px; }
+    .lc-fab .lc-badge[hidden], .lc-box[hidden], .lc-name[hidden], .lc-restart[hidden],
+    .lc-quick[hidden], .lc-form[hidden], .lc-head .lc-end[hidden] { display: none; }
+    .lc-box { position: fixed; right: 20px; bottom: 88px; z-index: 1201; width: 370px; max-width: calc(100vw - 24px); height: 540px; max-height: calc(100vh - 110px);
+        background: #fff; border-radius: 18px; box-shadow: 0 18px 50px rgba(43, 29, 34, .28); display: flex; flex-direction: column; overflow: hidden; font-size: .9rem; }
+    .lc-head { background: linear-gradient(135deg, #7B1E3B, #B83B5E); color: #fff; padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
+    .lc-head b { display: block; font-size: .98rem; }
+    .lc-head small { opacity: .85; font-size: .76rem; }
+    .lc-head .lc-x { margin-left: auto; background: none; border: 0; color: #fff; font-size: 1.1rem; cursor: pointer; }
+    .lc-head .lc-end { background: rgba(255, 255, 255, .18); border: 0; color: #fff; font-size: .72rem; border-radius: 999px; padding: 3px 9px; cursor: pointer; }
+    .lc-msgs { flex: 1; overflow-y: auto; padding: 12px; background: #FBF8F6; display: flex; flex-direction: column; gap: 8px; }
+    .lc-msg { max-width: 85%; padding: 8px 11px; border-radius: 14px; white-space: pre-line; word-wrap: break-word; line-height: 1.45; }
+    .lc-msg .lc-who { display: block; font-size: .68rem; font-weight: 700; opacity: .7; margin-bottom: 2px; }
+    .lc-msg.CUSTOMER { align-self: flex-end; background: #7B1E3B; color: #fff; }
+    .lc-msg.BOT { align-self: flex-start; background: #fff; border: 1px solid #EADFD8; color: #2B1D22; }
+    .lc-msg.STAFF { align-self: flex-start; background: #ECFDF5; border: 1px solid #A7F3D0; color: #064E3B; }
+    .lc-msg.SYSTEM { align-self: center; background: none; color: #8A7A72; font-size: .76rem; font-style: italic; text-align: center; }
+    .lc-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px 0; background: #fff; border-top: 1px solid #F0E6E0; }
+    .lc-quick button { border: 1px solid #E5C9D3; background: #FDF4F7; color: #7B1E3B; border-radius: 999px; padding: 4px 10px; font-size: .76rem; font-weight: 600; cursor: pointer; }
+    .lc-quick button:hover { background: #F6E1E9; }
+    .lc-quick button.lc-live { border-color: #A7F3D0; background: #ECFDF5; color: #065F46; }
+    .lc-name { display: flex; gap: 6px; padding: 8px 10px 0; background: #fff; }
+    .lc-name input { flex: 1; border: 1px solid #E0D3CB; border-radius: 10px; padding: 6px 9px; font: inherit; }
+    .lc-form { display: flex; gap: 6px; padding: 8px 10px 10px; background: #fff; }
+    .lc-form input { flex: 1; border: 1px solid #E0D3CB; border-radius: 12px; padding: 8px 10px; font: inherit; }
+    .lc-form button, .lc-name button, .lc-restart button { border: 0; background: #7B1E3B; color: #fff; border-radius: 12px; padding: 0 14px; cursor: pointer; }
+    .lc-restart { padding: 10px; background: #fff; text-align: center; border-top: 1px solid #F0E6E0; }
+    .lc-restart button { padding: 8px 14px; }
+    @media print { .lc-fab, .lc-box { display: none !important; } }
+</style>
+
+<button type="button" class="lc-fab" id="lcFab" aria-label="Mở khung chat tư vấn" title="Chat với L'Amour">
+    <i class="fa-regular fa-comments"></i><span class="lc-badge" id="lcBadge" hidden>0</span>
+</button>
+<section class="lc-box" id="lcBox" hidden aria-label="Khung chat tư vấn"
+         data-api="${ctx}/api/chat" data-member="${not empty currentUser}">
+    <div class="lc-head">
+        <i class="fa-solid fa-heart"></i>
+        <div><b>L'Amour tư vấn</b><small id="lcMode">Trợ lý tự động · trả lời ngay</small></div>
+        <button type="button" class="lc-end" id="lcEnd" title="Kết thúc cuộc trò chuyện" hidden>Kết thúc</button>
+        <button type="button" class="lc-x" id="lcClose" aria-label="Thu nhỏ"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="lc-msgs" id="lcMsgs"></div>
+    <div class="lc-quick" id="lcQuick">
+        <button type="button" data-q="hours">Giờ mở cửa &amp; quy định</button>
+        <button type="button" data-q="tables">Bàn trống hôm nay</button>
+        <button type="button" data-q="offers">Ưu đãi đang có</button>
+        <button type="button" data-q="budget">Gợi ý gói hẹn hò theo ngân sách</button>
+        <button type="button" data-q="live" class="lc-live"><i class="fa-solid fa-headset"></i> Gặp nhân viên tư vấn</button>
+    </div>
+    <div class="lc-name" id="lcName" hidden>
+        <input type="text" id="lcNameInput" maxlength="60" placeholder="Tên của bạn (để nhân viên tiện xưng hô)">
+        <button type="button" id="lcNameGo">Gặp nhân viên</button>
+    </div>
+    <form class="lc-form" id="lcForm" autocomplete="off">
+        <input type="text" id="lcText" maxlength="1000" placeholder="Nhập câu hỏi, VD: 2 người 1.5 triệu">
+        <button type="submit" aria-label="Gửi"><i class="fa-solid fa-paper-plane"></i></button>
+    </form>
+    <div class="lc-restart" id="lcRestart" hidden>
+        <button type="button" id="lcRestartBtn">Bắt đầu cuộc trò chuyện mới</button>
+    </div>
+</section>
+<script>
+(function () {
+    var box = document.getElementById('lcBox');
+    if (!box) return;
+    var API = box.getAttribute('data-api');
+    var MEMBER = box.getAttribute('data-member') === 'true';
+    var fab = document.getElementById('lcFab'), badge = document.getElementById('lcBadge');
+    var msgs = document.getElementById('lcMsgs'), form = document.getElementById('lcForm'), text = document.getElementById('lcText');
+    var quick = document.getElementById('lcQuick'), nameRow = document.getElementById('lcName'), nameInput = document.getElementById('lcNameInput');
+    var modeEl = document.getElementById('lcMode'), endBtn = document.getElementById('lcEnd');
+    var restart = document.getElementById('lcRestart');
+    var store = window.sessionStorage;
+    var conv = parseInt(store.getItem('lcConv') || '', 10) || null;
+    var lastId = 0, unread = 0, busy = false, status = 'NONE', mode = 'BOT', loaded = false, timer = null;
+    var WELCOME = 'Xin chào! Mình là trợ lý của L\'Amour 💕\nBạn chọn một câu hỏi nhanh bên dưới, hoặc gõ số người + ngân sách (VD: "2 người 1.5 triệu") để mình gợi ý gói hẹn hò. '
+        + 'Cần người thật hỗ trợ? Bấm "Gặp nhân viên tư vấn".';
+
+    function isOpen() { return !box.hidden; }
+    function bubble(sender, who, time, content) {
+        var d = document.createElement('div');
+        d.className = 'lc-msg ' + sender;
+        if (who) {
+            var w = document.createElement('span');
+            w.className = 'lc-who';
+            w.textContent = who + (time ? ' · ' + time : '');
+            d.appendChild(w);
+        }
+        d.appendChild(document.createTextNode(content));
+        msgs.appendChild(d);
+    }
+    function welcome() {
+        msgs.innerHTML = '';
+        bubble('BOT', 'Trợ lý L\'Amour', '', WELCOME);
+    }
+    function setState(d) {
+        if (!d) return;
+        if (d.conversationId && conv !== d.conversationId) {
+            var switched = conv !== null && lastId > 0;
+            conv = d.conversationId;
+            store.setItem('lcConv', conv);
+            if (switched) {
+                // Vi du: vua dang nhap -> hoi thoai khac; tai lai tu dau
+                lastId = 0; welcome();
+                setTimeout(poll, 50);
+                return;
+            }
+        }
+        status = d.status; mode = d.mode;
+        var closed = status === 'CLOSED';
+        form.hidden = closed; quick.hidden = closed; restart.hidden = !closed;
+        if (closed) nameRow.hidden = true;
+        endBtn.hidden = status !== 'OPEN';
+        modeEl.textContent = closed ? 'Cuộc trò chuyện đã kết thúc'
+            : (mode === 'LIVE' ? 'Đang kết nối nhân viên tư vấn' : 'Trợ lý tự động · trả lời ngay');
+        var list = d.messages || [];
+        if (list.length && lastId === 0) msgs.innerHTML = '';
+        var fresh = 0;
+        list.forEach(function (m) {
+            if (m.id <= lastId) return;
+            lastId = m.id;
+            var who = m.sender === 'CUSTOMER' ? '' : (m.sender === 'BOT' ? 'Trợ lý L\'Amour' : (m.sender === 'STAFF' ? (m.name || 'Nhân viên') + ' (nhân viên)' : ''));
+            bubble(m.sender, who, m.time, m.content);
+            if (m.sender === 'STAFF' || m.sender === 'SYSTEM') fresh++;
+        });
+        if (list.length) msgs.scrollTop = msgs.scrollHeight;
+        if (!isOpen() && loaded && fresh) { unread += fresh; }
+        badge.hidden = unread <= 0;
+        badge.textContent = unread > 9 ? '9+' : unread;
+        loaded = true;
+    }
+    function call(method, path, params) {
+        var url = API + path, opts = { method: method, headers: { 'Accept': 'application/json' } };
+        var qs = 'after=' + lastId + (conv ? '&conv=' + conv : '') + (params ? '&' + params : '');
+        if (method === 'GET') url += '?' + qs;
+        else { opts.headers['Content-Type'] = 'application/x-www-form-urlencoded'; opts.body = qs; }
+        return fetch(url, opts).then(function (r) { return r.json(); }).then(function (j) {
+            if (j && j.success) setState(j.data);
+            else if (j && j.message) bubble('SYSTEM', '', '', j.message);
+            return j;
+        });
+    }
+    function poll() {
+        if (busy) return;
+        busy = true;
+        call('GET', '/messages').catch(function () {}).then(function () { busy = false; });
+    }
+    function schedule() {
+        if (timer) clearInterval(timer);
+        // Mo khung: 2,5 giay/lan; thu nho: chi hoi khi dang noi chuyen voi nhan vien (15 giay/lan) de bao tin moi
+        timer = setInterval(function () {
+            if (isOpen() || (mode === 'LIVE' && status === 'OPEN')) poll();
+        }, isOpen() ? 2500 : 15000);
+    }
+    function send(path, params) {
+        busy = true;
+        return call('POST', path, params).catch(function () {
+            bubble('SYSTEM', '', '', 'Không gửi được, vui lòng kiểm tra kết nối và thử lại.');
+        }).then(function () { busy = false; });
+    }
+    function openBox() {
+        box.hidden = false;
+        unread = 0; badge.hidden = true;
+        store.setItem('lcOpen', '1');
+        if (!loaded) { welcome(); poll(); }
+        schedule();
+        setTimeout(function () { text.focus(); }, 50);
+    }
+    function closeBox() {
+        box.hidden = true;
+        store.removeItem('lcOpen');
+        schedule();
+    }
+    fab.addEventListener('click', function () { if (isOpen()) closeBox(); else openBox(); });
+    document.getElementById('lcClose').addEventListener('click', closeBox);
+    quick.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-q]');
+        if (!b) return;
+        var q = b.getAttribute('data-q');
+        if (q === 'live' && !MEMBER && mode !== 'LIVE') {
+            nameRow.hidden = false;
+            nameInput.focus();
+            return;
+        }
+        send('/quick', 'action=' + q);
+    });
+    document.getElementById('lcNameGo').addEventListener('click', function () {
+        nameRow.hidden = true;
+        send('/quick', 'action=live&name=' + encodeURIComponent(nameInput.value.trim()));
+    });
+    nameInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); document.getElementById('lcNameGo').click(); }
+    });
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var t = text.value.trim();
+        if (!t) return;
+        text.value = '';
+        send('/send', 'text=' + encodeURIComponent(t));
+    });
+    endBtn.addEventListener('click', function () {
+        if (confirm('Kết thúc cuộc trò chuyện này?')) send('/end');
+    });
+    document.getElementById('lcRestartBtn').addEventListener('click', function () {
+        conv = null; lastId = 0; status = 'NONE'; mode = 'BOT';
+        store.removeItem('lcConv');
+        form.hidden = false; quick.hidden = false; restart.hidden = true; endBtn.hidden = true;
+        modeEl.textContent = 'Trợ lý tự động · trả lời ngay';
+        welcome();
+    });
+
+    if (store.getItem('lcOpen') === '1') openBox();
+    else if (conv) { poll(); schedule(); }
+})();
+</script>

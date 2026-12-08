@@ -80,7 +80,7 @@
                         <input type="hidden" name="returnTo" value="staffDetail">
 
                         <p class="text-muted" style="font-size: 0.86rem;">
-                            Chọn một hoặc nhiều vai trò áp dụng cho tài khoản này. Mọi thay đổi được ghi nhận tự động vào <code>staff_audit_logs</code>.
+                            Chọn một hoặc nhiều vai trò áp dụng cho tài khoản này.
                         </p>
 
                         <div style="display: grid; gap: 10px; margin-bottom: 18px;">

@@ -88,6 +88,7 @@
                                                 </c:choose>
                                             </strong>
                                             <div class="text-muted cp-sub">${cp.discountType == 'PERCENT' ? 'Giảm theo phần trăm' : 'Giảm số tiền cố định'}</div>
+                                            <c:if test="${cp.discountType == 'PERCENT' and not empty cp.maxDiscountAmount}"><div class="text-muted cp-sub">Tối đa <fmt:formatNumber value="${cp.maxDiscountAmount}" type="number" groupingUsed="true"/> đ</div></c:if>
                                         </td>
                                         <td><fmt:formatNumber value="${cp.minOrderValue}" type="number" groupingUsed="true"/> đ</td>
                                         <td class="cp-dates">
@@ -117,6 +118,7 @@
                                                     data-type="<c:out value='${cp.discountType}'/>"
                                                     data-value="${cp.discountValue.stripTrailingZeros().toPlainString()}"
                                                     data-min="${empty cp.minOrderValue ? 0 : cp.minOrderValue.stripTrailingZeros().toPlainString()}"
+                                                    data-max="${empty cp.maxDiscountAmount ? '' : cp.maxDiscountAmount.stripTrailingZeros().toPlainString()}"
                                                     data-start="<c:out value='${cp.startDate}'/>"
                                                     data-end="<c:out value='${cp.endDate}'/>"
                                                     data-limit="${cp.usageLimit}"
@@ -167,6 +169,11 @@
                         <label class="form-label">Đơn hàng tối thiểu (VNĐ)</label>
                         <input id="mMinOrder" name="minOrderValue" type="number" min="0" step="10000" class="form-control" value="0">
                     </div>
+                    <div class="form-group" id="mMaxDiscountGroup">
+                        <label class="form-label">Giảm tối đa (VNĐ)</label>
+                        <input id="mMaxDiscount" name="maxDiscountAmount" type="number" min="0" step="10000" class="form-control" placeholder="Để trống = không giới hạn">
+                        <small class="text-muted" style="font-size: 0.76rem;">Chỉ áp dụng cho mã giảm theo %. Mỗi tài khoản dùng mỗi mã 1 lần.</small>
+                    </div>
                     <div class="form-group">
                         <label class="form-label">Ngày bắt đầu <span class="required">*</span></label>
                         <input id="mStartDate" name="startDate" type="date" class="form-control" data-rules="required">
@@ -202,12 +209,15 @@ function updateCouponValueConstraints() {
         valEl.placeholder = 'VD: 15 (tối đa 100%)';
         if (hintEl) hintEl.textContent = 'Nhập % giảm từ 1 đến 100%.';
         if (parseFloat(valEl.value) > 100) valEl.value = '100';
+        document.getElementById('mMaxDiscountGroup').style.display = '';
     } else {
         valEl.min = '1000';
         valEl.removeAttribute('max');
         valEl.step = '1000';
         valEl.placeholder = 'VD: 200000';
         if (hintEl) hintEl.textContent = 'Nhập số tiền giảm (tối thiểu 1.000đ).';
+        document.getElementById('mMaxDiscountGroup').style.display = 'none';
+        document.getElementById('mMaxDiscount').value = '';
     }
 }
 function validateCouponForm() {
@@ -236,6 +246,7 @@ function openCouponModal() {
     document.getElementById('mDiscountType').value = 'PERCENT';
     document.getElementById('mDiscountValue').value = '';
     document.getElementById('mMinOrder').value = '0';
+    document.getElementById('mMaxDiscount').value = '';
     document.getElementById('mStartDate').value = '';
     document.getElementById('mEndDate').value = '';
     document.getElementById('mUsageLimit').value = '100';
@@ -250,6 +261,7 @@ function editCouponFromBtn(btn) {
     document.getElementById('mDiscountType').value = d.type || 'PERCENT';
     document.getElementById('mDiscountValue').value = d.value || '';
     document.getElementById('mMinOrder').value = d.min || '0';
+    document.getElementById('mMaxDiscount').value = d.max || '';
     document.getElementById('mStartDate').value = (d.start || '').substring(0, 10);
     document.getElementById('mEndDate').value = (d.end || '').substring(0, 10);
     document.getElementById('mUsageLimit').value = d.limit || '0';

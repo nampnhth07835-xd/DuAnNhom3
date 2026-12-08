@@ -100,8 +100,11 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="mt-3">
-                                <label class="form-label"><i class="fa-solid fa-map-location-dot"></i> Sơ đồ bàn theo tầng: bấm vào bàn màu xanh để chọn</label>
+                            <div class="card-body bk-space-picker">
+                                <div class="bk-space-head">
+                                    <h4 class="mb-0"><i class="fa-solid fa-map-location-dot"></i> Chọn không gian &amp; bàn</h4>
+                                    <span>Chọn tầng, khu vực rồi bấm vào bàn còn trống</span>
+                                </div>
                                 <div id="guestLiveFloorMap"><div class="text-muted" style="font-size: 0.85rem;">Chọn ngày và giờ để xem bàn trống.</div></div>
                             </div>
                         </div>
@@ -208,6 +211,12 @@
                                                 <c:when test="${draft.hasMenuSelection()}">
                                                     <c:if test="${not empty draft.comboName}">Combo: <strong><c:out value="${draft.comboName}"/></strong> · </c:if>
                                                     <c:if test="${not empty draft.extraMenuItemQuantities}">+${draft.extraMenuItemQuantities.size()} món gọi thêm</c:if>
+                                                    <c:if test="${not empty comboSwapLines}">
+                                                        <div class="mt-1"><i class="fa-solid fa-right-left"></i> Đổi món trong combo:
+                                                            <c:forEach var="sw" items="${comboSwapLines}" varStatus="st"><c:out value="${sw}"/><c:if test="${not st.last}">; </c:if></c:forEach>
+                                                            <c:if test="${draft.comboSwapSurcharge > 0}"> (phụ thu <fmt:formatNumber value="${draft.comboSwapSurcharge}" type="number" groupingUsed="true"/> đ)</c:if>
+                                                        </div>
+                                                    </c:if>
                                                     <c:if test="${not empty draft.foodAllergies}">
                                                         <div class="mt-1" style="color: var(--color-danger);"><i class="fa-solid fa-triangle-exclamation"></i> Dị ứng: <c:out value="${draft.foodAllergies}"/></div>
                                                     </c:if>
@@ -386,7 +395,7 @@
     </div>
 </main>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261207a"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261208w"></script>
 <script>
 const CTX = '${ctx}';
 const TODAY = '<c:out value="${todayDate}"/>';
@@ -501,9 +510,14 @@ function applyTableFilter() {
         if (!opt.disabled) available++;
     });
     if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) sel.value = '';
-    $('liveTableStatusHint').textContent = available > 0
-        ? 'Còn ' + available + ' bàn phù hợp cho ' + guests + ' người.'
-        : 'Không còn bàn phù hợp, vui lòng đổi giờ hoặc số người.';
+    // Doan dong hon ban lon nhat cua nha hang: dat online chi chon duoc 1 ban -> goi nha hang de Quan ly dat ghep ban
+    const maxCap = Array.from(sel.options).reduce((m, o) => Math.max(m, Number(o.dataset.capacity || 0)), 0);
+    $('liveTableStatusHint').textContent = (maxCap > 0 && guests > maxCap)
+        ? 'Đoàn ' + guests + ' người đông hơn bàn lớn nhất của nhà hàng (' + maxCap + ' chỗ). Đặt online chỉ chọn được 1 bàn, '
+          + 'vui lòng gọi Hotline 1900 6868 để nhà hàng ghép bàn cho đoàn, hoặc giảm số người.'
+        : (available > 0
+            ? 'Còn ' + available + ' bàn phù hợp cho ' + guests + ' người.'
+            : 'Không còn bàn phù hợp, vui lòng đổi giờ hoặc số người (đoàn đông có thể gọi Hotline 1900 6868 để được ghép bàn).');
     recalcBillSummary();
 }
 
@@ -544,6 +558,8 @@ function renderGuestFloorMap(data) {
     const box = $('guestLiveFloorMap');
     if (!box || !window.LiveFloorMap || !data) return;
     guestFloorMap = LiveFloorMap.render(box, data, {
+        staffMode: false,
+        ctx: CTX,
         selectedTableId: $('bkTable').value,
         guestCount: Number($('bkGuests').value || 0),
         onTableClick: function (t, status) {
@@ -594,14 +610,19 @@ function renderDurationNote() {
             + fmtVnd(overtimeFee()) + '</strong> và <strong>bắt buộc đặt cọc</strong>.';
     } else {
         note.className = 'bk-duration-note';
-        note.innerHTML = '<i class="fa-regular fa-clock"></i> Chỉ khi dùng bữa từ <strong>' + durationLabel(FREE_STAY_HOURS)
-            + ' trở xuống</strong> mới được miễn phí bàn và không cần cọc. Ngồi lâu hơn thu thêm '
+        note.innerHTML = '<i class="fa-regular fa-clock"></i> Dùng bữa từ <strong>' + durationLabel(FREE_STAY_HOURS)
+            + ' trở xuống</strong> không tính phí giờ ngồi. Ngồi lâu hơn thu thêm '
             + fmtVnd(EXTRA_HOUR_FEE) + ' mỗi giờ và phải đặt cọc.';
     }
 }
 
+function selectedTableSurcharge() {
+    const tableOpt = $('bkTable').selectedOptions[0];
+    return tableOpt ? Number(tableOpt.dataset.surcharge || 0) : 0;
+}
 function depositRequired() {
-    return HAS_SERVICES || isOvertime();
+    // Bat buoc coc khi co dich vu, ngoi qua gio mien phi hoac ban co phu thu
+    return HAS_SERVICES || isOvertime() || selectedTableSurcharge() > 0;
 }
 function getSubtotal() {
     const slot = findSlot($('bkTime').value);
@@ -625,14 +646,19 @@ function recalcBillSummary() {
     const notice = $('depositNotice');
     if (deposit > 0) {
         notice.className = 'alert alert-warning mt-3 mb-0';
-        notice.innerHTML = '<i class="fa-solid fa-qrcode"></i> Cần đặt cọc <strong>' + fmtVnd(deposit) + '</strong> ('
+        const why = [];
+        if (HAS_SERVICES) why.push('có chọn dịch vụ');
+        if (selectedTableSurcharge() > 0) why.push('bàn có phụ thu ' + fmtVnd(selectedTableSurcharge()));
+        if (isOvertime()) why.push('ngồi quá ' + durationLabel(FREE_STAY_HOURS));
+        notice.innerHTML = '<i class="fa-solid fa-qrcode"></i> ' + (why.length ? 'Do ' + why.join(', ') + ', cần' : 'Cần')
+            + ' đặt cọc <strong>' + fmtVnd(deposit) + '</strong> ('
             + DEPOSIT_PERCENT + '%) bằng chuyển khoản QR. Sau khi xác nhận bạn có <strong>' + DEPOSIT_MINUTES
             + ' phút</strong> để chuyển khoản, quá hạn đơn sẽ tự hủy.';
         $('submitBookingLabel').textContent = 'Xác nhận & chuyển khoản cọc';
     } else {
         notice.className = 'alert alert-success mt-3 mb-0';
         notice.innerHTML = '<i class="fa-solid fa-circle-check"></i> Không cần đặt cọc. '
-            + 'Bạn chỉ đặt bàn trong ' + durationLabel(FREE_STAY_HOURS) + ' miễn phí và không chọn dịch vụ nên '
+            + 'Bạn đặt bàn không phụ thu trong ' + durationLabel(FREE_STAY_HOURS) + ' và không chọn dịch vụ nên '
             + 'chỉ cần thanh toán tại nhà hàng.';
         $('submitBookingLabel').textContent = 'Xác nhận đặt bàn';
     }

@@ -107,6 +107,13 @@
                                     <span class="badge ${ex.approvedByRestaurant ? 'badge-success' : 'badge-warning'}">
                                         ${ex.approvedByRestaurant ? 'ĐÃ DUYỆT' : 'CHỜ DUYỆT'}
                                     </span>
+                                    <%-- Tien do thuc hien tai ban (tu dong theo don): Cho lam -> Dang lam -> Da xong --%>
+                                    <c:if test="${not empty ex.progressStatus}">
+                                        <div class="mt-1" style="white-space: nowrap;">
+                                            <c:set var="progress" value="${ex.progressStatus}"/>
+                                            <%@ include file="/WEB-INF/views/son/progress-badge.jspf" %>
+                                        </div>
+                                    </c:if>
                                 </td>
                                 <td style="text-align: right;">
                                     <form method="post" action="${ctx}/admin/surprises">

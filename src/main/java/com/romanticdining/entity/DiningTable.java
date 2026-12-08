@@ -43,6 +43,7 @@ public class DiningTable implements Serializable {
     private boolean lockedByBooking;
     private int floorNumber = 1;
     private String floorName;
+    private LocalDateTime cleaningUntil; // moc het trang thai "Dang don" sau khi tra / doi ban
     /** TWO_SEAT (2 nguoi), FOUR_SEAT (3-5 nguoi), SIX_PLUS (6+ nguoi) - tinh theo suc chua. */
     private String tableType = "TWO_SEAT";
     private String tableTypeLabel = "Bàn đôi 2 người";
@@ -119,5 +120,9 @@ public class DiningTable implements Serializable {
     public String getFloorName() { return floorName != null && !floorName.isBlank() ? floorName : "Tầng " + floorNumber; }
     public void setFloorName(String floorName) { this.floorName = floorName; }
     public String getTableType() { return tableType; }
+    public LocalDateTime getCleaningUntil() { return cleaningUntil; }
+    public void setCleaningUntil(LocalDateTime cleaningUntil) { this.cleaningUntil = cleaningUntil; }
+    /** Ban dang trong thoi gian don dep (cleaning_until con o tuong lai). */
+    public boolean isCleaning() { return cleaningUntil != null && cleaningUntil.isAfter(LocalDateTime.now()); }
     public String getTableTypeLabel() { return tableTypeLabel; }
 }

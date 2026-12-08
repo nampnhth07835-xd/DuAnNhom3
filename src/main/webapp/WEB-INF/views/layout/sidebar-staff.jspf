@@ -25,6 +25,12 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
         <a href="${ctx}/staff/checkin" class="sidebar-link ${activeSidebar == 'checkin' ? 'active' : ''}" title="Đón khách: sơ đồ bàn, tìm đơn theo SĐT, check-in, xếp bàn khách vãng lai">
             <i class="fa-solid fa-clipboard-user"></i> Quầy check-in
         </a>
+        <a href="${ctx}/staff/waitlist" class="sidebar-link ${activeSidebar == 'waitlist' ? 'active' : ''}" title="Lấy số chờ bàn, gọi khách, xếp bàn khi có bàn trống">
+            <i class="fa-solid fa-people-line"></i> Hàng chờ
+        </a>
+        <a href="${ctx}/staff/chat" class="sidebar-link ${activeSidebar == 'chat' ? 'active' : ''}" title="Trò chuyện trực tiếp với khách trên website">
+            <i class="fa-regular fa-comments"></i> Tin nhắn
+        </a>
         <a href="${ctx}/staff/bookings" class="sidebar-link ${activeSidebar == 'staff-bookings' ? 'active' : ''}" title="Món & dịch vụ còn phải lên cho từng bàn">
             <i class="fa-solid fa-utensils"></i> Bàn đang phục vụ
         </a>
@@ -35,7 +41,7 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
             <i class="fa-solid fa-list-check"></i> Chuẩn bị sự kiện
         </a>
 
-        <c:if test="${not empty sessionScope.adminUser and not empty sessionScope.staffUser and sessionScope.adminUser.userId == sessionScope.staffUser.userId}">
+        <c:if test="${not empty sessionScope.adminUser and not empty currentUser and sessionScope.adminUser.userId == currentUser.userId}">
             <div class="sidebar-section-label mt-3">Quyền quản lý</div>
             <a href="${ctx}/admin/analytics" class="sidebar-link">
                 <i class="fa-solid fa-chart-line"></i> Quay lại trang quản lý

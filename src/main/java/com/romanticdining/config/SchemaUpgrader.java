@@ -43,6 +43,8 @@ public final class SchemaUpgrader {
             "IF COL_LENGTH('dbo.bookings', 'booking_channel') IS NULL ALTER TABLE dbo.[bookings] ADD [booking_channel] VARCHAR(20) NULL",
             // Voucher rieng cua khach (voucher boi thuong khieu nai)
             "IF COL_LENGTH('dbo.coupons', 'assigned_user_id') IS NULL ALTER TABLE dbo.[coupons] ADD [assigned_user_id] INT NULL",
+            // Muc giam toi da cho ma giam theo % (NULL = khong gioi han)
+            "IF COL_LENGTH('dbo.coupons', 'max_discount_amount') IS NULL ALTER TABLE dbo.[coupons] ADD [max_discount_amount] DECIMAL(18,2) NULL",
             // Admin bat / tat hieu luc ma giam gia (thay cho xoa)
             "IF COL_LENGTH('dbo.coupons', 'is_active') IS NULL ALTER TABLE dbo.[coupons] ADD [is_active] BIT NOT NULL CONSTRAINT [DF_coupons_is_active] DEFAULT 1",
             "IF COL_LENGTH('dbo.coupons', 'source_complaint_id') IS NULL ALTER TABLE dbo.[coupons] ADD [source_complaint_id] INT NULL",
@@ -81,7 +83,156 @@ public final class SchemaUpgrader {
                 [updated_at] DATETIME2 NULL
             )
             """,
-            "IF COL_LENGTH('dbo.system_parameters', 'updated_at') IS NULL ALTER TABLE dbo.[system_parameters] ADD [updated_at] DATETIME2 NULL"
+            "IF COL_LENGTH('dbo.system_parameters', 'updated_at') IS NULL ALTER TABLE dbo.[system_parameters] ADD [updated_at] DATETIME2 NULL",
+            // ---- Module "son" (Hibernate): banh thiet ke rieng & phan hoi danh gia ----
+            "IF COL_LENGTH('dbo.booking_cake_orders', 'cake_color') IS NULL ALTER TABLE dbo.[booking_cake_orders] ADD [cake_color] NVARCHAR(50) NULL",
+            "IF COL_LENGTH('dbo.booking_cake_orders', 'serving_time') IS NULL ALTER TABLE dbo.[booking_cake_orders] ADD [serving_time] TIME NULL",
+            "IF COL_LENGTH('dbo.booking_cake_orders', 'custom_flavor') IS NULL ALTER TABLE dbo.[booking_cake_orders] ADD [custom_flavor] NVARCHAR(50) NULL",
+            "IF COL_LENGTH('dbo.booking_cake_orders', 'custom_size') IS NULL ALTER TABLE dbo.[booking_cake_orders] ADD [custom_size] NVARCHAR(50) NULL",
+            "IF COL_LENGTH('dbo.booking_cake_orders', 'design_confirmed') IS NULL ALTER TABLE dbo.[booking_cake_orders] ADD [design_confirmed] BIT NOT NULL CONSTRAINT [DF_booking_cake_orders_design_confirmed] DEFAULT 0",
+            "IF COL_LENGTH('dbo.booking_reviews', 'is_responded') IS NULL ALTER TABLE dbo.[booking_reviews] ADD [is_responded] BIT NOT NULL CONSTRAINT [DF_booking_reviews_is_responded] DEFAULT 0",
+            "IF COL_LENGTH('dbo.booking_reviews', 'review_response') IS NULL ALTER TABLE dbo.[booking_reviews] ADD [review_response] NVARCHAR(MAX) NULL",
+            "IF COL_LENGTH('dbo.booking_reviews', 'responded_at') IS NULL ALTER TABLE dbo.[booking_reviews] ADD [responded_at] DATETIME2 NULL",
+            // ---- Dong bo "Da len" tai ban voi cac trang dich vu: loai dich vu cua hang muc & trang thai xac nhan qua tang ----
+            "IF COL_LENGTH('dbo.event_prep_checklists', 'service_type') IS NULL ALTER TABLE dbo.[event_prep_checklists] ADD [service_type] VARCHAR(20) NULL",
+            "IF COL_LENGTH('dbo.booking_gift_orders', 'is_confirmed') IS NULL ALTER TABLE dbo.[booking_gift_orders] ADD [is_confirmed] BIT NOT NULL CONSTRAINT [DF_booking_gift_orders_is_confirmed] DEFAULT 0",
+            "IF COL_LENGTH('dbo.booking_gift_orders', 'confirmed_at') IS NULL ALTER TABLE dbo.[booking_gift_orders] ADD [confirmed_at] DATETIME2 NULL",
+            // Hang muc cu (truoc khi co cot service_type): gan loai dich vu theo ten do he thong tu sinh (chay lai nhieu lan khong sao)
+            """
+            UPDATE dbo.[event_prep_checklists]
+            SET [service_type] = CASE
+                    WHEN [item_name] LIKE N'Hoàn tất trang trí%' THEN 'DECOR'
+                    WHEN [item_name] LIKE N'Bếp xác nhận thực đơn%' THEN 'MENU'
+                    WHEN [item_name] LIKE N'Kiểm tra âm thanh%' THEN 'SURPRISE'
+                    WHEN [item_name] LIKE N'Chuẩn bị hoa tươi%' THEN 'GIFT'
+                    WHEN [item_name] LIKE N'Chuẩn bị bánh%' THEN 'CAKE' END
+            WHERE [service_type] IS NULL
+              AND ([item_name] LIKE N'Hoàn tất trang trí%' OR [item_name] LIKE N'Bếp xác nhận thực đơn%'
+                   OR [item_name] LIKE N'Kiểm tra âm thanh%' OR [item_name] LIKE N'Chuẩn bị hoa tươi%' OR [item_name] LIKE N'Chuẩn bị bánh%')
+            """,
+            // Khach tuy chinh banh / qua co san: yeu cau them, co bo hoa, tong mau
+            "IF COL_LENGTH('dbo.booking_cake_orders', 'special_request') IS NULL ALTER TABLE dbo.[booking_cake_orders] ADD [special_request] NVARCHAR(500) NULL",
+            "IF COL_LENGTH('dbo.booking_gift_orders', 'gift_size') IS NULL ALTER TABLE dbo.[booking_gift_orders] ADD [gift_size] NVARCHAR(30) NULL",
+            "IF COL_LENGTH('dbo.booking_gift_orders', 'color_tone') IS NULL ALTER TABLE dbo.[booking_gift_orders] ADD [color_tone] NVARCHAR(50) NULL",
+            "IF COL_LENGTH('dbo.booking_gift_orders', 'special_request') IS NULL ALTER TABLE dbo.[booking_gift_orders] ADD [special_request] NVARCHAR(500) NULL",
+            "IF COL_LENGTH('dbo.bookings', 'link_type') IS NULL ALTER TABLE dbo.[bookings] ADD [link_type] VARCHAR(20) NULL",
+            // Quan ly khong gian moi (thay so do 2D SVG): anh khu vuc, trang thai dang don ban, gio check-in thuc te
+            "IF COL_LENGTH('dbo.restaurant_areas', 'cover_image_url') IS NULL ALTER TABLE dbo.[restaurant_areas] ADD [cover_image_url] NVARCHAR(500) NULL",
+            "IF COL_LENGTH('dbo.tables', 'cleaning_until') IS NULL ALTER TABLE dbo.[tables] ADD [cleaning_until] DATETIME2 NULL",
+            "IF COL_LENGTH('dbo.bookings', 'actual_checkin_at') IS NULL ALTER TABLE dbo.[bookings] ADD [actual_checkin_at] DATETIME2 NULL",
+            // ---- Phase A: QR tai ban + chuong thong bao cho nhan vien ----
+            // Ma QR rieng cua luot ngoi: sinh khi don chuyen ARRIVED, chi hop le khi don con ARRIVED
+            "IF COL_LENGTH('dbo.bookings', 'table_qr_token') IS NULL ALTER TABLE dbo.[bookings] ADD [table_qr_token] VARCHAR(64) NULL",
+            // Chi muc THUONG (khong loc): chi muc co WHERE bat moi lenh UPDATE bookings phai bat QUOTED_IDENTIFIER,
+            // de lam hong cac cong cu / thu tuc cu chay voi QUOTED_IDENTIFIER OFF. Token ngau nhien 160 bit -> khong can UNIQUE.
+            """
+            IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_bookings_table_qr_token' AND object_id = OBJECT_ID('dbo.bookings'))
+            DROP INDEX [UX_bookings_table_qr_token] ON dbo.[bookings]
+            """,
+            """
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_bookings_table_qr_token' AND object_id = OBJECT_ID('dbo.bookings'))
+               AND COL_LENGTH('dbo.bookings', 'table_qr_token') IS NOT NULL
+            EXEC('CREATE INDEX [IX_bookings_table_qr_token] ON dbo.[bookings]([table_qr_token])')
+            """,
+            // Yeu cau khach gui tu QR tai ban: goi them mon (ORDER_ITEM), goi nhan vien (CALL_STAFF), thanh toan (PAYMENT)
+            """
+            IF OBJECT_ID('dbo.table_qr_requests', 'U') IS NULL
+            CREATE TABLE dbo.[table_qr_requests] (
+                [request_id] INT IDENTITY(1,1) PRIMARY KEY,
+                [booking_id] INT NOT NULL,
+                [table_id] INT NULL,
+                [request_type] VARCHAR(20) NOT NULL,
+                [item_id] INT NULL,
+                [quantity] INT NULL,
+                [note] NVARCHAR(500) NULL,
+                [status] VARCHAR(20) NOT NULL CONSTRAINT [DF_table_qr_requests_status] DEFAULT 'WAIT_CONFIRM',
+                [created_at] DATETIME2 NOT NULL CONSTRAINT [DF_table_qr_requests_created] DEFAULT SYSDATETIME(),
+                [handled_by] INT NULL,
+                [handled_at] DATETIME2 NULL
+            )
+            """,
+            // Thong bao tren chuong (Admin + Nhan vien dung chung)
+            """
+            IF OBJECT_ID('dbo.staff_notifications', 'U') IS NULL
+            CREATE TABLE dbo.[staff_notifications] (
+                [notification_id] INT IDENTITY(1,1) PRIMARY KEY,
+                [booking_id] INT NULL,
+                [table_number] VARCHAR(20) NULL,
+                [title] NVARCHAR(200) NOT NULL,
+                [message] NVARCHAR(500) NULL,
+                [type] VARCHAR(30) NOT NULL,
+                [is_read] BIT NOT NULL CONSTRAINT [DF_staff_notifications_read] DEFAULT 0,
+                [created_at] DATETIME2 NOT NULL CONSTRAINT [DF_staff_notifications_created] DEFAULT SYSDATETIME()
+            )
+            """,
+            // Duong dan rieng cho thong bao khong gan voi don (VD: tin nhan chat -> /chat?c=..)
+            "IF COL_LENGTH('dbo.staff_notifications', 'link_path') IS NULL ALTER TABLE dbo.[staff_notifications] ADD [link_path] NVARCHAR(300) NULL",
+            // ---- Phase B: hang cho (waitlist) ----
+            """
+            IF OBJECT_ID('dbo.waitlist_entries', 'U') IS NULL
+            CREATE TABLE dbo.[waitlist_entries] (
+                [waitlist_id] INT IDENTITY(1,1) PRIMARY KEY,
+                [ticket_code] VARCHAR(10) NOT NULL,
+                [customer_name] NVARCHAR(150) NOT NULL,
+                [phone_number] VARCHAR(20) NULL,
+                [guest_count] INT NOT NULL CONSTRAINT [DF_waitlist_guest] DEFAULT 2,
+                [priority_booking_id] INT NULL,
+                [is_priority] BIT NOT NULL CONSTRAINT [DF_waitlist_priority] DEFAULT 0,
+                [status] VARCHAR(20) NOT NULL CONSTRAINT [DF_waitlist_status] DEFAULT 'WAITING',
+                [assigned_table_id] INT NULL,
+                [call_count] INT NOT NULL CONSTRAINT [DF_waitlist_calls] DEFAULT 0,
+                [note] NVARCHAR(500) NULL,
+                [created_at] DATETIME2 NOT NULL CONSTRAINT [DF_waitlist_created] DEFAULT SYSDATETIME(),
+                [updated_at] DATETIME2 NULL
+            )
+            """,
+            // Don duoc tao khi xep khach trong hang cho vao ban (walk-in moi hoac don uu tien da dat)
+            "IF COL_LENGTH('dbo.waitlist_entries', 'seated_booking_id') IS NULL ALTER TABLE dbo.[waitlist_entries] ADD [seated_booking_id] INT NULL",
+            // Ma QR rieng cua phieu cho: khach quet de goi mon truoc trong luc cho ban
+            "IF COL_LENGTH('dbo.waitlist_entries', 'order_token') IS NULL ALTER TABLE dbo.[waitlist_entries] ADD [order_token] VARCHAR(40) NULL",
+            """
+            IF OBJECT_ID('dbo.waitlist_preorder_items', 'U') IS NULL
+            CREATE TABLE dbo.[waitlist_preorder_items] (
+                [preorder_item_id] INT IDENTITY(1,1) PRIMARY KEY,
+                [waitlist_id] INT NOT NULL,
+                [item_id] INT NOT NULL,
+                [quantity] INT NOT NULL,
+                [created_at] DATETIME2 NOT NULL CONSTRAINT [DF_wl_preorder_created] DEFAULT SYSDATETIME()
+            )
+            """,
+            // ---- Phase C: nhac lich truoc gio hen + chat ----
+            "IF COL_LENGTH('dbo.bookings', 'reminder_sent_at') IS NULL ALTER TABLE dbo.[bookings] ADD [reminder_sent_at] DATETIME2 NULL",
+            // ---- Doi mon trong combo: phu thu chenh lech (moi phan) + mon goc cua combo de kiem tra / doi lai ----
+            "IF COL_LENGTH('dbo.booking_menu_item_details', 'swap_surcharge') IS NULL "
+                    + "ALTER TABLE dbo.[booking_menu_item_details] ADD [swap_surcharge] DECIMAL(12,2) NOT NULL "
+                    + "CONSTRAINT [DF_bmid_swap_surcharge] DEFAULT 0",
+            "IF COL_LENGTH('dbo.booking_menu_item_details', 'original_item_id') IS NULL "
+                    + "ALTER TABLE dbo.[booking_menu_item_details] ADD [original_item_id] INT NULL",
+            """
+            IF OBJECT_ID('dbo.chat_conversations', 'U') IS NULL
+            CREATE TABLE dbo.[chat_conversations] (
+                [conversation_id] INT IDENTITY(1,1) PRIMARY KEY,
+                [customer_id] INT NULL,
+                [guest_token] VARCHAR(64) NULL,
+                [guest_name] NVARCHAR(150) NULL,
+                [mode] VARCHAR(10) NOT NULL CONSTRAINT [DF_chat_conv_mode] DEFAULT 'BOT',
+                [status] VARCHAR(10) NOT NULL CONSTRAINT [DF_chat_conv_status] DEFAULT 'OPEN',
+                [updated_at] DATETIME2 NOT NULL CONSTRAINT [DF_chat_conv_updated] DEFAULT SYSDATETIME()
+            )
+            """,
+            """
+            IF OBJECT_ID('dbo.chat_messages', 'U') IS NULL
+            CREATE TABLE dbo.[chat_messages] (
+                [message_id] INT IDENTITY(1,1) PRIMARY KEY,
+                [conversation_id] INT NOT NULL,
+                [sender_type] VARCHAR(10) NOT NULL,
+                [sender_name] NVARCHAR(150) NULL,
+                [content] NVARCHAR(2000) NOT NULL,
+                [created_at] DATETIME2 NOT NULL CONSTRAINT [DF_chat_msg_created] DEFAULT SYSDATETIME()
+            )
+            """,
+            // Tin nhan cua khach ma nhan vien chua doc (dem tren muc "Tin nhan")
+            "IF COL_LENGTH('dbo.chat_conversations', 'staff_unread') IS NULL ALTER TABLE dbo.[chat_conversations] ADD [staff_unread] INT NOT NULL CONSTRAINT [DF_chat_conv_unread] DEFAULT 0"
     };
 
     private SchemaUpgrader() {}

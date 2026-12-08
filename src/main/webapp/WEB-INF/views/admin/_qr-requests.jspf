@@ -1,0 +1,76 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Khoi "Yeu cau tu QR tai ban" trong chi tiet don: duyet nhan mon / tu choi (het mon) / da ho tro --%>
+<c:if test="${isArrived or not empty qrRequests}">
+    <c:set var="qrWaitCount" value="0"/>
+    <c:forEach var="qr" items="${qrRequests}"><c:if test="${qr.status == 'WAIT_CONFIRM'}"><c:set var="qrWaitCount" value="${qrWaitCount + 1}"/></c:if></c:forEach>
+    <div class="card" id="qr-requests" style="${qrWaitCount > 0 ? 'border: 2px solid #4F46E5;' : ''}">
+        <div class="card-header flex-between">
+            <h3 class="mb-0"><i class="fa-solid fa-qrcode"></i> Yêu cầu từ QR tại bàn</h3>
+            <span class="flex gap-sm" style="align-items: center;">
+                <c:if test="${qrWaitCount > 0}"><span class="badge badge-warning">${qrWaitCount} đang chờ</span></c:if>
+                <c:if test="${isArrived and not empty tableQrToken}">
+                    <a href="${ctx}${portalBase}/table-qr/print?id=${booking.bookingId}" target="_blank" class="btn btn-outline btn-sm" title="Mở / in mã QR đặt trên bàn">
+                        <i class="fa-solid fa-print"></i> Mã QR tại bàn
+                    </a>
+                </c:if>
+            </span>
+        </div>
+        <div class="card-body" style="display: grid; gap: 8px; font-size: 0.86rem;">
+            <c:if test="${empty qrRequests}">
+                <p class="text-muted mb-0">Chưa có yêu cầu. In / đặt mã QR trên bàn để khách tự gọi món, gọi nhân viên hoặc yêu cầu thanh toán bằng điện thoại.</p>
+            </c:if>
+            <c:forEach var="qr" items="${qrRequests}">
+                <div style="display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px;
+                            border: 1px solid ${qr.status == 'WAIT_CONFIRM' ? '#C7D2FE' : 'var(--color-border)'}; background: ${qr.status == 'WAIT_CONFIRM' ? '#EEF2FF' : 'transparent'};">
+                    <span>
+                        <strong><c:out value="${qr.typeLabel}"/>:</strong>
+                        <c:choose>
+                            <c:when test="${qr.type == 'ORDER_ITEM'}">${qr.quantity} × <c:out value="${qr.itemName}"/>
+                                <span class="text-muted">(<fmt:formatNumber value="${qr.unitPrice * qr.quantity}" type="number" groupingUsed="true"/> đ)</span>
+                                <c:if test="${not empty qr.note}"> · <em><c:out value="${qr.note}"/></em></c:if>
+                                <c:if test="${qr.status == 'WAIT_CONFIRM' and not qr.itemAvailable}"> <span class="badge badge-danger">Món đang hết</span></c:if>
+                            </c:when>
+                            <c:otherwise><c:out value="${qr.note}"/></c:otherwise>
+                        </c:choose>
+                        <small class="text-muted"> · ${qr.createdAtText}
+                            <c:if test="${qr.status != 'WAIT_CONFIRM'}"> · <c:out value="${qr.statusLabel}"/><c:if test="${not empty qr.handledByName}"> (<c:out value="${qr.handledByName}"/>)</c:if></c:if></small>
+                    </span>
+                    <c:if test="${qr.status == 'WAIT_CONFIRM'}">
+                        <span class="flex gap-sm" style="flex-shrink: 0;">
+                            <c:choose>
+                                <c:when test="${qr.type == 'ORDER_ITEM'}">
+                                    <form method="post" action="${ctx}${portalBase}/table-qr/handle" style="display: inline;"
+                                          data-confirm="Nhận ${qr.quantity} × ${fn:escapeXml(qr.itemName)} vào đơn ${fn:escapeXml(booking.bookingCode)} và cộng vào hóa đơn?">
+                                        <input type="hidden" name="requestId" value="${qr.requestId}">
+                                        <input type="hidden" name="decision" value="accept">
+                                        <input type="hidden" name="back" value="${rt}">
+                                        <button type="submit" class="btn btn-primary btn-sm" ${qr.itemAvailable ? '' : 'disabled'}><i class="fa-solid fa-check"></i> Duyệt nhận món</button>
+                                    </form>
+                                    <form method="post" action="${ctx}${portalBase}/table-qr/handle" style="display: inline;"
+                                          data-confirm="Báo khách ${fn:escapeXml(qr.itemName)} đã hết món?">
+                                        <input type="hidden" name="requestId" value="${qr.requestId}">
+                                        <input type="hidden" name="decision" value="reject">
+                                        <input type="hidden" name="back" value="${rt}">
+                                        <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-xmark"></i> Từ chối (Hết món)</button>
+                                    </form>
+                                </c:when>
+                                <c:otherwise>
+                                    <c:if test="${qr.type == 'PAYMENT' and not empty bill and bill.remainingAmount > 0}">
+                                        <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}&provisional=1" target="_blank" class="btn btn-outline btn-sm"><i class="fa-solid fa-file-invoice"></i> Phiếu tạm tính</a>
+                                        <a href="${ctx}${portalBase}/bookings/checkout?id=${booking.bookingId}" class="btn btn-success btn-sm"><i class="fa-solid fa-cash-register"></i> Thanh toán</a>
+                                    </c:if>
+                                    <form method="post" action="${ctx}${portalBase}/table-qr/handle" style="display: inline;">
+                                        <input type="hidden" name="requestId" value="${qr.requestId}">
+                                        <input type="hidden" name="decision" value="done">
+                                        <input type="hidden" name="back" value="${rt}">
+                                        <button type="submit" class="btn btn-outline btn-sm"><i class="fa-solid fa-hand-holding-heart"></i> Đã hỗ trợ</button>
+                                    </form>
+                                </c:otherwise>
+                            </c:choose>
+                        </span>
+                    </c:if>
+                </div>
+            </c:forEach>
+        </div>
+    </div>
+</c:if>

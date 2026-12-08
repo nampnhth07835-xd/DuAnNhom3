@@ -128,6 +128,7 @@ public class BookingCheckoutServlet extends HttpServlet {
         }
 
         req.setAttribute("draft", draft);
+        req.setAttribute("comboSwapLines", describeSwaps(draft));
         req.setAttribute("hasServices", draft.hasAnyServiceSelection());
         req.setAttribute("currentUser", currentUser);
         req.setAttribute("todayDate", today);
@@ -140,6 +141,25 @@ public class BookingCheckoutServlet extends HttpServlet {
         req.setAttribute("minLeadMinutes", BookingService.minLeadMinutes());
         req.setAttribute("pageTitle", "Đặt bàn | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/booking/create.jsp").forward(req, resp);
+    }
+
+    /** "Mon goc → mon moi" cho tung lan doi mon trong combo cua gio tam (de khach thay lai truoc khi dat). */
+    private static java.util.List<String> describeSwaps(BookingDraft draft) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (draft.getComboId() == null || draft.getSwappedComboItems() == null) return out;
+        com.romanticdining.dao.MenuComboDAO dao = new com.romanticdining.dao.MenuComboDAO();
+        for (java.util.Map.Entry<Integer, Integer> e : draft.getSwappedComboItems().entrySet()) {
+            try {
+                com.romanticdining.entity.MenuItem from = dao.findMenuItemById(e.getKey());
+                com.romanticdining.entity.MenuItem to = dao.findMenuItemById(e.getValue());
+                Integer portions = draft.getSwappedComboQty().get(e.getKey());
+                out.add((portions != null ? portions + " phần " : "") + (from != null ? from.getItemName() : "#" + e.getKey())
+                        + " → " + (to != null ? to.getItemName() : "#" + e.getValue()));
+            } catch (SQLException ex) {
+                LOGGER.warn("Cannot describe combo swap {}: {}", e, ex.getMessage());
+            }
+        }
+        return out;
     }
 
     @Override

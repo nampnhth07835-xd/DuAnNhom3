@@ -111,6 +111,7 @@ public class AdminAnalyticsServlet extends HttpServlet {
 
         FlashMessageUtil.consumeToRequest(req);
         req.setAttribute("emailDispatchHistory", ScheduledReportEmailService.getDispatchHistory());
+        req.setAttribute("customerEmailLog", ScheduledReportEmailService.getDeliveryLog());
         req.setAttribute("mailConfig", AppConfig.getMailConfigSnapshot());
         req.setAttribute("scheduledJobs", ScheduledJobsManager.getJobStatuses());
         try {

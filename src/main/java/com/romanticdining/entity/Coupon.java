@@ -21,6 +21,7 @@ public class Coupon implements Serializable {
     private int usageLimit;
     private boolean enabled = true; // admin bat / tat hieu luc (cot is_active)
     private Integer assignedUserId; // voucher rieng cua 1 khach (vd: voucher boi thuong), null = ma chung
+    private BigDecimal maxDiscountAmount; // muc giam toi da (ma %), null = khong gioi han
     private BigDecimal estimatedDiscount = BigDecimal.ZERO; // so tien giam uoc tinh cho don dang xet (sap xep "ma ngon nhat")
 
     public int getCouponId() { return couponId; }
@@ -44,6 +45,9 @@ public class Coupon implements Serializable {
     public void setAssignedUserId(Integer assignedUserId) { this.assignedUserId = assignedUserId; }
     public BigDecimal getEstimatedDiscount() { return estimatedDiscount; }
     public void setEstimatedDiscount(BigDecimal estimatedDiscount) { this.estimatedDiscount = estimatedDiscount; }
+    public BigDecimal getMaxDiscountAmount() { return maxDiscountAmount; }
+    public void setMaxDiscountAmount(BigDecimal maxDiscountAmount) { this.maxDiscountAmount = maxDiscountAmount; }
+
     public boolean isPersonal() { return assignedUserId != null; }
 
     public String getDiscountLabel() {

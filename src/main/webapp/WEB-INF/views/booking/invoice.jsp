@@ -52,10 +52,10 @@
     </a>
     <div class="print-actions">
         <button type="button" class="btn-p outline" onclick="window.print()">
-            <i class="fa-solid fa-print"></i> In hóa đơn
+            <i class="fa-solid fa-print"></i> In ${provisional ? 'phiếu tạm tính' : 'hóa đơn'}
         </button>
         <button type="button" class="btn-p" id="btnPdf">
-            <i class="fa-solid fa-file-pdf"></i> Tải hóa đơn PDF
+            <i class="fa-solid fa-file-pdf"></i> Tải ${provisional ? 'phiếu tạm tính' : 'hóa đơn'} PDF
         </button>
     </div>
 </div>
@@ -69,7 +69,7 @@
             <div style="font-size: 0.82rem; color: #666;"><c:out value="${booking.restaurantAddress}"/></div>
         </div>
         <div class="inv-meta">
-            <div style="font-size: 1.2rem; font-weight: 800; color: #3A0D1D;">Hóa đơn đặt bàn</div>
+            <div style="font-size: 1.2rem; font-weight: 800; color: #3A0D1D;">${provisional ? 'PHIẾU TẠM TÍNH' : 'Hóa đơn đặt bàn'}</div>
             <div>Mã đơn: <strong><c:out value="${booking.bookingCode}"/></strong></div>
             <div>Trạng thái: <strong><c:out value="${booking.bookingStatus}"/></strong></div>
             <div>Ngày hẹn: <strong><c:out value="${booking.bookingDate}"/></strong></div>
@@ -149,13 +149,45 @@
                 </td>
                 <td class="num"><fmt:formatNumber value="${bill.menuCost}" type="number" groupingUsed="true"/></td>
             </tr>
-            <%-- Chi tiet tung mon da goi --%>
+            <%-- Chi tiet tung mon: mon trong combo da nam trong gia combo, chi mon goi them moi tinh tien rieng --%>
+            <c:set var="extraSum" value="${0}"/>
+            <c:set var="swapSum" value="${0}"/>
+            <c:set var="hasComboLine" value="false"/>
             <c:forEach var="ml" items="${menuLines}">
-                <tr style="font-size: 0.86em; color: #555;">
-                    <td style="padding-left: 22px;">${ml.quantity} ×</td>
-                    <td><c:out value="${ml.itemName}"/></td>
-                    <td class="num"><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/></td>
+                <c:choose>
+                    <c:when test="${ml.inCombo}"><c:set var="hasComboLine" value="true"/><c:set var="swapSum" value="${swapSum + ml.lineTotal}"/></c:when>
+                    <c:otherwise><c:set var="extraSum" value="${extraSum + ml.lineTotal}"/></c:otherwise>
+                </c:choose>
+            </c:forEach>
+            <c:if test="${hasComboLine}">
+                <tr style="font-size: 0.88em;">
+                    <td style="padding-left: 22px;">Giá combo</td>
+                    <td><c:out value="${not empty linkedServices.menu.comboName ? linkedServices.menu.comboName : 'Combo'}"/></td>
+                    <td class="num"><fmt:formatNumber value="${bill.menuCost - extraSum - swapSum}" type="number" groupingUsed="true"/></td>
                 </tr>
+                <c:forEach var="ml" items="${menuLines}">
+                    <c:if test="${ml.inCombo}">
+                        <tr style="font-size: 0.86em; color: #555;">
+                            <td style="padding-left: 36px;">${ml.quantity} ×</td>
+                            <td><c:out value="${ml.itemName}"/><c:if test="${not empty ml.swappedFrom}"> (đổi từ <c:out value="${ml.swappedFrom}"/>)</c:if></td>
+                            <td class="num" style="color: #8A7F7B;"><c:choose><c:when test="${ml.lineTotal > 0}">+<fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> phụ thu đổi món</c:when><c:otherwise>trong combo</c:otherwise></c:choose></td>
+                        </tr>
+                    </c:if>
+                </c:forEach>
+            </c:if>
+            <c:if test="${hasComboLine and extraSum > 0}">
+                <tr style="font-size: 0.88em;">
+                    <td style="padding-left: 22px;" colspan="3">Món gọi thêm</td>
+                </tr>
+            </c:if>
+            <c:forEach var="ml" items="${menuLines}">
+                <c:if test="${not ml.inCombo}">
+                    <tr style="font-size: 0.86em; color: #555;">
+                        <td style="padding-left: 36px;">${ml.quantity} ×</td>
+                        <td><c:out value="${ml.itemName}"/></td>
+                        <td class="num"><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/></td>
+                    </tr>
+                </c:if>
             </c:forEach>
             <tr>
                 <td><strong>Kịch bản &amp; nhiếp ảnh</strong></td>
@@ -192,6 +224,12 @@
             <strong><fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ</strong>
         </div>
     </div>
+    <c:if test="${paySplit.deposit > 0}">
+        <div class="totals" style="margin-top: 0; font-size: 0.88rem;">
+            <div class="totals-row" style="color: #555;"><span>trong đó tiền cọc đã trả:</span><span><fmt:formatNumber value="${paySplit.deposit}" type="number" groupingUsed="true"/> đ</span></div>
+        </div>
+    </c:if>
+    <%@ include file="/WEB-INF/views/booking/_pay-split-qr.jspf" %>
 
     <c:if test="${not empty payments}">
         <h4 style="margin-top: 26px; margin-bottom: 8px; color: #5C162C;">Lịch sử giao dịch thanh toán</h4>
@@ -228,7 +266,7 @@
 /* Xuat hoa don ra file PDF (A4, giu nguyen tieng Viet co dau). Khong tai duoc thu vien -> dung hop thoai In / Luu PDF cua trinh duyet. */
 (function () {
     const btn = document.getElementById('btnPdf');
-    const fileName = 'HoaDon-<c:out value="${booking.bookingCode}"/>.pdf';
+    const fileName = '${provisional ? 'PhieuTamTinh' : 'HoaDon'}-<c:out value="${booking.bookingCode}"/>.pdf';
     function exportPdf() {
         if (!window.html2pdf) { window.print(); return; }
         const sheet = document.querySelector('.invoice-sheet');

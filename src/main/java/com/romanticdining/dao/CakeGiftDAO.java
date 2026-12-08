@@ -302,9 +302,28 @@ public class CakeGiftDAO extends BaseDAO {
         return list;
     }
 
+    /** Gio mang banh / trao qua phai nam trong thoi gian khach ngoi tai ban cua don da gan. */
+    private static void checkOrderWithinStay(Connection conn, String linkColumn, int orderId, LocalTime t, String label)
+            throws SQLException {
+        if (t == null) return;
+        String sql = "SELECT TOP 1 b.[start_time], b.[end_time], b.[duration_hours] FROM [booking_service_links] l "
+                + "INNER JOIN [bookings] b ON l.[booking_id] = b.[booking_id] WHERE l.[" + linkColumn + "] = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, orderId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return;
+                LocalTime start = getLocalTime(rs, "start_time");
+                LocalTime end = getLocalTime(rs, "end_time");
+                if (end == null) end = com.romanticdining.util.StayWindow.end(start, rs.getBigDecimal("duration_hours"));
+                com.romanticdining.util.StayWindow.require(t, start, end, label);
+            }
+        }
+    }
+
     public void updateCakeOrderSchedule(int cakeOrderId, String customText, LocalTime servingTime, int actorStaffId)
             throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
+            checkOrderWithinStay(conn, "cake_order_id", cakeOrderId, servingTime, "Giờ mang bánh bất ngờ");
             String sql = """
                     UPDATE [booking_cake_orders]
                     SET [custom_written_text] = ?, [surprise_serving_time] = ?
@@ -324,6 +343,7 @@ public class CakeGiftDAO extends BaseDAO {
     public void updateGiftOrderSchedule(int giftOrderId, String cardMessage, LocalTime deliveryTime, int actorStaffId)
             throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
+            checkOrderWithinStay(conn, "gift_order_id", giftOrderId, deliveryTime, "Giờ trao hoa / quà");
             String sql = """
                     UPDATE [booking_gift_orders]
                     SET [card_message_content] = ?, [delivery_time_spot] = ?
@@ -345,18 +365,24 @@ public class CakeGiftDAO extends BaseDAO {
     public record PersistedOrder(int orderId, BigDecimal price) {}
 
     public PersistedOrder insertCakeForBooking(Connection conn, BookingDraft draft) throws SQLException {
-        BigDecimal price;
-        try (PreparedStatement ps = conn.prepareStatement("SELECT [base_price] FROM [cake_catalog] WHERE [cake_id] = ?")) {
+        BigDecimal base;
+        String catalogSize;
+        try (PreparedStatement ps = conn.prepareStatement("SELECT [base_price], [size] FROM [cake_catalog] WHERE [cake_id] = ?")) {
             ps.setInt(1, draft.getCakeId());
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) throw new SQLException("Selected cake does not exist.");
-                price = getBigDecimalOrZero(rs, "base_price");
+                base = getBigDecimalOrZero(rs, "base_price");
+                catalogSize = rs.getNString("size");
             }
         }
+        // Gia tinh lai o server: gia mau + chenh lech doi co + phu thu nen (khach khong tu dat gia)
+        BigDecimal price = com.romanticdining.service.CakeGiftOptions.catalogCakePriceLenient(
+                base, catalogSize, draft.getCakeSize(), draft.getCandleType());
         String sql = """
                 INSERT INTO [booking_cake_orders]
-                    ([cake_id], [custom_written_text], [reference_image_url], [candle_type], [surprise_serving_time], [price])
-                VALUES (?, ?, ?, ?, ?, ?)
+                    ([cake_id], [custom_written_text], [reference_image_url], [candle_type], [surprise_serving_time], [price],
+                     [custom_size], [custom_flavor], [cake_color], [special_request])
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, draft.getCakeId());
@@ -365,6 +391,10 @@ public class CakeGiftDAO extends BaseDAO {
             setNullableNString(ps, 4, draft.getCandleType());
             setNullableTime(ps, 5, draft.getCakeSurpriseServingTime());
             ps.setBigDecimal(6, price);
+            setNullableNString(ps, 7, draft.getCakeSize());
+            setNullableNString(ps, 8, draft.getCakeFlavor());
+            setNullableNString(ps, 9, draft.getCakeColor());
+            setNullableNString(ps, 10, draft.getCakeSpecialRequest());
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (!keys.next()) throw new SQLException("Failed creating booking_cake_orders.");
@@ -374,23 +404,31 @@ public class CakeGiftDAO extends BaseDAO {
     }
 
     public PersistedOrder insertGiftForBooking(Connection conn, BookingDraft draft) throws SQLException {
-        BigDecimal price;
-        try (PreparedStatement ps = conn.prepareStatement("SELECT [price] FROM [gift_catalog] WHERE [gift_id] = ?")) {
+        BigDecimal base;
+        String category;
+        try (PreparedStatement ps = conn.prepareStatement("SELECT [price], [category] FROM [gift_catalog] WHERE [gift_id] = ?")) {
             ps.setInt(1, draft.getGiftId());
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) throw new SQLException("Selected gift does not exist.");
-                price = getBigDecimalOrZero(rs, "price");
+                base = getBigDecimalOrZero(rs, "price");
+                category = rs.getString("category");
             }
         }
+        BigDecimal price = com.romanticdining.service.CakeGiftOptions.isResizable(category)
+                ? com.romanticdining.service.CakeGiftOptions.giftPrice(base, category, draft.getGiftSize()) : base;
         String sql = """
-                INSERT INTO [booking_gift_orders] ([gift_id], [card_message_content], [delivery_time_spot], [price])
-                VALUES (?, ?, ?, ?)
+                INSERT INTO [booking_gift_orders] ([gift_id], [card_message_content], [delivery_time_spot], [price],
+                                                   [gift_size], [color_tone], [special_request])
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """;
         try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, draft.getGiftId());
             setNullableNString(ps, 2, draft.getGiftCardMessage());
             setNullableTime(ps, 3, draft.getGiftDeliveryTimeSpot());
             ps.setBigDecimal(4, price);
+            setNullableNString(ps, 5, com.romanticdining.service.CakeGiftOptions.isResizable(category) ? draft.getGiftSize() : null);
+            setNullableNString(ps, 6, draft.getGiftColorTone());
+            setNullableNString(ps, 7, draft.getGiftSpecialRequest());
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (!keys.next()) throw new SQLException("Failed creating booking_gift_orders.");

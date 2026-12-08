@@ -33,9 +33,16 @@
                                 </div>
                                 <a href="${opsDetailUrl}?id=${b.bookingId}" class="btn btn-ghost btn-sm" title="Mở đơn"><c:out value="${b.bookingCode}"/> <i class="fa-solid fa-chevron-right"></i></a>
                             </div>
-                            <div class="sv-guest"><i class="fa-regular fa-user"></i> <c:out value="${b.bookerName}"/>
-                                <c:if test="${not empty b.partnerName}"> &amp; <c:out value="${b.partnerName}"/></c:if>
+                            <c:set var="grp" value="${groupOf[b.bookingId]}"/>
+                            <div class="sv-guest"><i class="fa-regular fa-user"></i>
+                                <c:choose>
+                                    <c:when test="${not empty grp and b.bookingId != grp.rootId}">Đi cùng <c:out value="${grp.rootBooker}"/></c:when>
+                                    <c:otherwise><c:out value="${b.bookerName}"/><c:if test="${not empty b.partnerName}"> &amp; <c:out value="${b.partnerName}"/></c:if></c:otherwise>
+                                </c:choose>
                             </div>
+                            <c:if test="${not empty grp}">
+                                <div class="sv-group"><i class="fa-solid fa-link"></i> Nhóm <c:out value="${grp.rootCode}"/> · ${grp.count} bàn: <c:out value="${grp.tables}"/></div>
+                            </c:if>
 
                             <c:set var="doneList" value="${doneByBooking[b.bookingId]}"/>
                             <c:set var="svTotal" value="${totalByBooking[b.bookingId]}"/>
@@ -90,9 +97,15 @@
                                         <c:when test="${b.remainingAmount > 0}"><strong style="color: var(--color-warning); font-size: 1.05rem;"><fmt:formatNumber value="${b.remainingAmount}" type="number" groupingUsed="true"/> đ</strong></c:when>
                                         <c:otherwise><strong style="color: var(--color-success);">Đã trả đủ</strong></c:otherwise>
                                     </c:choose>
+                                    <c:if test="${not empty grp and grp.due > 0}">
+                                        <div class="cell-sub">Cả nhóm: <strong><fmt:formatNumber value="${grp.due}" type="number" groupingUsed="true"/> đ</strong></div>
+                                    </c:if>
                                 </div>
                                 <div class="ck-actions">
                                     <a href="${opsDetailUrl}?id=${b.bookingId}#service-checklist" class="btn btn-outline btn-sm"><i class="fa-solid fa-plus"></i> Gọi thêm món</a>
+                                    <c:if test="${not empty grp and grp.due > 0}">
+                                        <a href="${ctx}${portalBase}/bookings/checkout?id=${b.bookingId}&group=1" class="btn btn-primary btn-sm"><i class="fa-solid fa-people-group"></i> Thanh toán cả nhóm</a>
+                                    </c:if>
                                     <c:choose>
                                         <c:when test="${b.remainingAmount > 0}">
                                             <a href="${ctx}${portalBase}/bookings/checkout?id=${b.bookingId}" class="btn btn-success btn-sm"><i class="fa-solid fa-cash-register"></i> Thanh toán</a>
@@ -129,6 +142,7 @@
     .sv-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .sv-table { font-size: 1.25rem; font-weight: 800; color: var(--color-primary); }
     .sv-guest { margin: 8px 0 10px; font-weight: 600; }
+    .sv-group { display: inline-flex; align-items: center; gap: 6px; margin: -4px 0 10px; padding: 3px 10px; border-radius: 999px; background: rgba(31, 92, 153, 0.09); color: #1F5C99; font-size: 0.78rem; font-weight: 600; }
     .sv-section-title { font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; }
     .sv-todo { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--color-border); font-size: 0.88rem; margin: 0; }
     .sv-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--color-border); }

@@ -74,7 +74,9 @@
                         <div class="grid grid-2" style="gap: 12px;">
                             <div class="form-group">
                                 <label class="form-label">Thời điểm phát nhạc/video</label>
-                                <input name="playTimeSpot" type="time" class="form-control" value="<c:out value='${draft.playTimeSpot}'/>">
+                                <input name="playTimeSpot" type="time" class="form-control" min="${stayStart}" max="${stayEnd}" value="<c:out value='${draft.playTimeSpot}'/>">
+                                <c:choose><c:when test="${not empty stayStart}"><div class="text-muted mt-1" style="font-size: 0.78rem;"><i class="fa-regular fa-clock"></i> Trong lúc bạn ngồi tại bàn: <strong>${stayStart} – ${stayEnd}</strong></div></c:when><c:otherwise><div class="text-muted mt-1" style="font-size: 0.78rem;"><i class="fa-regular fa-clock"></i> Giờ này phải nằm trong thời gian bạn ngồi tại bàn (chọn giờ đến ở trang Đặt bàn).</div></c:otherwise></c:choose>
+
                             </div>
                             <div class="form-group">
                                 <label class="form-label">Tải lên video / ảnh kỷ niệm</label>
@@ -98,23 +100,50 @@
                         <div class="grid grid-2" style="gap: 12px;">
                             <div class="form-group">
                                 <label class="form-label">Gói chụp ảnh / quay phim</label>
-                                <select name="photoServiceType" class="form-select">
+                                <select name="photoServiceType" id="photoType" class="form-select">
                                     <option value="">Không đặt dịch vụ chụp ảnh</option>
-                                    <option value="STAFF_TAKE_PHOTO" ${draft.photoServiceType == 'STAFF_TAKE_PHOTO' ? 'selected' : ''}>Nhân viên hỗ trợ chụp (miễn phí / 100.000đ)</option>
-                                    <option value="PRO_PHOTOGRAPHER" ${draft.photoServiceType == 'PRO_PHOTOGRAPHER' ? 'selected' : ''}>Nhiếp ảnh gia chuyên nghiệp (500k - 800k)</option>
-                                    <option value="PRO_VIDEOGRAPHER" ${draft.photoServiceType == 'PRO_VIDEOGRAPHER' ? 'selected' : ''}>Quay phim chuyên nghiệp (1.000k - 1.500k)</option>
+                                    <c:forEach var="e" items="${photoPricing}">
+                                        <option value="${e.key}" ${draft.photoServiceType == e.key ? 'selected' : ''}
+                                                data-base="${e.value.base}" data-included="${e.value.included}" data-extra="${e.value.extraPer30}">
+                                            <c:choose>
+                                                <c:when test="${e.key == 'STAFF_TAKE_PHOTO'}">Nhân viên hỗ trợ chụp (miễn phí ${e.value.included} phút đầu)</c:when>
+                                                <c:when test="${e.key == 'PRO_PHOTOGRAPHER'}">Nhiếp ảnh gia chuyên nghiệp (<fmt:formatNumber value="${e.value.base}" type="number" groupingUsed="true"/>đ / ${e.value.included} phút đầu)</c:when>
+                                                <c:otherwise>Quay phim chuyên nghiệp (<fmt:formatNumber value="${e.value.base}" type="number" groupingUsed="true"/>đ / ${e.value.included} phút đầu)</c:otherwise>
+                                            </c:choose>
+                                        </option>
+                                    </c:forEach>
                                 </select>
                             </div>
                             <div class="form-group">
                                 <label class="form-label">Thời lượng (phút)</label>
-                                <select name="photoDurationMinutes" class="form-select">
-                                    <option value="30" ${draft.photoDurationMinutes == 30 ? 'selected' : ''}>30 phút</option>
-                                    <option value="45" ${draft.photoDurationMinutes == 45 ? 'selected' : ''}>45 phút</option>
-                                    <option value="60" ${draft.photoDurationMinutes == 60 ? 'selected' : ''}>60 phút</option>
-                                    <option value="90" ${draft.photoDurationMinutes == 90 ? 'selected' : ''}>90 phút</option>
+                                <select name="photoDurationMinutes" id="photoDur" class="form-select">
+                                    <c:forEach var="m" begin="30" end="${photoMaxMinutes}" step="30">
+                                        <option value="${m}" ${draft.photoDurationMinutes == m ? 'selected' : ''}>${m} phút</option>
+                                    </c:forEach>
                                 </select>
                             </div>
                         </div>
+                        <div class="photo-fee" id="photoFeeBox" style="background:#fffaf7;border:1px solid #f0e6e1;border-radius:12px;padding:10px 12px;font-size:0.88rem;margin-bottom:14px;">
+                            <div id="photoFeeLine"><i class="fa-solid fa-camera"></i> Chưa chọn gói chụp ảnh.</div>
+                            <small class="text-muted" style="display:block;margin-top:4px;">Quy định: mỗi gói có số phút đầu theo giá gói; sau đó cứ mỗi 30 phút cộng thêm phí (lẻ phút tính tròn 30 phút). Tối đa ${photoMaxMinutes} phút.</small>
+                        </div>
+                        <script>
+                        (function () {
+                            const type = document.getElementById('photoType'), dur = document.getElementById('photoDur'), line = document.getElementById('photoFeeLine');
+                            const vnd = function (n) { return Math.round(n).toLocaleString('vi-VN') + 'đ'; };
+                            function calc() {
+                                const o = type.selectedOptions[0];
+                                if (!o || !o.value) { line.innerHTML = '<i class="fa-solid fa-camera"></i> Chưa chọn gói chụp ảnh.'; dur.disabled = true; return; }
+                                dur.disabled = false;
+                                const base = Number(o.dataset.base), inc = Number(o.dataset.included), extra = Number(o.dataset.extra), d = Number(dur.value);
+                                const blocks = Math.ceil(Math.max(0, d - inc) / 30);
+                                const fee = base + blocks * extra;
+                                line.innerHTML = '<i class="fa-solid fa-camera"></i> ' + d + ' phút = ' + (base > 0 ? vnd(base) + ' (' + inc + ' phút đầu)' : inc + ' phút đầu miễn phí')
+                                    + (blocks > 0 ? ' + ' + blocks + ' × ' + vnd(extra) + ' (mỗi 30 phút thêm)' : '') + ' → <strong>' + vnd(fee) + '</strong>';
+                            }
+                            type.addEventListener('change', calc); dur.addEventListener('change', calc); calc();
+                        })();
+                        </script>
 
                         <div class="form-group">
                             <label class="form-label">Mã bảo mật kịch bản (secret passcode)</label>

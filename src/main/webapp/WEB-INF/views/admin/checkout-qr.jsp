@@ -11,7 +11,7 @@
     <main class="admin-content">
         <div class="card" style="max-width: 560px; margin: 0 auto;">
             <div class="card-body text-center" style="padding: 28px;">
-                <div class="text-muted" style="font-size: 0.9rem;">Đơn <strong><c:out value="${payment.bookingCode}"/></strong> · Số tiền cần chuyển</div>
+                <div class="text-muted" style="font-size: 0.9rem;"><c:choose><c:when test="${not empty groupDoneUrl}">Thanh toán <strong>cả nhóm bàn</strong></c:when><c:otherwise>Đơn <strong><c:out value="${payment.bookingCode}"/></strong></c:otherwise></c:choose> · Số tiền cần chuyển</div>
                 <div style="font-size: 2rem; font-weight: 800; color: var(--color-primary);">
                     <fmt:formatNumber value="${payment.amount}" type="number" groupingUsed="true"/> đ
                 </div>
@@ -35,7 +35,7 @@
                     Link trên mã QR (cùng Wi-Fi): <a href="<c:out value='${confirmUrl}'/>" target="_blank"><c:out value="${confirmUrl}"/></a>
                 </div>
 
-                <a href="${ctx}${portalBase}/bookings/checkout?id=${payment.bookingId}" class="btn btn-ghost btn-sm">
+                <a href="${ctx}${portalBase}/bookings/checkout?id=${not empty param.id ? param.id : payment.bookingId}${not empty groupDoneUrl ? '&group=1' : ''}" class="btn btn-ghost btn-sm">
                     <i class="fa-solid fa-arrow-left"></i> Đổi sang tiền mặt
                 </a>
             </div>
@@ -46,7 +46,7 @@
 <script>
 (function () {
     const statusUrl = '${ctx}/api/payments/qr-status?code=' + encodeURIComponent('<c:out value="${payment.transactionCode}"/>');
-    const doneUrl = '${ctx}${portalBase}/bookings/checkout/done?id=${payment.bookingId}&paymentId=${payment.paymentId}';
+    const doneUrl = '${ctx}' + ('${groupDoneUrl}' || '${portalBase}/bookings/checkout/done?id=${payment.bookingId}&paymentId=${payment.paymentId}');
     const box = document.getElementById('qrStatus');
     const timer = setInterval(function () {
         fetch(statusUrl).then(r => r.json()).then(res => {

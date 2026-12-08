@@ -122,6 +122,14 @@ public class ReviewComplaintService {
         dao.updateComplaintStatus(complaintId, st, actorStaffId);
     }
 
+    /**
+     * Hinh thuc boi hoan nao tao phieu giam gia rieng trong tai khoan khach: "Tang voucher" va "Mien phi trang tri lan sau"
+     * (khach dung ma o lan dat sau, gia tri = gia goi trang tri). "Hoan tien mot phan" la tra tien that, khong tao ma.
+     */
+    public static boolean issuesCoupon(String compensationType) {
+        return "VOUCHER".equalsIgnoreCase(compensationType) || "FREE_DECOR_NEXT_TIME".equalsIgnoreCase(compensationType);
+    }
+
     public void resolveComplaintWithCompensation(int complaintId, String compensationType,
                                                  BigDecimal amount, String voucherCode,
                                                  String resolutionNote, int actorStaffId) throws SQLException {
@@ -135,17 +143,17 @@ public class ReviewComplaintService {
         if ("REFUND_PARTIAL".equals(type) && !ValidationUtil.isPositive(amount)) {
             throw new BusinessException("Vui lòng nhập số tiền hoàn một phần lớn hơn 0.");
         }
-        if ("VOUCHER".equals(type) && ValidationUtil.isBlank(voucherCode)) {
-            throw new BusinessException("Vui lòng nhập mã Voucher bồi hoàn cho khách hàng.");
+        if (issuesCoupon(type) && ValidationUtil.isBlank(voucherCode)) {
+            throw new BusinessException("Vui lòng nhập mã phiếu giảm giá bồi hoàn cho khách hàng.");
         }
-        if ("VOUCHER".equals(type) && !ValidationUtil.isPositive(amount)) {
+        if (issuesCoupon(type) && !ValidationUtil.isPositive(amount)) {
             // Khong co gia tri thi khong tao duoc phieu giam gia cho khach
-            throw new BusinessException("Vui lòng nhập giá trị voucher lớn hơn 0 để tạo phiếu giảm giá cho khách.");
+            throw new BusinessException("Vui lòng nhập giá trị lớn hơn 0 để tạo phiếu giảm giá cho khách (miễn phí trang trí: nhập giá trị gói trang trí).");
         }
-        if ("VOUCHER".equals(type) && !voucherCode.trim().matches("[A-Za-z0-9_-]{3,30}")) {
+        if (issuesCoupon(type) && !voucherCode.trim().matches("[A-Za-z0-9_-]{3,30}")) {
             throw new BusinessException("Mã voucher chỉ gồm chữ, số, '-' hoặc '_' (3–30 ký tự).");
         }
-        if (!"VOUCHER".equals(type)) {
+        if (!issuesCoupon(type)) {
             // Chi hinh thuc "Tang voucher" moi tao phieu giam gia; cac hinh thuc khac khong luu ma de tranh khach tuong co ma
             voucherCode = null;
         }
@@ -160,6 +168,26 @@ public class ReviewComplaintService {
             dao.resolveWithCompensation(complaintId, comp, actorStaffId);
         } catch (IllegalArgumentException ex) {
             throw new BusinessException(ex.getMessage(), ex);
+        }
+        // Email cho khach khieu nai: voucher rieng (ma + gia tri) hoac phuong an boi thuong khac - gui nen
+        Integer complainantId = null;
+        try (java.sql.Connection conn = com.romanticdining.config.DBContext.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(
+                     "SELECT [user_id] FROM [customer_complaints] WHERE [complaint_id] = ?")) {
+            ps.setInt(1, complaintId);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) complainantId = rs.getInt(1);
+            }
+        } catch (SQLException ignored) {
+            // khong tim duoc khach -> bo qua email
+        }
+        if (complainantId != null) {
+            if (issuesCoupon(type) && comp.getVoucherCode() != null) {
+                CustomerEmailService.voucherGranted(complainantId, comp.getVoucherCode(), amount, comp.getResolutionNote());
+            } else {
+                CustomerEmailService.complaintResolved(complainantId,
+                        "REFUND_PARTIAL".equals(type) ? "Hoàn tiền một phần" : type, amount, comp.getResolutionNote());
+            }
         }
     }
 

@@ -1,0 +1,10 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Tien do dich vu tu dong theo don dat ban. Dat bien "progress" truoc khi include:
+     WAITING = Cho lam (khach chua check-in) · IN_PROGRESS = Dang lam (khach dang ngoi) · DONE = Da xong (nhan vien da len) · CANCELLED --%>
+<c:choose>
+    <c:when test="${progress == 'DONE'}"><span class="badge badge-success" title="Nhân viên đã lên cho khách"><i class="fa-solid fa-circle-check"></i> Đã xong</span></c:when>
+    <c:when test="${progress == 'IN_PROGRESS'}"><span class="badge badge-warning" title="Khách đã check-in, đang ngồi tại bàn"><i class="fa-solid fa-fire-burner"></i> Đang làm</span></c:when>
+    <c:when test="${progress == 'WAITING'}"><span class="badge badge-neutral" title="Khách chưa check-in"><i class="fa-regular fa-clock"></i> Chờ làm</span></c:when>
+    <c:when test="${progress == 'CANCELLED'}"><span class="badge badge-danger">Đơn đã hủy</span></c:when>
+    <c:otherwise><span class="badge badge-neutral">Chưa gắn đơn</span></c:otherwise>
+</c:choose>

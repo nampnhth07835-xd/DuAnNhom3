@@ -194,7 +194,33 @@ public class MenuComboService {
             draft.setComboPrice(BigDecimal.ZERO);
         }
 
-        draft.setSwappedComboItems(swappedItems != null ? new LinkedHashMap<>(swappedItems) : new LinkedHashMap<>());
+        // Kiem tra lai tung lan doi mon o server: chi mon combo cho phep doi, sang mon CUNG LOAI dang ban.
+        // Phu thu chenh lech (mon moi dat hon) duoc tinh khi ghi don (MenuComboDAO.insertMenuOrderForBooking).
+        Map<Integer, Integer> cleanSwaps = new LinkedHashMap<>();
+        Map<Integer, Integer> cleanQty = new LinkedHashMap<>();
+        BigDecimal swapSurcharge = BigDecimal.ZERO;
+        if (swappedItems != null && draft.getComboId() != null) {
+            for (Map.Entry<Integer, Integer> e : swappedItems.entrySet()) {
+                Integer orig = e.getKey(), repl = e.getValue();
+                if (orig == null || repl == null || repl <= 0 || repl.equals(orig)) continue;
+                MenuComboDAO.SwapQuote quote = dao.quoteSwap(draft.getComboId(), orig, repl);
+                if (quote == null) {
+                    MenuItem bad = dao.findMenuItemById(repl);
+                    throw new BusinessException("Không đổi được sang món \"" + (bad != null ? bad.getItemName() : ("#" + repl))
+                            + "\": chỉ đổi sang món cùng loại đang phục vụ, và combo phải cho phép đổi món đó.");
+                }
+                cleanSwaps.put(orig, repl);
+                // Mon co nhieu phan (VD 2x sup): khach chon doi 1 phan hay ca 2; khong chon = doi het
+                int total = comboQty(draft.getComboId(), orig);
+                Integer want = draft.getSwappedComboQty().get(orig);
+                int portions = want == null ? total : Math.max(1, Math.min(want, total));
+                if (portions < total) cleanQty.put(orig, portions);
+                swapSurcharge = swapSurcharge.add(quote.surchargePerUnit().multiply(BigDecimal.valueOf(portions)));
+            }
+        }
+        draft.setSwappedComboQty(cleanQty);
+        draft.setSwappedComboItems(cleanSwaps);
+        draft.setComboSwapSurcharge(swapSurcharge);
 
         Map<Integer, Integer> cleanExtras = new LinkedHashMap<>();
         BigDecimal extraTotal = BigDecimal.ZERO;
@@ -219,11 +245,25 @@ public class MenuComboService {
         draft.setSeasoningRequest(ValidationUtil.trimOrNull(seasoningRequest));
     }
 
+    /** So phan cua 1 mon trong combo (de nhan phu thu doi mon). */
+    private int comboQty(int comboId, int itemId) throws SQLException {
+        int qty = 0;
+        CoupleCombo c = dao.findComboById(comboId);
+        if (c != null && c.getDetails() != null) {
+            for (ComboDetail d : c.getDetails()) {
+                if (d.getItemId() == itemId && d.isOptionalSwap()) qty += Math.max(1, d.getQuantity());
+            }
+        }
+        return qty > 0 ? qty : 1;
+    }
+
     public void clearDraftMenu(BookingDraft draft) {
+        draft.setComboSwapSurcharge(BigDecimal.ZERO);
         draft.setComboId(null);
         draft.setComboName(null);
         draft.setComboPrice(BigDecimal.ZERO);
         draft.setSwappedComboItems(new LinkedHashMap<>());
+        draft.setSwappedComboQty(new LinkedHashMap<>());
         draft.setExtraMenuItemQuantities(new LinkedHashMap<>());
         draft.setExtraMenuCost(BigDecimal.ZERO);
         draft.setServingScheduleNote(null);
@@ -355,13 +395,14 @@ public class MenuComboService {
         }
     }
 
-    // [VŨ - R219] Đổi 1 món trong Combo đã gắn lên đơn đặt bàn (chỉ cho đổi món is_optional_swap = 1)
-    public void swapItemInBookingMenu(int userId, int detailId, int replacementItemId) throws SQLException {
+    // [VŨ - R219] Đổi 1 món trong Combo đã gắn lên đơn đặt bàn: chỉ món combo cho phép đổi, sang món CÙNG LOẠI;
+    // món đắt hơn thì cộng phụ thu chênh lệch vào hóa đơn. Trả về phụ thu / 1 phần.
+    public BigDecimal swapItemInBookingMenu(int userId, int detailId, int replacementItemId) throws SQLException {
         if (detailId <= 0 || replacementItemId <= 0) {
             throw new BusinessException("Vui lòng chọn món thay thế hợp lệ.");
         }
         try {
-            dao.swapItemInBookingMenu(userId, detailId, replacementItemId);
+            return dao.swapItemInBookingMenu(userId, detailId, replacementItemId);
         } catch (IllegalArgumentException ex) {
             throw new BusinessException(ex.getMessage());
         }
@@ -569,7 +610,11 @@ public class MenuComboService {
         if (status == null || !VALID_PREP_STATUS.contains(status.toUpperCase())) {
             throw new BusinessException("Trạng thái chế biến không hợp lệ.");
         }
-        dao.updateKitchenPrepStatus(detailId, status.toUpperCase(), actorStaffId);
+        try {
+            dao.updateKitchenPrepStatus(detailId, status.toUpperCase(), actorStaffId);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ex.getMessage(), ex);
+        }
     }
 
     // ---------- Export Excel / PDF (R212) & Import Excel + Template (R215) ----------

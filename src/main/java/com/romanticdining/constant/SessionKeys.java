@@ -89,19 +89,20 @@ public final class SessionKeys {
         HttpSession session = req.getSession(true);
         try { req.changeSessionId(); } catch (IllegalStateException ignored) {}
         session.setAttribute(ADMIN_USER, admin);
-        // Admin co quyen dang nhap thang vao trang nhan vien khi can
-        session.setAttribute(STAFF_USER, admin);
+        // Admin vao thang trang nhan vien duoc (getStaffUser tu dung ADMIN_USER khi chua co STAFF_USER).
+        // Neu tab khac dang dang nhap mot nhan vien KHAC thi giu nguyen, khong ghi de phien nhan vien do.
+        User staff = (User) session.getAttribute(STAFF_USER);
+        if (staff == null || staff.isAdmin()) {
+            session.setAttribute(STAFF_USER, admin);
+        }
     }
 
     public static void setStaffSession(HttpServletRequest req, User staff) {
         HttpSession session = req.getSession(true);
         try { req.changeSessionId(); } catch (IllegalStateException ignored) {}
+        // Phien Quan ly (tab khac) giu nguyen: tab admin va tab nhan vien chay doc lap tren cung trinh duyet.
+        // Trang nhan vien chi hien link "Quay lai trang quan ly" khi nguoi dang dung tab nhan vien chinh la quan ly do.
         session.setAttribute(STAFF_USER, staff);
-        // Nhan vien khac dang nhap tren cung trinh duyet -> bo phien Quan ly cu (khong de nhan vien vao duoc trang quan ly)
-        User admin = (User) session.getAttribute(ADMIN_USER);
-        if (admin != null && staff != null && admin.getUserId() != staff.getUserId()) {
-            session.removeAttribute(ADMIN_USER);
-        }
     }
 
     public static void setCustomerSession(HttpServletRequest req, User customer) {

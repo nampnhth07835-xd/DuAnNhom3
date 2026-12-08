@@ -66,8 +66,22 @@ public final class ScheduledJobsManager {
 
         // 4. Tu huy don qua han chuyen khoan tien coc (10 phut) va tra ban ve trang thai trong (moi 30 giay)
         executor.scheduleAtFixedRate(ScheduledJobsManager::runExpireUnpaidBookingsJob, 20, 30, TimeUnit.SECONDS);
+        // Don khach khong den (qua gio hen) tu huy, giu coc, tra ban: moi 5 phut
+        executor.scheduleAtFixedRate(ScheduledJobsManager::runNoShowJob, 75, 300, TimeUnit.SECONDS);
 
-        LOGGER.info("ScheduledJobsManager started with 4 background jobs.");
+        // 5. Email nhac lich truoc gio hen (tham so remind_before_minutes, 0 = tat): quet moi 10 phut
+        executor.scheduleAtFixedRate(ScheduledJobsManager::runBookingReminderJob, 60, 600, TimeUnit.SECONDS);
+
+        LOGGER.info("ScheduledJobsManager started with 5 background jobs.");
+    }
+
+    public static void runBookingReminderJob() {
+        try {
+            int n = com.romanticdining.service.CustomerEmailService.sendDueReminders();
+            if (n > 0) LOGGER.info("Da gui email nhac lich cho {} don.", n);
+        } catch (Exception ex) {
+            LOGGER.warn("Booking reminder job failed: {}", ex.getMessage());
+        }
     }
 
     public static void runExpireUnpaidBookingsJob() {
@@ -76,6 +90,15 @@ public final class ScheduledJobsManager {
             if (n > 0) LOGGER.info("Da tu huy {} don qua han chuyen khoan tien coc.", n);
         } catch (Exception ex) {
             LOGGER.warn("Expire unpaid bookings job failed: {}", ex.getMessage());
+        }
+    }
+
+    public static void runNoShowJob() {
+        try {
+            int n = new com.romanticdining.service.BookingService().markNoShowBookings();
+            if (n > 0) LOGGER.info("Da tu huy {} don khach khong den (no-show).", n);
+        } catch (Exception ex) {
+            LOGGER.warn("No-show job failed: {}", ex.getMessage());
         }
     }
 

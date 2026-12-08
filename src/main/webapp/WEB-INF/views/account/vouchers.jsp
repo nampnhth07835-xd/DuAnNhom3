@@ -54,6 +54,8 @@
                                         <c:when test="${v.minOrderValue > 0}">Đơn từ <fmt:formatNumber value="${v.minOrderValue}" type="number" groupingUsed="true"/>đ</c:when>
                                         <c:otherwise>Không yêu cầu đơn tối thiểu</c:otherwise>
                                     </c:choose>
+                                    <c:if test="${not empty v.maxDiscountAmount}"> · giảm tối đa <fmt:formatNumber value="${v.maxDiscountAmount}" type="number" groupingUsed="true"/>đ</c:if>
+                                    · mỗi tài khoản dùng 1 lần
                                 </div>
                                 <div class="text-muted" style="font-size: 0.85rem;">
                                     HSD: <c:out value="${v.endDate.toLocalDate()}"/>

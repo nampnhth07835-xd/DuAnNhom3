@@ -14,6 +14,27 @@
         <c:set var="dfLabel" value="${fn:length(dfStr) == 10 ? fn:substring(dfStr, 8, 10).concat('/').concat(fn:substring(dfStr, 5, 7)).concat('/').concat(fn:substring(dfStr, 0, 4)) : dfStr}"/>
         <c:set var="hasFilter" value="${not empty keyword or not empty statusFilter or not empty channelFilter or not empty bookingDateFilter}"/>
 
+        <%-- 3 cach xem don: danh sach | dong thoi gian theo ban | lich thang --%>
+        <div class="bk-view-tabs" role="tablist">
+            <a href="${ctx}${bookingListPath}" class="bk-view-tab ${bkView == 'list' ? 'active' : ''}" role="tab"><i class="fa-solid fa-list"></i> ${portal == 'staff' ? 'Bàn đang phục vụ' : 'Danh sách'}</a>
+            <a href="${ctx}${bookingListPath}?view=timeline" class="bk-view-tab ${bkView == 'timeline' ? 'active' : ''}" role="tab"><i class="fa-solid fa-chart-gantt"></i> Dòng thời gian</a>
+            <a href="${ctx}${bookingListPath}?view=calendar" class="bk-view-tab ${bkView == 'calendar' ? 'active' : ''}" role="tab"><i class="fa-regular fa-calendar"></i> Lịch tháng</a>
+        </div>
+        <style>
+            .bk-view-tabs { display: inline-flex; gap: 4px; background: #F4ECE7; padding: 4px; border-radius: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+            .bk-view-tab { padding: 8px 16px; border-radius: 9px; color: #6B5B57; font-weight: 600; text-decoration: none; font-size: .9rem; }
+            .bk-view-tab:hover { color: #7B1E3B; }
+            .bk-view-tab.active { background: #fff; color: #7B1E3B; box-shadow: 0 2px 6px rgba(58,13,29,.1); }
+        </style>
+        <c:choose>
+        <c:when test="${bkView == 'timeline'}">
+            <%@ include file="/WEB-INF/views/admin/_bookings-timeline.jspf" %>
+        </c:when>
+        <c:when test="${bkView == 'calendar'}">
+            <%@ include file="/WEB-INF/views/admin/_bookings-calendar.jspf" %>
+        </c:when>
+        <c:otherwise>
+
         <!-- So lieu hom nay -->
         <div class="bk-stats">
             <a class="bk-stat is-total" href="${ctx}${bookingListPath}?bookingDate=${todayDate}">
@@ -87,7 +108,7 @@
             <div class="card-header bk-head">
                 <h3 class="mb-0"><i class="fa-solid fa-sun"></i> Đơn đặt bàn hôm nay
                     <span class="bk-count">${fn:length(todayBookings)} đơn</span></h3>
-                <span class="text-muted bk-head-note">Sắp xếp theo giờ đến</span>
+                <span class="text-muted bk-head-note">Đơn mới đặt nhất lên đầu</span>
             </div>
             <div class="table-responsive">
                 <table class="data-table bk-table">
@@ -139,7 +160,52 @@
             </div>
         </div>
         </c:if>
+        </c:otherwise>
+        </c:choose>
     </main>
 </div>
+
+<c:if test="${portalBase == '/admin'}">
+<div id="listCancelModal" class="modal-backdrop">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3 class="mb-0" style="color: var(--color-danger);" id="listCancelTitle">Hủy đơn đặt bàn</h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+        </div>
+        <form method="post" action="${ctx}${portalBase}/bookings"
+              data-confirm="Hủy đơn này, giải phóng bàn, tạo phiếu hoàn cọc (nếu có) và gửi email báo hủy cho khách?">
+            <input type="hidden" name="action" value="cancelWithRefund">
+            <input type="hidden" name="returnTo" value="list">
+            <input type="hidden" name="bookingId" id="listCancelId">
+            <div class="modal-body">
+                <p class="text-muted" style="font-size: 0.88rem;">Chỉ hủy được đơn khách chưa check-in (chờ xử lý / đã xác nhận), kể cả đơn admin hay nhân viên đặt hộ.
+                    Hệ thống tự hoàn cọc theo chính sách và gửi email báo hủy cho khách.</p>
+                <div class="form-group">
+                    <label class="form-label">Bên hủy đơn <span class="required">*</span></label>
+                    <label style="display: flex; gap: 6px; align-items: flex-start; font-size: 0.88rem; margin-bottom: 4px;">
+                        <input type="radio" name="cancelSide" value="CUSTOMER" checked> <span>Khách yêu cầu hủy: hoàn cọc theo chính sách (hủy muộn có thể mất cọc)</span></label>
+                    <label style="display: flex; gap: 6px; align-items: flex-start; font-size: 0.88rem;">
+                        <input type="radio" name="cancelSide" value="RESTAURANT"> <span>Nhà hàng hủy (sự cố, hết bàn, sai sót...): <strong>hoàn 100%</strong> số khách đã trả</span></label>
+                </div>
+                <div class="form-group mb-0">
+                    <label class="form-label">Lý do hủy đơn <span class="required">*</span></label>
+                    <textarea name="cancellationReason" rows="3" class="form-textarea" required placeholder="VD: Khách gọi điện báo bận, xin hủy bàn..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-modal-close>Đóng</button>
+                <button type="submit" class="btn btn-danger">Xác nhận hủy đơn</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+function openListCancel(btn) {
+    document.getElementById('listCancelId').value = btn.dataset.id;
+    document.getElementById('listCancelTitle').textContent = 'Hủy đơn ' + btn.dataset.code;
+    App.openModal('listCancelModal');
+}
+</script>
+</c:if>
 
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

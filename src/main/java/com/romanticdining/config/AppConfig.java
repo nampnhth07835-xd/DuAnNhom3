@@ -184,6 +184,20 @@ public final class AppConfig {
     public static String getBankAccount() { return paramOr("bank_account", get("app.bank.account", "APP_BANK_ACCOUNT", "0123456789")); }
     public static String getBankOwner() { return paramOr("bank_owner", get("app.bank.owner", "APP_BANK_OWNER", "NHA HANG L'AMOUR DINING")); }
 
+    /**
+     * Dia chi web cong khai (ngrok cua may nay / tham so public_base_url / IP Wi-Fi), da gom context path,
+     * khong co "/" o cuoi. Dung cho moi ma QR khach quet bang dien thoai (thanh toan, QR tai ban, ve cho).
+     */
+    public static String getPublicBaseUrl(jakarta.servlet.http.HttpServletRequest req) {
+        return com.romanticdining.controller.QrPaymentServlet.resolvePublicBaseUrl(req);
+    }
+
+    /** Anh ma QR (dich vu tao anh QR cong khai, giong trang thanh toan QR hien co). */
+    public static String qrImageUrl(String data, int size) {
+        return "https://api.qrserver.com/v1/create-qr-code/?size=" + size + "x" + size + "&data="
+                + java.net.URLEncoder.encode(data == null ? "" : data, StandardCharsets.UTF_8);
+    }
+
     private static String paramOr(String key, String fallback) {
         try {
             String v = com.romanticdining.dao.SystemParameterDAO.get(key);

@@ -35,8 +35,16 @@
                     </button>
                 </c:if>
                 <c:if test="${booking.reviewable}">
-                    <a href="${ctx}/reviews/create?bookingId=${booking.bookingId}" class="btn btn-primary btn-sm">
+                    <a href="${ctx}/booking_reviews_client/hien-thi?bookingId=${booking.bookingId}" class="btn btn-primary btn-sm">
                         <i class="fa-solid fa-star"></i> Viết đánh giá
+                    </a>
+                </c:if>
+                <c:if test="${booking.bookingStatus == 'PENDING' or booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED'}">
+                    <a href="${ctx}/booking_cake_order/hien-thi?bookingId=${booking.bookingId}" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-cake-candles"></i> Thêm bánh
+                    </a>
+                    <a href="${ctx}/booking_gift_orders/hien-thi?bookingId=${booking.bookingId}" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-gift"></i> Thêm hoa / quà
                     </a>
                 </c:if>
                 <a href="${ctx}/complaints/create?bookingId=${booking.bookingId}" class="btn btn-ghost btn-sm">

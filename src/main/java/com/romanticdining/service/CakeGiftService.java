@@ -36,6 +36,16 @@ public class CakeGiftService {
                                  String refImageUrl,
                                  String candleType,
                                  LocalTime surpriseServingTime) throws SQLException {
+        applyCakeToDraft(draft, cakeId, writtenText, refImageUrl, candleType, surpriseServingTime, null, null, null, null);
+    }
+
+    /**
+     * Chon banh co san va tuy chinh (luong dat ban kem dich vu): doi co (chenh lech theo bang phu thu co, toi thieu 50% gia mau),
+     * doi vi / mau kem / yeu cau them (mien phi). Gia luon tinh lai o server tu danh muc (+ phu thu nen).
+     */
+    public void applyCakeToDraft(BookingDraft draft, Integer cakeId, String writtenText, String refImageUrl, String candleType,
+                                 LocalTime surpriseServingTime, String newSize, String newFlavor, String cakeColor,
+                                 String specialRequest) throws SQLException {
         if (cakeId == null || cakeId <= 0) {
             clearCakeFromDraft(draft);
             return;
@@ -44,14 +54,42 @@ public class CakeGiftService {
         if (cake == null) {
             throw new BusinessException("Mẫu bánh đã chọn không tồn tại.");
         }
+        String size = ValidationUtil.trimOrNull(newSize);
+        if (size != null && size.equals(CakeGiftOptions.cakeSizeKey(cake.getSize()))) size = null;
+        if (size != null && !CakeGiftOptions.CAKE_SIZE_FEE.containsKey(size)) throw new BusinessException("Kích cỡ bánh không hợp lệ.");
+        String flavor = ValidationUtil.trimOrNull(newFlavor);
+        if (flavor != null && flavor.equalsIgnoreCase(cake.getFlavor())) flavor = null;
+        if (flavor != null && !CakeGiftOptions.CAKE_FLAVORS.contains(flavor)) throw new BusinessException("Vị bánh không hợp lệ.");
+        String color = ValidationUtil.trimOrNull(cakeColor);
+        if (color != null && color.length() > 50) throw new BusinessException("Màu kem tối đa 50 ký tự.");
+        String req = ValidationUtil.trimOrNull(specialRequest);
+        if (req != null && req.length() > 300) throw new BusinessException("Yêu cầu thêm tối đa 300 ký tự.");
+        String text = ValidationUtil.trimOrNull(writtenText);
+        if (text != null && text.length() > 40) throw new BusinessException("Chữ trên bánh tối đa 40 ký tự.");
+        String candle = ValidationUtil.trimOrNull(candleType);
+        if ("Không dùng nến".equals(candle)) candle = null;
+        BigDecimal price;
+        try {
+            price = CakeGiftOptions.catalogCakePriceLenient(cake.getBasePrice(), cake.getSize(), size, candle);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ex.getMessage(), ex);
+        }
+        boolean customized = size != null || flavor != null || color != null || req != null;
         draft.setCakeId(cake.getCakeId());
-        draft.setCakeName(cake.getCakeName() + " (" + cake.getSize() + " - " + cake.getFlavor() + ")");
-        draft.setCakePrice(cake.getBasePrice());
-        draft.setCakeWrittenText(ValidationUtil.trimOrNull(writtenText));
+        draft.setCakeName(cake.getCakeName() + " (" + (size != null ? size : cake.getSize()) + " - "
+                + (flavor != null ? CakeGiftOptions.CAKE_FLAVOR_LABEL.getOrDefault(flavor, flavor) : cake.getFlavor()) + ")"
+                + (customized ? " · đã chỉnh theo yêu cầu" : ""));
+        draft.setCakePrice(price);
+        draft.setCakeSize(size);
+        draft.setCakeFlavor(flavor);
+        draft.setCakeColor(color);
+        draft.setCakeSpecialRequest(req);
+        draft.setCakeWrittenText(text);
         if (refImageUrl != null && !refImageUrl.isBlank()) {
             draft.setCakeReferenceImageUrl(refImageUrl);
         }
-        draft.setCandleType(ValidationUtil.trimOrNull(candleType));
+        draft.setCandleType(candle);
+        com.romanticdining.util.StayWindow.require(draft, surpriseServingTime, "Giờ mang bánh bất ngờ");
         draft.setCakeSurpriseServingTime(surpriseServingTime);
     }
 
@@ -63,12 +101,22 @@ public class CakeGiftService {
         draft.setCakeReferenceImageUrl(null);
         draft.setCandleType(null);
         draft.setCakeSurpriseServingTime(null);
+        draft.setCakeSize(null);
+        draft.setCakeFlavor(null);
+        draft.setCakeColor(null);
+        draft.setCakeSpecialRequest(null);
     }
 
     public void applyGiftToDraft(BookingDraft draft,
                                  Integer giftId,
                                  String cardMessage,
                                  LocalTime deliveryTime) throws SQLException {
+        applyGiftToDraft(draft, giftId, cardMessage, deliveryTime, null, null, null);
+    }
+
+    /** Chon hoa / qua co san va tuy chinh: co bo hoa (chi hoa: Lon +30%, Dac biet +60%), tong mau, yeu cau them (mien phi). */
+    public void applyGiftToDraft(BookingDraft draft, Integer giftId, String cardMessage, LocalTime deliveryTime,
+                                 String giftSize, String colorTone, String specialRequest) throws SQLException {
         if (giftId == null || giftId <= 0) {
             clearGiftFromDraft(draft);
             return;
@@ -77,10 +125,29 @@ public class CakeGiftService {
         if (gift == null) {
             throw new BusinessException("Mẫu hoa/quà tặng đã chọn không tồn tại.");
         }
+        String size = ValidationUtil.trimOrNull(giftSize);
+        if ("Tiêu chuẩn".equals(size)) size = null;
+        String tone = ValidationUtil.trimOrNull(colorTone);
+        if (tone != null && !CakeGiftOptions.GIFT_COLOR_TONES.contains(tone)) throw new BusinessException("Tông màu không hợp lệ.");
+        String req = ValidationUtil.trimOrNull(specialRequest);
+        if (req != null && req.length() > 300) throw new BusinessException("Yêu cầu thêm tối đa 300 ký tự.");
+        String msg = ValidationUtil.trimOrNull(cardMessage);
+        if (msg != null && msg.length() > 500) throw new BusinessException("Lời nhắn trên thiệp tối đa 500 ký tự.");
+        BigDecimal price;
+        try {
+            price = CakeGiftOptions.giftPrice(gift.getPrice(), gift.getCategory(), size);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ex.getMessage(), ex);
+        }
         draft.setGiftId(gift.getGiftId());
-        draft.setGiftName(gift.getGiftName());
-        draft.setGiftPrice(gift.getPrice());
-        draft.setGiftCardMessage(ValidationUtil.trimOrNull(cardMessage));
+        draft.setGiftName(gift.getGiftName() + (size != null ? " (cỡ " + size + ")" : "")
+                + (tone != null ? " · tông " + tone : "") + (req != null ? " · có yêu cầu riêng" : ""));
+        draft.setGiftPrice(price);
+        draft.setGiftSize(size);
+        draft.setGiftColorTone(tone);
+        draft.setGiftSpecialRequest(req);
+        draft.setGiftCardMessage(msg);
+        com.romanticdining.util.StayWindow.require(draft, deliveryTime, "Giờ trao hoa / quà");
         draft.setGiftDeliveryTimeSpot(deliveryTime);
     }
 
@@ -90,6 +157,9 @@ public class CakeGiftService {
         draft.setGiftPrice(BigDecimal.ZERO);
         draft.setGiftCardMessage(null);
         draft.setGiftDeliveryTimeSpot(null);
+        draft.setGiftSize(null);
+        draft.setGiftColorTone(null);
+        draft.setGiftSpecialRequest(null);
     }
 
     // ---------- Admin CRUD & Scheduled Orders ----------

@@ -53,6 +53,10 @@ public class ScheduledReportEmailService {
     private static final Logger LOGGER = LoggerFactory.getLogger(ScheduledReportEmailService.class);
     private static final DateTimeFormatter TS_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final List<Map<String, Object>> DISPATCH_HISTORY = new CopyOnWriteArrayList<>();
+    /** Nhat ky tung email gui di (xac nhan dat ban, nhac lich, huy don, OTP...): thoi gian, nguoi nhan, ket qua, loi tu may chu mail. */
+    private static final java.util.concurrent.ConcurrentLinkedDeque<Map<String, Object>> DELIVERY_LOG =
+            new java.util.concurrent.ConcurrentLinkedDeque<>();
+    private static final int DELIVERY_LOG_MAX = 100;
 
     private final AnalyticsDAO analyticsDAO = new AnalyticsDAO();
 
@@ -187,6 +191,7 @@ public class ScheduledReportEmailService {
         String fromEmail = AppConfig.getMail("mail.from", "MAIL_FROM", user);
         String fromName = AppConfig.getMail("mail.from.name", "MAIL_FROM_NAME", "L'Amour Dining");
         if (host.isBlank() || user.isBlank() || pass.isBlank()) {
+            recordDelivery(null, "(email chưa gửi)", false, "Chưa cấu hình SMTP (máy chủ / tài khoản / mật khẩu ứng dụng) nên không gửi được.");
             return false;
         }
         String safeName = (fullName != null && !fullName.isBlank()) ? escapeHtml(fullName) : "Quý khách";
@@ -200,9 +205,8 @@ public class ScheduledReportEmailService {
                 + "<p style=\"color:#665B60;font-size:13px;\">Vui lòng không chia sẻ mã này cho bất kỳ ai.</p>"
                 + "</div>";
         try {
-            sendSmtpHtmlEmail(host, port, security, user, pass, fromEmail, fromName,
+            return sendAsync(host, port, security, user, pass, fromEmail, fromName,
                     toEmail.trim(), "[L'Amour Dining] Mã xác thực OTP: " + otpCode, html);
-            return true;
         } catch (Exception ex) {
             LOGGER.warn("Could not send OTP email to {}: {}", toEmail, ex.getMessage());
             return false;
@@ -226,6 +230,10 @@ public class ScheduledReportEmailService {
                                                 String depositPaymentLink) {
         if (b == null || b.getCustomerEmail() == null || b.getCustomerEmail().isBlank()
                 || b.getCustomerEmail().endsWith("@guest.lamour.local")) {
+            if (b != null) {
+                recordDelivery("(khách không có email)", "Email đơn " + b.getBookingCode(), false,
+                        "Bỏ qua: đơn tại quầy / vãng lai không nhập email khách nên không có địa chỉ để gửi.");
+            }
             return false;
         }
         String host = AppConfig.getMail("mail.smtp.host", "MAIL_SMTP_HOST", "");
@@ -236,6 +244,7 @@ public class ScheduledReportEmailService {
         String fromEmail = AppConfig.getMail("mail.from", "MAIL_FROM", user);
         String fromName = AppConfig.getMail("mail.from.name", "MAIL_FROM_NAME", "L'Amour Dining");
         if (host.isBlank() || user.isBlank() || pass.isBlank()) {
+            recordDelivery(null, "(email chưa gửi)", false, "Chưa cấu hình SMTP (máy chủ / tài khoản / mật khẩu ứng dụng) nên không gửi được.");
             LOGGER.warn("Chua cau hinh SMTP, khong gui duoc email xac nhan dat ban {}", b.getBookingCode());
             return false;
         }
@@ -283,7 +292,14 @@ public class ScheduledReportEmailService {
                     Object total = line.get("lineTotal");
                     svc.append("<li>").append(escapeHtml(String.valueOf(line.get("quantity")))).append(" × ")
                             .append(escapeHtml(String.valueOf(line.get("itemName"))));
-                    if (total instanceof java.math.BigDecimal bd) svc.append(" — ").append(nf.format(bd)).append(" đ");
+                    if (Boolean.TRUE.equals(line.get("inCombo"))) {
+                        svc.append(" (trong combo");
+                        if (total instanceof java.math.BigDecimal bd && bd.signum() > 0) {
+                            svc.append(", phụ thu đổi món ").append(nf.format(bd)).append(" đ");
+                        }
+                        svc.append(")");
+                    }
+                    else if (total instanceof java.math.BigDecimal bd) svc.append(" — ").append(nf.format(bd)).append(" đ");
                     svc.append("</li>");
                 }
                 svc.append("</ul>");
@@ -324,11 +340,66 @@ public class ScheduledReportEmailService {
                 + "<p style=\"color:#665B60;font-size:13px;margin-top:18px;\">Vui lòng đọc số điện thoại hoặc mã đơn tại quầy khi đến để check-in.</p>"
                 + "</div>";
         try {
-            sendSmtpHtmlEmail(host, port, security, user, pass, fromEmail, fromName,
+            return sendAsync(host, port, security, user, pass, fromEmail, fromName,
                     b.getCustomerEmail().trim(), "[L'Amour Dining] Xác nhận đặt bàn " + b.getBookingCode(), html);
-            return true;
         } catch (Exception ex) {
             LOGGER.warn("Could not send booking email to {}: {}", b.getCustomerEmail(), ex.getMessage());
+            return false;
+        }
+    }
+
+    /** Email bao huy don dat ban cho khach (ly do, ai huy, so tien hoan / phi huy). Loi SMTP tra false. */
+    public boolean sendBookingCancellationEmail(com.romanticdining.entity.Booking b, String reason, String cancelledBy,
+                                                java.math.BigDecimal paid, java.math.BigDecimal refund, java.math.BigDecimal fee) {
+        if (b == null || b.getCustomerEmail() == null || b.getCustomerEmail().isBlank()
+                || b.getCustomerEmail().endsWith("@guest.lamour.local")) {
+            if (b != null) {
+                recordDelivery("(khách không có email)", "Email đơn " + b.getBookingCode(), false,
+                        "Bỏ qua: đơn tại quầy / vãng lai không nhập email khách nên không có địa chỉ để gửi.");
+            }
+            return false;
+        }
+        String host = AppConfig.getMail("mail.smtp.host", "MAIL_SMTP_HOST", "");
+        int port = AppConfig.getMailInt("mail.smtp.port", "MAIL_SMTP_PORT", 587);
+        String security = AppConfig.getMail("mail.smtp.security", "MAIL_SMTP_SECURITY", "STARTTLS");
+        String user = AppConfig.getMail("mail.smtp.username", "MAIL_SMTP_USER", "");
+        String pass = AppConfig.getMail("mail.smtp.password", "MAIL_SMTP_PASSWORD", "").replaceAll("\\s+", "");
+        String fromEmail = AppConfig.getMail("mail.from", "MAIL_FROM", user);
+        String fromName = AppConfig.getMail("mail.from.name", "MAIL_FROM_NAME", "L'Amour Dining");
+        if (host.isBlank() || user.isBlank() || pass.isBlank()) {
+            recordDelivery(null, "(email chưa gửi)", false, "Chưa cấu hình SMTP (máy chủ / tài khoản / mật khẩu ứng dụng) nên không gửi được.");
+            LOGGER.warn("Chua cau hinh SMTP, khong gui duoc email huy don {}", b.getBookingCode());
+            return false;
+        }
+        NumberFormat nf = NumberFormat.getInstance(new Locale("vi", "VN"));
+        DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        StringBuilder rows = new StringBuilder();
+        rows.append(row("Mã đơn", b.getBookingCode()));
+        rows.append(row("Khách hàng", b.getBookerName()));
+        rows.append(row("Bàn", "Bàn " + b.getTableNumber()));
+        rows.append(row("Ngày", b.getBookingDate() != null ? b.getBookingDate().format(dateFmt) : ""));
+        rows.append(row("Giờ", b.getDisplayTime() != null ? b.getDisplayTime().toString() : ""));
+        rows.append(row("Người hủy", cancelledBy));
+        rows.append(row("Lý do", reason));
+        if (paid != null && paid.signum() > 0) {
+            rows.append(row("Đã thanh toán", nf.format(paid) + " đ"));
+            rows.append(row("Phí hủy", nf.format(fee != null ? fee : java.math.BigDecimal.ZERO) + " đ"));
+            rows.append(row("Số tiền hoàn", nf.format(refund != null ? refund : java.math.BigDecimal.ZERO) + " đ"));
+        }
+        String html = "<div style=\"font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e8ddd6;border-radius:12px;\">"
+                + "<h2 style=\"color:#7B1E3B;margin-top:0;\">Đơn đặt bàn đã bị hủy</h2>"
+                + "<p>Xin chào <strong>" + escapeHtml(b.getBookerName()) + "</strong>, đơn đặt bàn của bạn tại L'Amour Dining đã được hủy:</p>"
+                + "<table style=\"width:100%;border-collapse:collapse;font-size:14px;\">" + rows + "</table>"
+                + (refund != null && refund.signum() > 0
+                    ? "<p style=\"margin-top:14px;\">Khoản hoàn <strong>" + nf.format(refund) + " đ</strong> sẽ được nhà hàng chuyển lại cho bạn theo chính sách hoàn cọc.</p>"
+                    : "")
+                + "<p style=\"color:#665B60;font-size:13px;margin-top:18px;\">Nếu bạn không yêu cầu hủy hoặc cần hỗ trợ, vui lòng liên hệ nhà hàng. Rất mong được đón tiếp bạn lần sau.</p>"
+                + "</div>";
+        try {
+            return sendAsync(host, port, security, user, pass, fromEmail, fromName,
+                    b.getCustomerEmail().trim(), "[L'Amour Dining] Hủy đơn đặt bàn " + b.getBookingCode(), html);
+        } catch (Exception ex) {
+            LOGGER.warn("Could not send cancellation email to {}: {}", b.getCustomerEmail(), ex.getMessage());
             return false;
         }
     }
@@ -345,6 +416,149 @@ public class ScheduledReportEmailService {
     private static String escapeHtml(String s) {
         if (s == null) return "";
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
+    // ------------------------------------------------------------------ Gui email bat dong bo
+    /**
+     * Email phat sinh tu thao tac tren giao dien (OTP, xac nhan / huy don, doi lich, nhac lich, cam on, voucher, tai khoan...)
+     * duoc gui tren 2 luong nen (daemon) de trang web khong phai cho may chu SMTP (co the mat 5-15 giay).
+     * Gia tri tra ve cua cac ham gui = da dua vao hang doi; loi SMTP ghi vao log.
+     */
+    private static final java.util.concurrent.ThreadPoolExecutor MAIL_POOL = new java.util.concurrent.ThreadPoolExecutor(
+            2, 2, 60L, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(1000),
+            new java.util.concurrent.ThreadFactory() {
+                private final java.util.concurrent.atomic.AtomicInteger seq = new java.util.concurrent.atomic.AtomicInteger();
+                @Override
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "lamour-mail-" + seq.incrementAndGet());
+                    t.setDaemon(true);
+                    return t;
+                }
+            });
+
+    private boolean sendAsync(String host, int port, String security, String user, String pass,
+                              String fromEmail, String fromName, String toEmail, String subject, String htmlBody) {
+        try {
+            MAIL_POOL.execute(() -> {
+                try {
+                    sendSmtpHtmlEmail(host, port, security, user, pass, fromEmail, fromName, toEmail, subject, htmlBody);
+                    LOGGER.info("Email sent: {} -> {}", subject, toEmail);
+                    recordDelivery(toEmail, subject, true, null);
+                } catch (Exception ex) {
+                    LOGGER.warn("Could not send email '{}' to {}: {}", subject, toEmail, ex.getMessage());
+                    recordDelivery(toEmail, subject, false, ex.getMessage());
+                }
+            });
+            return true;
+        } catch (java.util.concurrent.RejectedExecutionException ex) {
+            LOGGER.warn("Mail queue full / stopped, drop email '{}' to {}", subject, toEmail);
+            return false;
+        }
+    }
+
+    /** Chay mot viec nen (VD: doc DB roi soan email) tren luong gui mail, khong chan request. */
+    public static void runInBackground(Runnable task) {
+        try {
+            MAIL_POOL.execute(() -> {
+                try {
+                    task.run();
+                } catch (Exception ex) {
+                    LOGGER.warn("Background mail task failed: {}", ex.getMessage());
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ex) {
+            LOGGER.warn("Mail queue full / stopped, skip background mail task");
+        }
+    }
+
+    /** Goi khi ung dung dung (AppContextListener): cho toi da 10 giay de gui not email trong hang doi. */
+    public static void shutdownMailPool() {
+        MAIL_POOL.shutdown();
+        try {
+            if (!MAIL_POOL.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS)) MAIL_POOL.shutdownNow();
+        } catch (InterruptedException ex) {
+            MAIL_POOL.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * Email thong bao chung theo mau L'Amour (tieu de, loi chao, bang thong tin, doan ket), gui bat dong bo.
+     * Bo qua email khach tam (@guest.lamour.local) va khi chua cau hinh SMTP.
+     *
+     * @param rows     cac cap [nhan, gia tri] (co the null)
+     * @param noteHtml doan HTML them cuoi thu (da escape san, co the null)
+     */
+    public boolean sendNotificationEmail(String toEmail, String fullName, String subject, String heading,
+                                         String introText, List<String[]> rows, String noteHtml) {
+        if (toEmail == null || toEmail.isBlank() || toEmail.endsWith("@guest.lamour.local")) return false;
+        String host = AppConfig.getMail("mail.smtp.host", "MAIL_SMTP_HOST", "");
+        int port = AppConfig.getMailInt("mail.smtp.port", "MAIL_SMTP_PORT", 587);
+        String security = AppConfig.getMail("mail.smtp.security", "MAIL_SMTP_SECURITY", "STARTTLS");
+        String user = AppConfig.getMail("mail.smtp.username", "MAIL_SMTP_USER", "");
+        String pass = AppConfig.getMail("mail.smtp.password", "MAIL_SMTP_PASSWORD", "").replaceAll("\\s+", "");
+        String fromEmail = AppConfig.getMail("mail.from", "MAIL_FROM", user);
+        String fromName = AppConfig.getMail("mail.from.name", "MAIL_FROM_NAME", "L'Amour Dining");
+        if (host.isBlank() || user.isBlank() || pass.isBlank()) {
+            recordDelivery(null, "(email chưa gửi)", false, "Chưa cấu hình SMTP (máy chủ / tài khoản / mật khẩu ứng dụng) nên không gửi được.");
+            LOGGER.warn("Chua cau hinh SMTP, bo qua email: {}", subject);
+            return false;
+        }
+        StringBuilder table = new StringBuilder();
+        if (rows != null && !rows.isEmpty()) {
+            table.append("<table style=\"width:100%;border-collapse:collapse;font-size:14px;margin-top:8px;\">");
+            for (String[] r : rows) table.append(row(r[0], r.length > 1 ? r[1] : ""));
+            table.append("</table>");
+        }
+        String html = "<div style=\"font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e8ddd6;border-radius:12px;\">"
+                + "<h2 style=\"color:#7B1E3B;margin-top:0;\">" + escapeHtml(heading) + "</h2>"
+                + "<p>Xin chào <strong>" + escapeHtml(fullName != null && !fullName.isBlank() ? fullName : "Quý khách") + "</strong>,</p>"
+                + (introText != null ? "<p>" + escapeHtml(introText) + "</p>" : "")
+                + table
+                + (noteHtml != null ? "<div style=\"margin-top:14px;\">" + noteHtml + "</div>" : "")
+                + "<p style=\"color:#665B60;font-size:13px;margin-top:18px;\">Email được gửi tự động từ L'Amour Dining. Cần hỗ trợ, vui lòng liên hệ nhà hàng.</p>"
+                + "</div>";
+        return sendAsync(host, port, security, user, pass, fromEmail, fromName, toEmail.trim(),
+                "[L'Amour Dining] " + subject, html);
+    }
+
+    /** Escape HTML cho noi dung tu tao (dung o cac service khac khi dung noteHtml). */
+    public static String esc(String s) {
+        return escapeHtml(s);
+    }
+
+    /** Ghi 1 dong nhat ky gui email (moi nhat o dau, giu toi da 100 dong). */
+    public static void recordDelivery(String toEmail, String subject, boolean ok, String error) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("sentAt", LocalDateTime.now().format(TS_FMT));
+        m.put("to", toEmail);
+        m.put("subject", subject);
+        m.put("success", ok);
+        m.put("error", error == null ? null : (error.length() > 300 ? error.substring(0, 300) + "..." : error));
+        DELIVERY_LOG.addFirst(m);
+        while (DELIVERY_LOG.size() > DELIVERY_LOG_MAX) DELIVERY_LOG.pollLast();
+    }
+
+    /** Ban chu thuong rut tu HTML email (bo the, giu xuong dong theo khoi, giu duong link). */
+    static String htmlToPlainText(String html) {
+        if (html == null) return "";
+        String t = html.replaceAll("(?is)<(style|script)[^>]*>.*?</\\1>", " ")
+                .replaceAll("(?i)<br\\s*/?>", "\n")
+                .replaceAll("(?i)</(p|div|tr|h[1-6]|li|table)>", "\n")
+                .replaceAll("(?is)<a\\s[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>", "$2 ($1)")
+                .replaceAll("<[^>]+>", " ")
+                .replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">")
+                .replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
+        StringBuilder sb = new StringBuilder();
+        for (String line : t.split("\n")) {
+            String s = line.replaceAll("[ \\t\\x0B\\f\\r]+", " ").trim();
+            if (!s.isEmpty()) sb.append(s).append("\r\n");
+        }
+        return sb.toString();
+    }
+
+    public static List<Map<String, Object>> getDeliveryLog() {
+        return new ArrayList<>(DELIVERY_LOG);
     }
 
     public static List<Map<String, Object>> getDispatchHistory() {
@@ -415,10 +629,21 @@ public class ScheduledReportEmailService {
             out.write("To: <" + toEmail + ">\r\n");
             out.write("Subject: " + encodedSubject + "\r\n");
             out.write("MIME-Version: 1.0\r\n");
-            out.write("Content-Type: text/html; charset=UTF-8\r\n");
-            out.write("Content-Transfer-Encoding: base64\r\n");
+            // Gui kem ban chu thuong (multipart/alternative): email chi co HTML de bi Gmail xep vao Spam hon
+            String boundary = "=_lamour_" + UUID.randomUUID().toString().replace("-", "");
+            String base64Text = Base64.getMimeEncoder(76, "\r\n".getBytes(StandardCharsets.US_ASCII))
+                    .encodeToString(htmlToPlainText(htmlBody).getBytes(StandardCharsets.UTF_8));
+            out.write("Content-Type: multipart/alternative; boundary=\"" + boundary + "\"\r\n");
             out.write("\r\n");
+            out.write("--" + boundary + "\r\n");
+            out.write("Content-Type: text/plain; charset=UTF-8\r\n");
+            out.write("Content-Transfer-Encoding: base64\r\n\r\n");
+            out.write(base64Text);
+            out.write("\r\n--" + boundary + "\r\n");
+            out.write("Content-Type: text/html; charset=UTF-8\r\n");
+            out.write("Content-Transfer-Encoding: base64\r\n\r\n");
             out.write(base64Body);
+            out.write("\r\n--" + boundary + "--\r\n");
             out.write("\r\n.\r\n");
             out.flush();
             expectSmtpCode(in, "250");

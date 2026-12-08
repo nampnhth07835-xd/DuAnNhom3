@@ -685,7 +685,9 @@ public class ThemeDecorDAO extends BaseDAO {
                            ISNULL((SELECT SUM(d.[quantity] * d.[unit_price])
                                    FROM [booking_decor_details] d
                                    WHERE d.[decor_request_id] = r.[decor_request_id]), 0) AS services_total,
-                           b.[booking_code], b.[booking_date], b.[booker_name]
+                           b.[booking_code], b.[booking_date], b.[booker_name],
+                           """ + EventOperationsDAO.progressSql("b", EventOperationsDAO.SVC_DECOR) + """
+                     AS [progress_status]
                     FROM [booking_decor_requests] r
                     LEFT JOIN [romantic_themes] t ON r.[theme_id] = t.[theme_id]
                     LEFT JOIN [booking_service_links] l ON r.[decor_request_id] = l.[decor_request_id]
@@ -728,6 +730,7 @@ public class ThemeDecorDAO extends BaseDAO {
                         req.setServicesTotalCost(getBigDecimalOrZero(rs, "services_total"));
                         req.setBookingCode(rs.getString("booking_code"));
                         req.setBookingDate(getLocalDate(rs, "booking_date"));
+                        req.setProgressStatus(rs.getString("progress_status"));
                         req.setBookerName(rs.getNString("booker_name"));
                         list.add(req);
                     }
@@ -788,6 +791,17 @@ public class ThemeDecorDAO extends BaseDAO {
                     ps.setInt(2, decorRequestId);
                 }
                 ps.executeUpdate();
+            }
+            // Dong bo voi Quan ly dat ban: duyet -> hang muc trang tri xong; chuyen lai cho duyet / tu choi -> mo lai
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [booking_id] FROM [booking_service_links] WHERE [decor_request_id] = ?")) {
+                ps.setInt(1, decorRequestId);
+                try (java.sql.ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        EventOperationsDAO.setServiceChecklist(conn, rs.getInt(1), EventOperationsDAO.SVC_DECOR,
+                                "APPROVED".equalsIgnoreCase(status), actorStaffId);
+                    }
+                }
             }
             logStaffAudit(conn, actorStaffId, "UPDATE", "booking_decor_requests", decorRequestId,
                     "Duyệt yêu cầu trang trí #" + decorRequestId + " -> " + status);

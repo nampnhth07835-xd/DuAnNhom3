@@ -181,7 +181,6 @@ public class RestaurantCatalogServlet extends HttpServlet {
             req.setAttribute("restaurant", restaurant);
             req.setAttribute("mediaList", spaceService.getRestaurantMedia(restaurantId));
             req.setAttribute("policy", spaceService.getRestaurantPolicy(restaurantId));
-            req.setAttribute("serviceFees", spaceService.getRestaurantServiceFees(restaurantId));
             req.setAttribute("areas", allAreas);
             req.setAttribute("displayedAreas", displayedAreas);
             req.setAttribute("searchQuery", searchQuery);
@@ -191,6 +190,12 @@ public class RestaurantCatalogServlet extends HttpServlet {
             req.setAttribute("floorBoundaryPoints", floorShape[1]);
             req.setAttribute("timeSlots", timeSlots);
             req.setAttribute("tables", tables);
+            // Visual Space Explorer: the khu vuc co anh + the ban hen ho (assets/js/floor-map.js, che do khach)
+            java.util.Map<String, Object> guestMap = new java.util.LinkedHashMap<>();
+            guestMap.put("areas", FloorMapJson.areas(allAreas));
+            guestMap.put("tables", FloorMapJson.tables(tables));
+            guestMap.put("defaultImageUrl", restaurant.getFeaturedImageUrl());
+            req.setAttribute("guestMapJson", new com.google.gson.Gson().toJson(guestMap).replace("</", "<\\/"));
             req.setAttribute("availableTableCount", availableCount);
             req.setAttribute("menuPreview", spaceService.getMenuPreview(restaurantId));
             req.setAttribute("comboPreview", spaceService.getComboPreview(restaurantId));

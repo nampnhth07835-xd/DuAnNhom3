@@ -44,6 +44,20 @@ public class AuthFilter implements Filter {
 
         ensureCsrfToken(req);
 
+        // Tai khoan vua bi khoa / vua doi mat khau o noi khac -> dang xuat ngay cong tuong ung (kiem tra DB, cache 5 giay)
+        String kickedMessage = enforceActiveAccounts(req, SessionKeys.resolvePortal(path));
+        if (kickedMessage != null) {
+            String portalNow = SessionKeys.resolvePortal(path);
+            String loginPath = "admin".equals(portalNow) ? "/admin/login" : ("staff".equals(portalNow) ? "/staff/login" : "/auth/login");
+            if (isAjaxOrApiRequest(req, path)) {
+                JsonResponseUtil.sendError(resp, HttpServletResponse.SC_UNAUTHORIZED, kickedMessage);
+            } else {
+                FlashMessageUtil.setWarning(req, kickedMessage);
+                resp.sendRedirect(req.getContextPath() + loginPath);
+            }
+            return;
+        }
+
         req.setAttribute("brandName", com.romanticdining.service.RestaurantSpaceService.getPrimaryRestaurantName());
         req.setAttribute("brandImageUrl", com.romanticdining.service.RestaurantSpaceService.getPrimaryRestaurantFeaturedImage());
 
@@ -77,11 +91,7 @@ public class AuthFilter implements Filter {
         if (path.equals("/admin") || path.startsWith("/admin/")) {
             User adminUser = SessionKeys.getAdminUser(req);
             if (adminUser == null || !adminUser.isActive()) {
-                User staffOnly = SessionKeys.getStaffUser(req);
-                if (staffOnly != null && !staffOnly.isAdmin()) {
-                    handleForbidden(req, resp, "Tài khoản Nhân viên không có quyền truy cập trang Quản trị (Admin).");
-                    return;
-                }
+                // Chua dang nhap cong Quan ly (ke ca khi tab khac dang dang nhap Nhan vien) -> ve trang dang nhap Quan ly
                 handlePortalUnauthenticated(req, resp, path, "/admin/login");
                 return;
             }
@@ -136,6 +146,41 @@ public class AuthFilter implements Filter {
         chain.doFilter(request, response);
     }
 
+    /**
+     * Kiem tra 3 phien (Quan ly / Nhan vien / Khach) trong session: tai khoan khong con ACTIVE hoac mat khau trong DB
+     * khac voi luc dang nhap -> xoa phien cua cong do. Tra ve thong bao neu phien cua CONG DANG TRUY CAP bi xoa
+     * (de chuyen ve trang dang nhap); phien cong khac bi xoa thi chi ghi thong bao, khong chan request hien tai.
+     */
+    private String enforceActiveAccounts(HttpServletRequest req, String currentPortal) {
+        jakarta.servlet.http.HttpSession session = req.getSession(false);
+        if (session == null) return null;
+        String result = null;
+        String[][] slots = {
+                {SessionKeys.ADMIN_USER, "admin"}, {SessionKeys.STAFF_USER, "staff"}, {SessionKeys.CUSTOMER_USER, "customer"}
+        };
+        for (String[] slot : slots) {
+            Object o = session.getAttribute(slot[0]);
+            if (!(o instanceof User u) || u.getUserId() <= 0) continue;
+            AccountStatusGuard.Entry e = AccountStatusGuard.current(u.getUserId());
+            if (e == null) continue; // DB loi: khong dang xuat nham
+            String message = null;
+            if (!e.exists() || !"ACTIVE".equalsIgnoreCase(e.status())) {
+                message = "LOCKED".equalsIgnoreCase(e.status())
+                        ? "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên."
+                        : "Tài khoản không còn hoạt động, phiên đăng nhập đã kết thúc.";
+            } else if (u.getPasswordHash() != null && e.passwordHash() != null && !u.getPasswordHash().equals(e.passwordHash())) {
+                message = "Mật khẩu tài khoản vừa được thay đổi. Vui lòng đăng nhập lại.";
+            }
+            if (message == null) continue;
+            SessionKeys.clearPortalSession(req, slot[1]);
+            boolean hitsCurrent = slot[1].equals(currentPortal)
+                    || ("staff".equals(currentPortal) && "admin".equals(slot[1]) && session.getAttribute(SessionKeys.STAFF_USER) == null);
+            if (hitsCurrent) result = message;
+            else FlashMessageUtil.setWarning(req, message);
+        }
+        return result;
+    }
+
     private boolean isStaticResource(String path) {
         return path.startsWith("/assets/") || path.startsWith("/uploads/") || path.startsWith("/media/")
                 || path.startsWith("/proof/") || path.equals("/favicon.ico");
@@ -147,7 +192,13 @@ public class AuthFilter implements Filter {
         return path.equals("/") || path.equals("/home") || path.equals("/access-denied")
                 || path.equals("/api/health") || path.startsWith("/auth/")
                 || path.equals("/admin/login") || path.equals("/staff/login")
-                || path.equals("/payments/qr-confirm") || path.equals("/api/payments/qr-status");
+                || path.equals("/payments/qr-confirm") || path.equals("/api/payments/qr-status")
+                // QR tai ban: khach quet ma tren ban, khong can dang nhap (ma chi hop le khi don dang ARRIVED)
+                || path.equals("/table-qr") || path.equals("/table-qr/status")
+                // Phieu cho ban: khach quet QR tren phieu de goi mon truoc (ma rieng tung phieu)
+                || path.equals("/wait-order")
+                // Tra cuu don cong khai (thong tin ca nhan da che) + widget chat cua khach vang lai
+                || path.equals("/booking/lookup") || path.startsWith("/api/chat/");
     }
 
     private boolean isCustomerFeaturePath(String path) {
@@ -174,7 +225,10 @@ public class AuthFilter implements Filter {
                 || path.startsWith("/booking/cancel")
                 || path.startsWith("/booking/reschedule") || path.startsWith("/payments/")
                 || path.startsWith("/reviews/create") || path.startsWith("/complaints/create")
-                || path.startsWith("/api/booking/hold") || path.startsWith("/api/favorites");
+                || path.startsWith("/api/booking/hold") || path.startsWith("/api/favorites")
+                // Module son: dat banh / hoa & qua cho don da dat, danh gia sau bua toi (bat buoc dang nhap)
+                || path.startsWith("/booking_cake_order") || path.startsWith("/booking_gift_orders")
+                || path.startsWith("/booking_reviews_client");
     }
 
     private boolean isAjaxOrApiRequest(HttpServletRequest req, String path) {

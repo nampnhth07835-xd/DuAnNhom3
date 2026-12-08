@@ -116,7 +116,7 @@
                                             <i class="fa-solid fa-print"></i> Hóa đơn
                                         </a>
                                         <c:if test="${b.reviewable}">
-                                            <a href="${ctx}/reviews/create?bookingId=${b.bookingId}" class="btn btn-ghost btn-sm" style="color: #8A5A00;">
+                                            <a href="${ctx}/booking_reviews_client/hien-thi?bookingId=${b.bookingId}" class="btn btn-ghost btn-sm" style="color: #8A5A00;">
                                                 <i class="fa-solid fa-star"></i> Đánh giá 5 tiêu chí
                                             </a>
                                         </c:if>

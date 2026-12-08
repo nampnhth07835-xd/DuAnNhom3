@@ -387,3 +387,18 @@
     padding-top: 10px; border-top: 1px dashed var(--adm-line, #EADFE3); }
 .bd-addsvc-foot strong { color: var(--color-primary); font-size: 1rem; }
 @media (max-width: 640px) { .bd-addsvc-row { grid-template-columns: 1fr; } }
+
+/* Giai thich ghep / gop / tach ban (chi tiet don) */
+.bd-tableops-help { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; background: #FBF6F3; border: 1px solid var(--adm-line, #EADFE3); font-size: 0.8rem; color: #5B4A51; }
+.bd-tableops-help i { width: 16px; color: var(--color-primary); margin-right: 2px; }
+
+/* ---- Dat ban cho khach: ghep them ban cho doan dong ---- */
+.nb-extra { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--color-primary, #b3475f); border-radius: 10px; background: rgba(179, 71, 95, 0.04); }
+.nb-extra-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; font-size: 0.88rem; }
+.nb-extra-seats { font-size: 0.8rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; }
+.nb-extra-seats.ok { color: #1f7a4d; background: rgba(31, 122, 77, 0.1); }
+.nb-extra-seats.short { color: #b42318; background: rgba(180, 35, 24, 0.08); }
+.nb-extra-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; margin-top: 8px; }
+.nb-extra-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--color-border, #e5e5e5); border-radius: 8px; cursor: pointer; font-size: 0.84rem; background: #fff; }
+.nb-extra-item:has(input:checked) { border-color: var(--color-primary, #b3475f); background: rgba(179, 71, 95, 0.07); }
+.nb-extra-item input { margin: 0; }
