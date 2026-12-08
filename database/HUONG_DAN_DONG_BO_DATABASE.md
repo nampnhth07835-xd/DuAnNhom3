@@ -1,7 +1,7 @@
 # Hướng dẫn đồng bộ database cho cả nhóm
 
 File `RomanticDiningStore_FULL.sql` là **bản sao đầy đủ** database đang chạy của máy chủ dự án:
-59 bảng, đủ cột mới (giờ vào/rời bàn, phí quá giờ, tham số hệ thống...) và toàn bộ dữ liệu:
+65 bảng, đủ cột mới (giờ vào/rời bàn, phí quá giờ, tham số hệ thống...) và toàn bộ dữ liệu:
 tài khoản, bàn, khung giờ, thực đơn, bánh, quà, kịch bản, đơn đặt bàn, thanh toán...
 
 Chạy file này xong, database trên máy bạn **giống hệt** máy chủ dự án: cùng dữ liệu, cùng tài khoản đăng nhập, cùng giờ mở cửa.
@@ -20,7 +20,7 @@ Chạy file này xong, database trên máy bạn **giống hệt** máy chủ d�
    - Mở SSMS, đăng nhập vào SQL Server của máy bạn.
    - Vào **File → Open → File...**, chọn `database/RomanticDiningStore_FULL.sql` trong thư mục dự án.
    - Bấm **Execute** (F5) và chờ khoảng 10–30 giây.
-   - Thấy dòng `Da tao xong database [RomanticDiningStore]: 59 bang, ... dong du lieu.` là xong.
+   - Thấy dòng `Da tao xong database [RomanticDiningStore]: 65 bang, ... dong du lieu.` là xong.
 
    Cách khác, dùng dòng lệnh (thay `<mat-khau>` bằng mật khẩu `sa` của bạn):
    ```powershell
