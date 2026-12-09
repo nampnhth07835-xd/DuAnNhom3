@@ -190,7 +190,8 @@ public class AuthFilter implements Filter {
 
     private boolean isPublicPath(String path) {
         return path.equals("/") || path.equals("/home") || path.equals("/access-denied")
-                || path.equals("/api/health") || path.startsWith("/auth/")
+                || path.equals("/api/health") || path.equals("/actuator") || path.startsWith("/actuator/")
+                || path.startsWith("/auth/")
                 || path.equals("/admin/login") || path.equals("/staff/login")
                 || path.equals("/payments/qr-confirm") || path.equals("/api/payments/qr-status")
                 // QR tai ban: khach quet ma tren ban, khong can dang nhap (ma chi hop le khi don dang ARRIVED)
