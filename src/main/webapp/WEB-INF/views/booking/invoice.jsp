@@ -185,7 +185,7 @@
                     <tr style="font-size: 0.86em; color: #555;">
                         <td style="padding-left: 36px;">${ml.quantity} ×</td>
                         <td><c:out value="${ml.itemName}"/></td>
-                        <td class="num"><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/></td>
+                        <td class="num"><c:choose><c:when test="${ml.lineTotal == 0}"><span style="color: #8A7F7B; font-size: 0.85em;">tính chung combo gộp</span></c:when><c:otherwise><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/></c:otherwise></c:choose></td>
                     </tr>
                 </c:if>
             </c:forEach>

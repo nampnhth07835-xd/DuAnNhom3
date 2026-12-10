@@ -342,7 +342,17 @@ public class TableOpsDAO extends BaseDAO {
      */
     public void mergeBookings(int targetId, int sourceId, int actorStaffId) throws SQLException {
         if (targetId == sourceId) throw new IllegalArgumentException("Không thể gộp một đơn vào chính nó.");
-        DBContext.executeInTransactionVoid(conn -> {
+        DBContext.executeInTransactionVoid(conn -> mergeInTx(conn, targetId, sourceId, actorStaffId, false, false));
+    }
+
+    /**
+     * Gop don nguon vao don dich trong transaction dang mo.
+     * @param releaseSource tra lai ban cua don nguon (khach chuyen sang ngoi o don dich) ke ca khi cung tang
+     * @param waiveSourceTable bo phu thu ban chinh cua don nguon khoi hoa don chung (ban da tra lai)
+     */
+    private void mergeInTx(Connection conn, int targetId, int sourceId, int actorStaffId,
+                           boolean releaseSource, boolean waiveSourceTable) throws SQLException {
+        {
             BookingRow tgt = lockBooking(conn, targetId);
             BookingRow src = lockBooking(conn, sourceId);
             requireServing(tgt, "gộp đơn");
@@ -363,7 +373,7 @@ public class TableOpsDAO extends BaseDAO {
                 }
             }
 
-            boolean crossFloor = floorOf(conn, src.tableId) != floorOf(conn, tgt.tableId);
+            boolean crossFloor = releaseSource || floorOf(conn, src.tableId) != floorOf(conn, tgt.tableId);
             List<Integer> srcExtraTableIds = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement("SELECT [table_id] FROM [booking_extra_tables] WHERE [booking_id] = ?")) {
                 ps.setInt(1, sourceId);
@@ -400,7 +410,11 @@ public class TableOpsDAO extends BaseDAO {
 
             // 2. Chi phi dich vu khac (ban, trang tri, banh, qua, bat ngo) + giam gia cong vao don dich
             BigDecimal[] srcBill = readBill(conn, sourceId);
-            addToBill(conn, targetId, "table_surcharge", srcBill[0]);
+            BigDecimal waived = BigDecimal.ZERO;
+            if (waiveSourceTable) {
+                waived = tableSurchargeInRestaurant(conn, src.tableId, src.restaurantId).min(srcBill[0]).max(BigDecimal.ZERO);
+            }
+            addToBill(conn, targetId, "table_surcharge", srcBill[0].subtract(waived));
             addToBill(conn, targetId, "decor_cost", srcBill[1]);
             addToBill(conn, targetId, "cake_cost", srcBill[2]);
             addToBill(conn, targetId, "gift_cost", srcBill[3]);
@@ -488,9 +502,211 @@ public class TableOpsDAO extends BaseDAO {
                 progressLog(conn, targetId, "BOOKING_MERGED", "Lưu ý: đơn " + src.code + " có thêm " + String.join(", ", keptOnSource)
                         + " (đơn này đã có loại dịch vụ đó) - vẫn tính tiền trong hóa đơn chung, xem chi tiết ở đơn " + src.code + ".");
             }
+            if (waived.signum() > 0) {
+                progressLog(conn, targetId, "BOOKING_MERGED", "Miễn phụ thu bàn " + srcTable + " (" + vnd(waived)
+                        + ") vì khách đã chuyển về bàn này và trả lại bàn " + srcTable + ".");
+            }
             logStaffAudit(conn, actorStaffId, "MERGE_BOOKING", "bookings", targetId,
                     "Gộp đơn " + src.code + " vào đơn " + tgt.code);
+        }
+    }
+
+    // ------------------------------------------------------------------ Chuyen giua cac ban trong nhom
+
+    /**
+     * Chuyen khach va / hoac mon, banh, hoa &amp; qua tu don nay sang 1 don khac CUNG NHOM (don goc / ban tach /
+     * khach den them). Chuyen het khach = gop ca don ve don kia va tra ban (tuy chon mien phu thu ban da tra).
+     * Mon goi them chuyen theo so luong; mon combo chuyen ca combo. Hoa don 2 don tinh lai trong 1 transaction.
+     * @return true neu don nguon da duoc gop het vao don dich (ban nguon da tra)
+     */
+    public boolean moveWithinGroup(int fromId, int toId, int guests, Map<Integer, Integer> moveQty, boolean moveCombo,
+                                   boolean moveCake, boolean moveGift, boolean waiveTable, int actorStaffId) throws SQLException {
+        if (fromId == toId) throw new IllegalArgumentException("Hãy chọn một bàn khác trong nhóm.");
+        boolean sameGroup = false;
+        for (Map<String, Object> m : findLinkedBookings(fromId)) {
+            if (Integer.valueOf(toId).equals(m.get("bookingId"))) { sameGroup = true; break; }
+        }
+        if (!sameGroup) throw new IllegalArgumentException("Chỉ chuyển được giữa các bàn trong cùng một nhóm (đơn gốc, bàn tách, khách đến thêm).");
+        int maxChairs = Math.max(0, Math.min(2, SystemParameterDAO.getInt("max_extra_chairs", 2)));
+        return DBContext.executeInTransaction(conn -> {
+            BookingRow from = lockBooking(conn, fromId);
+            BookingRow to = lockBooking(conn, toId);
+            requireServing(from, "chuyển khách / món");
+            requireServing(to, "chuyển khách / món");
+            if (guests < 0 || guests > from.guestCount) {
+                throw new IllegalArgumentException("Số khách chuyển phải từ 0 đến " + from.guestCount + ".");
+            }
+            String fromTable = tableNumber(conn, from.tableId);
+            String toTable = tableNumber(conn, to.tableId);
+
+            // Chuyen het khach -> gop ca don ve don kia, tra ban
+            if (guests > 0 && guests == from.guestCount) {
+                boolean isRoot;
+                try (PreparedStatement ps = conn.prepareStatement("SELECT [split_from_booking_id] FROM [bookings] WHERE [booking_id] = ?")) {
+                    ps.setInt(1, fromId);
+                    try (ResultSet rs = ps.executeQuery()) { isRoot = rs.next() && getNullableInt(rs, "split_from_booking_id") == null; }
+                }
+                boolean hasChildren;
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT 1 FROM [bookings] WHERE [split_from_booking_id] = ? AND [booking_status] <> 'CANCELLED' AND [booking_id] <> ?")) {
+                    ps.setInt(1, fromId);
+                    ps.setInt(2, toId);
+                    try (ResultSet rs = ps.executeQuery()) { hasChildren = rs.next(); }
+                }
+                if (isRoot || hasChildren) {
+                    throw new IllegalArgumentException("Bàn " + fromTable + " là đơn gốc của nhóm nên không chuyển hết khách đi được. "
+                            + "Hãy mở bàn kia và chuyển khách từ bàn đó về bàn " + fromTable + ".");
+                }
+                checkSeats(conn, to, guests, maxChairs);
+                mergeInTx(conn, toId, fromId, actorStaffId, true, waiveTable);
+                progressLog(conn, toId, "GROUP_MOVE", "Chuyển hết " + guests + " khách từ bàn " + fromTable + " (đơn " + from.code
+                        + ") về bàn " + toTable + ": món, dịch vụ và tiền đã trả gộp vào đơn này, đã trả bàn " + fromTable + ".");
+                return true;
+            }
+
+            checkSeats(conn, to, guests, maxChairs);
+            List<String> moved = new ArrayList<>();
+            // 1. Mon goi them theo so luong + ca combo
+            Integer srcMenu = menuOrderOf(conn, fromId);
+            boolean anyQty = moveQty != null && moveQty.values().stream().anyMatch(q -> q != null && q > 0);
+            if ((anyQty || moveCombo) && srcMenu == null) {
+                throw new IllegalArgumentException("Bàn " + fromTable + " chưa có món nào để chuyển.");
+            }
+            if (anyQty || moveCombo) {
+                int tgtMenu = ensureMenuOrder(conn, toId);
+                int lines = 0;
+                if (anyQty) {
+                    for (Map.Entry<Integer, Integer> e : moveQty.entrySet()) {
+                        int qty = e.getValue() != null ? e.getValue() : 0;
+                        if (qty <= 0) continue;
+                        lines += moveMenuLine(conn, e.getKey(), srcMenu, tgtMenu, qty);
+                    }
+                }
+                if (moveCombo) {
+                    Integer srcCombo = comboOf(conn, srcMenu);
+                    List<Integer> comboLines = new ArrayList<>();
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "SELECT [menu_item_detail_id] FROM [booking_menu_item_details] WHERE [menu_order_id] = ? AND [item_source] <> 'EXTRA_ITEM'")) {
+                        ps.setInt(1, srcMenu);
+                        try (ResultSet rs = ps.executeQuery()) { while (rs.next()) comboLines.add(rs.getInt(1)); }
+                    }
+                    if (srcCombo == null || comboLines.isEmpty()) {
+                        throw new IllegalArgumentException("Bàn " + fromTable + " không có combo để chuyển.");
+                    }
+                    if (comboOf(conn, tgtMenu) == null) {
+                        try (PreparedStatement ps = conn.prepareStatement(
+                                "UPDATE [booking_menu_orders] SET [combo_id] = ? WHERE [menu_order_id] = ?")) {
+                            ps.setInt(1, srcCombo);
+                            ps.setInt(2, tgtMenu);
+                            ps.executeUpdate();
+                        }
+                    } else {
+                        // Ban kia da co combo -> combo chuyen sang thanh mon le, gia combo tinh vao dong dau
+                        convertComboLinesToPricedExtras(conn, srcMenu, comboPrice(conn, srcCombo));
+                    }
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE [booking_menu_item_details] SET [menu_order_id] = ? WHERE [menu_item_detail_id] = ?")) {
+                        for (Integer id : comboLines) {
+                            ps.setInt(1, tgtMenu);
+                            ps.setInt(2, id);
+                            ps.executeUpdate();
+                        }
+                    }
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE [booking_menu_orders] SET [combo_id] = NULL WHERE [menu_order_id] = ?")) {
+                        ps.setInt(1, srcMenu);
+                        ps.executeUpdate();
+                    }
+                    lines += comboLines.size();
+                    moved.add("combo");
+                }
+                recalcMenu(conn, srcMenu, fromId);
+                recalcMenu(conn, tgtMenu, toId);
+                if (lines > 0) moved.add(0, lines + " dòng món");
+            }
+            // 2. Banh / hoa & qua
+            if (moveCake || moveGift) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "IF NOT EXISTS (SELECT 1 FROM [booking_service_links] WHERE [booking_id] = ?) "
+                                + "INSERT INTO [booking_service_links] ([booking_id]) VALUES (?)")) {
+                    ps.setInt(1, toId);
+                    ps.setInt(2, toId);
+                    ps.executeUpdate();
+                }
+            }
+            if (moveCake) {
+                if (linkedServiceOf(conn, toId, "cake_order_id") != null) {
+                    throw new IllegalArgumentException("Bàn " + toTable + " đã có bánh, không chuyển thêm bánh sang được.");
+                }
+                BigDecimal c = moveLinkedService(conn, fromId, toId, "cake_order_id", "cake_cost", EventOperationsDAO.SVC_CAKE);
+                if (c == null) throw new IllegalArgumentException("Bàn " + fromTable + " không có bánh để chuyển.");
+                moved.add("bánh (" + vnd(c) + ")");
+            }
+            if (moveGift) {
+                if (linkedServiceOf(conn, toId, "gift_order_id") != null) {
+                    throw new IllegalArgumentException("Bàn " + toTable + " đã có hoa & quà, không chuyển thêm sang được.");
+                }
+                BigDecimal g = moveLinkedService(conn, fromId, toId, "gift_order_id", "gift_cost", EventOperationsDAO.SVC_GIFT);
+                if (g == null) throw new IllegalArgumentException("Bàn " + fromTable + " không có hoa & quà để chuyển.");
+                moved.add("hoa & quà (" + vnd(g) + ")");
+            }
+            // 3. Khach
+            if (guests > 0) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE [bookings] SET [guest_count] = [guest_count] + ? WHERE [booking_id] = ?")) {
+                    ps.setInt(1, -guests);
+                    ps.setInt(2, fromId);
+                    ps.executeUpdate();
+                    ps.setInt(1, guests);
+                    ps.setInt(2, toId);
+                    ps.executeUpdate();
+                }
+                moved.add(0, guests + " khách");
+            }
+            if (moved.isEmpty()) {
+                throw new IllegalArgumentException("Chưa chọn gì để chuyển: nhập số khách, số lượng món, hoặc tích combo / bánh / hoa & quà.");
+            }
+            com.romanticdining.dao.CouponDAO cdao = new com.romanticdining.dao.CouponDAO();
+            cdao.resyncDiscountInTransaction(conn, fromId);
+            cdao.resyncDiscountInTransaction(conn, toId);
+            recalcBillTotals(conn, fromId);
+            recalcBillTotals(conn, toId);
+            ensurePaidNotExceedTotal(conn, fromId, "chuyển món / dịch vụ");
+            if (moved.stream().anyMatch(s -> s.contains("món") || s.equals("combo"))) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "INSERT INTO [event_prep_checklists] ([booking_id], [item_name], [is_completed]) VALUES (?, ?, 0)")) {
+                    ps.setInt(1, toId);
+                    ps.setNString(2, "Phục vụ các món chuyển từ bàn " + fromTable + " sang bàn " + toTable);
+                    ps.executeUpdate();
+                }
+            }
+            String what = String.join(", ", moved);
+            progressLog(conn, fromId, "GROUP_MOVE", "Chuyển " + what + " từ bàn " + fromTable + " sang bàn " + toTable + " (đơn " + to.code + ").");
+            progressLog(conn, toId, "GROUP_MOVE", "Nhận " + what + " từ bàn " + fromTable + " (đơn " + from.code + ").");
+            logStaffAudit(conn, actorStaffId, "GROUP_MOVE", "bookings", fromId,
+                    "Chuyển " + what + ": " + from.code + " -> " + to.code);
+            return false;
         });
+    }
+
+    /** Ban dich phai du cho (ban chinh + ban gop + ghe ke them) cho so khach sau khi chuyen. */
+    private void checkSeats(Connection conn, BookingRow to, int guests, int maxChairs) throws SQLException {
+        if (guests <= 0) return;
+        int seats = seatCapacity(conn, to.id());
+        int after = to.guestCount() + guests;
+        if (after > seats + maxChairs) {
+            throw new IllegalArgumentException("Bàn " + tableNumber(conn, to.tableId()) + " có " + seats + " chỗ"
+                    + (maxChairs > 0 ? " (+ tối đa " + maxChairs + " ghế kê thêm)" : "") + ", không đủ cho " + after
+                    + " khách. Hãy ghép thêm bàn cho đơn " + to.code() + " trước, hoặc chuyển ít khách hơn.");
+        }
+    }
+
+    private Integer linkedServiceOf(Connection conn, int bookingId, String col) throws SQLException {
+        if (!"cake_order_id".equals(col) && !"gift_order_id".equals(col)) throw new IllegalArgumentException("Cot khong hop le: " + col);
+        try (PreparedStatement ps = conn.prepareStatement("SELECT [" + col + "] FROM [booking_service_links] WHERE [booking_id] = ?")) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? getNullableInt(rs, col) : null; }
+        }
     }
 
     // ------------------------------------------------------------------ Tach ban
@@ -1376,25 +1592,61 @@ public class TableOpsDAO extends BaseDAO {
         }
     }
 
-    /** Khi ca 2 don deu co combo: doi cac mon combo cua don nguon thanh mon le, gia combo tinh vao dong dau tien. */
+    /**
+     * Khi ca 2 don deu co combo (gop don / chuyen combo): doi cac mon combo cua don nguon thanh mon le.
+     * Gia combo CHIA cho tung mon theo gia goc cua mon (tong van dung bang gia combo), khong don het vao 1 mon
+     * nhu truoc (1 mon mang ca gia combo, cac mon con lai 0 d - nhin nhu bi tinh sai).
+     */
     private void convertComboLinesToPricedExtras(Connection conn, int menuOrderId, BigDecimal comboPrice) throws SQLException {
         List<int[]> lines = new ArrayList<>(); // {detailId, qty}
         List<BigDecimal> surcharges = new ArrayList<>(); // phu thu doi mon / phan -> cong vao don gia mon le
-        try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT [menu_item_detail_id], [quantity], ISNULL([swap_surcharge], 0) FROM [booking_menu_item_details] WHERE [menu_order_id] = ? AND [item_source] <> 'EXTRA_ITEM' ORDER BY [menu_item_detail_id]")) {
+        List<BigDecimal> weights = new ArrayList<>(); // gia goc x so luong -> ty le chia gia combo
+        try (PreparedStatement ps = conn.prepareStatement("""
+                SELECT d.[menu_item_detail_id], d.[quantity], ISNULL(d.[swap_surcharge], 0) AS swap,
+                       COALESCE(NULLIF(mo.[unit_price], 0), NULLIF(d.[unit_price], 0), 0) AS base_price
+                FROM [booking_menu_item_details] d
+                LEFT JOIN [menu_items] mo ON mo.[item_id] = COALESCE(d.[original_item_id], d.[item_id])
+                WHERE d.[menu_order_id] = ? AND d.[item_source] <> 'EXTRA_ITEM' ORDER BY d.[menu_item_detail_id]""")) {
             ps.setInt(1, menuOrderId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    lines.add(new int[]{rs.getInt(1), Math.max(1, rs.getInt(2))});
+                    int qty = Math.max(1, rs.getInt(2));
+                    lines.add(new int[]{rs.getInt(1), qty});
                     surcharges.add(rs.getBigDecimal(3) != null ? rs.getBigDecimal(3) : BigDecimal.ZERO);
+                    BigDecimal base = rs.getBigDecimal(4) != null ? rs.getBigDecimal(4) : BigDecimal.ZERO;
+                    weights.add(base.multiply(BigDecimal.valueOf(qty)));
                 }
             }
         }
+        if (lines.isEmpty()) return;
+        BigDecimal totalWeight = weights.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (totalWeight.signum() <= 0) { // khong co gia goc -> chia theo so phan
+            weights.clear();
+            for (int[] l : lines) weights.add(BigDecimal.valueOf(l[1]));
+            totalWeight = weights.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+        BigDecimal price = comboPrice == null ? BigDecimal.ZERO : comboPrice;
+        BigDecimal[] units = new BigDecimal[lines.size()];
+        BigDecimal allocated = BigDecimal.ZERO;
         for (int i = 0; i < lines.size(); i++) {
-            BigDecimal unit = i == 0
-                    ? comboPrice.divide(BigDecimal.valueOf(lines.get(i)[1]), 0, RoundingMode.HALF_UP)
-                    : BigDecimal.ZERO;
-            unit = unit.add(surcharges.get(i));
+            BigDecimal qty = BigDecimal.valueOf(lines.get(i)[1]);
+            units[i] = price.multiply(weights.get(i)).divide(totalWeight.multiply(qty), 0, RoundingMode.HALF_UP)
+                    .setScale(-3, RoundingMode.HALF_UP).setScale(0); // tron nghin cho de doc
+            allocated = allocated.add(units[i].multiply(qty));
+        }
+        // Lam tron -> bu phan chenh vao mon co 1 phan (gia cao nhat) de tong dung bang gia combo
+        BigDecimal diff = price.subtract(allocated);
+        if (diff.signum() != 0) {
+            int pick = -1;
+            for (int i = 0; i < lines.size(); i++) {
+                if (lines.get(i)[1] == 1 && (pick < 0 || units[i].compareTo(units[pick]) > 0)) pick = i;
+            }
+            if (pick < 0) pick = 0;
+            BigDecimal adj = diff.divide(BigDecimal.valueOf(lines.get(pick)[1]), 0, RoundingMode.HALF_UP);
+            units[pick] = units[pick].add(adj).max(BigDecimal.ZERO);
+        }
+        for (int i = 0; i < lines.size(); i++) {
+            BigDecimal unit = units[i].add(surcharges.get(i));
             try (PreparedStatement ps = conn.prepareStatement(
                     "UPDATE [booking_menu_item_details] SET [item_source] = 'EXTRA_ITEM', [unit_price] = ?, [swap_surcharge] = 0 WHERE [menu_item_detail_id] = ?")) {
                 ps.setBigDecimal(1, unit);

@@ -72,7 +72,7 @@
                                 <div class="flex-between text-muted" style="font-size: 0.85em; padding-left: 12px;"><span>${ml.quantity} × <c:out value="${ml.itemName}"/><c:if test="${not empty ml.swappedFrom}"> (đổi từ <c:out value="${ml.swappedFrom}"/>)</c:if></span><span><c:choose><c:when test="${ml.lineTotal > 0}">+<fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ phụ thu đổi món</c:when><c:otherwise>trong combo</c:otherwise></c:choose></span></div>
                             </c:when>
                             <c:otherwise>
-                                <div class="flex-between"><span>${ml.quantity} × <c:out value="${ml.itemName}"/></span><span><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ</span></div>
+                                <div class="flex-between"><span>${ml.quantity} × <c:out value="${ml.itemName}"/></span><span><c:choose><c:when test="${ml.lineTotal == 0}"><span class="text-muted">tính chung combo gộp</span></c:when><c:otherwise><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ</c:otherwise></c:choose></span></div>
                             </c:otherwise>
                         </c:choose>
                     </c:forEach>

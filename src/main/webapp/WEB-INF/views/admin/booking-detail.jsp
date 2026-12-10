@@ -197,8 +197,10 @@
                         <input type="hidden" name="bookingId" value="${booking.bookingId}">
                         <input type="hidden" name="bookingStatus" value="COMPLETED">
                         <c:if test="${pendingChecklist > 0}"><input type="hidden" name="confirmPendingServices" value="1"></c:if>
-                        <input type="time" name="leftAt" class="form-control" style="display: inline-block; width: 118px; padding: 3px 6px; font-size: 0.8rem;"
-                               title="Giờ khách thực sự rời bàn (chỉ nhập khi hoàn tất muộn, để trống = bây giờ). Phí ngồi quá giờ tính đến giờ này.">
+                        <label style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.74rem; margin: 0;" class="text-muted"
+                               title="Giờ khách thực sự rời bàn (chỉ nhập khi hoàn tất muộn, để trống = bây giờ). Phí ngồi quá giờ tính đến giờ này.">Khách rời lúc
+                            <input type="time" name="leftAt" class="form-control" style="display: inline-block; width: 112px; padding: 3px 6px; font-size: 0.8rem;">
+                            <span>(chỉ nhập nếu bấm hoàn tất muộn)</span></label>
                         <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-flag-checkered"></i> Hoàn tất đơn</button>
                     </form>
                                 </span>
@@ -541,6 +543,7 @@
                                         <c:choose>
                                             <c:when test="${ml.inCombo and ml.lineTotal > 0}"><span class="text-muted" style="font-size: 0.82rem;" title="Đổi từ <c:out value='${ml.swappedFrom}'/>">trong combo · <strong>+<fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ</strong> đổi món</span></c:when>
                                             <c:when test="${ml.inCombo}"><span class="text-muted" style="font-size: 0.82rem;">trong combo</span></c:when>
+                                            <c:when test="${ml.lineTotal == 0}"><span class="text-muted" style="font-size: 0.82rem;" title="Món của combo gộp từ bàn khác: giá đã tính chung vào dòng mang giá combo">tính chung combo gộp</span></c:when>
                                             <c:otherwise><strong><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ</strong></c:otherwise>
                                         </c:choose>
                                         <c:if test="${mlEditable}">
@@ -649,12 +652,104 @@
                                             <span><span class="text-muted">Hóa đơn:</span> <strong><fmt:formatNumber value="${lk.total}" type="number" groupingUsed="true"/> đ</strong>
                                                 <span class="text-muted">(còn lại <fmt:formatNumber value="${lk.remaining}" type="number" groupingUsed="true"/> đ)</span></span>
                                             <c:if test="${not lk.current}">
-                                                <a class="btn btn-ghost btn-sm" href="${ctx}${bookingListPath}/detail?id=${lk.bookingId}"><i class="fa-solid fa-arrow-up-right-from-square"></i> Mở bàn này · gọi thêm</a>
+                                                <span style="display: inline-flex; gap: 6px; flex-wrap: wrap;">
+                                                    <c:if test="${(booking.bookingStatus == 'ARRIVED' or booking.bookingStatus == 'CONFIRMED') and (lk.status == 'ARRIVED' or lk.status == 'CONFIRMED')}">
+                                                        <button type="button" class="btn btn-outline btn-sm js-gm-pick" data-target="${lk.bookingId}"><i class="fa-solid fa-right-left"></i> Chuyển khách / món sang bàn này</button>
+                                                    </c:if>
+                                                    <a class="btn btn-ghost btn-sm" href="${ctx}${bookingListPath}/detail?id=${lk.bookingId}"><i class="fa-solid fa-arrow-up-right-from-square"></i> Mở bàn này · gọi thêm</a>
+                                                </span>
                                             </c:if>
                                         </div>
                                     </div>
                                 </div>
                             </c:forEach>
+                            <%-- Chuyen khach / mon / dich vu giua cac ban trong nhom --%>
+                            <c:set var="gmTargets" value="0"/>
+                            <c:forEach var="lk" items="${linkedBookings}"><c:if test="${not lk.current and (lk.status == 'ARRIVED' or lk.status == 'CONFIRMED')}"><c:set var="gmTargets" value="${gmTargets + 1}"/></c:if></c:forEach>
+                            <c:if test="${gmTargets > 0 and (booking.bookingStatus == 'ARRIVED' or booking.bookingStatus == 'CONFIRMED')}">
+                                <details id="groupMoveBox" class="bd-collapse" style="border: 1px dashed var(--color-border); border-radius: 10px;">
+                                    <summary style="padding: 10px 12px; cursor: pointer; font-weight: 700;"><i class="fa-solid fa-right-left"></i> Chuyển khách / món từ bàn <c:out value="${booking.tableNumber}"/> sang bàn khác trong nhóm</summary>
+                                    <form method="post" action="${ctx}${portalBase}/bookings" style="display: grid; gap: 8px; padding: 0 12px 12px;"
+                                          onsubmit="return confirm('Chuyển khách / món / dịch vụ đã chọn sang bàn kia? Hóa đơn hai bàn sẽ được tính lại.');">
+                                        <input type="hidden" name="action" value="groupMove">
+                                        <input type="hidden" name="returnTo" value="${rt}">
+                                        <input type="hidden" name="bookingId" value="${booking.bookingId}">
+                                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                                            <label style="font-size: 0.8rem;">Chuyển sang bàn
+                                                <select name="targetBookingId" id="gmTarget" class="form-select" required>
+                                                    <c:forEach var="lk" items="${linkedBookings}">
+                                                        <c:if test="${not lk.current and (lk.status == 'ARRIVED' or lk.status == 'CONFIRMED')}">
+                                                            <option value="${lk.bookingId}">Bàn <c:out value="${lk.tableNumber}"/> · <c:out value="${lk.bookingCode}"/> · <c:out value="${lk.linkLabel}"/> (${lk.guestCount} khách)</option>
+                                                        </c:if>
+                                                    </c:forEach>
+                                                </select>
+                                            </label>
+                                            <label style="font-size: 0.8rem;">Số khách chuyển sang (0 = chỉ chuyển món)
+                                                <input type="number" name="moveGuests" id="gmGuests" min="0" max="${booking.guestCount}" value="0" class="form-control">
+                                            </label>
+                                        </div>
+                                        <div id="gmAllNote" class="alert alert-info" style="display: none; font-size: 0.8rem; margin: 0;">
+                                            Chuyển <strong>hết ${booking.guestCount} khách</strong>: toàn bộ món, dịch vụ và tiền đã trả của bàn <c:out value="${booking.tableNumber}"/> gộp vào bàn kia, bàn <c:out value="${booking.tableNumber}"/> được trả lại (không cần chọn món bên dưới).
+                                            <label style="display: block; margin-top: 4px;"><input type="checkbox" name="waiveTable" value="1" checked> Miễn phụ thu bàn <c:out value="${booking.tableNumber}"/> vì khách đã trả bàn</label>
+                                        </div>
+                                        <div id="gmItems" style="display: grid; gap: 6px;">
+                                            <c:set var="gmHasExtra" value="false"/>
+                                            <c:set var="gmHasCombo" value="false"/>
+                                            <c:forEach var="ml" items="${menuLines}">
+                                                <c:choose>
+                                                    <c:when test="${ml.itemSource == 'EXTRA_ITEM'}">
+                                                        <c:if test="${not gmHasExtra}"><div style="font-size: 0.8rem; font-weight: 600;">Món gọi thêm chuyển sang (số lượng):</div></c:if>
+                                                        <c:set var="gmHasExtra" value="true"/>
+                                                        <div class="flex-between" style="gap: 8px;">
+                                                            <span><c:out value="${ml.itemName}"/> <span class="text-muted">(đã gọi ${ml.quantity})</span></span>
+                                                            <span>
+                                                                <input type="hidden" name="detailId" value="${ml.detailId}">
+                                                                <input type="number" name="moveQty" min="0" max="${ml.quantity}" value="0" class="form-control" style="width: 70px; padding: 4px 6px;">
+                                                            </span>
+                                                        </div>
+                                                    </c:when>
+                                                    <c:otherwise><c:set var="gmHasCombo" value="true"/></c:otherwise>
+                                                </c:choose>
+                                            </c:forEach>
+                                            <c:if test="${gmHasCombo}">
+                                                <label style="font-size: 0.82rem;"><input type="checkbox" name="moveCombo" value="1"> Chuyển <strong>cả combo</strong> (mọi món ghi "combo") sang bàn kia, tiền combo tính theo bàn kia</label>
+                                            </c:if>
+                                            <c:if test="${not empty bill and bill.cakeCost > 0}">
+                                                <label style="font-size: 0.82rem;"><input type="checkbox" name="moveCake" value="1"> Bánh (<fmt:formatNumber value="${bill.cakeCost}" type="number" groupingUsed="true"/> đ) phục vụ ở bàn kia</label>
+                                            </c:if>
+                                            <c:if test="${not empty bill and bill.giftCost > 0}">
+                                                <label style="font-size: 0.82rem;"><input type="checkbox" name="moveGift" value="1"> Hoa &amp; quà (<fmt:formatNumber value="${bill.giftCost}" type="number" groupingUsed="true"/> đ) trao ở bàn kia</label>
+                                            </c:if>
+                                            <c:if test="${not gmHasExtra and not gmHasCombo}">
+                                                <div class="text-muted" style="font-size: 0.8rem;">Bàn này chưa có món để chuyển.</div>
+                                            </c:if>
+                                        </div>
+                                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-right-left"></i> Chuyển sang bàn đã chọn</button>
+                                    </form>
+                                </details>
+                                <script>
+                                (function () {
+                                    var box = document.getElementById('groupMoveBox'), sel = document.getElementById('gmTarget'),
+                                        g = document.getElementById('gmGuests'), all = document.getElementById('gmAllNote'),
+                                        items = document.getElementById('gmItems'), total = ${booking.guestCount};
+                                    if (!box) return;
+                                    function upd() {
+                                        var isAll = (parseInt(g.value, 10) || 0) >= total;
+                                        all.style.display = isAll ? 'block' : 'none';
+                                        items.style.display = isAll ? 'none' : 'grid';
+                                    }
+                                    g.addEventListener('input', upd);
+                                    upd();
+                                    Array.prototype.forEach.call(document.querySelectorAll('.js-gm-pick'), function (b) {
+                                        b.addEventListener('click', function () {
+                                            sel.value = b.getAttribute('data-target');
+                                            box.open = true;
+                                            box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                        });
+                                    });
+                                })();
+                                </script>
+                            </c:if>
                         </div>
                     </div>
                 </c:if>

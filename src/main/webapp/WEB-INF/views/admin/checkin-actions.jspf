@@ -77,8 +77,9 @@
                 <input type="hidden" name="bookingId" value="${b.bookingId}">
                 <input type="hidden" name="bookingStatus" value="COMPLETED">
                 <input type="hidden" name="returnTo" value="checkin">
-                <input type="time" name="leftAt" class="form-control" style="width: 108px; padding: 3px 6px; font-size: 0.78rem;"
-                       title="Giờ khách thực sự rời bàn (chỉ nhập khi hoàn tất muộn, để trống = bây giờ)">
+                <label style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; margin: 0;" class="text-muted"
+                       title="Giờ khách thực sự rời bàn (chỉ nhập khi hoàn tất muộn, để trống = bây giờ). Phí ngồi quá giờ tính đến giờ này.">Khách rời lúc
+                    <input type="time" name="leftAt" class="form-control" style="width: 104px; padding: 3px 6px; font-size: 0.78rem;"></label>
                 <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-flag-checkered"></i> Hoàn tất</button>
             </form>
         </c:when>

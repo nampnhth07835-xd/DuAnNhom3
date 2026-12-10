@@ -76,11 +76,11 @@
             <div class="card">
                 <div class="card-header ck-map-head">
                     <h3 class="mb-0"><i class="fa-solid fa-map-location-dot"></i> Sơ đồ bàn
-                        <span class="text-muted" style="font-weight: 500; font-size: 0.85rem;">${isToday ? 'lúc' : 'ngày '.concat(mapDateLabel).concat(' lúc')} ${mapTime}</span>
+                        <span class="text-muted" style="font-weight: 500; font-size: 0.85rem;">${isToday ? 'lúc' : 'ngày '.concat(mapDateLabel).concat(' lúc')} <span id="ckMapClock">${mapTime}</span><c:if test="${mapLive}"> <span class="badge badge-success" style="font-size: 0.7rem; vertical-align: middle;" title="Giờ tự chạy, sơ đồ tự cập nhật mỗi phút">● trực tiếp</span></c:if></span>
                     </h3>
                     <form method="get" action="${ctx}${bookingListPath}" class="ck-map-form">
                         <input name="date" type="date" class="form-control" value="${mapDate}" aria-label="Ngày">
-                        <input name="time" type="time" step="300" class="form-control" value="${mapTime}" aria-label="Giờ">
+                        <input name="time" id="ckMapTime" type="time" step="300" class="form-control" value="${mapTime}" aria-label="Giờ">
                         <button type="submit" class="btn btn-outline btn-sm">Xem</button>
                         <a href="${ctx}${bookingListPath}" class="btn btn-ghost btn-sm">Bây giờ</a>
                         <a href="${ctx}${portal == 'staff' ? '/staff/bookings' : '/admin/bookings'}?view=timeline&date=${mapDate}" class="btn btn-ghost btn-sm" title="Dòng thời gian cả ngày theo từng bàn"><i class="fa-solid fa-chart-gantt"></i> Dòng thời gian</a>
@@ -229,6 +229,9 @@
     const MAP_DATE = '${mapDate}';
     const MAP_TIME = '${mapTime}';
     const IS_TODAY = ${isToday ? 'true' : 'false'};
+    // Che do truc tiep: khong gui kem gio khi thao tac, de trang quay ve van chay theo gio thuc (khong bi ghim gio cu)
+    const MAP_LIVE = ${mapLive ? 'true' : 'false'};
+    const POST_TIME = MAP_LIVE ? '' : MAP_TIME;
     const DATA = ${floorMapJson};
     const STATUS_VI = { PENDING: 'Chờ cọc / chờ xác nhận', CONFIRMED: 'Đã xác nhận', ARRIVED: 'Khách đang ngồi', COMPLETED: 'Đã hoàn tất' };
 
@@ -281,7 +284,7 @@
                     + ' data-checkin-guest="' + esc(b.bookerName) + '" data-checkin-code="' + esc(b.bookingCode) + '" data-checkin-table="' + esc(t.tableNumber) + '"'
                     + ' data-confirm="' + esc('Check-in khách ' + b.bookerName + ' vào Bàn ' + t.tableNumber + ' (đơn ' + b.bookingCode + ')?') + '">'
                     + hidden('action', 'updateStatus') + hidden('bookingId', b.bookingId) + hidden('bookingStatus', 'ARRIVED')
-                    + hidden('returnTo', 'floormap') + hidden('mapDate', MAP_DATE) + hidden('mapTime', MAP_TIME)
+                    + hidden('returnTo', 'floormap') + hidden('mapDate', MAP_DATE) + hidden('mapTime', POST_TIME)
                     + checkinTableSelect(b, t.tableId, t.tableNumber)
                     + (b.channel === 'WALK_IN' ? '' : '<input type="tel" name="confirmPhone" class="form-control" required placeholder="Nhập SĐT khách để đối chiếu">')
                     + '<button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-check"></i> Check-in khách vào bàn</button>'
@@ -295,7 +298,7 @@
                     html += '<form method="post" action="' + LIST + '" style="display: grid; grid-template-columns: 1fr auto; gap: 6px;"'
                         + ' data-confirm="' + esc('Chuyển khách ' + b.bookerName + ' (đơn ' + b.bookingCode + ') từ Bàn ' + t.tableNumber + ' sang bàn đã chọn? Bàn ' + t.tableNumber + ' sẽ chuyển sang Đang dọn.') + '">'
                         + hidden('action', 'moveTable') + hidden('bookingId', b.bookingId)
-                        + hidden('returnTo', 'floormap') + hidden('mapDate', MAP_DATE) + hidden('mapTime', MAP_TIME)
+                        + hidden('returnTo', 'floormap') + hidden('mapDate', MAP_DATE) + hidden('mapTime', POST_TIME)
                         + '<select name="targetTableId" class="form-select" required><option value="">Đổi sang bàn trống...</option>'
                         + free.map(x => '<option value="' + esc(x.tableId) + '"' + (x.capacity < b.guestCount ? ' disabled' : '') + '>Bàn ' + esc(x.tableNumber) + ' · ' + esc(x.areaName) + ' · ' + x.capacity + ' chỗ · +' + Number(x.surcharge || 0).toLocaleString('vi-VN') + 'đ</option>').join('')
                         + '</select><button type="submit" class="btn btn-outline btn-sm"><i class="fa-solid fa-right-left"></i> Đổi bàn</button></form>';
@@ -324,7 +327,7 @@
                 + '<strong style="color: #854D0E;"><i class="fa-solid fa-broom"></i> Bàn đang dọn</strong>'
                 + '<div>Còn khoảng ' + left + ' phút (thời gian dọn bàn giữa 2 lượt khách).</div></div>'
                 + '<form method="post" action="' + LIST + '" class="mt-2" data-confirm="' + esc('Xác nhận Bàn ' + t.tableNumber + ' đã dọn xong?') + '">'
-                + hidden('action', 'finishCleaning') + hidden('tableId', t.tableId) + hidden('mapDate', MAP_DATE) + hidden('mapTime', MAP_TIME)
+                + hidden('action', 'finishCleaning') + hidden('tableId', t.tableId) + hidden('mapDate', MAP_DATE) + hidden('mapTime', POST_TIME)
                 + '<button type="submit" class="btn btn-primary btn-sm w-full"><i class="fa-solid fa-check"></i> Dọn bàn xong sớm</button></form>';
         } else if (status === 'AVAILABLE') {
             const up = t.upcoming;
@@ -354,16 +357,80 @@
         document.getElementById('fmPanel').innerHTML = html;
     }
 
-    LiveFloorMap.render(document.getElementById('staffFloorMap'), DATA, {
+    const SEL_KEY = 'ckLiveSelTable';
+    let selectedId = null;
+    const fm = LiveFloorMap.render(document.getElementById('staffFloorMap'), DATA, {
         staffMode: true,
         ctx: CTX,
         postUrl: LIST,
         newBookingUrl: BASE + '/bookings/new',
         mapDate: MAP_DATE,
-        mapTime: MAP_TIME,
+        mapTime: POST_TIME,
         isToday: IS_TODAY,
-        onTableClick: function (t, status) { showPanel(t, status); return true; }
+        onTableClick: function (t, status) { selectedId = String(t.tableId); showPanel(t, status); return true; }
     });
+
+    // Sau khi trang tu cap nhat: mo lai dung ban dang xem
+    try {
+        const keep = sessionStorage.getItem(SEL_KEY);
+        if (keep !== null) {
+            sessionStorage.removeItem(SEL_KEY);
+            const t = (DATA.tables || []).filter(function (x) { return String(x.tableId) === keep; })[0];
+            if (t && fm) { fm.select(keep); selectedId = keep; showPanel(t, LiveFloorMap.tableStatus(t)); }
+        }
+    } catch (e) { /* bo qua */ }
+
+    // Gio chay theo thoi gian thuc: dong ho tang tung phut theo gio may chu, het phut thi tai lai so do de cap nhat trang thai ban
+    if (MAP_LIVE) {
+        const clock = document.getElementById('ckMapClock');
+        const timeInput = document.getElementById('ckMapTime');
+        const parts = MAP_TIME.split(':');
+        const baseMin = Number(parts[0]) * 60 + Number(parts[1]);
+        const t0 = Date.now() - ${empty serverSec ? 0 : serverSec} * 1000;
+        let shown = baseMin;
+        let edited = false;
+        let dirty = false;
+        if (timeInput) timeInput.addEventListener('input', function () { edited = true; });
+        document.addEventListener('input', function (e) { if (e.target !== timeInput && e.target.closest && e.target.closest('form')) dirty = true; }, true);
+
+        function hm(m) { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+        function busy() {
+            const a = document.activeElement;
+            // O tim khach tu focus khi mo trang: con trong thi khong tinh la dang nhap lieu
+            const idleSearch = a && a.id === 'ckKeyword' && !a.value;
+            if (a && !idleSearch && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT'
+                || (a.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|reset)$/i.test(a.type)))) return true;
+            if (dirty || edited) return true;
+            if (document.querySelector('.modal-backdrop.open, .ux-pop, .dropdown-menu.open, [data-live-busy], .live-update-pill')) return true;
+            const sel = window.getSelection && String(window.getSelection());
+            return !!(sel && sel.length);
+        }
+        function reloadLive() {
+            try {
+                sessionStorage.setItem('liveScrollY:' + location.href, String(window.scrollY));
+                if (selectedId !== null) sessionStorage.setItem(SEL_KEY, selectedId);
+            } catch (e) { /* bo qua */ }
+            location.reload();
+        }
+        let stale = false;
+        function tickClock() {
+            const m = baseMin + Math.floor((Date.now() - t0) / 60000);
+            if (m !== shown) {
+                shown = m;
+                stale = true;
+                if (m < 1440) {
+                    if (clock) clock.textContent = hm(m);
+                    if (timeInput && !edited && document.activeElement !== timeInput) timeInput.value = hm(m);
+                }
+            }
+            // Dang nhap lieu / mo hop thoai -> cho xong roi moi tai lai
+            if (!stale || document.hidden || busy()) return;
+            if (m >= 1440) location.href = LIST; // qua nua dem: sang so do ngay moi
+            else reloadLive();
+        }
+        setInterval(tickClock, 1000);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) tickClock(); });
+    }
 })();
 </script>
 

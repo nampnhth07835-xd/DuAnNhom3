@@ -302,7 +302,10 @@ public class AdminBookingServlet extends BaseAdminServlet {
         LocalDate date = getDate(req, "date");
         if (date == null) date = LocalDate.now();
         java.time.LocalTime time = getTime(req, "time");
+        // Khong chon gio cu the + dang xem hom nay -> so do chay theo gio thuc (trang tu cap nhat moi phut)
+        req.setAttribute("mapLive", time == null && date.equals(LocalDate.now()));
         if (time == null) time = java.time.LocalTime.now().withSecond(0).withNano(0);
+        req.setAttribute("serverSec", java.time.LocalTime.now().getSecond());
         String keyword = getStr(req, "keyword");
 
         FloorMapServlet.populateFloorMap(req, date, time);
@@ -800,7 +803,7 @@ public class AdminBookingServlet extends BaseAdminServlet {
 
             } else if ("addExtraTable".equals(action) || "removeExtraTable".equals(action)
                     || "mergeBooking".equals(action) || "splitBooking".equals(action)
-                    || "companionGuests".equals(action)) {
+                    || "companionGuests".equals(action) || "groupMove".equals(action)) {
                 handleTableOperation(req, action, bookingId, actorId);
 
             } else if ("recordStorePayment".equals(action)) {
@@ -819,6 +822,12 @@ public class AdminBookingServlet extends BaseAdminServlet {
         // Don vua chuyen ARRIVED (check-in / doi ban / khach den them / tach ban...) -> sinh ma QR tai ban
         com.romanticdining.dao.TableQrDAO.ensureTokensQuietly();
 
+        Object groupMoveTo = req.getAttribute("groupMoveRedirect");
+        if (groupMoveTo != null && !"floormap".equals(returnTo) && !"checkin".equals(returnTo)) {
+            // Don nguon da gop het vao don kia -> mo don dich thay vi don da dong
+            redirectTo(req, resp, opsDetail(staffPortal) + groupMoveTo);
+            return;
+        }
         if ("floormap".equals(returnTo)) {
             String d = getStr(req, "mapDate");
             String t = getStr(req, "mapTime");
@@ -884,6 +893,31 @@ public class AdminBookingServlet extends BaseAdminServlet {
                     com.romanticdining.entity.Booking nb = bookingDAO.findBookingById(newId);
                     FlashMessageUtil.setSuccess(req, "Đã tách bàn thành đơn mới " + (nb != null ? nb.getBookingCode() : "#" + newId)
                             + " với hóa đơn riêng.");
+                }
+                case "groupMove" -> {
+                    java.util.Map<Integer, Integer> qty = new java.util.LinkedHashMap<>();
+                    String[] ids = req.getParameterValues("detailId");
+                    String[] qs = req.getParameterValues("moveQty");
+                    if (ids != null && qs != null) {
+                        for (int i = 0; i < ids.length && i < qs.length; i++) {
+                            Integer id = com.romanticdining.util.ValidationUtil.parseIntOrNull(ids[i]);
+                            Integer q = com.romanticdining.util.ValidationUtil.parseIntOrNull(qs[i]);
+                            if (id != null && q != null && q > 0) qty.put(id, q);
+                        }
+                    }
+                    int toId = getInt(req, "targetBookingId", 0);
+                    boolean mergedAll = tableOpsDAO.moveWithinGroup(bookingId, toId, getInt(req, "moveGuests", 0), qty,
+                            "1".equals(getStr(req, "moveCombo")), "1".equals(getStr(req, "moveCake")),
+                            "1".equals(getStr(req, "moveGift")), "1".equals(getStr(req, "waiveTable")), actorId);
+                    com.romanticdining.entity.Booking tb = bookingDAO.findBookingById(toId);
+                    String toLabel = tb != null ? "bàn " + tb.getTableNumber() + " (đơn " + tb.getBookingCode() + ")" : "đơn #" + toId;
+                    if (mergedAll) {
+                        FlashMessageUtil.setSuccess(req, "Đã chuyển hết khách về " + toLabel
+                                + ": món, dịch vụ và tiền đã trả gộp vào đơn đó, bàn cũ đã được trả lại.");
+                        req.setAttribute("groupMoveRedirect", toId);
+                    } else {
+                        FlashMessageUtil.setSuccess(req, "Đã chuyển sang " + toLabel + ". Hóa đơn hai bàn đã được tính lại.");
+                    }
                 }
                 case "companionGuests" -> {
                     String mode = getStr(req, "companionMode");
