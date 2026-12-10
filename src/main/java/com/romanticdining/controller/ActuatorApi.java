@@ -524,7 +524,24 @@ public class ActuatorApi implements ServletContextListener {
             ThreadInfo[] threads =
                     bean.dumpAllThreads(false, false);
 
-            result.put("threads", threads);
+            java.util.List<Map<String, Object>> threadList =
+                    new java.util.ArrayList<>();
+            if (threads != null) {
+                for (ThreadInfo ti : threads) {
+                    if (ti == null) continue;
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("threadId", ti.getThreadId());
+                    item.put("threadName", ti.getThreadName());
+                    item.put("threadState", ti.getThreadState() != null ? ti.getThreadState().name() : null);
+                    item.put("daemon", ti.isDaemon());
+                    item.put("priority", ti.getPriority());
+                    item.put("blockedCount", ti.getBlockedCount());
+                    item.put("waitedCount", ti.getWaitedCount());
+                    threadList.add(item);
+                }
+            }
+
+            result.put("threads", threadList);
 
             writeJson(response, result);
         }
