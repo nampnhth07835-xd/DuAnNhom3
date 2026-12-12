@@ -24,13 +24,13 @@
                 <i class="fa-solid fa-wand-magic-sparkles"></i> Trang trí
             </a>
             <a href="${ctx}/cakes-gifts" class="nav-link ${activeNav == 'cakes' ? 'active' : ''}">
-                <i class="fa-solid fa-cake-candles"></i> Bánh &amp; quà tặng
+                <i class="fa-solid fa-cake-candles"></i> Bánh &amp; quà
             </a>
             <a href="${ctx}/menu" class="nav-link ${activeNav == 'menu' ? 'active' : ''}">
-                <i class="fa-solid fa-wine-glass"></i> Thực đơn &amp; combo
+                <i class="fa-solid fa-wine-glass"></i> Thực đơn
             </a>
             <a href="${ctx}/surprises" class="nav-link ${activeNav == 'surprises' ? 'active' : ''}">
-                <i class="fa-solid fa-heart"></i> Kịch bản bất ngờ
+                <i class="fa-solid fa-heart"></i> Kịch bản
             </a>
         </nav>
         </c:if>
@@ -99,8 +99,8 @@
                     </div>
                 </c:when>
                 <c:otherwise>
-                    <a href="${ctx}/auth/login" class="btn btn-outline btn-sm hide-mobile">Đăng nhập</a>
-                    <a href="${ctx}/auth/register" class="btn btn-ghost btn-sm hide-mobile">Đăng ký</a>
+                    <a href="${ctx}/auth/login" class="nav-link hide-mobile">Đăng nhập</a>
+                    <a href="${ctx}/auth/register" class="nav-link hide-mobile">Đăng ký</a>
                 </c:otherwise>
             </c:choose>
 

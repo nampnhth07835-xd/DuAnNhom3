@@ -45,6 +45,8 @@ public class ChatBotService {
     public static final String INTENT_TABLES = "tables";
     public static final String INTENT_OFFERS = "offers";
     public static final String INTENT_BUDGET = "budget";
+    public static final String INTENT_MENU = "menu";
+    public static final String INTENT_INFO = "info";
     public static final String INTENT_LIVE = "live";
     public static final String INTENT_GREETING = "greeting";
     public static final String INTENT_UNKNOWN = "unknown";
@@ -58,8 +60,14 @@ public class ChatBotService {
         if (containsAny(t, "nhan vien", "tu van vien", "gap nguoi", "nguoi that", "gap tu van", "goi nhan vien", "hotline")) {
             return INTENT_LIVE;
         }
+        if (containsAny(t, "ten gi", "ten la gi", "ten nha hang", "ten quan", "cua hang ban ten", "dia chi", "o dau", "lien he")) {
+            return INTENT_INFO;
+        }
+        if (containsAny(t, "goi y mon", "mon an", "thuc don", "menu", "mon nao", "duoi ")) {
+            return INTENT_MENU;
+        }
         if (parseBudget(text) != null) return INTENT_BUDGET;
-        if (containsAny(t, "ngan sach", "goi hen ho", "goi y goi", "bao nhieu tien", "chi phi")) return INTENT_BUDGET;
+        if (containsAny(t, "ngan sach", "goi hen ho", "goi y goi", "bao nhieu tien", "chi phi", "tong cong", "het bao nhieu")) return INTENT_BUDGET;
         if (containsAny(t, "ban trong", "con ban", "het ban", "con cho", "trong ban")) return INTENT_TABLES;
         if (containsAny(t, "uu dai", "khuyen mai", "voucher", "giam gia", "ma giam", "coupon", "khuyen mai")) return INTENT_OFFERS;
         if (containsAny(t, "gio mo", "mo cua", "dong cua", "may gio", "quy dinh", "chinh sach", "huy ban", "huy don",
@@ -77,16 +85,80 @@ public class ChatBotService {
                 case INTENT_TABLES -> tablesToday();
                 case INTENT_OFFERS -> offers(customerId);
                 case INTENT_BUDGET -> budget(text);
-                case INTENT_GREETING -> "Xin chào! Mình là trợ lý tự động của L'Amour. Bạn có thể hỏi giờ mở cửa, bàn trống hôm nay, "
-                        + "ưu đãi đang có, hoặc gõ số người + ngân sách (VD: \"2 người 1.5 triệu\") để mình gợi ý gói hẹn hò nhé.";
-                default -> "Xin lỗi, mình chưa hiểu câu hỏi này. Bạn có thể chọn một trong các nút gợi ý bên dưới, "
-                        + "gõ số người + ngân sách (VD: \"2 người 1.5 triệu\"), hoặc bấm \"Gặp nhân viên tư vấn\" để nói chuyện với nhân viên.";
+                case INTENT_MENU -> suggestMenu(text);
+                case INTENT_INFO -> restaurantInfo();
+                case INTENT_GREETING -> "Xin chào! Mình là trợ lý tự động của L'Amour. Bạn có thể hỏi tên/địa chỉ nhà hàng, giờ mở cửa, bàn trống hôm nay, "
+                        + "món ăn theo giá (VD: \"Gợi ý món dưới 200k\"), hoặc gõ số người + ngân sách (VD: \"2 người 1.5 triệu\") nhé.";
+                default -> "Xin lỗi, mình chưa hiểu câu hỏi này. Bạn có thể hỏi tên/địa chỉ quán, gợi ý món (VD: \"món dưới 200k\"), "
+                        + "gõ số người + ngân sách (VD: \"2 người 1.5 triệu\"), chọn nút gợi ý bên dưới, hoặc bấm \"Gặp nhân viên tư vấn\".";
             };
         } catch (Exception ex) {
             LOGGER.warn("Chat bot loi khi tra loi '{}': {}", intent, ex.getMessage());
             return "Xin lỗi, hệ thống đang bận nên mình chưa tra được thông tin. Bạn thử lại sau ít phút "
                     + "hoặc bấm \"Gặp nhân viên tư vấn\" nhé.";
         }
+    }
+
+    private String restaurantInfo() throws SQLException {
+        int rid = AppConfig.getPrimaryRestaurantId();
+        var r = spaceService.getRestaurantById(rid, null);
+        if (r == null) return "Nhà hàng L'Amour Dining — không gian ẩm thực lãng mạn dành cho cặp đôi.";
+        StringBuilder sb = new StringBuilder("🏡 Thông tin nhà hàng:\n");
+        sb.append("• Tên: ").append(r.getRestaurantName()).append('\n');
+        if (r.getAddress() != null) {
+            sb.append("• Địa chỉ: ").append(r.getAddress());
+            if (r.getDistrict() != null) sb.append(", ").append(r.getDistrict());
+            if (r.getCity() != null) sb.append(", ").append(r.getCity());
+            sb.append('\n');
+        }
+        if (r.getPhone() != null) sb.append("• Điện thoại: ").append(r.getPhone()).append('\n');
+        if (r.getEmail() != null) sb.append("• Email: ").append(r.getEmail()).append('\n');
+        return sb.toString().trim();
+    }
+
+    private String suggestMenu(String text) throws SQLException {
+        int rid = AppConfig.getPrimaryRestaurantId();
+        BigDecimal maxPrice = parsePriceAmount(fold(text));
+        String sql = """
+                SELECT TOP 8 [item_name], [unit_price], [category]
+                FROM [menu_items]
+                WHERE [restaurant_id] = ? AND [status] = 'AVAILABLE'
+                """ + (maxPrice != null ? " AND [unit_price] <= ? " : "") + """
+                ORDER BY [unit_price] ASC
+                """;
+        List<Item> items = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, rid);
+            if (maxPrice != null) ps.setBigDecimal(2, maxPrice);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    items.add(new Item(rs.getNString("item_name"), rs.getBigDecimal("unit_price"), rs.getNString("category")));
+                }
+            }
+        }
+        if (items.isEmpty()) {
+            return maxPrice != null
+                    ? "Hiện chưa có món nào từ " + money(maxPrice) + " trở xuống. Bạn có thể xem toàn bộ thực đơn ở mục Thực đơn & Combo nhé."
+                    : "Hiện chưa có món ăn nào khả dụng trong thực đơn.";
+        }
+        StringBuilder sb = new StringBuilder(maxPrice != null
+                ? "🍽️ Gợi ý các món có giá từ " + money(maxPrice) + " trở xuống:\n"
+                : "🍽️ Một số món nổi bật tại nhà hàng:\n");
+        for (Item it : items) {
+            sb.append("• ").append(it.name()).append(": ").append(money(it.price())).append('\n');
+        }
+        sb.append("\nBạn có thể xem thêm hoặc đặt trước tại mục \"Thực đơn & Combo\".");
+        return sb.toString().trim();
+    }
+
+    private static BigDecimal parsePriceAmount(String rest) {
+        if (rest == null) return null;
+        Matcher m = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(trieu|tr|cu|m)\\b").matcher(rest);
+        if (m.find()) return new BigDecimal(m.group(1).replace(',', '.')).multiply(BigDecimal.valueOf(1_000_000));
+        m = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(k|nghin|ngan|n)\\b").matcher(rest);
+        if (m.find()) return new BigDecimal(m.group(1).replace(',', '.')).multiply(BigDecimal.valueOf(1000));
+        return null;
     }
 
     // ---------- Gio mo cua & quy dinh ----------

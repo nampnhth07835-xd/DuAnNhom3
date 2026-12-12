@@ -72,6 +72,7 @@ public class DecorServlet extends HttpServlet {
         req.setAttribute("minPrice", minPrice);
         req.setAttribute("maxPrice", maxPrice);
         req.setAttribute("sortBy", sortBy);
+        com.romanticdining.util.StayWindow.exposeTo(req, draft);
         req.setAttribute("draft", draft);
         req.setAttribute("pageTitle", "Dịch vụ trang trí | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/decor/catalog.jsp").forward(req, resp);

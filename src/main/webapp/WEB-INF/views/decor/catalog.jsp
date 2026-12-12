@@ -9,70 +9,59 @@
     <div class="container">
         <div class="section-header" style="margin-bottom: 20px;">
             <div>
-                <div class="section-eyebrow"><i class="fa-solid fa-wand-magic-sparkles"></i> Bước 2 · Cá nhân hóa dịch vụ trang trí</div>
+                <div class="section-eyebrow"><i class="fa-solid fa-wand-magic-sparkles"></i> Cá nhân hóa không gian</div>
                 <h1 class="section-title mb-0">Dịch vụ trang trí bàn &amp; không gian</h1>
-                <p class="section-subtitle">Chọn phong cách trang trí cho bàn của bạn.</p>
+                <p class="section-subtitle">Chọn thêm phụ kiện và phong cách trang trí cho bàn của bạn.</p>
             </div>
             <div class="flex flex-wrap gap-sm" style="align-items: center;">
                 <a href="${ctx}/themes" class="btn btn-outline btn-sm">
                     <i class="fa-solid fa-palette"></i>
                     <c:choose>
-                        <c:when test="${draft.hasThemeSelection()}">Đổi chủ đề (<c:out value="${draft.themeName}"/>)</c:when>
-                        <c:otherwise>Chọn chủ đề trước</c:otherwise>
+                        <c:when test="${draft.hasThemeSelection()}">Chủ đề: <c:out value="${draft.themeName}"/></c:when>
+                        <c:otherwise>Chủ đề</c:otherwise>
                     </c:choose>
                 </a>
+                <a href="${ctx}/decor" class="btn btn-primary btn-sm"><i class="fa-solid fa-wand-magic-sparkles"></i> Dịch vụ trang trí</a>
                 <c:if test="${draft.decorConfirmed}">
                     <span class="badge badge-success" style="font-size: 0.85rem; padding: 8px 14px;">
-                        <i class="fa-solid fa-circle-check"></i> Đã xác nhận yêu cầu trang trí
+                        <i class="fa-solid fa-circle-check"></i> Đã xác nhận
                     </span>
                 </c:if>
             </div>
         </div>
 
-        <!-- Category Quick-Filter Pills (All 11 Decor Service Categories) -->
-        <div class="flex flex-wrap gap-sm mb-3">
-            <a href="${ctx}/decor" class="btn btn-sm ${empty categoryFilter ? 'btn-primary' : 'btn-ghost'}">Tất cả dịch vụ</a>
-            <a href="${ctx}/decor?category=FLOWER#decor-services-list" class="btn btn-sm ${categoryFilter == 'FLOWER' ? 'btn-primary' : 'btn-ghost'}">Hoa tươi</a>
-            <a href="${ctx}/decor?category=CANDLE#decor-services-list" class="btn btn-sm ${categoryFilter == 'CANDLE' ? 'btn-primary' : 'btn-ghost'}">Nến</a>
-            <a href="${ctx}/decor?category=BALLOON#decor-services-list" class="btn btn-sm ${categoryFilter == 'BALLOON' ? 'btn-primary' : 'btn-ghost'}">Bóng bay</a>
-            <a href="${ctx}/decor?category=STRING_LIGHT#decor-services-list" class="btn btn-sm ${categoryFilter == 'STRING_LIGHT' ? 'btn-primary' : 'btn-ghost'}">Đèn dây</a>
-            <a href="${ctx}/decor?category=LED_LIGHT#decor-services-list" class="btn btn-sm ${categoryFilter == 'LED_LIGHT' ? 'btn-primary' : 'btn-ghost'}">Đèn LED</a>
-            <a href="${ctx}/decor?category=PHOTO_FRAME#decor-services-list" class="btn btn-sm ${categoryFilter == 'PHOTO_FRAME' ? 'btn-primary' : 'btn-ghost'}">Khung ảnh</a>
-            <a href="${ctx}/decor?category=MEMORY_PHOTO#decor-services-list" class="btn btn-sm ${categoryFilter == 'MEMORY_PHOTO' ? 'btn-primary' : 'btn-ghost'}">Ảnh kỷ niệm</a>
-            <a href="${ctx}/decor?category=WALKWAY#decor-services-list" class="btn btn-sm ${categoryFilter == 'WALKWAY' ? 'btn-primary' : 'btn-ghost'}">Lối đi</a>
-            <a href="${ctx}/decor?category=PRIVATE_ROOM#decor-services-list" class="btn btn-sm ${categoryFilter == 'PRIVATE_ROOM' ? 'btn-primary' : 'btn-ghost'}">Phòng riêng</a>
-            <a href="${ctx}/decor?category=COLOR_TONE#decor-services-list" class="btn btn-sm ${categoryFilter == 'COLOR_TONE' ? 'btn-primary' : 'btn-ghost'}">Theo tông màu</a>
-            <a href="${ctx}/decor?category=BANNER#decor-services-list" class="btn btn-sm ${categoryFilter == 'BANNER' ? 'btn-primary' : 'btn-ghost'}">Banner / bảng tên</a>
-        </div>
-
-        <!-- Search & Price Filter Bar -->
+        <!-- Unified Filter Bar -->
         <div class="card mb-3">
-            <div class="card-body">
-                <form method="get" action="${ctx}/decor" class="flex flex-wrap gap-md" style="align-items: flex-end;">
-                    <c:if test="${not empty categoryFilter}">
-                        <input type="hidden" name="category" value="<c:out value='${categoryFilter}'/>">
-                    </c:if>
-                    <div style="flex: 1; min-width: 200px;">
-                        <label class="form-label">Tìm dịch vụ trang trí</label>
-                        <input name="keyword" type="text" class="form-control" value="<c:out value='${keyword}'/>"
-                               placeholder="Hoa hồng, nến thơm, bóng bay, đèn LED, lối đi...">
-                    </div>
-                    <div style="width: 150px;">
-                        <label class="form-label">Giá tối đa (VNĐ)</label>
-                        <input name="maxPrice" type="number" step="50000" class="form-control" value="<c:out value='${maxPrice}'/>">
-                    </div>
-                    <div style="width: 170px;">
-                        <label class="form-label">Sắp xếp</label>
-                        <select name="sortBy" class="form-select">
-                            <option value="category" ${sortBy == 'category' ? 'selected' : ''}>Theo nhóm dịch vụ</option>
-                            <option value="price_asc" ${sortBy == 'price_asc' ? 'selected' : ''}>Giá thấp đến cao</option>
-                            <option value="price_desc" ${sortBy == 'price_desc' ? 'selected' : ''}>Giá cao đến thấp</option>
-                        </select>
-                    </div>
-                    <div class="flex gap-sm">
-                        <button type="submit" class="btn btn-primary btn-sm">Lọc</button>
+            <div class="card-body" style="padding: 14px 18px;">
+                <form method="get" action="${ctx}/decor" class="flex flex-wrap gap-sm" style="align-items: center;">
+                    <select name="category" class="form-select" style="width: 195px;" onchange="this.form.submit()">
+                        <option value="">Tất cả nhóm dịch vụ</option>
+                        <option value="FLOWER" ${categoryFilter == 'FLOWER' ? 'selected' : ''}>Hoa tươi</option>
+                        <option value="CANDLE" ${categoryFilter == 'CANDLE' ? 'selected' : ''}>Nến</option>
+                        <option value="BALLOON" ${categoryFilter == 'BALLOON' ? 'selected' : ''}>Bóng bay</option>
+                        <option value="STRING_LIGHT" ${categoryFilter == 'STRING_LIGHT' ? 'selected' : ''}>Đèn dây</option>
+                        <option value="LED_LIGHT" ${categoryFilter == 'LED_LIGHT' ? 'selected' : ''}>Đèn LED</option>
+                        <option value="PHOTO_FRAME" ${categoryFilter == 'PHOTO_FRAME' ? 'selected' : ''}>Khung ảnh</option>
+                        <option value="MEMORY_PHOTO" ${categoryFilter == 'MEMORY_PHOTO' ? 'selected' : ''}>Ảnh kỷ niệm</option>
+                        <option value="WALKWAY" ${categoryFilter == 'WALKWAY' ? 'selected' : ''}>Lối đi</option>
+                        <option value="PRIVATE_ROOM" ${categoryFilter == 'PRIVATE_ROOM' ? 'selected' : ''}>Phòng riêng</option>
+                        <option value="COLOR_TONE" ${categoryFilter == 'COLOR_TONE' ? 'selected' : ''}>Theo tông màu</option>
+                        <option value="BANNER" ${categoryFilter == 'BANNER' ? 'selected' : ''}>Banner / bảng tên</option>
+                    </select>
+                    <input name="keyword" type="text" class="form-control" style="flex: 1; min-width: 190px;"
+                           value="<c:out value='${keyword}'/>"
+                           placeholder="Tìm dịch vụ (hoa hồng, nến, bóng bay...)...">
+                    <input name="maxPrice" type="number" step="50000" class="form-control" style="width: 155px;"
+                           value="<c:out value='${maxPrice}'/>" placeholder="Giá tối đa (đ)">
+                    <select name="sortBy" class="form-select" style="width: 175px;">
+                        <option value="category" ${sortBy == 'category' ? 'selected' : ''}>Theo nhóm dịch vụ</option>
+                        <option value="price_asc" ${sortBy == 'price_asc' ? 'selected' : ''}>Giá thấp đến cao</option>
+                        <option value="price_desc" ${sortBy == 'price_desc' ? 'selected' : ''}>Giá cao đến thấp</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Lọc</button>
+                    <c:if test="${not empty categoryFilter or not empty keyword or not empty maxPrice or (not empty sortBy and sortBy != 'category')}">
                         <a href="${ctx}/decor" class="btn btn-ghost btn-sm">Đặt lại</a>
-                    </div>
+                    </c:if>
                 </form>
             </div>
         </div>
@@ -84,13 +73,22 @@
             <input type="hidden" id="selectedSampleImageUrl" name="selectedSampleImageUrl" value="<c:out value='${draft.selectedSampleImageUrl}'/>">
 
             <div class="grid grid-2" style="grid-template-columns: 1.25fr 0.75fr; align-items: start; gap: 20px;">
-                <!-- LEFT COLUMN -->
-                <div style="display: grid; gap: 20px;">
+                <!-- LEFT COLUMN: Flashcard 3 The -->
+                <div style="display: grid; gap: 14px;">
+                    <div class="grid grid-3" style="gap: 8px;">
+                        <button type="button" class="btn btn-primary btn-sm dc-fc-tab" data-card="1" onclick="showDecorCard(1)">1. Dịch vụ trang trí</button>
+                        <button type="button" class="btn btn-outline btn-sm dc-fc-tab" data-card="2" onclick="showDecorCard(2)">2. Phong cách bàn</button>
+                        <button type="button" class="btn btn-outline btn-sm dc-fc-tab" data-card="3" onclick="showDecorCard(3)">3. Ảnh mẫu &amp; tham khảo</button>
+                    </div>
+                    <div id="decorCard1" class="dc-fc-panel">
                     <!-- 1. Danh sách Dịch vụ Trang trí -->
                     <div id="decor-services-list" class="card">
-                        <div class="card-header flex-between">
+                        <div class="card-header flex-between flex-wrap gap-sm">
                             <h3 class="mb-0">1. Danh sách dịch vụ trang trí</h3>
-                            <span class="text-muted" style="font-size: 0.82rem;">Chọn số lượng cho từng hạng mục</span>
+                            <div class="flex gap-sm" style="align-items: center;">
+                                <input id="decorQuickSearch" type="search" class="form-control" style="width: 210px; padding: 6px 10px; font-size: 0.84rem;" placeholder="Lọc nhanh dịch vụ...">
+                                <span id="decorVisibleCount" class="text-muted" style="font-size: 0.8rem; white-space: nowrap;"></span>
+                            </div>
                         </div>
                         <div class="table-responsive">
                             <table class="data-table">
@@ -99,7 +97,7 @@
                                         <th>Tên dịch vụ trang trí</th>
                                         <th>Nhóm</th>
                                         <th>Đơn giá</th>
-                                        <th style="width: 115px;">Số lượng</th>
+                                        <th style="width: 140px; text-align: center;">Số lượng</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -114,22 +112,26 @@
                                         <c:otherwise>
                                             <c:forEach var="s" items="${decorServices}">
                                                 <c:set var="curQty" value="${not empty draft.decorServiceQuantities[s.serviceId] ? draft.decorServiceQuantities[s.serviceId] : 0}"/>
-                                                <tr>
+                                                <tr class="decor-svc-row" data-name="<c:out value='${s.serviceName}'/> <c:out value='${s.categoryLabel}'/>">
                                                     <td>
                                                         <strong><c:out value="${s.serviceName}"/></strong>
-                                                        <div class="text-muted" style="font-size: 0.75rem;"><code><c:out value="${s.serviceCode}"/></code></div>
                                                     </td>
                                                     <td><span class="badge badge-neutral"><c:out value="${s.categoryLabel}"/></span></td>
                                                     <td style="white-space: nowrap;"><strong><fmt:formatNumber value="${s.unitPrice}" type="number" groupingUsed="true"/> đ</strong></td>
                                                     <td>
-                                                        <input type="number" min="0" max="50"
-                                                               name="svcQty_${s.serviceId}"
-                                                               value="${curQty}"
-                                                               data-svc-id="${s.serviceId}"
-                                                               data-svc-name="<c:out value='${s.serviceName}'/>"
-                                                               data-svc-price="${s.unitPrice}"
-                                                               class="form-control svc-qty-input"
-                                                               style="padding: 6px 10px;">
+                                                        <div class="flex" style="align-items: center; justify-content: center; gap: 4px;">
+                                                            <button type="button" class="btn btn-outline btn-sm" style="width: 30px; height: 30px; padding: 0;" onclick="stepDecorQty(this, -1)" aria-label="Giảm">−</button>
+                                                            <input type="number" min="0" max="50" step="1" inputmode="numeric"
+                                                                   name="svcQty_${s.serviceId}"
+                                                                   value="${curQty}"
+                                                                   data-svc-id="${s.serviceId}"
+                                                                   data-svc-name="<c:out value='${s.serviceName}'/>"
+                                                                   data-svc-price="${s.unitPrice}"
+                                                                   oninput="this.value = this.value.replace(/[^0-9]/g, '');"
+                                                                   class="form-control svc-qty-input"
+                                                                   style="width: 52px; text-align: center; padding: 5px 4px;">
+                                                            <button type="button" class="btn btn-outline btn-sm" style="width: 30px; height: 30px; padding: 0;" onclick="stepDecorQty(this, 1)" aria-label="Tăng">+</button>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             </c:forEach>
@@ -139,11 +141,18 @@
                             </table>
                         </div>
                     </div>
+                    <div class="flex-between mt-2">
+                        <span></span>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="showDecorCard(2)">Tiếp tục · Phong cách bàn &rarr;</button>
+                    </div>
+                    </div>
 
-                    <!-- 1. Chọn phong cách trang trí bàn -->
+                    <div id="decorCard2" class="dc-fc-panel" style="display: none;">
+                    <!-- 2. Chọn phong cách trang trí bàn -->
                     <div class="card">
-                        <div class="card-header">
+                        <div class="card-header flex-between">
                             <h3 class="mb-0">2. Chọn phong cách trang trí bàn</h3>
+                            <span class="badge badge-neutral">Thẻ 2/3</span>
                         </div>
                         <div class="card-body">
                             <div class="grid grid-2" style="gap: 12px;">
@@ -181,11 +190,18 @@
                             </div>
                         </div>
                     </div>
+                    <div class="flex-between mt-2">
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="showDecorCard(1)">&larr; Quay lại dịch vụ</button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="showDecorCard(3)">Tiếp tục · Ảnh mẫu &rarr;</button>
+                    </div>
+                    </div>
 
+                    <div id="decorCard3" class="dc-fc-panel" style="display: none;">
                     <!-- 3. Yêu cầu trang trí theo hình ảnh mẫu & Tải hình ảnh tham khảo -->
                     <div class="card">
-                        <div class="card-header">
-                            <h3 class="mb-0">3. Trang trí theo hình ảnh mẫu &amp; tải ảnh tham khảo</h3>
+                        <div class="card-header flex-between">
+                            <h3 class="mb-0">3. Ảnh mẫu &amp; ảnh tham khảo (tùy chọn)</h3>
+                            <span class="badge badge-neutral">Thẻ 3/3</span>
                         </div>
                         <div class="card-body">
                             <div class="form-group">
@@ -230,6 +246,11 @@
                             </div>
                         </div>
                     </div>
+                    <div class="flex-between mt-2">
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="showDecorCard(2)">&larr; Quay lại phong cách</button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="openConfirmDecorModal()">Xác nhận trang trí &rarr;</button>
+                    </div>
+                    </div>
                 </div>
 
                 <!-- RIGHT COLUMN: Sticky Personalization, Cost Breakdown & Confirmation -->
@@ -239,25 +260,25 @@
                     </div>
                     <div class="card-body">
                         <!-- Tông màu trang trí -->
+                        <c:set var="curColorTone" value="${not empty draft.colorTone ? draft.colorTone : draft.themeColorTone}"/>
                         <div class="form-group">
-                            <label class="form-label">Màu sắc / tông màu trang trí</label>
-                            <input id="colorToneInput" name="colorTone" type="text" list="decorToneList" class="form-control"
-                                   value="<c:out value='${not empty draft.colorTone ? draft.colorTone : draft.themeColorTone}'/>"
-                                   placeholder="VD: Đỏ hoa hồng, Hồng Pastel, Vàng Champagne...">
-                            <datalist id="decorToneList">
+                            <label class="form-label" for="colorToneSelect">Màu sắc / tông màu trang trí</label>
+                            <select id="colorToneSelect" class="form-select">
+                                <option value="">-- Chọn tông màu trang trí --</option>
+                                <c:if test="${not empty selectedTheme and not empty selectedTheme.defaultColorTone}">
+                                    <option value="<c:out value='${selectedTheme.defaultColorTone}'/>"><c:out value="${selectedTheme.defaultColorTone}"/> (Gợi ý chủ đề)</option>
+                                </c:if>
                                 <c:forEach var="tone" items="${colorTones}">
-                                    <option value="<c:out value='${tone}'/>"></option>
+                                    <c:if test="${empty selectedTheme or tone != selectedTheme.defaultColorTone}">
+                                        <option value="<c:out value='${tone}'/>"><c:out value="${tone}"/></option>
+                                    </c:if>
                                 </c:forEach>
-                            </datalist>
-                            <c:if test="${not empty selectedTheme and not empty selectedTheme.defaultColorTone}">
-                                <div class="mt-1" style="font-size: 0.78rem;">
-                                    Gợi ý theo chủ đề:
-                                    <button type="button" class="badge badge-neutral" style="border: none; cursor: pointer;"
-                                            onclick="document.getElementById('colorToneInput').value='<c:out value='${selectedTheme.defaultColorTone}'/>';">
-                                        <c:out value="${selectedTheme.defaultColorTone}"/>
-                                    </button>
-                                </div>
-                            </c:if>
+                                <option value="__custom__">Tông màu khác (tự nhập)...</option>
+                            </select>
+                            <input id="colorToneInput" name="colorTone" type="text" class="form-control mt-2"
+                                   spellcheck="false" autocomplete="off" style="display: none;"
+                                   value="<c:out value='${curColorTone}'/>"
+                                   placeholder="Nhập tông màu bạn muốn...">
                         </div>
 
                         <div class="form-group">
@@ -268,7 +289,10 @@
 
                         <div class="form-group">
                             <label class="form-label">Giờ hoàn tất trang trí</label>
-                            <input id="deadlineInput" name="setupDeadlineTime" type="time" class="form-control" value="<c:out value='${draft.setupDeadlineTime}'/>">
+                            <input id="deadlineInput" name="setupDeadlineTime" type="time" class="form-control" min="${stayStart}" max="${stayEnd}" value="<c:out value='${draft.setupDeadlineTime}'/>">
+                            <c:if test="${not empty stayStart}">
+                                <div class="form-hint">Trong khung giờ đặt bàn: ${stayStart} – ${stayEnd}</div>
+                            </c:if>
                         </div>
 
                         <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--color-primary-soft); margin-bottom: 14px; cursor: pointer; font-size: 0.85rem;">
@@ -333,6 +357,11 @@
                                 Xác nhận &amp; đi tới đặt bàn &rarr;
                             </button>
                         </div>
+                    </div>
+                    <div class="flex-between mt-2">
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="showDecorCard(2)">&larr; Quay lại phong cách</button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="openConfirmDecorModal()">Xác nhận trang trí &rarr;</button>
+                    </div>
                     </div>
                 </div>
             </div>
@@ -473,11 +502,48 @@ function submitConfirmedAndCheckout() {
     submitConfirmedDecor(true);
 }
 
+function showDecorCard(n) {
+    [1, 2, 3].forEach(function (i) {
+        var el = document.getElementById('decorCard' + i);
+        if (el) el.style.display = (i === n) ? '' : 'none';
+    });
+    document.querySelectorAll('.dc-fc-tab').forEach(function (b) {
+        var active = Number(b.dataset.card) === n;
+        b.className = 'btn ' + (active ? 'btn-primary' : 'btn-outline') + ' btn-sm dc-fc-tab';
+    });
+}
+function stepDecorQty(btn, delta) {
+    const inp = btn.parentElement.querySelector('.svc-qty-input');
+    if (!inp) return;
+    const min = Number(inp.min || 0), max = Number(inp.max || 50);
+    const cur = Math.floor(Number(inp.value || 0)) || 0;
+    const next = Math.max(min, Math.min(max, cur + delta));
+    inp.value = next;
+    computeDecorSummary();
+}
+
+function filterDecorRows() {
+    const q = (document.getElementById('decorQuickSearch')?.value || '').trim().toLowerCase();
+    const rows = document.querySelectorAll('.decor-svc-row');
+    let shown = 0;
+    rows.forEach(r => {
+        const hay = (r.dataset.name || '').toLowerCase();
+        const match = !q || hay.includes(q);
+        r.style.display = match ? '' : 'none';
+        if (match) shown++;
+    });
+    const cnt = document.getElementById('decorVisibleCount');
+    if (cnt && rows.length) cnt.textContent = shown + '/' + rows.length + ' dịch vụ';
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.style-radio, .svc-qty-input').forEach(el => {
         el.addEventListener('change', computeDecorSummary);
         el.addEventListener('input', computeDecorSummary);
     });
+    const quickSearch = document.getElementById('decorQuickSearch');
+    if (quickSearch) quickSearch.addEventListener('input', filterDecorRows);
+    filterDecorRows();
     const photoInput = document.getElementById('referencePhotoInput');
     if (photoInput) {
         photoInput.addEventListener('change', (e) => {
@@ -489,6 +555,32 @@ document.addEventListener('DOMContentLoaded', () => {
                     document.getElementById('uploadedPreviewBox').style.display = 'block';
                 };
                 reader.readAsDataURL(file);
+            }
+        });
+    }
+    const toneSel = document.getElementById('colorToneSelect');
+    const toneInp = document.getElementById('colorToneInput');
+    if (toneSel && toneInp) {
+        const cur = (toneInp.value || '').trim();
+        const opts = Array.from(toneSel.options).map(o => o.value);
+        if (!cur) {
+            toneSel.value = '';
+            toneInp.style.display = 'none';
+        } else if (opts.indexOf(cur) !== -1) {
+            toneSel.value = cur;
+            toneInp.style.display = 'none';
+        } else {
+            toneSel.value = '__custom__';
+            toneInp.style.display = '';
+        }
+        toneSel.addEventListener('change', function () {
+            if (toneSel.value === '__custom__') {
+                toneInp.style.display = '';
+                if (opts.indexOf(toneInp.value) !== -1) toneInp.value = '';
+                toneInp.focus();
+            } else {
+                toneInp.value = toneSel.value;
+                toneInp.style.display = 'none';
             }
         });
     }

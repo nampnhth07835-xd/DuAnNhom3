@@ -567,8 +567,8 @@
                         </c:forEach>
                     </div>
                 </c:if>
-                <c:if test="${rv.isResponded and not empty rv.reviewResponse}">
-                    <div class="reply-box"><strong>Phản hồi từ nhà hàng:</strong> <c:out value="${rv.reviewResponse}"/></div>
+                <c:if test="${not empty rv.reviewResponse}">
+                    <div class="reply-box"><strong><i class="fa-solid fa-reply"></i> Phản hồi từ nhà hàng:</strong> <c:out value="${rv.reviewResponse}"/></div>
                 </c:if>
             </div>
         </c:forEach>

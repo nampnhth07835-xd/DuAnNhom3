@@ -82,6 +82,83 @@ public class CouponDAO extends BaseDAO {
         return list;
     }
 
+    /** Kho voucher cua khach: chi gom voucher rieng (boi thuong) hoac ma khach da nhap code luu ve. */
+    public List<Coupon> findWalletForUser(int userId) throws SQLException {
+        return findWalletForUser(userId, null);
+    }
+
+    public List<Coupon> findWalletForUser(int userId, BigDecimal subtotal) throws SQLException {
+        String sql = """
+                SELECT c.* FROM [coupons] c
+                WHERE c.[start_date] <= GETDATE() AND c.[end_date] >= GETDATE() AND c.[usage_limit] > 0
+                  AND ISNULL(c.[is_active], 1) = 1
+                  AND (c.[assigned_user_id] = ? OR EXISTS (
+                        SELECT 1 FROM [user_claimed_vouchers] ucv
+                        WHERE ucv.[user_id] = ? AND ucv.[coupon_id] = c.[coupon_id]
+                  ))
+                  AND NOT EXISTS (SELECT 1 FROM [bookings] ub WHERE ub.[user_id] = ? AND ub.[applied_coupon_code] = c.[code]
+                                  AND ub.[booking_status] <> 'CANCELLED')
+                ORDER BY c.[end_date] ASC
+                """;
+        List<Coupon> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setInt(2, userId);
+            ps.setInt(3, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(mapCoupon(rs));
+            }
+        }
+        BigDecimal base = subtotal != null && subtotal.signum() > 0 ? subtotal : new BigDecimal("1000000");
+        for (Coupon c : list) {
+            boolean eligible = base.compareTo(c.getMinOrderValue()) >= 0;
+            c.setEstimatedDiscount(eligible ? calculateDiscountAmount(c, base) : BigDecimal.ZERO);
+        }
+        list.sort((a, b) -> {
+            int cmp = b.getEstimatedDiscount().compareTo(a.getEstimatedDiscount());
+            if (cmp != 0) return cmp;
+            return Boolean.compare(b.isPersonal(), a.isPersonal());
+        });
+        return list;
+    }
+
+    public String claimCouponForUser(int userId, String rawCode) throws SQLException {
+        if (rawCode == null || rawCode.isBlank()) {
+            throw new IllegalArgumentException("Vui lòng nhập mã giảm giá.");
+        }
+        String code = rawCode.trim().toUpperCase();
+        Coupon c = findValidByCode(code);
+        if (c == null) {
+            throw new IllegalArgumentException("Mã '" + code + "' không tồn tại, chưa đến ngày áp dụng hoặc đã hết hạn.");
+        }
+        if (c.getAssignedUserId() != null && !c.getAssignedUserId().equals(userId)) {
+            throw new IllegalArgumentException("Mã '" + code + "' là voucher riêng của tài khoản khác.");
+        }
+        if (hasUserUsedCoupon(code, userId, null)) {
+            throw new IllegalArgumentException("Bạn đã sử dụng mã '" + code + "' cho một đơn đặt bàn khác.");
+        }
+        String checkSql = "SELECT 1 FROM [user_claimed_vouchers] WHERE [user_id] = ? AND [coupon_id] = ?";
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(checkSql)) {
+            ps.setInt(1, userId);
+            ps.setInt(2, c.getCouponId());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    throw new IllegalArgumentException("Mã '" + code + "' đã có trong kho voucher của bạn.");
+                }
+            }
+        }
+        String insSql = "INSERT INTO [user_claimed_vouchers] ([user_id], [coupon_id]) VALUES (?, ?)";
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(insSql)) {
+            ps.setInt(1, userId);
+            ps.setInt(2, c.getCouponId());
+            ps.executeUpdate();
+        }
+        return c.getCode();
+    }
+
     public Coupon findValidByCode(String code) throws SQLException {
         String sql = """
                 SELECT * FROM [coupons]

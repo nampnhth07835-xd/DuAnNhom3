@@ -82,65 +82,34 @@
     </c:if>
 
     <c:if test="${open}">
-        <form method="post" action="${ctx}/wait-order" id="woForm">
-            <input type="hidden" name="t" value="${fn:escapeXml(token)}">
-            <div class="tq-card">
-                <h2><i class="fa-solid fa-book-open"></i> Thực đơn · gọi món trước</h2>
-                <p class="tq-muted" style="margin-top: 0;">Chọn số lượng rồi bấm <strong>Gửi món gọi trước</strong>. Có thể sửa lại bất cứ lúc nào trước khi vào bàn (đặt về 0 để bỏ món).</p>
-                <input type="search" class="tq-search" id="woSearch" placeholder="Tìm món..." autocomplete="off">
-                <c:set var="lastCat" value=""/>
-                <c:forEach var="mi" items="${menuItems}">
-                    <c:if test="${mi.category != lastCat}"><div class="tq-cat" data-cat><c:out value="${mi.category}"/></div><c:set var="lastCat" value="${mi.category}"/></c:if>
-                    <div class="tq-item" data-name="${fn:escapeXml(fn:toLowerCase(mi.itemName))}" data-price="${mi.unitPrice}">
-                        <span><span class="nm"><c:out value="${mi.itemName}"/></span><br><span class="pr"><fmt:formatNumber value="${mi.unitPrice}" type="number" groupingUsed="true"/> đ</span></span>
-                        <span class="tq-qty">
-                            <button type="button" data-step="-1" aria-label="Bớt">−</button>
-                            <input type="number" name="qty_${mi.itemId}" min="0" max="20" value="${empty preorderQty[mi.itemId] ? 0 : preorderQty[mi.itemId]}" aria-label="Số lượng">
-                            <button type="button" data-step="1" aria-label="Thêm">+</button>
-                        </span>
-                    </div>
-                </c:forEach>
-            </div>
-            <div class="tq-bar"><div class="in">
-                <div style="flex: 1;"><div class="tq-muted">Tạm tính món gọi trước</div><strong id="woTotal" style="color: #7B1E3B;">0 đ</strong></div>
-                <button type="submit" class="tq-btn" style="width: auto; padding: 12px 18px;">Gửi món gọi trước</button>
-            </div></div>
-        </form>
+        <div class="tq-card" id="woMenuCard">
+            <h2><i class="fa-solid fa-book-open"></i> Thực đơn tham khảo trong lúc chờ</h2>
+            <p class="tq-muted" style="margin-top: 0;">Quý khách có thể xem trước các món của nhà hàng. Khi được xếp vào bàn, vui lòng quét mã QR trên bàn để gọi món.</p>
+            <input type="search" class="tq-search" id="woSearch" placeholder="Tìm món..." autocomplete="off">
+            <c:set var="lastCat" value=""/>
+            <c:forEach var="mi" items="${menuItems}">
+                <c:if test="${mi.category != lastCat}"><div class="tq-cat" data-cat><c:out value="${mi.category}"/></div><c:set var="lastCat" value="${mi.category}"/></c:if>
+                <div class="tq-item" data-name="${fn:escapeXml(fn:toLowerCase(mi.itemName))}">
+                    <span><span class="nm"><c:out value="${mi.itemName}"/></span><br><span class="pr"><fmt:formatNumber value="${mi.unitPrice}" type="number" groupingUsed="true"/> đ</span></span>
+                    <span class="tq-muted">Có sẵn</span>
+                </div>
+            </c:forEach>
+        </div>
     </c:if>
 </c:otherwise>
 </c:choose>
 </div>
 <script>
 (function () {
-    var form = document.getElementById('woForm');
-    if (!form) return;
-    function fmt(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ'; }
-    function recalc() {
-        var total = 0;
-        form.querySelectorAll('.tq-item').forEach(function (row) {
-            var q = parseInt(row.querySelector('input').value || '0', 10);
-            if (q > 0) total += q * Number(row.getAttribute('data-price') || 0);
-        });
-        document.getElementById('woTotal').textContent = fmt(total);
-    }
-    form.querySelectorAll('.tq-qty button').forEach(function (b) {
-        b.addEventListener('click', function () {
-            var inp = b.parentNode.querySelector('input');
-            var v = Math.max(0, Math.min(20, (parseInt(inp.value || '0', 10) || 0) + Number(b.getAttribute('data-step'))));
-            inp.value = v;
-            recalc();
-        });
-    });
-    form.querySelectorAll('.tq-qty input').forEach(function (i) { i.addEventListener('input', recalc); });
+    var box = document.getElementById('woMenuCard');
     var s = document.getElementById('woSearch');
-    if (s) s.addEventListener('input', function () {
+    if (box && s) s.addEventListener('input', function () {
         var q = s.value.trim().toLowerCase();
-        form.querySelectorAll('.tq-item').forEach(function (row) {
+        box.querySelectorAll('.tq-item').forEach(function (row) {
             row.style.display = !q || row.getAttribute('data-name').indexOf(q) !== -1 ? '' : 'none';
         });
-        form.querySelectorAll('[data-cat]').forEach(function (c) { c.style.display = q ? 'none' : ''; });
+        box.querySelectorAll('[data-cat]').forEach(function (c) { c.style.display = q ? 'none' : ''; });
     });
-    recalc();
 })();
 </script>
 </body>

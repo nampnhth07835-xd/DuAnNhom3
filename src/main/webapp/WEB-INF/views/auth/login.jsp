@@ -8,7 +8,7 @@
     <div class="container" style="max-width: 960px;">
         <div class="card" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
             <!-- Left Visual Story Panel -->
-            <div style="background: linear-gradient(155deg, #3A0D1D 0%, #7B1E3B 60%, #241017 100%); color: #FFF; padding: 42px 34px; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="background: #360E1D; color: #FFF; padding: 40px 32px; display: flex; flex-direction: column; justify-content: space-between;">
                 <div>
                     <div class="section-eyebrow" style="color: #F0CFA0;">
                         <i class="fa-solid fa-champagne-glasses"></i> <c:choose><c:when test="${not empty brandName}"><c:out value="${brandName}"/></c:when><c:otherwise>L'Amour Dining</c:otherwise></c:choose>
@@ -53,7 +53,7 @@
                         <label class="form-label" for="loginEmail">Email / tài khoản <span class="required">*</span></label>
                         <input id="loginEmail" name="email" type="text" class="form-control"
                                value="<c:out value='${emailValue}'/>"
-                               placeholder="ban@example.com"
+                               placeholder="bạn@example.com"
                                data-rules="required" autocomplete="username">
                     </div>
 

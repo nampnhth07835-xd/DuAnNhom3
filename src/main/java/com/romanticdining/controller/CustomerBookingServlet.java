@@ -36,6 +36,7 @@ public class CustomerBookingServlet extends HttpServlet {
     private static final Logger LOGGER = LoggerFactory.getLogger(CustomerBookingServlet.class);
     private final BookingService bookingService = new BookingService();
     private final RestaurantSpaceService spaceService = new RestaurantSpaceService();
+    private final com.romanticdining.service.PaymentCouponService paymentCouponService = new com.romanticdining.service.PaymentCouponService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -128,6 +129,7 @@ public class CustomerBookingServlet extends HttpServlet {
                     null, null, null, null, null));
             req.setAttribute("todayDate", LocalDate.now());
             req.setAttribute("maxDate", LocalDate.now().plusDays(com.romanticdining.service.BookingService.maxAdvanceDays()));
+            req.setAttribute("walletCoupons", paymentCouponService.getCouponsForBooking(bundle.booking(), bundle.bill()));
             req.setAttribute("pageTitle", "Chi tiết đơn " + bundle.booking().getBookingCode() + " | L'Amour Dining");
             req.getRequestDispatcher("/WEB-INF/views/booking/detail.jsp").forward(req, resp);
         } catch (BusinessException ex) {

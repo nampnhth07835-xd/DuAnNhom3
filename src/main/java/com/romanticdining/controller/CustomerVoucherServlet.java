@@ -25,7 +25,7 @@ import java.util.List;
 public class CustomerVoucherServlet extends HttpServlet {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CustomerVoucherServlet.class);
-    private final PaymentCouponService paymentCouponService = new PaymentCouponService();
+    private final com.romanticdining.dao.CouponDAO couponDAO = new com.romanticdining.dao.CouponDAO();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -36,7 +36,7 @@ public class CustomerVoucherServlet extends HttpServlet {
             return;
         }
         try {
-            req.setAttribute("vouchers", paymentCouponService.getCouponsForCustomer(customer.getUserId()));
+            req.setAttribute("vouchers", couponDAO.findWalletForUser(customer.getUserId()));
         } catch (SQLException ex) {
             LOGGER.error("Load customer vouchers failed", ex);
             req.setAttribute("vouchers", List.of());
@@ -45,5 +45,24 @@ public class CustomerVoucherServlet extends HttpServlet {
         req.setAttribute("currentUser", customer);
         req.setAttribute("pageTitle", "Phiếu giảm giá của tôi | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/account/vouchers.jsp").forward(req, resp);
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        User customer = SessionKeys.getCustomerUser(req);
+        if (customer == null) {
+            resp.sendRedirect(req.getContextPath() + "/auth/login?returnUrl=/account/vouchers");
+            return;
+        }
+        try {
+            String claimed = couponDAO.claimCouponForUser(customer.getUserId(), req.getParameter("claimCode"));
+            FlashMessageUtil.setSuccess(req, "Đã lưu mã " + claimed + " vào kho phiếu giảm giá của bạn.");
+        } catch (IllegalArgumentException ex) {
+            FlashMessageUtil.setError(req, ex.getMessage());
+        } catch (SQLException ex) {
+            LOGGER.error("Claim voucher failed", ex);
+            FlashMessageUtil.setError(req, "Không thể nhận mã lúc này, vui lòng thử lại.");
+        }
+        resp.sendRedirect(req.getContextPath() + "/account/vouchers");
     }
 }

@@ -19,14 +19,28 @@
                     <span class="badge badge-neutral">${fn:length(tables)} bàn</span>
                 </div>
                 <div class="flex flex-wrap gap-sm">
+                    <button type="button" class="btn btn-primary btn-sm sp-view-tab" data-view="all" onclick="switchSpaceTab('all', this)">Tất cả</button>
+                    <button type="button" class="btn btn-outline btn-sm sp-view-tab" data-view="areas" onclick="switchSpaceTab('areas', this)">Tầng &amp; khu vực</button>
+                    <button type="button" class="btn btn-outline btn-sm sp-view-tab" data-view="tables" onclick="switchSpaceTab('tables', this)">Danh sách bàn</button>
                     <button type="button" class="btn btn-outline btn-sm" onclick="openAreaModal()"><i class="fa-solid fa-layer-group"></i> Thêm khu vực</button>
                     <button type="button" class="btn btn-primary btn-sm" onclick="openTableModal()"><i class="fa-solid fa-plus"></i> Thêm bàn</button>
                 </div>
             </div>
         </div>
+        <script>
+        function switchSpaceTab(view, btn) {
+            document.querySelectorAll('.sp-view-tab').forEach(function (b) {
+                b.className = 'btn ' + (b === btn ? 'btn-primary' : 'btn-outline') + ' btn-sm sp-view-tab';
+            });
+            var areaCard = document.getElementById('spSectionAreas');
+            var tableCard = document.getElementById('spSectionTables');
+            if (areaCard) areaCard.style.display = (view === 'tables') ? 'none' : '';
+            if (tableCard) tableCard.style.display = (view === 'areas') ? 'none' : '';
+        }
+        </script>
 
         <%-- ================= 1. TANG & KHU VUC ================= --%>
-        <div class="card mb-3">
+        <div class="card mb-3" id="spSectionAreas">
             <div class="card-header">
                 <h3 class="mb-0"><i class="fa-solid fa-layer-group"></i> Tầng &amp; khu vực</h3>
                 <span class="text-muted" style="font-size: 0.82rem;">Ảnh không gian hiển thị cho khách ở trang đặt bàn</span>
@@ -80,7 +94,7 @@
         </div>
 
         <%-- ================= 2. BAN THEO TANG & KHU VUC ================= --%>
-        <div class="card">
+        <div class="card" id="spSectionTables">
             <div class="card-header">
                 <h3 class="mb-0"><i class="fa-solid fa-chair"></i> Bàn theo tầng &amp; khu vực</h3>
                 <span class="text-muted" style="font-size: 0.82rem;" id="spTableCount"></span>

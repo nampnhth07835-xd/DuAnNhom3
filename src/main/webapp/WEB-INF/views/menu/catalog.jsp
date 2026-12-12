@@ -74,11 +74,17 @@
             <div id="liveAllergyAlertText"></div>
         </div>
 
-        <%-- [VŨ - R229 & R224] Hàng đôi hiển thị Gợi ý Combo thông minh (bên trái) và Combo/Món yêu thích đã lưu (bên phải) --%>
+        <%-- [VŨ - R229 & R224] Thu gọn Gợi ý Combo thông minh & Yêu thích để giao diện đỡ rối mắt --%>
         <c:if test="${not empty requestScope.currentUser}">
-            <div class="grid grid-2 mb-3" style="gap: 18px; align-items: start;">
+            <details class="card mb-3">
+                <summary class="card-header flex-between" style="cursor: pointer; list-style: none;">
+                    <h4 class="mb-0"><i class="fa-solid fa-wand-sparkles" style="color: var(--color-accent-dark);"></i> Gợi ý combo thông minh &amp; món yêu thích đã lưu</h4>
+                    <span class="btn btn-outline btn-sm">Mở / Thu gọn</span>
+                </summary>
+                <div class="card-body">
+            <div class="grid grid-2" style="gap: 18px; align-items: start;">
                 <%-- [VŨ - R229] Gợi ý Combo thông minh theo ngân sách (budget) + sở thích ẩm thực + tự động loại Combo gây dị ứng --%>
-                <div class="card">
+                <div class="card" style="height: auto; align-self: start;">
                     <div class="card-header flex-between flex-wrap gap-sm">
                         <h4 class="mb-0"><i class="fa-solid fa-wand-sparkles" style="color: var(--color-accent-dark);"></i> Gợi ý combo thông minh · Gu ẩm thực &amp; dị ứng</h4>
                         <form method="get" action="${ctx}/menu" class="flex gap-sm" style="align-items: center;">
@@ -87,7 +93,7 @@
                             <button type="submit" class="btn btn-gold btn-sm">Gợi ý</button>
                         </form>
                     </div>
-                    <div class="card-body" style="display: grid; gap: 10px;">
+                    <div class="card-body" style="display: flex; flex-direction: column; gap: 10px;">
                         <c:choose>
                             <c:when test="${empty recommendedCombos}">
                                 <div class="text-muted" style="font-size: 0.86rem;">Không tìm thấy combo phù hợp hoàn toàn với ngân sách hoặc hồ sơ dị ứng hiện tại. Hãy thử tăng mức ngân sách gợi ý.</div>
@@ -120,19 +126,19 @@
                 </div>
 
                 <%-- [VŨ - R224] Danh sách Combo & Món ăn khách hàng đã bấm trái tim yêu thích --%>
-                <div id="favorites-section" class="card">
+                <div id="favorites-section" class="card" style="height: auto; align-self: start;">
                     <div class="card-header flex-between">
                         <h4 class="mb-0"><i class="fa-solid fa-heart" style="color: #B92B38;"></i> Combo &amp; món yêu thích đã lưu</h4>
                         <a href="${ctx}/favorites" class="btn btn-ghost btn-sm">Quản lý tất cả</a>
                     </div>
-                    <div class="card-body" style="display: grid; gap: 8px; max-height: 270px; overflow-y: auto;">
+                    <div class="card-body" style="display: flex; flex-direction: column; gap: 8px; max-height: 310px; overflow-y: auto;">
                         <c:choose>
                             <c:when test="${empty favoriteMenuItems}">
                                 <div class="text-muted" style="font-size: 0.86rem;">Bạn chưa lưu combo hay món ăn yêu thích nào. Hãy bấm biểu tượng trái tim ♥ trên món hoặc combo để lưu cho lần hẹn sau.</div>
                             </c:when>
                             <c:otherwise>
                                 <c:forEach var="fav" items="${favoriteMenuItems}">
-                                    <div class="flex-between gap-sm" style="padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 10px;">
+                                    <div class="flex-between gap-sm" style="flex: 0 0 auto; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 10px;">
                                         <div>
                                             <c:choose>
                                                 <c:when test="${not empty fav.comboId}">
@@ -141,20 +147,34 @@
                                                     <div class="text-muted" style="font-size: 0.78rem;"><fmt:formatNumber value="${fav.comboPrice}" type="number" groupingUsed="true"/> đ</div>
                                                 </c:when>
                                                 <c:otherwise>
-                                                    <span class="badge badge-neutral"><c:out value="${fav.itemCategory}"/></span>
+                                                    <span class="badge badge-neutral">
+                                                        <c:choose>
+                                                            <c:when test="${fav.itemCategory == 'APPETIZER'}">Khai vị</c:when>
+                                                            <c:when test="${fav.itemCategory == 'MAIN'}">Món chính</c:when>
+                                                            <c:when test="${fav.itemCategory == 'DESSERT'}">Tráng miệng</c:when>
+                                                            <c:when test="${fav.itemCategory == 'DRINK'}">Đồ uống</c:when>
+                                                            <c:otherwise><c:out value="${fav.itemCategory}"/></c:otherwise>
+                                                        </c:choose>
+                                                    </span>
                                                     <strong><c:out value="${fav.itemName}"/></strong>
-                                                    <div class="text-muted" style="font-size: 0.78rem;"><fmt:formatNumber value="${fav.itemPrice}" type="number" groupingUsed="true"/> đ · <c:out value="${fav.itemStatus}"/></div>
+                                                    <div class="text-muted" style="font-size: 0.78rem;"><fmt:formatNumber value="${fav.itemPrice}" type="number" groupingUsed="true"/> đ · ${fav.itemStatus == 'AVAILABLE' ? 'Có sẵn' : 'Tạm hết'}</div>
                                                 </c:otherwise>
                                             </c:choose>
                                         </div>
-                                        <div class="flex gap-sm">
-                                            <c:if test="${not empty fav.comboId}">
-                                                <form method="post" action="${ctx}/menu">
-                                                    <input type="hidden" name="action" value="quickSelectCombo">
-                                                    <input type="hidden" name="comboId" value="${fav.comboId}">
-                                                    <button type="submit" class="btn btn-outline btn-sm" style="padding: 4px 10px; font-size: 0.76rem;">Chọn</button>
-                                                </form>
-                                            </c:if>
+                                        <div class="flex gap-sm" style="flex-shrink: 0;">
+                                            <c:choose>
+                                                <c:when test="${not empty fav.comboId}">
+                                                    <form method="post" action="${ctx}/menu" style="margin: 0;">
+                                                        <input type="hidden" name="action" value="quickSelectCombo">
+                                                        <input type="hidden" name="comboId" value="${fav.comboId}">
+                                                        <button type="submit" class="btn btn-outline btn-sm" style="padding: 4px 10px; font-size: 0.76rem;">Chọn</button>
+                                                    </form>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <button type="button" class="btn btn-outline btn-sm" style="padding: 4px 10px; font-size: 0.76rem;"
+                                                            onclick="pickFavoriteDish(${fav.itemId})">+ Thêm</button>
+                                                </c:otherwise>
+                                            </c:choose>
                                         </div>
                                     </div>
                                 </c:forEach>
@@ -163,78 +183,80 @@
                     </div>
                 </div>
             </div>
+            </div>
+            </details>
         </c:if>
 
-        <%-- [VŨ - R217, R218, R228] Thanh tìm kiếm, lọc đa tiêu chí (từ khóa, loại Combo, dịp, ẩm thực, số món, nhóm món, chay, khoảng giá) & sắp xếp --%>
+        <%-- [VŨ - R217, R218, R228] Thanh tìm kiếm gọn, bộ lọc nâng cao thu gọn --%>
         <div class="card mb-3">
-            <div class="card-body">
-                <form method="get" action="${ctx}/menu" class="grid grid-4" style="gap: 12px; align-items: end;">
+            <div class="card-body" style="padding: 14px 18px;">
+                <form method="get" action="${ctx}/menu">
                     <input type="hidden" name="restaurantId" value="<c:out value='${restaurantId}'/>">
-                    <div>
-                        <label class="form-label">Từ khóa món / combo</label>
-                        <input name="keyword" type="text" class="form-control" value="<c:out value='${keyword}'/>" placeholder="Súp, Bò bít tết, Valentine...">
-                    </div>
-                    <div>
-                        <label class="form-label">Phân loại combo &amp; dịp đặc biệt</label>
-                        <div class="flex gap-sm">
-                            <select name="comboType" class="form-select">
-                                <option value="">Mọi loại combo</option>
-                                <option value="BASIC" ${comboTypeFilter == 'BASIC' ? 'selected' : ''}>Tiết kiệm</option>
-                                <option value="PREMIUM" ${comboTypeFilter == 'PREMIUM' ? 'selected' : ''}>Cao cấp</option>
-                                <option value="PROPOSAL" ${comboTypeFilter == 'PROPOSAL' ? 'selected' : ''}>Cầu hôn</option>
-                                <option value="SPECIAL" ${comboTypeFilter == 'SPECIAL' ? 'selected' : ''}>Đặc biệt</option>
-                                <option value="SEASONAL" ${comboTypeFilter == 'SEASONAL' ? 'selected' : ''}>Theo mùa</option>
-                            </select>
-                            <input name="occasion" type="text" class="form-control" value="<c:out value='${occasionFilter}'/>" placeholder="Valentine, Kỷ niệm...">
-                        </div>
-                    </div>
-                    <div>
-                        <label class="form-label">Ẩm thực / số món tối thiểu</label>
-                        <div class="flex gap-sm">
-                            <select name="cuisine" class="form-select" style="min-width: 0; flex: 1;">
-                                <option value="">Mọi ẩm thực</option>
-                                <c:forEach var="cu" items="${cuisines}">
-                                    <option value="<c:out value='${cu}'/>" ${cuisineFilter == cu ? 'selected' : ''}><c:out value="${cu}"/></option>
-                                </c:forEach>
-                            </select>
-                            <input name="minItems" type="number" min="1" max="15" class="form-control" style="width: 118px; min-width: 118px; flex: 0 0 118px;" value="<c:out value='${minItemsFilter}'/>" placeholder="Tối thiểu">
-                        </div>
-                    </div>
-                    <div>
-                        <label class="form-label">Nhóm món lẻ</label>
-                        <select name="category" class="form-select">
-                            <option value="">Tất cả nhóm món</option>
-                            <option value="APPETIZER" ${categoryFilter == 'APPETIZER' ? 'selected' : ''}>Khai vị</option>
-                            <option value="MAIN_COURSE" ${categoryFilter == 'MAIN_COURSE' ? 'selected' : ''}>Món chính</option>
-                            <option value="DESSERT" ${categoryFilter == 'DESSERT' ? 'selected' : ''}>Tráng miệng</option>
-                            <option value="DRINK" ${categoryFilter == 'DRINK' ? 'selected' : ''}>Đồ uống</option>
-                            <option value="WINE" ${categoryFilter == 'WINE' ? 'selected' : ''}>Rượu vang</option>
+                    <div class="flex flex-wrap gap-sm" style="align-items: center;">
+                        <input name="keyword" type="text" class="form-control" style="flex: 1; min-width: 200px;"
+                               value="<c:out value='${keyword}'/>" placeholder="Tìm món hoặc combo (Súp, Bò bít tết, Valentine...)...">
+                        <select name="comboType" class="form-select" style="width: 175px;">
+                            <option value="">Mọi loại combo</option>
+                            <option value="BASIC" ${comboTypeFilter == 'BASIC' ? 'selected' : ''}>Tiết kiệm</option>
+                            <option value="PREMIUM" ${comboTypeFilter == 'PREMIUM' ? 'selected' : ''}>Cao cấp</option>
+                            <option value="PROPOSAL" ${comboTypeFilter == 'PROPOSAL' ? 'selected' : ''}>Cầu hôn</option>
+                            <option value="SPECIAL" ${comboTypeFilter == 'SPECIAL' ? 'selected' : ''}>Đặc biệt</option>
+                            <option value="SEASONAL" ${comboTypeFilter == 'SEASONAL' ? 'selected' : ''}>Theo mùa</option>
                         </select>
-                    </div>
-                    <div>
-                        <label class="form-label">Giá từ (VNĐ)</label>
-                        <input name="minPrice" type="number" step="50000" min="0" class="form-control" value="<c:out value='${minPrice}'/>" placeholder="0 đ">
-                    </div>
-                    <div>
-                        <label class="form-label">Giá đến (VNĐ)</label>
-                        <input name="maxPrice" type="number" step="50000" min="0" class="form-control" value="<c:out value='${maxPrice}'/>" placeholder="Không giới hạn">
-                    </div>
-                    <div>
-                        <label class="form-label">Sắp xếp theo giá</label>
-                        <select name="sortBy" class="form-select">
+                        <select name="sortBy" class="form-select" style="width: 175px;">
                             <option value="price_asc" ${sortBy == 'price_asc' ? 'selected' : ''}>Giá thấp đến cao</option>
                             <option value="price_desc" ${sortBy == 'price_desc' ? 'selected' : ''}>Giá cao đến thấp</option>
                         </select>
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Lọc</button>
+                        <a href="${ctx}/menu" class="btn btn-ghost btn-sm">Đặt lại</a>
                     </div>
-                    <div style="grid-column: 1 / -1;" class="flex-between flex-wrap gap-sm">
-                        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem; cursor: pointer;">
-                            <input type="checkbox" name="vegetarian" value="1" ${vegetarianOnly ? 'checked' : ''}> Chỉ hiển thị món ăn chay
-                        </label>
-                        <div class="flex gap-sm">
-                            <a href="${ctx}/menu" class="btn btn-ghost btn-sm">Đặt lại bộ lọc</a>
-                            <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Lọc &amp; sắp xếp</button>
+                    <details class="mt-2" ${not empty occasionFilter or not empty cuisineFilter or not empty minItemsFilter or not empty categoryFilter or not empty minPrice or not empty maxPrice or vegetarianOnly ? 'open' : ''}>
+                        <summary class="text-muted" style="cursor: pointer; font-size: 0.84rem; user-select: none;">
+                            <i class="fa-solid fa-sliders"></i> Bộ lọc nâng cao (ẩm thực, dịp, nhóm món, khoảng giá, ăn chay)
+                        </summary>
+                        <div class="grid grid-4 mt-2" style="gap: 10px; align-items: end;">
+                            <div>
+                                <label class="form-label">Dịp đặc biệt</label>
+                                <input name="occasion" type="text" class="form-control" value="<c:out value='${occasionFilter}'/>" placeholder="Valentine, Kỷ niệm...">
+                            </div>
+                            <div>
+                                <label class="form-label">Ẩm thực / số món</label>
+                                <div class="flex gap-sm">
+                                    <select name="cuisine" class="form-select" style="min-width: 0; flex: 1;">
+                                        <option value="">Mọi ẩm thực</option>
+                                        <c:forEach var="cu" items="${cuisines}">
+                                            <option value="<c:out value='${cu}'/>" ${cuisineFilter == cu ? 'selected' : ''}><c:out value="${cu}"/></option>
+                                        </c:forEach>
+                                    </select>
+                                    <input name="minItems" type="number" min="1" max="15" class="form-control" style="width: 85px;" value="<c:out value='${minItemsFilter}'/>" placeholder="Số món">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="form-label">Nhóm món lẻ</label>
+                                <select name="category" class="form-select">
+                                    <option value="">Tất cả nhóm món</option>
+                                    <option value="APPETIZER" ${categoryFilter == 'APPETIZER' ? 'selected' : ''}>Khai vị</option>
+                                    <option value="MAIN_COURSE" ${categoryFilter == 'MAIN_COURSE' ? 'selected' : ''}>Món chính</option>
+                                    <option value="DESSERT" ${categoryFilter == 'DESSERT' ? 'selected' : ''}>Tráng miệng</option>
+                                    <option value="DRINK" ${categoryFilter == 'DRINK' ? 'selected' : ''}>Đồ uống</option>
+                                    <option value="WINE" ${categoryFilter == 'WINE' ? 'selected' : ''}>Rượu vang</option>
+                                </select>
+                            </div>
+                            <div class="flex gap-sm">
+                                <div style="flex: 1;">
+                                    <label class="form-label">Giá từ</label>
+                                    <input name="minPrice" type="number" step="50000" min="0" class="form-control" value="<c:out value='${minPrice}'/>" placeholder="0 đ">
+                                </div>
+                                <div style="flex: 1;">
+                                    <label class="form-label">Đến</label>
+                                    <input name="maxPrice" type="number" step="50000" min="0" class="form-control" value="<c:out value='${maxPrice}'/>" placeholder="Tối đa">
+                                </div>
+                            </div>
+                            <label style="grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 6px; font-size: 0.86rem; cursor: pointer;">
+                                <input type="checkbox" name="vegetarian" value="1" ${vegetarianOnly ? 'checked' : ''}> Chỉ hiển thị món ăn chay
+                            </label>
                         </div>
-                    </div>
+                    </details>
                 </form>
             </div>
         </div>
@@ -295,82 +317,41 @@
                                 </div>
                             </div>
 
-                            <h3 class="mb-1" style="font-size: 1.15rem;"><c:out value="${cb.comboName}"/></h3>
-                            <div class="text-muted" style="font-size: 0.8rem; margin-bottom: 8px;">
-                                <i class="fa-solid fa-store"></i> <c:out value="${cb.restaurantName}"/> · <c:out value="${cb.cuisineType}"/>
-                                <c:if test="${not empty cb.applicableSlotName}">
-                                    <br><i class="fa-regular fa-clock"></i> Áp dụng ca: <strong><c:out value="${cb.applicableSlotName}"/></strong>
-                                </c:if>
+                            <h3 class="mb-1" style="font-size: 1.12rem;"><c:out value="${cb.comboName}"/></h3>
+                            <div class="text-muted" style="font-size: 0.8rem; margin-bottom: 6px;">
+                                <c:out value="${cb.cuisineType}"/>
+                                <c:if test="${not empty cb.applicableSlotName}"> · Ca: <strong><c:out value="${cb.applicableSlotName}"/></strong></c:if>
                             </div>
-                            <p class="text-muted" style="font-size: 0.84rem; margin-bottom: 10px;"><c:out value="${cb.description}"/></p>
+                            <c:if test="${not empty cb.description}">
+                                <p class="text-muted" style="font-size: 0.83rem; margin-bottom: 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;"><c:out value="${cb.description}"/></p>
+                            </c:if>
 
                             <c:if test="${cb.allergenWarning}">
                                 <div class="badge badge-danger mb-2"><i class="fa-solid fa-triangle-exclamation"></i> Có món chứa chất dị ứng trong hồ sơ!</div>
                             </c:if>
                             <div class="live-allergen-tag badge badge-danger mb-2" style="display: none;"></div>
                             <c:if test="${cb.hasOutOfStockItem}">
-                                <div class="badge badge-warning mb-2"><i class="fa-solid fa-circle-exclamation"></i> Có món tạm hết — hãy chọn món thay thế</div>
+                                <div class="badge badge-warning mb-2"><i class="fa-solid fa-circle-exclamation"></i> Có món tạm hết — bấm Chi tiết để đổi món</div>
                             </c:if>
 
-                            <!-- Combo Items & Optional Swap (R219) -->
-                            <c:if test="${not empty cb.details}">
-                                <div style="font-size: 0.82rem; padding: 10px; background: var(--color-bg); border-radius: 8px; margin-bottom: 12px;">
-                                    <div style="font-weight: 600; margin-bottom: 6px;">Danh sách món &amp; giá gốc từng món:</div>
-                                    <c:forEach var="cd" items="${cb.details}">
-                                        <div style="margin-bottom: 6px;">
-                                            <div class="flex-between">
-                                                <span>
-                                                    • ${cd.quantity}x <c:out value="${cd.itemName}"/>
-                                                    <c:if test="${cd.itemStatus == 'OUT_OF_STOCK'}"><span class="badge badge-danger" style="font-size: 0.65rem;">Hết món</span></c:if>
-                                                </span>
-                                                <span class="text-muted" style="white-space: nowrap;"><fmt:formatNumber value="${cd.itemUnitPrice}" type="number" groupingUsed="true"/> đ</span>
-                                            </div>
-                                            <c:if test="${cd.optionalSwap}">
-                                                <span class="badge badge-info" style="font-size: 0.68rem;">Cho phép đổi món cùng loại</span>
-                                                <select name="swap_${cb.comboId}_${cd.itemId}" class="form-select mt-1 combo-swap-select"
-                                                        data-combo-id="${cb.comboId}" data-qty="${cd.quantity}"
-                                                        style="padding: 4px 8px; font-size: 0.78rem;">
-                                                    <option value="" data-surcharge="0">Giữ nguyên (<c:out value="${cd.itemName}"/>)</option>
-                                                    <c:forEach var="alt" items="${allAvailableMenuItems}">
-                                                        <c:if test="${alt.itemId != cd.itemId and not empty alt.category and not empty cd.itemCategory
-                                                                      and fn:toUpperCase(fn:trim(alt.category)) == fn:toUpperCase(fn:trim(cd.itemCategory))}">
-                                                            <c:set var="swapExtra" value="${alt.unitPrice - cd.itemUnitPrice}"/>
-                                                            <c:if test="${swapExtra < 0}"><c:set var="swapExtra" value="0"/></c:if>
-                                                            <option value="${alt.itemId}" data-surcharge="${swapExtra}"
-                                                                    ${draft.comboId == cb.comboId and draft.swappedComboItems[cd.itemId] == alt.itemId ? 'selected' : ''}>
-                                                                Đổi sang: <c:out value="${alt.itemName}"/>
-                                                                <c:choose>
-                                                                    <c:when test="${swapExtra > 0}">(+<fmt:formatNumber value="${swapExtra}" type="number" groupingUsed="true"/> đ/phần)</c:when>
-                                                                    <c:otherwise>(không phụ thu)</c:otherwise>
-                                                                </c:choose>
-                                                            </option>
-                                                        </c:if>
-                                                    </c:forEach>
-                                                </select>
-                                                <c:if test="${cd.quantity > 1}">
-                                                    <%-- Mon nhieu phan (VD 2x sup): chon doi bao nhieu phan, phan con lai giu mon goc --%>
-                                                    <c:set var="wantQty" value="${draft.comboId == cb.comboId ? draft.swappedComboQty[cd.itemId] : null}"/>
-                                                    <select name="swapqty_${cb.comboId}_${cd.itemId}" class="form-select mt-1 combo-swap-qty"
-                                                            data-for="swap_${cb.comboId}_${cd.itemId}" style="padding: 4px 8px; font-size: 0.78rem;">
-                                                        <c:forEach var="k" begin="1" end="${cd.quantity}">
-                                                            <c:set var="kk" value="${cd.quantity - k + 1}"/>
-                                                            <option value="${kk}" ${(empty wantQty and kk == cd.quantity) or wantQty == kk ? 'selected' : ''}>
-                                                                <c:choose>
-                                                                    <c:when test="${kk == cd.quantity}">Đổi cả ${kk} phần</c:when>
-                                                                    <c:otherwise>Chỉ đổi ${kk} phần, giữ ${cd.quantity - kk} phần <c:out value="${cd.itemName}"/></c:otherwise>
-                                                                </c:choose>
-                                                            </option>
-                                                        </c:forEach>
-                                                    </select>
-                                                </c:if>
-                                                <div class="text-muted" style="font-size: 0.72rem; margin-top: 2px;">Đổi sang món đắt hơn thì cộng phần chênh lệch; đổi sang món rẻ hơn không được hoàn tiền.</div>
-                                            </c:if>
-                                        </div>
-                                    </c:forEach>
-                                </div>
-                            </c:if>
+                            <%-- Lưu lựa chọn đổi món ẩn trong form; người dùng xem danh sách & đổi món trong popup Chi tiết --%>
+                            <div id="swapSummaryBadge_${cb.comboId}" class="badge badge-info mb-2" style="display: none; font-size: 0.72rem;"></div>
+                            <div style="display: none;">
+                                <c:forEach var="cd" items="${cb.details}">
+                                    <c:if test="${cd.optionalSwap}">
+                                        <c:set var="curAltId" value="${draft.comboId == cb.comboId ? draft.swappedComboItems[cd.itemId] : ''}"/>
+                                        <c:set var="curSwapQty" value="${draft.comboId == cb.comboId and not empty draft.swappedComboQty[cd.itemId] ? draft.swappedComboQty[cd.itemId] : cd.quantity}"/>
+                                        <input type="hidden" id="swapVal_${cb.comboId}_${cd.itemId}" name="swap_${cb.comboId}_${cd.itemId}"
+                                               class="combo-swap-hidden" data-combo-id="${cb.comboId}" data-item-id="${cd.itemId}"
+                                               data-qty="${cd.quantity}" data-unit-price="${cd.itemUnitPrice}" data-surcharge="0"
+                                               value="<c:out value='${curAltId}'/>">
+                                        <input type="hidden" id="swapQty_${cb.comboId}_${cd.itemId}" name="swapqty_${cb.comboId}_${cd.itemId}"
+                                               class="combo-swap-qty-hidden" value="<c:out value='${curSwapQty}'/>">
+                                    </c:if>
+                                </c:forEach>
+                            </div>
 
-                            <div class="flex-between" style="align-items: center;">
+                            <div class="flex-between mt-auto" style="align-items: center; padding-top: 8px;">
                                 <div>
                                     <c:if test="${cb.promoActiveNow}">
                                         <span class="text-muted" style="text-decoration: line-through; font-size: 0.84rem; margin-right: 6px;">
@@ -708,7 +689,7 @@
                         </c:when>
                         <c:otherwise>
                             <c:forEach var="po" items="${pastMenuOrders}">
-                                <div style="padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 10px;">
+                                <div class="hist-order-item" style="padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 10px;">
                                     <div class="flex-between flex-wrap gap-sm mb-2">
                                         <div>
                                             <span class="badge badge-primary"><c:out value="${po.bookingCode}"/></span>
@@ -748,8 +729,39 @@
                             </c:forEach>
                         </c:otherwise>
                     </c:choose>
+                    <div id="histPager" class="flex-between flex-wrap gap-sm mt-2" style="display: none; padding-top: 8px; border-top: 1px dashed var(--color-border);">
+                        <span id="histPageInfo" class="text-muted" style="font-size: 0.82rem;"></span>
+                        <div class="flex gap-sm">
+                            <button type="button" id="histPrev" class="btn btn-outline btn-sm">« Trước</button>
+                            <button type="button" id="histNext" class="btn btn-outline btn-sm">Sau »</button>
+                        </div>
+                    </div>
                 </div>
             </div>
+            <script>
+            (function () {
+                const items = Array.from(document.querySelectorAll('.hist-order-item'));
+                const pageSize = 5;
+                if (items.length <= pageSize) return;
+                let page = 1;
+                const totalPages = Math.ceil(items.length / pageSize);
+                const pager = document.getElementById('histPager');
+                const info = document.getElementById('histPageInfo');
+                const prev = document.getElementById('histPrev');
+                const next = document.getElementById('histNext');
+                pager.style.display = 'flex';
+                function render() {
+                    const from = (page - 1) * pageSize, to = from + pageSize;
+                    items.forEach(function (el, idx) { el.style.display = (idx >= from && idx < to) ? '' : 'none'; });
+                    info.textContent = 'Trang ' + page + ' / ' + totalPages + ' (' + items.length + ' đơn)';
+                    prev.disabled = page <= 1;
+                    next.disabled = page >= totalPages;
+                }
+                prev.onclick = function () { if (page > 1) { page--; render(); } };
+                next.onclick = function () { if (page < totalPages) { page++; render(); } };
+                render();
+            })();
+            </script>
         </c:if>
     </div>
 </main>
@@ -772,51 +784,149 @@
 <script>
 // [VŨ - R217 & R219] Dữ liệu JSON chi tiết Combo & từ khóa dị ứng hồ sơ do MenuComboServlet truyền xuống
 const COMBOS_META = <c:out value="${not empty combosMetaJson ? combosMetaJson : '[]'}" escapeXml="false"/>;
+const MENU_ITEMS_META = <c:out value="${not empty menuItemsMetaJson ? menuItemsMetaJson : '[]'}" escapeXml="false"/>;
 const PROFILE_ALLERGIES = <c:out value="${not empty profileAllergiesJson ? profileAllergiesJson : '[]'}" escapeXml="false"/>;
 
 function formatVnd(n) {
     return Number(n || 0).toLocaleString('vi-VN') + ' đ';
 }
-
-// [VŨ - R217 & R219] Mở Modal hiển thị chi tiết từng món trong Combo, so sánh tổng giá lẻ vs giá Combo và số tiền tiết kiệm
-function openComboDetailModal(comboId) {
-    var combo = null;
-    for (var i = 0; i < COMBOS_META.length; i++) {
-        if (COMBOS_META[i].comboId === comboId) { combo = COMBOS_META[i]; break; }
+function escHtml(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function menuItemById(id) {
+    const n = Number(id);
+    return MENU_ITEMS_META.find(m => Number(m.itemId) === n) || null;
+}
+function syncSwapHiddenMeta(comboId) {
+    let swapped = 0;
+    document.querySelectorAll('input.combo-swap-hidden[data-combo-id="' + comboId + '"]').forEach(function (inp) {
+        const altId = inp.value;
+        if (!altId) { inp.dataset.surcharge = '0'; return; }
+        swapped++;
+        const alt = menuItemById(altId);
+        const origPrice = Number(inp.dataset.unitPrice || 0);
+        inp.dataset.surcharge = alt ? String(Math.max(0, Number(alt.unitPrice || 0) - origPrice)) : '0';
+    });
+    const badge = document.getElementById('swapSummaryBadge_' + comboId);
+    if (badge) {
+        badge.style.display = swapped > 0 ? 'inline-block' : 'none';
+        if (swapped > 0) badge.textContent = 'Đã tùy chỉnh đổi ' + swapped + ' món';
     }
+}
+function pickFavoriteDish(itemId) {
+    switchMenuTab('items');
+    const inp = document.querySelector('input[name="extraQty_' + itemId + '"]');
+    if (inp) {
+        inp.value = String(Math.max(1, parseInt(inp.value || '0', 10) + 1));
+        recalcLiveCart();
+        scanRealtimeAllergies();
+        inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        App.toast('Đã thêm món vào giỏ thực đơn. Nhớ bấm Lưu vào giỏ!', 'success');
+    }
+}
+
+// [VŨ - R217 & R219] Mở Modal hiển thị chi tiết từng món trong Combo, so sánh tổng giá lẻ vs giá Combo, tiết kiệm & đổi món
+function openComboDetailModal(comboId) {
+    var combo = COMBOS_META.find(c => c.comboId === comboId) || null;
     if (!combo) return;
     document.getElementById('cdModalTitle').textContent = combo.comboName;
 
     var html = '<div style="margin-bottom: 12px; font-size: 0.88rem;">';
-    html += '<strong>' + (combo.restaurantName || '') + '</strong> · ' + (combo.cuisineType || '');
-    if (combo.applicableSlotName) html += ' · Áp dụng ca: <strong>' + combo.applicableSlotName + '</strong>';
-    if (combo.description) html += '<p class="text-muted mt-1 mb-0">' + combo.description + '</p>';
+    html += '<strong>' + escHtml(combo.restaurantName) + '</strong> · ' + escHtml(combo.cuisineType);
+    if (combo.applicableSlotName) html += ' · Áp dụng ca: <strong>' + escHtml(combo.applicableSlotName) + '</strong>';
+    if (combo.description) html += '<p class="text-muted mt-1 mb-0">' + escHtml(combo.description) + '</p>';
     html += '</div>';
 
-    html += '<table class="data-table" style="font-size: 0.84rem;"><thead><tr><th>Món trong Combo</th><th>SL</th><th>Đơn giá lẻ</th><th>Ghi chú</th></tr></thead><tbody>';
+    html += '<table class="data-table" style="font-size: 0.84rem;"><thead><tr><th>Món trong Combo</th><th>SL</th><th>Đơn giá lẻ</th><th>Ghi chú &amp; đổi món</th></tr></thead><tbody>';
     var details = combo.details || [];
     for (var j = 0; j < details.length; j++) {
         var d = details[j];
-        var note = d.optionalSwap ? '<span class="badge badge-info">Cho phép đổi</span>' : '<span class="badge badge-neutral">Mặc định</span>';
-        if (d.allergens) note += '<div style="font-size: 0.74rem; color: #B92B38;">Dị ứng: ' + d.allergens + '</div>';
-        html += '<tr><td><strong>' + d.itemName + '</strong></td><td>' + d.quantity + '</td><td>' + formatVnd(d.unitPrice) + '</td><td>' + note + '</td></tr>';
+        var note = d.optionalSwap ? '<span class="badge badge-info">Cho phép đổi món cùng loại</span>' : '<span class="badge badge-neutral">Mặc định</span>';
+        if (d.itemStatus === 'OUT_OF_STOCK') note += ' <span class="badge badge-danger">Hết món</span>';
+        if (d.allergens) note += '<div style="font-size: 0.74rem; color: #B92B38;">Dị ứng: ' + escHtml(d.allergens) + '</div>';
+        if (d.optionalSwap) {
+            var curVal = (document.getElementById('swapVal_' + comboId + '_' + d.itemId) || {}).value || '';
+            var curQty = (document.getElementById('swapQty_' + comboId + '_' + d.itemId) || {}).value || String(d.quantity || 1);
+            var cat = (d.category || '').trim().toUpperCase();
+            var alts = MENU_ITEMS_META.filter(function (m) {
+                return Number(m.itemId) !== Number(d.itemId) && (m.category || '').trim().toUpperCase() === cat;
+            });
+            note += '<select class="form-select mt-1 cd-modal-swap" data-item-id="' + d.itemId + '" data-unit-price="' + d.unitPrice + '" style="padding: 5px 8px; font-size: 0.8rem;">';
+            note += '<option value="">Giữ nguyên (' + escHtml(d.itemName) + ')</option>';
+            for (var k = 0; k < alts.length; k++) {
+                var a = alts[k];
+                var extra = Math.max(0, Number(a.unitPrice || 0) - Number(d.unitPrice || 0));
+                note += '<option value="' + a.itemId + '" ' + (String(a.itemId) === String(curVal) ? 'selected' : '') + '>'
+                    + 'Đổi sang: ' + escHtml(a.itemName) + (extra > 0 ? ' (+' + formatVnd(extra) + '/phần)' : ' (không phụ thu)')
+                    + '</option>';
+            }
+            note += '</select>';
+            if (d.quantity > 1) {
+                note += '<select class="form-select mt-1 cd-modal-swap-qty" data-item-id="' + d.itemId + '" style="padding: 5px 8px; font-size: 0.8rem; ' + (curVal ? '' : 'display:none;') + '">';
+                for (var kk = d.quantity; kk >= 1; kk--) {
+                    var label = kk === d.quantity ? ('Đổi cả ' + kk + ' phần') : ('Chỉ đổi ' + kk + ' phần, giữ ' + (d.quantity - kk) + ' phần ' + escHtml(d.itemName));
+                    note += '<option value="' + kk + '" ' + (String(kk) === String(curQty) ? 'selected' : '') + '>' + label + '</option>';
+                }
+                note += '</select>';
+            }
+            note += '<div class="text-muted" style="font-size: 0.72rem; margin-top: 2px;">Đổi món đắt hơn tính chênh lệch; món rẻ hơn không hoàn tiền.</div>';
+        }
+        html += '<tr><td><strong>' + escHtml(d.itemName) + '</strong></td><td>' + d.quantity + '</td><td style="white-space:nowrap;">' + formatVnd(d.unitPrice) + '</td><td>' + note + '</td></tr>';
     }
     html += '</tbody></table>';
 
-    html += '<div style="margin-top: 14px; padding: 12px; border-radius: 10px; background: var(--color-accent-soft);">';
-    html += '<div class="flex-between"><span>Tổng giá gọi từng món lẻ:</span><span>' + formatVnd(combo.originalItemsTotal) + '</span></div>';
-    html += '<div class="flex-between" style="margin-top: 4px;"><strong>Giá gói Combo áp dụng:</strong><strong style="color: var(--color-primary); font-size: 1.1rem;">' + formatVnd(combo.effectivePrice) + '</strong></div>';
-    if (Number(combo.savingsAmount || 0) > 0) {
-        html += '<div class="flex-between" style="margin-top: 4px; color: var(--color-success);"><span>Tiết kiệm được:</span><strong>' + formatVnd(combo.savingsAmount) + '</strong></div>';
-    }
-    html += '</div>';
+    html += '<div id="cdModalTotals" style="margin-top: 14px; padding: 12px; border-radius: 10px; background: var(--color-accent-soft);"></div>';
 
-    document.getElementById('cdModalBody').innerHTML = html;
+    var body = document.getElementById('cdModalBody');
+    body.innerHTML = html;
+
+    function renderModalTotals() {
+        var swapFee = 0;
+        document.querySelectorAll('input.combo-swap-hidden[data-combo-id="' + comboId + '"]').forEach(function (inp) {
+            if (!inp.value) return;
+            var qEl = document.getElementById('swapQty_' + comboId + '_' + inp.dataset.itemId);
+            swapFee += Number(inp.dataset.surcharge || 0) * Number(qEl ? qEl.value : (inp.dataset.qty || 1));
+        });
+        var tHtml = '<div class="flex-between"><span>Tổng giá gọi từng món lẻ:</span><span>' + formatVnd(combo.originalItemsTotal) + '</span></div>';
+        tHtml += '<div class="flex-between" style="margin-top: 4px;"><span>Giá gốc gói Combo:</span><strong>' + formatVnd(combo.effectivePrice) + '</strong></div>';
+        if (swapFee > 0) {
+            tHtml += '<div class="flex-between" style="margin-top: 4px; color: var(--color-warning, #b7791f);"><span>Phụ thu đổi món:</span><strong>+' + formatVnd(swapFee) + '</strong></div>';
+        }
+        tHtml += '<div class="flex-between" style="margin-top: 4px;"><strong>Tổng sau tùy chỉnh:</strong><strong style="color: var(--color-primary); font-size: 1.1rem;">' + formatVnd(Number(combo.effectivePrice || 0) + swapFee) + '</strong></div>';
+        if (Number(combo.savingsAmount || 0) > 0) {
+            tHtml += '<div class="flex-between" style="margin-top: 4px; color: var(--color-success);"><span>Tiết kiệm được:</span><strong>' + formatVnd(combo.savingsAmount) + '</strong></div>';
+        }
+        document.getElementById('cdModalTotals').innerHTML = tHtml;
+    }
+
+    body.querySelectorAll('.cd-modal-swap').forEach(function (sel) {
+        sel.addEventListener('change', function () {
+            var itemId = sel.dataset.itemId;
+            var hid = document.getElementById('swapVal_' + comboId + '_' + itemId);
+            if (hid) hid.value = sel.value;
+            var qSel = body.querySelector('.cd-modal-swap-qty[data-item-id="' + itemId + '"]');
+            if (qSel) qSel.style.display = sel.value ? '' : 'none';
+            syncSwapHiddenMeta(comboId);
+            renderModalTotals();
+            recalcLiveCart();
+        });
+    });
+    body.querySelectorAll('.cd-modal-swap-qty').forEach(function (qSel) {
+        qSel.addEventListener('change', function () {
+            var qHid = document.getElementById('swapQty_' + comboId + '_' + qSel.dataset.itemId);
+            if (qHid) qHid.value = qSel.value;
+            renderModalTotals();
+            recalcLiveCart();
+        });
+    });
+    renderModalTotals();
+
     document.getElementById('cdSelectBtn').onclick = function() {
         var radio = document.querySelector('input.combo-radio[value="' + comboId + '"]');
         if (radio) {
             radio.checked = true;
             recalcLiveCart();
+            scanRealtimeAllergies();
         }
         App.closeModal('comboDetailModal');
         App.toast('Đã chọn ' + combo.comboName + '. Nhớ bấm Lưu vào Giỏ thực đơn!', 'success');
@@ -833,13 +943,12 @@ function recalcLiveCart() {
         var cName = checkedCombo.dataset.comboName || ('Combo #' + checkedCombo.value);
         var cPrice = Number(checkedCombo.dataset.comboPrice || 0);
         total += cPrice;
-        lines.push('<div class="flex-between"><span><span class="badge badge-gold">Combo</span> ' + cName + '</span><strong>' + formatVnd(cPrice) + '</strong></div>');
+        lines.push('<div class="flex-between"><span><span class="badge badge-gold">Combo</span> ' + escHtml(cName) + '</span><strong>' + formatVnd(cPrice) + '</strong></div>');
         var swapExtra = 0;
-        document.querySelectorAll('select.combo-swap-select[data-combo-id="' + checkedCombo.value + '"]').forEach(function(sel) {
-            var opt = sel.options[sel.selectedIndex];
-            if (!opt || !sel.value) return;
-            var qs = document.querySelector('select.combo-swap-qty[data-for="' + sel.name + '"]');
-            swapExtra += Number(opt.dataset.surcharge || 0) * Number(qs ? qs.value : (sel.dataset.qty || 1));
+        document.querySelectorAll('input.combo-swap-hidden[data-combo-id="' + checkedCombo.value + '"]').forEach(function(inp) {
+            if (!inp.value) return;
+            var qEl = document.getElementById('swapQty_' + checkedCombo.value + '_' + inp.dataset.itemId);
+            swapExtra += Number(inp.dataset.surcharge || 0) * Number(qEl ? qEl.value : (inp.dataset.qty || 1));
         });
         if (swapExtra > 0) {
             total += swapExtra;
@@ -929,23 +1038,10 @@ function scanRealtimeAllergies() {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
+    COMBOS_META.forEach(function(c) { syncSwapHiddenMeta(c.comboId); });
     recalcLiveCart();
     scanRealtimeAllergies();
 
-    // O "so phan doi" chi hien khi da chon mon doi
-    function syncSwapQty() {
-        document.querySelectorAll('select.combo-swap-qty').forEach(function(q) {
-            var s = document.querySelector('select[name="' + q.dataset.for + '"]');
-            q.style.display = s && s.value ? '' : 'none';
-        });
-    }
-    document.querySelectorAll('select.combo-swap-select').forEach(function(s) {
-        s.addEventListener('change', function() { syncSwapQty(); recalcLiveCart(); });
-    });
-    document.querySelectorAll('select.combo-swap-qty').forEach(function(q) {
-        q.addEventListener('change', recalcLiveCart);
-    });
-    syncSwapQty();
     document.querySelectorAll('input.combo-radio').forEach(function(r) {
         r.addEventListener('change', function() { recalcLiveCart(); scanRealtimeAllergies(); });
     });

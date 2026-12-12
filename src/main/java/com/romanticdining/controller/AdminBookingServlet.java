@@ -1154,6 +1154,9 @@ public class AdminBookingServlet extends BaseAdminServlet {
         draft.setFoodAllergies(getStr(req, "foodAllergies"));
         draft.setThemeId(getIntOrNull(req, "themeId"));
         draft.setDecorStyleId(getIntOrNull(req, "decorStyleId"));
+        java.time.LocalTime setupDeadline = getTime(req, "setupDeadlineTime");
+        com.romanticdining.util.StayWindow.require(draft, setupDeadline, "Giờ hoàn tất trang trí");
+        draft.setSetupDeadlineTime(setupDeadline);
         // Banh / hoa & qua: tuy chinh va tinh gia giong het trang khach (CakeGiftService kiem tra co, vi, nen, gio trong khung ngoi)
         com.romanticdining.service.CakeGiftService cakeGift = new com.romanticdining.service.CakeGiftService();
         cakeGift.applyCakeToDraft(draft, getIntOrNull(req, "cakeId"), getStr(req, "cakeWrittenText"), null,

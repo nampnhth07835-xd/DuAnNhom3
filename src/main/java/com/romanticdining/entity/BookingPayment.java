@@ -21,6 +21,8 @@ public class BookingPayment implements Serializable {
     private LocalDateTime paidAt;
     private BigDecimal cashReceived; // tien khach dua (tien mat)
     private BigDecimal changeAmount; // tien thoi lai
+    private Integer collectedByStaffId;
+    private String collectedByName;
 
     // Transient joined fields
     private String bookingCode;
@@ -54,6 +56,10 @@ public class BookingPayment implements Serializable {
     public void setCashReceived(BigDecimal cashReceived) { this.cashReceived = cashReceived; }
     public BigDecimal getChangeAmount() { return changeAmount; }
     public void setChangeAmount(BigDecimal changeAmount) { this.changeAmount = changeAmount; }
+    public Integer getCollectedByStaffId() { return collectedByStaffId; }
+    public void setCollectedByStaffId(Integer collectedByStaffId) { this.collectedByStaffId = collectedByStaffId; }
+    public String getCollectedByName() { return collectedByName; }
+    public void setCollectedByName(String collectedByName) { this.collectedByName = collectedByName; }
 
     public String getPaymentMethodLabel() {
         if ("CASH".equalsIgnoreCase(paymentMethod)) return "Tiền mặt";

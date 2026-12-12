@@ -50,9 +50,10 @@ public final class SchemaUpgrader {
             "IF COL_LENGTH('dbo.coupons', 'source_complaint_id') IS NULL ALTER TABLE dbo.[coupons] ADD [source_complaint_id] INT NULL",
             // Ma giam gia da ap cho don -> hoan lai luot dung khi don bi huy / tu huy do qua han coc
             "IF COL_LENGTH('dbo.bookings', 'applied_coupon_code') IS NULL ALTER TABLE dbo.[bookings] ADD [applied_coupon_code] VARCHAR(50) NULL",
-            // Ghi nhan khach dua tien mat & tien thoi lai tren tung giao dich
+            // Ghi nhan khach dua tien mat & tien thoi lai tren tung giao dich + nhan vien thu tien
             "IF COL_LENGTH('dbo.booking_payments', 'cash_received') IS NULL ALTER TABLE dbo.[booking_payments] ADD [cash_received] DECIMAL(18,2) NULL",
             "IF COL_LENGTH('dbo.booking_payments', 'change_amount') IS NULL ALTER TABLE dbo.[booking_payments] ADD [change_amount] DECIMAL(18,2) NULL",
+            "IF COL_LENGTH('dbo.booking_payments', 'collected_by_staff_id') IS NULL ALTER TABLE dbo.[booking_payments] ADD [collected_by_staff_id] INT NULL",
             // So do nhieu tang: moi khu vuc / tuong thuoc 1 tang
             "IF COL_LENGTH('dbo.restaurant_areas', 'floor_number') IS NULL ALTER TABLE dbo.[restaurant_areas] ADD [floor_number] INT NOT NULL CONSTRAINT DF_rds_area_floor DEFAULT 1",
             "IF COL_LENGTH('dbo.restaurant_areas', 'floor_name') IS NULL ALTER TABLE dbo.[restaurant_areas] ADD [floor_name] NVARCHAR(50) NULL",
@@ -167,6 +168,16 @@ public final class SchemaUpgrader {
             """,
             // Duong dan rieng cho thong bao khong gan voi don (VD: tin nhan chat -> /chat?c=..)
             "IF COL_LENGTH('dbo.staff_notifications', 'link_path') IS NULL ALTER TABLE dbo.[staff_notifications] ADD [link_path] NVARCHAR(300) NULL",
+            // Kho voucher khach tu nhap ma luu ve tai khoan
+            """
+            IF OBJECT_ID('dbo.user_claimed_vouchers', 'U') IS NULL
+            CREATE TABLE dbo.[user_claimed_vouchers] (
+                [user_id] INT NOT NULL,
+                [coupon_id] INT NOT NULL,
+                [claimed_at] DATETIME2 NOT NULL CONSTRAINT [DF_user_claimed_vouchers_at] DEFAULT SYSDATETIME(),
+                CONSTRAINT [PK_user_claimed_vouchers] PRIMARY KEY ([user_id], [coupon_id])
+            )
+            """,
             // ---- Phase B: hang cho (waitlist) ----
             """
             IF OBJECT_ID('dbo.waitlist_entries', 'U') IS NULL

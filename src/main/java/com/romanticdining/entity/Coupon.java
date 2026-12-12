@@ -76,5 +76,17 @@ public class Coupon implements Serializable {
                 && (startDate == null || !now.isBefore(startDate))
                 && (endDate == null || !now.isAfter(endDate));
     }
+
+    public boolean isUpcoming() {
+        LocalDateTime now = LocalDateTime.now();
+        return enabled && usageLimit > 0 && startDate != null && now.isBefore(startDate);
+    }
+
+    public String getStatusText() {
+        if (isActiveNow()) return "Đang hiệu lực";
+        if (!enabled) return "Đã tắt";
+        if (isExpired()) return "Hết hiệu lực";
+        return "Chưa đến ngày áp dụng";
+    }
 }
 //hj

@@ -1,16 +1,16 @@
 <%@ page pageEncoding="UTF-8" %>
 <%-- Khung chat noi o trang khach: tro ly tu dong (du lieu that tu DB) + chuyen nhan vien tu van. Hoi tin moi 2,5 giay/lan khi mo. --%>
 <style>
-    .lc-fab { position: fixed; right: 20px; bottom: 20px; z-index: 1200; width: 58px; height: 58px; border-radius: 50%; border: 0; cursor: pointer;
-        background: linear-gradient(135deg, #7B1E3B, #B83B5E); color: #fff; font-size: 1.45rem; box-shadow: 0 10px 28px rgba(123, 30, 59, .35); }
-    .lc-fab:hover { transform: translateY(-2px); }
+    .lc-fab { position: fixed; right: 20px; bottom: 20px; z-index: 1200; width: 52px; height: 52px; border-radius: 50%; border: 0; cursor: pointer;
+        background: #7B1E3B; color: #fff; font-size: 1.3rem; box-shadow: 0 8px 20px rgba(31, 25, 28, .22); transition: background-color .18s ease, transform .12s ease; }
+    .lc-fab:hover { background: #5B132A; }
     .lc-fab .lc-badge { position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px; border-radius: 999px; background: #DC2626; color: #fff;
-        font-size: .72rem; font-weight: 800; line-height: 20px; padding: 0 5px; }
+        font-size: .72rem; font-weight: 700; line-height: 20px; padding: 0 5px; }
     .lc-fab .lc-badge[hidden], .lc-box[hidden], .lc-name[hidden], .lc-restart[hidden],
     .lc-quick[hidden], .lc-form[hidden], .lc-head .lc-end[hidden] { display: none; }
-    .lc-box { position: fixed; right: 20px; bottom: 88px; z-index: 1201; width: 370px; max-width: calc(100vw - 24px); height: 540px; max-height: calc(100vh - 110px);
-        background: #fff; border-radius: 18px; box-shadow: 0 18px 50px rgba(43, 29, 34, .28); display: flex; flex-direction: column; overflow: hidden; font-size: .9rem; }
-    .lc-head { background: linear-gradient(135deg, #7B1E3B, #B83B5E); color: #fff; padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
+    .lc-box { position: fixed; right: 20px; bottom: 84px; z-index: 1201; width: 370px; max-width: calc(100vw - 24px); height: 540px; max-height: calc(100vh - 110px);
+        background: #fff; border: 1px solid #E8DDD6; border-radius: 16px; box-shadow: 0 18px 40px rgba(31, 25, 28, .18); display: flex; flex-direction: column; overflow: hidden; font-size: .9rem; }
+    .lc-head { background: #7B1E3B; color: #fff; padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
     .lc-head b { display: block; font-size: .98rem; }
     .lc-head small { opacity: .85; font-size: .76rem; }
     .lc-head .lc-x { margin-left: auto; background: none; border: 0; color: #fff; font-size: 1.1rem; cursor: pointer; }
@@ -21,7 +21,7 @@
     .lc-msg.CUSTOMER { align-self: flex-end; background: #7B1E3B; color: #fff; }
     .lc-msg.BOT { align-self: flex-start; background: #fff; border: 1px solid #EADFD8; color: #2B1D22; }
     .lc-msg.STAFF { align-self: flex-start; background: #ECFDF5; border: 1px solid #A7F3D0; color: #064E3B; }
-    .lc-msg.SYSTEM { align-self: center; background: none; color: #8A7A72; font-size: .76rem; font-style: italic; text-align: center; }
+    .lc-msg.SYSTEM { align-self: center; background: none; color: #8A7A72; font-size: .76rem; text-align: center; }
     .lc-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px 0; background: #fff; border-top: 1px solid #F0E6E0; }
     .lc-quick button { border: 1px solid #E5C9D3; background: #FDF4F7; color: #7B1E3B; border-radius: 999px; padding: 4px 10px; font-size: .76rem; font-weight: 600; cursor: pointer; }
     .lc-quick button:hover { background: #F6E1E9; }
@@ -53,7 +53,8 @@
         <button type="button" data-q="tables">Bàn trống hôm nay</button>
         <button type="button" data-q="offers">Ưu đãi đang có</button>
         <button type="button" data-q="budget">Gợi ý gói hẹn hò theo ngân sách</button>
-        <button type="button" data-q="live" class="lc-live"><i class="fa-solid fa-headset"></i> Gặp nhân viên tư vấn</button>
+        <button type="button" data-q="live" id="lcLiveBtn" class="lc-live"><i class="fa-solid fa-headset"></i> Gặp nhân viên tư vấn</button>
+        <button type="button" id="lcBotBtn" class="lc-live" hidden><i class="fa-solid fa-robot"></i> Quay lại trợ lý tự động</button>
     </div>
     <div class="lc-name" id="lcName" hidden>
         <input type="text" id="lcNameInput" maxlength="60" placeholder="Tên của bạn (để nhân viên tiện xưng hô)">
@@ -119,6 +120,10 @@
         form.hidden = closed; quick.hidden = closed; restart.hidden = !closed;
         if (closed) nameRow.hidden = true;
         endBtn.hidden = status !== 'OPEN';
+        var liveBtn = document.getElementById('lcLiveBtn');
+        var botBtn = document.getElementById('lcBotBtn');
+        if (liveBtn) liveBtn.hidden = closed || mode === 'LIVE';
+        if (botBtn) botBtn.hidden = closed || mode !== 'LIVE';
         modeEl.textContent = closed ? 'Cuộc trò chuyện đã kết thúc'
             : (mode === 'LIVE' ? 'Đang kết nối nhân viên tư vấn' : 'Trợ lý tự động · trả lời ngay');
         var list = d.messages || [];
@@ -209,6 +214,8 @@
     endBtn.addEventListener('click', function () {
         if (confirm('Kết thúc cuộc trò chuyện này?')) send('/end');
     });
+    var botBtnEl = document.getElementById('lcBotBtn');
+    if (botBtnEl) botBtnEl.addEventListener('click', function () { send('/bot'); });
     document.getElementById('lcRestartBtn').addEventListener('click', function () {
         conv = null; lastId = 0; status = 'NONE'; mode = 'BOT';
         store.removeItem('lcConv');

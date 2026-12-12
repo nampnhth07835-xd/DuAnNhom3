@@ -33,9 +33,9 @@ public class AdminRoleServlet extends BaseAdminServlet {
         String keyword = getStr(req, "keyword");
 
         try {
-            req.setAttribute("roles", adminUserService.getAllRoles());
+            req.setAttribute("roles", adminUserService.getStaffRoles());
             req.setAttribute("roleCounts", adminUserService.getUserCountsPerRole());
-            req.setAttribute("allUsers", adminUserService.findAllUsersWithRoles(keyword));
+            req.setAttribute("allUsers", adminUserService.searchStaff(keyword, null, null));
         } catch (SQLException ex) {
             LOGGER.error("Failed loading RBAC roles view", ex);
             FlashMessageUtil.setError(req, "Không thể tải danh sách phân quyền hệ thống.");

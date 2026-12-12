@@ -35,8 +35,8 @@ public class PaymentRefundDAO extends BaseDAO {
         return DBContext.executeInTransaction(conn -> {
             String insSql = """
                     INSERT INTO [booking_payments]
-                        ([booking_id], [payment_type], [payment_method], [transaction_code], [amount], [payment_status], [paid_at])
-                    VALUES (?, ?, ?, ?, ?, ?, CASE WHEN ? = 'PAID' THEN GETDATE() ELSE NULL END)
+                        ([booking_id], [payment_type], [payment_method], [transaction_code], [amount], [payment_status], [paid_at], [collected_by_staff_id])
+                    VALUES (?, ?, ?, ?, ?, ?, CASE WHEN ? = 'PAID' THEN GETDATE() ELSE NULL END, ?)
                     """;
             int paymentId;
             try (PreparedStatement ps = conn.prepareStatement(insSql, Statement.RETURN_GENERATED_KEYS)) {
@@ -47,6 +47,7 @@ public class PaymentRefundDAO extends BaseDAO {
                 ps.setBigDecimal(5, amount);
                 ps.setString(6, paymentStatus);
                 ps.setString(7, paymentStatus);
+                if (actorStaffId != null) ps.setInt(8, actorStaffId); else ps.setNull(8, java.sql.Types.INTEGER);
                 ps.executeUpdate();
                 try (ResultSet keys = ps.getGeneratedKeys()) {
                     if (!keys.next()) throw new SQLException("Failed creating payment record.");
@@ -272,11 +273,13 @@ public class PaymentRefundDAO extends BaseDAO {
 
     public List<BookingPayment> findPaymentsByBookingId(int bookingId) throws SQLException {
         String sql = """
-                SELECT bp.*, b.[booking_code], u.[full_name] AS customer_name, r.[restaurant_name]
+                SELECT bp.*, b.[booking_code], u.[full_name] AS customer_name, r.[restaurant_name],
+                       staff.[full_name] AS collected_by_name
                 FROM [booking_payments] bp
                 INNER JOIN [bookings] b ON bp.[booking_id] = b.[booking_id]
                 INNER JOIN [users] u ON b.[user_id] = u.[user_id]
                 INNER JOIN [restaurants] r ON b.[restaurant_id] = r.[restaurant_id]
+                LEFT JOIN [users] staff ON bp.[collected_by_staff_id] = staff.[user_id]
                 WHERE bp.[booking_id] = ?
                 ORDER BY bp.[payment_id] DESC
                 """;
@@ -487,6 +490,9 @@ public class PaymentRefundDAO extends BaseDAO {
         try {
             p.setCashReceived(rs.getBigDecimal("cash_received"));
             p.setChangeAmount(rs.getBigDecimal("change_amount"));
+            int staffId = rs.getInt("collected_by_staff_id");
+            if (!rs.wasNull()) p.setCollectedByStaffId(staffId);
+            p.setCollectedByName(rs.getNString("collected_by_name"));
         } catch (SQLException ignored) {
             // cot chua ton tai hoac query khong chon cot nay
         }

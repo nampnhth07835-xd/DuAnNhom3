@@ -435,13 +435,36 @@ const App = (() => {
         if (!f || !f.getAttribute) return;
         const btn = e.submitter;
         const msg = (btn && btn.getAttribute && btn.getAttribute('data-confirm')) || checkinConfirmMessage(f) || f.getAttribute('data-confirm');
-        if (!msg) return;
-        if (!window.confirm(msg)) {
+        if (msg && !window.confirm(msg)) {
             e.preventDefault();
             e.stopImmediatePropagation();
+            return;
         }
+        try {
+            if ((f.method || 'GET').toUpperCase() === 'POST') {
+                sessionStorage.setItem('scrollY:' + location.pathname, String(window.scrollY || 0));
+            }
+        } catch (err) {}
     }, true);
 
-    document.addEventListener('DOMContentLoaded', init);
+    document.addEventListener('click', function (e) {
+        const logoutLink = e.target && e.target.closest ? e.target.closest('a[href*="/auth/logout"]') : null;
+        if (logoutLink) {
+            try { Object.keys(sessionStorage).forEach(k => { if (k.indexOf('bk_') === 0) sessionStorage.removeItem(k); }); } catch (err) {}
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+        init();
+        try {
+            const key = 'scrollY:' + location.pathname;
+            const savedY = sessionStorage.getItem(key);
+            if (savedY !== null) {
+                sessionStorage.removeItem(key);
+                const y = parseInt(savedY, 10);
+                if (!isNaN(y) && y > 0) setTimeout(function () { window.scrollTo(0, y); }, 40);
+            }
+        } catch (err) {}
+    });
     return { contextPath, url, formatVND, toast, fetchJson, openModal, closeModal, paginateAll, translateStatuses, formatIsoDates, PAGE_SIZE };
 })();

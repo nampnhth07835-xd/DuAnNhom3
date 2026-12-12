@@ -9,17 +9,16 @@
     <div class="container">
         <div class="section-header" style="margin-bottom: 20px;">
             <div>
-                <div class="section-eyebrow"><i class="fa-solid fa-palette"></i> Bước 1 · Chọn chủ đề hẹn hò</div>
+                <div class="section-eyebrow"><i class="fa-solid fa-palette"></i> Không gian theo chủ đề</div>
                 <h1 class="section-title mb-0">Danh sách chủ đề hẹn hò</h1>
-                <p class="section-subtitle">Các chủ đề lãng mạn cho buổi hẹn.</p>
+                <p class="section-subtitle">Chọn chủ đề yêu thích cho buổi hẹn của bạn.</p>
             </div>
             <div class="flex flex-wrap gap-sm" style="align-items: center;">
+                <a href="${ctx}/themes" class="btn btn-primary btn-sm"><i class="fa-solid fa-palette"></i> Chủ đề</a>
+                <a href="${ctx}/decor" class="btn btn-outline btn-sm"><i class="fa-solid fa-wand-magic-sparkles"></i> Dịch vụ trang trí</a>
                 <button type="button" class="btn btn-gold btn-sm" onclick="App.openModal('customThemeModal')">
-                    <i class="fa-solid fa-sparkles"></i> Yêu cầu thiết kế chủ đề riêng
+                    <i class="fa-solid fa-sparkles"></i> Yêu cầu thiết kế riêng
                 </button>
-                <a href="${ctx}/decor" class="btn btn-outline btn-sm">
-                    Sang dịch vụ trang trí <i class="fa-solid fa-arrow-right"></i>
-                </a>
             </div>
         </div>
 
@@ -57,41 +56,31 @@
             </div>
         </c:if>
 
-        <!-- 7 Romantic Theme Category Quick-Filter Pills -->
-        <div class="flex flex-wrap gap-sm mb-3">
-            <a href="${ctx}/themes" class="btn btn-sm ${empty themeCategory ? 'btn-primary' : 'btn-ghost'}">Tất cả chủ đề</a>
-            <a href="${ctx}/themes?themeCategory=CLASSIC" class="btn btn-sm ${themeCategory == 'CLASSIC' ? 'btn-primary' : 'btn-ghost'}">Phong cách cổ điển</a>
-            <a href="${ctx}/themes?themeCategory=LUXURY_ROMANTIC" class="btn btn-sm ${themeCategory == 'LUXURY_ROMANTIC' ? 'btn-primary' : 'btn-ghost'}">Lãng mạn sang trọng</a>
-            <a href="${ctx}/themes?themeCategory=LOVE_ANNIVERSARY" class="btn btn-sm ${themeCategory == 'LOVE_ANNIVERSARY' ? 'btn-primary' : 'btn-ghost'}">Kỷ niệm ngày yêu nhau</a>
-            <a href="${ctx}/themes?themeCategory=WEDDING_ANNIVERSARY" class="btn btn-sm ${themeCategory == 'WEDDING_ANNIVERSARY' ? 'btn-primary' : 'btn-ghost'}">Kỷ niệm ngày cưới</a>
-            <a href="${ctx}/themes?themeCategory=CONFESSION" class="btn btn-sm ${themeCategory == 'CONFESSION' ? 'btn-primary' : 'btn-ghost'}">Tỏ tình</a>
-            <a href="${ctx}/themes?themeCategory=VALENTINE" class="btn btn-sm ${themeCategory == 'VALENTINE' ? 'btn-primary' : 'btn-ghost'}">Valentine</a>
-            <a href="${ctx}/themes?themeCategory=LOVER_BIRTHDAY" class="btn btn-sm ${themeCategory == 'LOVER_BIRTHDAY' ? 'btn-primary' : 'btn-ghost'}">Sinh nhật người yêu</a>
-        </div>
-
-        <!-- Search & Sort Bar -->
+        <!-- Unified Compact Filter Bar -->
         <div class="card mb-3">
-            <div class="card-body">
-                <form method="get" action="${ctx}/themes" class="flex flex-wrap gap-md" style="align-items: flex-end;">
-                    <c:if test="${not empty themeCategory}">
-                        <input type="hidden" name="themeCategory" value="<c:out value='${themeCategory}'/>">
-                    </c:if>
-                    <div style="flex: 1; min-width: 220px;">
-                        <label class="form-label">Tìm kiếm chủ đề hẹn hò</label>
-                        <input name="keyword" type="text" class="form-control" value="<c:out value='${keyword}'/>"
-                               placeholder="Nhập tên chủ đề: Cổ điển, Valentine, Tỏ tình, Sinh nhật...">
-                    </div>
-                    <div style="width: 190px;">
-                        <label class="form-label">Sắp xếp theo giá</label>
-                        <select name="sortBy" class="form-select">
-                            <option value="price_asc" ${sortBy == 'price_asc' ? 'selected' : ''}>Giá thấp đến cao</option>
-                            <option value="price_desc" ${sortBy == 'price_desc' ? 'selected' : ''}>Giá cao đến thấp</option>
-                        </select>
-                    </div>
-                    <div class="flex gap-sm">
-                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Tìm kiếm</button>
+            <div class="card-body" style="padding: 14px 18px;">
+                <form method="get" action="${ctx}/themes" class="flex flex-wrap gap-sm" style="align-items: center;">
+                    <select name="themeCategory" class="form-select" style="width: 210px;" onchange="this.form.submit()">
+                        <option value="">Tất cả loại chủ đề</option>
+                        <option value="CLASSIC" ${themeCategory == 'CLASSIC' ? 'selected' : ''}>Phong cách cổ điển</option>
+                        <option value="LUXURY_ROMANTIC" ${themeCategory == 'LUXURY_ROMANTIC' ? 'selected' : ''}>Lãng mạn sang trọng</option>
+                        <option value="LOVE_ANNIVERSARY" ${themeCategory == 'LOVE_ANNIVERSARY' ? 'selected' : ''}>Kỷ niệm ngày yêu nhau</option>
+                        <option value="WEDDING_ANNIVERSARY" ${themeCategory == 'WEDDING_ANNIVERSARY' ? 'selected' : ''}>Kỷ niệm ngày cưới</option>
+                        <option value="CONFESSION" ${themeCategory == 'CONFESSION' ? 'selected' : ''}>Tỏ tình</option>
+                        <option value="VALENTINE" ${themeCategory == 'VALENTINE' ? 'selected' : ''}>Valentine</option>
+                        <option value="LOVER_BIRTHDAY" ${themeCategory == 'LOVER_BIRTHDAY' ? 'selected' : ''}>Sinh nhật người yêu</option>
+                    </select>
+                    <input name="keyword" type="text" class="form-control" style="flex: 1; min-width: 200px;"
+                           value="<c:out value='${keyword}'/>"
+                           placeholder="Tìm tên chủ đề (Cổ điển, Valentine, Tỏ tình...)...">
+                    <select name="sortBy" class="form-select" style="width: 175px;">
+                        <option value="price_asc" ${sortBy == 'price_asc' ? 'selected' : ''}>Giá thấp đến cao</option>
+                        <option value="price_desc" ${sortBy == 'price_desc' ? 'selected' : ''}>Giá cao đến thấp</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Lọc</button>
+                    <c:if test="${not empty themeCategory or not empty keyword or (not empty sortBy and sortBy != 'price_asc')}">
                         <a href="${ctx}/themes" class="btn btn-ghost btn-sm">Đặt lại</a>
-                    </div>
+                    </c:if>
                 </form>
             </div>
         </div>
@@ -174,13 +163,10 @@
                                                 onclick="openThemeGalleryModal('${t.themeId}')">
                                             <i class="fa-regular fa-images"></i> Xem ảnh mẫu
                                         </button>
-                                        <button type="submit" class="btn btn-primary btn-sm" style="flex: 1;">
-                                            <i class="fa-solid fa-check"></i> Chọn chủ đề
+                                        <button type="submit" name="nextStep" value="decor" class="btn btn-primary btn-sm" style="flex: 1;">
+                                            <i class="fa-solid fa-check"></i> Chọn &amp; trang trí &rarr;
                                         </button>
                                     </div>
-                                    <button type="submit" name="nextStep" value="decor" class="btn btn-ghost btn-sm w-full">
-                                        Chọn &amp; sang dịch vụ trang trí &rarr;
-                                    </button>
                                 </form>
                             </div>
                         </div>
@@ -232,7 +218,7 @@
         </div>
         <div class="modal-body">
             <p id="gmThemeDesc" class="text-muted mb-2" style="font-size: 0.9rem;"></p>
-            <div id="gmGalleryGrid" class="grid grid-2" style="gap: 14px;"></div>
+            <div id="gmGalleryGrid"></div>
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-ghost" data-modal-close>Đóng</button>
@@ -265,14 +251,20 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">Tông màu chủ đạo mong muốn</label>
-                    <input name="preferredColorTone" type="text" list="themeColorList" class="form-control"
+                    <input id="customPreferredColorTone" name="preferredColorTone" type="text" class="form-control"
+                           spellcheck="false" autocomplete="off"
                            value="<c:out value='${draft.themeColorTone}'/>"
                            placeholder="VD: Tím Lavender &amp; Trắng, Đỏ rượu &amp; Vàng Gold...">
-                    <datalist id="themeColorList">
-                        <c:forEach var="tone" items="${colorTones}">
-                            <option value="<c:out value='${tone}'/>"></option>
-                        </c:forEach>
-                    </datalist>
+                    <c:if test="${not empty colorTones}">
+                        <div class="flex flex-wrap gap-sm mt-2">
+                            <c:forEach var="tone" items="${colorTones}">
+                                <button type="button" class="badge badge-neutral" style="border: 1px solid var(--color-border); cursor: pointer;"
+                                        onclick="document.getElementById('customPreferredColorTone').value=this.textContent.trim();">
+                                    <c:out value="${tone}"/>
+                                </button>
+                            </c:forEach>
+                        </div>
+                    </c:if>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Mô tả ý tưởng thiết kế chi tiết</label>
@@ -304,34 +296,32 @@ function openThemeGalleryModal(themeId) {
 
     const grid = document.getElementById('gmGalleryGrid');
     grid.innerHTML = '';
-    const items = holder.querySelectorAll('.g-item');
+    const items = Array.from(holder.querySelectorAll('.g-item'));
     if (items.length === 0) {
-        grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 28px; background: var(--color-bg); border-radius: 10px;" class="text-muted">Chủ đề này chưa có ảnh mẫu tải lên. Đội ngũ trang trí sẽ gửi bản mẫu trực tiếp khi duyệt đơn.</div>';
+        grid.innerHTML = '<div style="text-align: center; padding: 28px; background: var(--color-bg); border-radius: 10px;" class="text-muted">Chủ đề này chưa có ảnh mẫu tải lên. Đội ngũ trang trí sẽ gửi bản mẫu trực tiếp khi duyệt đơn.</div>';
     } else {
-        items.forEach(item => {
-            const card = document.createElement('div');
-            card.style.border = '1px solid var(--color-border)';
-            card.style.borderRadius = '10px';
-            card.style.overflow = 'hidden';
-            card.style.background = '#fff';
-
-            const img = document.createElement('img');
-            img.src = item.dataset.url;
-            img.alt = item.dataset.caption || 'Ảnh mẫu chủ đề';
-            img.style.width = '100%';
-            img.style.height = '190px';
-            img.style.objectFit = 'cover';
-
-            const cap = document.createElement('div');
-            cap.style.padding = '10px 12px';
-            cap.innerHTML = '<div style="font-weight: 600; font-size: 0.88rem;"></div><div class="text-muted" style="font-size: 0.78rem;"></div>';
-            cap.children[0].textContent = item.dataset.caption || 'Ảnh mẫu thiết kế';
-            cap.children[1].textContent = item.dataset.tone ? ('Tông màu: ' + item.dataset.tone) : '';
-
-            card.appendChild(img);
-            card.appendChild(cap);
-            grid.appendChild(card);
-        });
+        let idx = 0;
+        grid.innerHTML = '<div style="position:relative;border:1px solid var(--color-border);border-radius:12px;overflow:hidden;background:#fff;">'
+            + '<img id="gmSlideImg" src="" alt="" style="width:100%;height:320px;object-fit:cover;display:block;">'
+            + '<button type="button" id="gmPrev" class="btn btn-outline btn-sm" style="position:absolute;left:10px;top:45%;background:rgba(255,255,255,0.92);">&#10094;</button>'
+            + '<button type="button" id="gmNext" class="btn btn-outline btn-sm" style="position:absolute;right:10px;top:45%;background:rgba(255,255,255,0.92);">&#10095;</button>'
+            + '<div style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;">'
+            + '<div><div id="gmSlideCap" style="font-weight:600;font-size:0.9rem;"></div><div id="gmSlideTone" class="text-muted" style="font-size:0.78rem;"></div></div>'
+            + '<span id="gmSlideCount" class="badge badge-neutral"></span>'
+            + '</div></div>';
+        function renderSlide() {
+            const it = items[idx];
+            document.getElementById('gmSlideImg').src = it.dataset.url;
+            document.getElementById('gmSlideImg').alt = it.dataset.caption || 'Ảnh mẫu';
+            document.getElementById('gmSlideCap').textContent = it.dataset.caption || 'Ảnh mẫu thiết kế';
+            document.getElementById('gmSlideTone').textContent = it.dataset.tone ? ('Tông màu: ' + it.dataset.tone) : '';
+            document.getElementById('gmSlideCount').textContent = (idx + 1) + ' / ' + items.length;
+            document.getElementById('gmPrev').style.display = items.length > 1 ? '' : 'none';
+            document.getElementById('gmNext').style.display = items.length > 1 ? '' : 'none';
+        }
+        document.getElementById('gmPrev').onclick = function () { idx = (idx - 1 + items.length) % items.length; renderSlide(); };
+        document.getElementById('gmNext').onclick = function () { idx = (idx + 1) % items.length; renderSlide(); };
+        renderSlide();
     }
     App.openModal('themeGalleryModal');
 }

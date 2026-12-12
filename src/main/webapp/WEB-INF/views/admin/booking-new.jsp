@@ -324,6 +324,11 @@
                                         </c:forEach>
                                     </select>
                                 </div>
+                                <div>
+                                    <label class="form-label" for="nbDecorTime">Giờ hoàn tất trang trí</label>
+                                    <input id="nbDecorTime" type="time" name="setupDeadlineTime" class="form-control">
+                                    <div id="nbDecorHint" class="form-hint"></div>
+                                </div>
                                 <%-- Banh: tuy chinh giong trang khach (co, vi, mau kem, nen, gio mang ra); gia tinh lai o may chu --%>
                                 <div>
                                     <label class="form-label" for="nbCake">Bánh</label>
@@ -1300,41 +1305,53 @@
     loadTables();
 })();
 
-/* Gio phat nhac / thuc hien bat ngo phai nam trong luc khach ngoi tai ban (gio den -> gio den + so gio dung bua) */
+/* Gio trang tri, mang banh, trao qua, phat nhac phai nam trong luc khach ngoi tai ban (gio den -> gio den + so gio dung bua) */
 (function () {
-    var play = document.getElementById('nbPlayTime');
     var tm = document.getElementById('nbTime');
     var dur = document.getElementById('nbDuration');
-    var hint = document.getElementById('nbPlayHint');
-    if (!play || !tm) return;
+    var fields = [
+        { el: document.getElementById('nbPlayTime'), hint: document.getElementById('nbPlayHint'), label: 'Giờ phát nhạc' },
+        { el: document.getElementById('nbDecorTime'), hint: document.getElementById('nbDecorHint'), label: 'Giờ hoàn tất trang trí' },
+        { el: document.getElementById('nbCakeTime'), hint: null, label: 'Giờ mang bánh' },
+        { el: document.getElementById('nbGiftTime'), hint: null, label: 'Giờ trao hoa / quà' }
+    ].filter(function (f) { return f.el; });
+    if (!fields.length || !tm) return;
     function pad(n) { return (n < 10 ? '0' : '') + n; }
     function hm(m) { m = ((m % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
     function sync() {
         var t = tm.value;
         if (!t && tm.type === 'hidden') { var d = new Date(); t = pad(d.getHours()) + ':' + pad(d.getMinutes()); }
         if (!/^[0-2][0-9]:[0-5][0-9]/.test(t || '')) {
-            play.removeAttribute('min');
-            play.removeAttribute('max');
-            if (hint) hint.textContent = 'Chọn giờ đến trước; giờ này phải nằm trong lúc khách ngồi tại bàn.';
+            fields.forEach(function (f) {
+                f.el.removeAttribute('min');
+                f.el.removeAttribute('max');
+                if (f.hint) f.hint.textContent = 'Chọn giờ đến trước; giờ này phải nằm trong lúc khách ngồi tại bàn.';
+            });
             return;
         }
         var start = parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3, 5), 10);
         var hours = parseFloat(dur && dur.value) || 2;
         var lo = hm(start), hi = hm(start + Math.round(hours * 60));
-        play.min = lo;
-        play.max = hi;
-        if (hint) hint.textContent = 'Trong lúc khách ngồi tại bàn: ' + lo + ' – ' + hi;
-        if (play.value) {
-            var v = parseInt(play.value.slice(0, 2), 10) * 60 + parseInt(play.value.slice(3, 5), 10);
-            var a = start % 1440, b = (start + Math.round(hours * 60)) % 1440;
-            var ok = a <= b ? (v >= a && v <= b) : (v >= a || v <= b);
-            if (!ok) { play.value = ''; if (window.App && App.toast) App.toast('Giờ phát nhạc cũ nằm ngoài khung ' + lo + ' – ' + hi + ', vui lòng chọn lại.', 'warning'); }
-        }
+        var a = start % 1440, b = (start + Math.round(hours * 60)) % 1440;
+        fields.forEach(function (f) {
+            f.el.min = lo;
+            f.el.max = hi;
+            if (f.hint) f.hint.textContent = 'Trong lúc khách ngồi tại bàn: ' + lo + ' – ' + hi;
+            if (f.el.value) {
+                var v = parseInt(f.el.value.slice(0, 2), 10) * 60 + parseInt(f.el.value.slice(3, 5), 10);
+                var ok = a <= b ? (v >= a && v <= b) : (v >= a || v <= b);
+                if (!ok) {
+                    f.el.value = '';
+                    if (window.App && App.toast) App.toast(f.label + ' nằm ngoài khung ' + lo + ' – ' + hi + ', vui lòng chọn lại.', 'warning');
+                }
+            }
+        });
     }
     ['change', 'input'].forEach(function (ev) {
         tm.addEventListener(ev, sync);
         if (dur) dur.addEventListener(ev, sync);
     });
+    fields.forEach(function (f) { f.el.addEventListener('change', sync); });
     sync();
 })();
 </script>

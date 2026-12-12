@@ -10,53 +10,47 @@
     --adm-head: #FBF8F6;
     --adm-muted: #7C6E74;
     --adm-gold: #D7B07A;
-    --adm-card-shadow: 0 1px 2px rgba(50, 18, 28, 0.04), 0 8px 24px rgba(50, 18, 28, 0.05);
-    background:
-        radial-gradient(900px 400px at 100% 0%, rgba(215, 176, 122, 0.08), transparent 60%),
-        var(--adm-bg);
+    --adm-card-shadow: 0 1px 2px rgba(50, 18, 28, 0.04), 0 6px 16px rgba(50, 18, 28, 0.04);
+    background: var(--adm-bg);
 }
 
 /* ---------------------------------------------------------------- Thanh ben */
 .admin-sidebar {
-    background:
-        radial-gradient(420px 260px at 0% 0%, rgba(215, 176, 122, 0.10), transparent 70%),
-        linear-gradient(180deg, #2A0F1A 0%, #1C0A11 55%, #150810 100%);
-    border-right: 1px solid rgba(255, 255, 255, 0.05);
-    box-shadow: 6px 0 30px rgba(20, 6, 12, 0.18);
+    background: #1F0B13;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: none;
 }
 .admin-sidebar.is-staff {
-    background:
-        radial-gradient(420px 260px at 0% 0%, rgba(120, 200, 180, 0.10), transparent 70%),
-        linear-gradient(180deg, #2A0F1A 0%, #1C0A11 55%, #150810 100%);
+    background: #1B1018;
 }
-.sidebar-brand { height: var(--topbar-height); padding: 0 22px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.sidebar-brand { height: var(--topbar-height); padding: 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
 .sidebar-brand .brand-mark {
-    width: 40px; height: 40px; border-radius: 12px; color: #2A0F1A; font-size: 1rem;
-    background: linear-gradient(135deg, #F3D7A8, #C99A5B); box-shadow: 0 6px 18px rgba(201, 154, 91, 0.28);
+    width: 36px; height: 36px; border-radius: 10px; color: #2A0F1A; font-size: 0.95rem;
+    background: #D7B07A; box-shadow: none;
 }
-.sidebar-brand .brand-name { color: #FFF; font-size: 1.06rem; font-weight: 800; letter-spacing: -0.01em; }
+.sidebar-brand .brand-name { color: #FFF; font-size: 1.04rem; font-weight: 600; letter-spacing: -0.01em; }
 .sidebar-brand .brand-tagline { color: rgba(243, 215, 168, 0.75); font-size: 0.72rem; font-weight: 500; display: block; }
-.sidebar-scroll { padding: 18px 14px 24px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.12) transparent; }
+.sidebar-scroll { padding: 16px 12px 24px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.12) transparent; }
 .sidebar-scroll::-webkit-scrollbar { width: 6px; }
 .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 6px; }
 
-.sidebar-section-label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.02em; color: rgba(243, 215, 168, 0.55); padding: 16px 12px 8px; }
+.sidebar-section-label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.02em; color: rgba(243, 215, 168, 0.55); padding: 20px 12px 8px; }
 .sidebar-link {
-    position: relative; gap: 12px; padding: 10px 12px; margin-bottom: 3px; border-radius: 11px;
-    color: rgba(255, 244, 240, 0.72); font-size: 0.86rem; font-weight: 500;
-    transition: background .18s ease, color .18s ease;
+    position: relative; gap: 10px; padding: 8px 12px; margin-bottom: 4px; border-radius: 8px;
+    color: rgba(255, 244, 240, 0.74); font-size: 0.85rem; font-weight: 500;
+    transition: background-color .16s ease, color .16s ease;
 }
-.sidebar-link i { width: 20px; font-size: 0.92rem; color: rgba(243, 215, 168, 0.65); opacity: 1; transition: color .18s ease; }
+.sidebar-link i { width: 18px; font-size: 0.9rem; color: rgba(243, 215, 168, 0.65); opacity: 1; transition: color .16s ease; }
 .sidebar-link:hover { background: rgba(255, 255, 255, 0.06); color: #FFF; }
 .sidebar-link:hover i { color: #F3D7A8; }
 .sidebar-link.active {
-    background: linear-gradient(90deg, rgba(215, 176, 122, 0.20), rgba(215, 176, 122, 0.06));
-    color: #FFF; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(215, 176, 122, 0.18);
+    background: rgba(215, 176, 122, 0.14);
+    color: #FFF; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(215, 176, 122, 0.22);
 }
 .sidebar-link.active i { color: #F3D7A8; }
 .sidebar-link.active::before {
-    content: ""; position: absolute; left: -14px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0;
-    background: linear-gradient(180deg, #F3D7A8, #C99A5B);
+    content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0;
+    background: #D7B07A;
 }
 .sidebar-group { margin-top: 10px; }
 .sidebar-group-toggle {
@@ -80,12 +74,12 @@
 
 /* ---------------------------------------------------------------- Thanh tren */
 .admin-topbar { background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--adm-line); box-shadow: 0 1px 0 rgba(50, 18, 28, 0.02); }
-.admin-page-title { font-size: 1.18rem !important; font-weight: 800; letter-spacing: -0.02em; }
+.admin-page-title { font-size: 1.18rem !important; font-weight: 600; letter-spacing: -0.01em; }
 .topbar-date, .topbar-link, .topbar-user, .admin-topbar .sidebar-toggle-btn { border-color: var(--adm-line); }
 .topbar-date { background: var(--adm-head); }
 
 /* ---------------------------------------------------------------- Vung noi dung */
-.admin-content { padding: 26px 32px 44px; }
+.admin-content { padding: 24px 32px 44px; }
 .admin-content > .card, .admin-content > .grid, .admin-content > form, .admin-content > div,
 .admin-content > .mb-3, .admin-content > .mt-3 { margin-bottom: 24px !important; }
 

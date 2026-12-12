@@ -210,12 +210,19 @@ public class AdminUserService {
         if (target == null) {
             throw new BusinessException("Không tìm thấy tài khoản #" + targetUserId);
         }
+        if (!target.isStaff()) {
+            throw new BusinessException("Không thể phân quyền quản trị cho tài khoản khách hàng.");
+        }
 
         List<Role> resolvedRoles = new ArrayList<>();
         boolean willHaveAdmin = false;
         for (Integer rid : newRoleIds) {
             Role role = roleDAO.findById(rid);
             if (role != null) {
+                if (!RoleConstants.ADMIN.equalsIgnoreCase(role.getRoleCode())
+                        && !RoleConstants.STAFF.equalsIgnoreCase(role.getRoleCode())) {
+                    throw new BusinessException("Chỉ được phép gán vai trò nội bộ (ADMIN, STAFF) trong màn hình phân quyền.");
+                }
                 resolvedRoles.add(role);
                 if (RoleConstants.ADMIN.equalsIgnoreCase(role.getRoleCode())) {
                     willHaveAdmin = true;

@@ -80,9 +80,9 @@
                                         </div>
                                         <c:choose>
                                             <c:when test="${c.status == 'RESOLVED'}"><span class="badge badge-success">Đã giải quyết</span></c:when>
-                                            <c:when test="${c.status == 'INVESTIGATING'}"><span class="badge badge-info">Đang xác Minh</span></c:when>
+                                            <c:when test="${c.status == 'INVESTIGATING'}"><span class="badge badge-info">Đang xác minh</span></c:when>
                                             <c:when test="${c.status == 'REJECTED'}"><span class="badge badge-danger">Từ chối</span></c:when>
-                                            <c:otherwise><span class="badge badge-warning">Đã tiếp nhận (open)</span></c:otherwise>
+                                            <c:otherwise><span class="badge badge-warning">Đã tiếp nhận</span></c:otherwise>
                                         </c:choose>
                                     </div>
                                     <div class="text-muted mb-1" style="font-size: 0.8rem;"><c:out value="${c.restaurantName}"/> · <c:out value="${c.createdAt}"/></div>
@@ -98,6 +98,7 @@
                                             </c:if>
                                             <c:if test="${not empty c.compensation.voucherCode and (c.compensation.compensationType == 'VOUCHER' or c.compensation.compensationType == 'FREE_DECOR_NEXT_TIME')}">
                                                 <div>Mã voucher áp dụng ngay: <span class="badge badge-primary"><code><c:out value="${c.compensation.voucherCode}"/></code></span>
+                                                    <span class="text-muted" style="font-size: 0.82rem;">(Hạn dùng 90 ngày kể từ ngày cấp)</span>
                                                     · <a href="${ctx}/account/vouchers">Xem trong Phiếu giảm giá của tôi</a></div>
                                             </c:if>
                                             <div class="mt-1">Phản hồi từ nhà hàng: <c:out value="${c.compensation.resolutionNote}"/></div>

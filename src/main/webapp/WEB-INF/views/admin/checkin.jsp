@@ -76,7 +76,7 @@
             <div class="card">
                 <div class="card-header ck-map-head">
                     <h3 class="mb-0"><i class="fa-solid fa-map-location-dot"></i> Sơ đồ bàn
-                        <span class="text-muted" style="font-weight: 500; font-size: 0.85rem;">${isToday ? 'lúc' : 'ngày '.concat(mapDateLabel).concat(' lúc')} <span id="ckMapClock">${mapTime}</span><c:if test="${mapLive}"> <span class="badge badge-success" style="font-size: 0.7rem; vertical-align: middle;" title="Giờ tự chạy, sơ đồ tự cập nhật mỗi phút">● trực tiếp</span></c:if></span>
+                        <span class="text-muted" style="font-weight: 500; font-size: 0.85rem;">${isToday ? 'lúc' : 'ngày '.concat(mapDateLabel).concat(' lúc')} <span id="ckMapClock">${mapTime}</span><c:if test="${mapLive}"> <span class="badge badge-success" style="font-size: 0.7rem; vertical-align: middle;" title="Giờ tự chạy, sơ đồ tự cập nhật mỗi phút">trực tiếp</span></c:if></span>
                     </h3>
                     <form method="get" action="${ctx}${bookingListPath}" class="ck-map-form">
                         <input name="date" type="date" class="form-control" value="${mapDate}" aria-label="Ngày">
@@ -111,20 +111,25 @@
         <%-- 4. Khach sap den & ban dang phuc vu --%>
         <div class="ck-lists">
             <div class="card">
-                <div class="card-header">
-                    <h3 class="mb-0"><i class="fa-solid fa-door-open"></i> Khách sắp đến ${isToday ? 'hôm nay' : 'ngày '.concat(mapDateLabel)}
-                        <span class="text-muted" style="font-weight: 500; font-size: 0.8rem;">(gồm đơn qua đêm trong 24 giờ tới)</span></h3>
-                    <span class="badge badge-info">${fn:length(arrivals)} đơn</span>
+                <div class="card-header flex-between flex-wrap gap-sm">
+                    <h3 class="mb-0"><i class="fa-solid fa-door-open"></i> Khách sắp đến ${isToday ? 'hôm nay' : 'ngày '.concat(mapDateLabel)}</h3>
+                    <div class="flex gap-sm" style="align-items: center;">
+                        <span class="badge badge-info">${fn:length(arrivals)} đơn</span>
+                        <c:if test="${fn:length(arrivals) > 6}">
+                            <button type="button" class="btn btn-outline btn-sm" onclick="toggleCompactList('arrivalsBody', this, ${fn:length(arrivals)})">Xem tất cả (${fn:length(arrivals)})</button>
+                        </c:if>
+                        <a href="${ctx}${portalBase}/bookings" class="btn btn-ghost btn-sm">Quản lý đơn &rarr;</a>
+                    </div>
                 </div>
                 <div class="table-responsive">
                     <table class="data-table" data-no-paging>
                         <thead><tr><th>Giờ</th><th>Khách</th><th>Bàn</th><th>Trạng thái</th><th style="text-align: right;">Thao tác</th></tr></thead>
-                        <tbody>
+                        <tbody id="arrivalsBody">
                         <c:if test="${empty arrivals}">
                             <tr><td colspan="5" class="text-center text-muted" style="padding: 24px;">Không còn khách nào chờ đến.</td></tr>
                         </c:if>
-                        <c:forEach var="b" items="${arrivals}">
-                            <tr>
+                        <c:forEach var="b" items="${arrivals}" varStatus="st">
+                            <tr class="${st.index >= 6 ? 'ck-extra-row' : ''}" style="${st.index >= 6 ? 'display: none;' : ''}">
                                 <td><strong><c:out value="${b.displayTime}"/></strong>
                                     <c:if test="${b.bookingDate.toString() != mapDate}"><div><span class="badge badge-primary" style="font-size: 0.68rem; padding: 1px 6px;" title="Đơn của ngày hôm sau">Mai</span></div></c:if>
                                 </td>
@@ -146,19 +151,24 @@
             </div>
 
             <div class="card">
-                <div class="card-header">
+                <div class="card-header flex-between flex-wrap gap-sm">
                     <h3 class="mb-0"><i class="fa-solid fa-utensils"></i> Bàn đang phục vụ</h3>
-                    <span class="badge badge-gold">${fn:length(serving)} bàn</span>
+                    <div class="flex gap-sm" style="align-items: center;">
+                        <span class="badge badge-gold">${fn:length(serving)} bàn</span>
+                        <c:if test="${fn:length(serving) > 6}">
+                            <button type="button" class="btn btn-outline btn-sm" onclick="toggleCompactList('servingBody', this, ${fn:length(serving)})">Xem tất cả (${fn:length(serving)})</button>
+                        </c:if>
+                    </div>
                 </div>
                 <div class="table-responsive">
                     <table class="data-table" data-no-paging>
                         <thead><tr><th>Bàn</th><th>Khách</th><th>Món / dịch vụ</th><th class="num">Còn phải thu</th><th style="text-align: right;">Thao tác</th></tr></thead>
-                        <tbody>
+                        <tbody id="servingBody">
                         <c:if test="${empty serving}">
                             <tr><td colspan="5" class="text-center text-muted" style="padding: 24px;">Chưa có bàn nào có khách.</td></tr>
                         </c:if>
-                        <c:forEach var="b" items="${serving}">
-                            <tr>
+                        <c:forEach var="b" items="${serving}" varStatus="st">
+                            <tr class="${st.index >= 6 ? 'ck-extra-row' : ''}" style="${st.index >= 6 ? 'display: none;' : ''}">
                                 <td>
                                     <div class="cell-title">Bàn <c:out value="${b.tableNumber}"/></div>
                                     <div class="cell-sub">Vào <c:out value="${b.displayTime}"/><c:if test="${b.bookingDate != todayDate}"> · <span style="color: var(--color-danger);">từ hôm trước</span></c:if></div>
@@ -432,6 +442,14 @@
         document.addEventListener('visibilitychange', function () { if (!document.hidden) tickClock(); });
     }
 })();
+function toggleCompactList(tbodyId, btn, total) {
+    var body = document.getElementById(tbodyId);
+    if (!body) return;
+    var extras = body.querySelectorAll('.ck-extra-row');
+    var showing = extras.length && extras[0].style.display !== 'none';
+    extras.forEach(function (tr) { tr.style.display = showing ? 'none' : ''; });
+    btn.textContent = showing ? ('Xem tất cả (' + total + ')') : 'Thu gọn';
+}
 </script>
 
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

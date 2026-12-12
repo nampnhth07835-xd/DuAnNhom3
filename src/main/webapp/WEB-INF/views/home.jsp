@@ -13,7 +13,6 @@
 <main>
     <!-- ============ Hero ============ -->
     <section class="home-hero">
-        <div class="home-hero-glow"></div>
         <div class="container home-hero-grid">
             <div class="home-hero-copy">
                 <span class="home-pill"><i class="fa-solid fa-heart"></i> Nhà hàng dành riêng cho các cặp đôi</span>

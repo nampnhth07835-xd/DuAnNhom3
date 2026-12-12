@@ -24,6 +24,17 @@
             <a href="${ctx}/booking/create" class="btn btn-primary btn-sm"><i class="fa-solid fa-utensils"></i> Đặt bàn</a>
         </div>
 
+        <div class="card mb-3">
+            <div class="card-body" style="padding: 14px 18px;">
+                <form method="post" action="${ctx}/account/vouchers" class="flex flex-wrap gap-sm" style="align-items: center;">
+                    <label for="claimCodeInput" class="form-label mb-0" style="margin-right: 6px;"><i class="fa-solid fa-ticket"></i> Nhập mã nhận ưu đãi:</label>
+                    <input id="claimCodeInput" name="claimCode" type="text" class="form-control" style="max-width: 240px; text-transform: uppercase;"
+                           placeholder="VD: LOVE2026" required>
+                    <button type="submit" class="btn btn-primary btn-sm">Lưu vào kho</button>
+                </form>
+            </div>
+        </div>
+
         <c:choose>
             <c:when test="${empty vouchers}">
                 <div class="card"><div class="card-body text-center text-muted" style="padding: 32px;">

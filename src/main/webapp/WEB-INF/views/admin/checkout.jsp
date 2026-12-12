@@ -289,6 +289,11 @@ function openPayConfirm() {
             document.getElementById('cashReceived').focus();
             return;
         }
+        if (given > DUE + 100000000) {
+            App.toast('Số tiền khách đưa quá lớn (tối đa ' + fmt(DUE + 100000000) + '). Vui lòng kiểm tra lại.', 'error');
+            document.getElementById('cashReceived').focus();
+            return;
+        }
         document.getElementById('cfMethod').textContent = 'Tiền mặt';
         document.getElementById('cfCash').textContent = fmt(given);
         document.getElementById('cfChange').textContent = fmt(given - DUE);

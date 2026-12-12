@@ -69,10 +69,10 @@
         </div>
 
         <!-- SECTION 1: CAKES -->
-        <div id="cakesTabPanel" class="grid grid-2 mb-3" style="grid-template-columns: 1.25fr 0.75fr; align-items: start;">
+        <div id="cakesTabPanel" class="mb-3">
             <div>
                 <h2 class="mb-2" style="font-size: 1.45rem;">1. Danh mục bánh sự kiện</h2>
-                <div class="grid grid-2" style="gap: 16px;">
+                <div class="grid grid-3" style="gap: 16px;">
                     <c:forEach var="c" items="${cakes}">
                         <div class="card card-hover" style="border-width: 2px; border-color: ${draft.cakeId == c.cakeId ? 'var(--color-primary)' : 'var(--color-border)'};">
                             <div style="height: 135px; background: linear-gradient(135deg, #6A1833, #C8A26A); position: relative;">
@@ -100,119 +100,13 @@
                     </c:forEach>
                 </div>
             </div>
-
-            <!-- Cake Customization Form -->
-            <div class="card" id="cakeFormCard">
-                <div class="card-header"><h3 class="mb-0">Thiết kế riêng bánh</h3></div>
-                <div class="card-body">
-                    <form method="post" action="${ctx}/cakes-gifts" enctype="multipart/form-data" id="cakeForm">
-                        <input type="hidden" name="action" value="saveCake">
-
-                        <div class="form-group">
-                            <label class="form-label">Mẫu bánh đã chọn <span class="required">*</span></label>
-                            <select id="selCakeId" name="cakeId" class="form-select" required>
-                                <option value="">-- Chọn mẫu bánh --</option>
-                                <c:forEach var="c" items="${cakes}">
-                                    <option value="${c.cakeId}" ${draft.cakeId == c.cakeId ? 'selected' : ''}
-                                            data-base="<fmt:formatNumber value='${c.basePrice}' groupingUsed='false' maxFractionDigits='0'/>"
-                                            data-size="<c:out value='${c.size}'/>" data-flavor="<c:out value='${c.flavor}'/>">
-                                        <c:out value="${c.cakeName}"/> (<c:out value="${c.size}"/>) — <fmt:formatNumber value="${c.basePrice}" type="number" groupingUsed="true"/>đ
-                                    </option>
-                                </c:forEach>
-                            </select>
-                            <div class="text-muted" style="font-size: 0.8rem; margin-top: 4px;">Thích mẫu nhưng muốn đổi chút? Chỉnh cỡ, vị, màu kem hoặc ghi yêu cầu bên dưới, giá tự tính lại.</div>
-                        </div>
-
-                        <div class="grid grid-2" style="gap: 10px;">
-                            <div class="form-group">
-                                <label class="form-label" for="cakeSize">Kích cỡ</label>
-                                <select id="cakeSize" name="cakeSize" class="form-select">
-                                    <option value="">Giữ cỡ theo mẫu</option>
-                                    <c:forEach var="e" items="${cakeSizeFees}">
-                                        <option value="${e.key}" data-fee="${e.value}" ${draft.cakeSize == e.key ? 'selected' : ''}><c:out value="${cakeSizeLabels[e.key]}"/></option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label" for="cakeFlavor">Vị bánh</label>
-                                <select id="cakeFlavor" name="cakeFlavor" class="form-select">
-                                    <option value="">Giữ vị theo mẫu</option>
-                                    <c:forEach var="f" items="${cakeFlavors}">
-                                        <option value="${f}" ${draft.cakeFlavor == f ? 'selected' : ''}><c:out value="${flavorLabels[f]}"/></option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label" for="cakeColor">Màu kem / tông trang trí <span class="text-muted" style="font-weight: 400;">(không bắt buộc)</span></label>
-                            <input id="cakeColor" name="cakeColor" type="text" maxlength="50" class="form-control" value="<c:out value='${draft.cakeColor}'/>" placeholder="VD: hồng pastel, trắng viền vàng">
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Nội dung chữ viết trên bánh</label>
-                            <input name="cakeWrittenText" type="text" maxlength="40" class="form-control"
-                                   value="<c:out value='${draft.cakeWrittenText}'/>" placeholder="VD: Happy Anniversary My Love">
-                        </div>
-
-                        <div class="grid grid-2" style="gap: 10px;">
-                            <div class="form-group">
-                                <label class="form-label" for="candleType">Loại nến</label>
-                                <select id="candleType" name="candleType" class="form-select">
-                                    <c:forEach var="e" items="${candleFees}">
-                                        <option value="${e.key}" data-fee="${e.value}" ${draft.candleType == e.key or (empty draft.candleType and e.key == 'Không dùng nến') ? 'selected' : ''}>
-                                            <c:out value="${e.key}"/><c:if test="${e.value > 0}"> (+<fmt:formatNumber value="${e.value}" type="number" groupingUsed="true"/>đ)</c:if>
-                                        </option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">Giờ mang bánh bất ngờ</label>
-                                <input name="surpriseServingTime" type="time" class="form-control" min="${stayStart}" max="${stayEnd}" value="<c:out value='${draft.cakeSurpriseServingTime}'/>">
-                                <c:choose><c:when test="${not empty stayStart}"><div class="text-muted mt-1" style="font-size: 0.78rem;"><i class="fa-regular fa-clock"></i> Trong lúc bạn ngồi tại bàn: <strong>${stayStart} – ${stayEnd}</strong></div></c:when><c:otherwise><div class="text-muted mt-1" style="font-size: 0.78rem;"><i class="fa-regular fa-clock"></i> Giờ này phải nằm trong thời gian bạn ngồi tại bàn (chọn giờ đến ở trang Đặt bàn).</div></c:otherwise></c:choose>
-
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label" for="cakeSpecialRequest">Yêu cầu thêm cho bếp bánh <span class="text-muted" style="font-weight: 400;">(không bắt buộc)</span></label>
-                            <textarea id="cakeSpecialRequest" name="cakeSpecialRequest" rows="2" maxlength="300" class="form-textarea"
-                                      placeholder="VD: ít ngọt, thêm dâu tươi, bỏ hạt..."><c:out value="${draft.cakeSpecialRequest}"/></textarea>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Tải ảnh mẫu bánh mong muốn (nếu có)</label>
-                            <input name="cakeRefImage" type="file" accept="image/*" class="form-control" style="padding: 7px;">
-                        </div>
-
-                        <div class="cg-price" id="cakePriceBox">
-                            <div><span>Giá mẫu</span><span id="ckBase">—</span></div>
-                            <div id="ckSizeRow" hidden><span>Chênh lệch đổi cỡ</span><span id="ckSize"></span></div>
-                            <div id="ckCandleRow" hidden><span>Nến</span><span id="ckCandle"></span></div>
-                            <div class="total"><span>Thành tiền</span><span id="ckTotal">—</span></div>
-                            <small id="ckNote" hidden>Đổi cỡ áp dụng cho mẫu có cỡ 14/16/18cm hoặc 2 tầng; giá tối thiểu bằng 50% giá mẫu.</small>
-                        </div>
-
-                        <button type="submit" class="btn btn-primary w-full mt-2">
-                            <i class="fa-solid fa-cake-candles"></i> ${draft.hasCakeSelection() ? 'Cập nhật bánh trong đơn' : 'Thêm bánh vào đơn đặt bàn'}
-                        </button>
-                    </form>
-
-                    <c:if test="${draft.hasCakeSelection()}">
-                        <form method="post" action="${ctx}/cakes-gifts" class="mt-2">
-                            <input type="hidden" name="action" value="clearCake">
-                            <button type="submit" class="btn btn-ghost btn-sm w-full" style="color: var(--color-danger);">Gỡ bánh đã chọn</button>
-                        </form>
-                    </c:if>
-                </div>
-            </div>
         </div>
 
         <!-- SECTION 2: FLOWERS & GIFTS -->
-        <div id="giftsTabPanel" class="grid grid-2" style="grid-template-columns: 1.25fr 0.75fr; align-items: start; display: none;">
+        <div id="giftsTabPanel" style="display: none;">
             <div>
                 <h2 class="mb-2" style="font-size: 1.45rem;">2. Hoa tươi &amp; quà tặng đi kèm</h2>
-                <div class="grid grid-2" style="gap: 16px;">
+                <div class="grid grid-3" style="gap: 16px;">
                     <c:forEach var="g" items="${gifts}">
                         <div class="card card-hover" style="border-width: 2px; border-color: ${draft.giftId == g.giftId ? 'var(--color-primary)' : 'var(--color-border)'};">
                             <div class="card-body" style="padding: 16px;">
@@ -230,95 +124,181 @@
                     </c:forEach>
                 </div>
             </div>
-
-            <!-- Gift Card & Delivery Spot Form -->
-            <div class="card" id="giftFormCard">
-                <div class="card-header"><h3 class="mb-0">Thiết kế riêng hoa &amp; quà</h3></div>
-                <div class="card-body">
-                    <form method="post" action="${ctx}/cakes-gifts" id="giftForm">
-                        <input type="hidden" name="action" value="saveGift">
-
-                        <div class="form-group">
-                            <label class="form-label">Hoa / quà tặng chọn kèm <span class="required">*</span></label>
-                            <select id="selGiftId" name="giftId" class="form-select" required>
-                                <option value="">-- Chọn hoa / quà tặng --</option>
-                                <c:forEach var="g" items="${gifts}">
-                                    <option value="${g.giftId}" ${draft.giftId == g.giftId ? 'selected' : ''}
-                                            data-base="<fmt:formatNumber value='${empty g.price ? 0 : g.price}' groupingUsed='false' maxFractionDigits='0'/>"
-                                            data-category="<c:out value='${g.category}'/>">
-                                        <c:out value="${g.giftName}"/> — <fmt:formatNumber value="${g.price}" type="number" groupingUsed="true"/>đ
-                                    </option>
-                                </c:forEach>
-                            </select>
-                            <div class="text-muted" style="font-size: 0.8rem; margin-top: 4px;">Thích mẫu nhưng muốn đổi chút? Chọn cỡ bó hoa, tông màu hoặc ghi yêu cầu riêng.</div>
-                        </div>
-
-                        <div class="grid grid-2" style="gap: 10px;">
-                            <div class="form-group" id="giftSizeGroup">
-                                <label class="form-label" for="giftSize">Kích cỡ bó hoa</label>
-                                <select id="giftSize" name="giftSize" class="form-select">
-                                    <c:forEach var="e" items="${giftSizeFactors}">
-                                        <option value="${e.key}" data-factor="${e.value}" ${draft.giftSize == e.key ? 'selected' : ''}><c:out value="${giftSizeLabels[e.key]}"/></option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label" for="giftColorTone">Tông màu</label>
-                                <select id="giftColorTone" name="giftColorTone" class="form-select">
-                                    <option value="">Theo mẫu (như ảnh)</option>
-                                    <c:forEach var="t" items="${giftColorTones}">
-                                        <option value="<c:out value='${t}'/>" ${draft.giftColorTone == t ? 'selected' : ''}><c:out value="${t}"/></option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label" for="giftSpecialRequest">Yêu cầu thêm cho shop hoa <span class="text-muted" style="font-weight: 400;">(không bắt buộc)</span></label>
-                            <textarea id="giftSpecialRequest" name="giftSpecialRequest" rows="2" maxlength="300" class="form-textarea"
-                                      placeholder="VD: thay giấy gói màu kem, thêm baby trắng, bỏ ruy băng..."><c:out value="${draft.giftSpecialRequest}"/></textarea>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Nội dung thiệp chúc mừng viết tay</label>
-                            <textarea name="cardMessage" rows="3" maxlength="500" class="form-textarea"
-                                      placeholder="Gửi người thương những lời ngọt ngào nhất..."><c:out value="${draft.giftCardMessage}"/></textarea>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Thời điểm nhân viên trao hoa / quà</label>
-                            <input name="deliveryTimeSpot" type="time" class="form-control" min="${stayStart}" max="${stayEnd}" value="<c:out value='${draft.giftDeliveryTimeSpot}'/>">
-                                <c:choose><c:when test="${not empty stayStart}"><div class="text-muted mt-1" style="font-size: 0.78rem;"><i class="fa-regular fa-clock"></i> Trong lúc bạn ngồi tại bàn: <strong>${stayStart} – ${stayEnd}</strong></div></c:when><c:otherwise><div class="text-muted mt-1" style="font-size: 0.78rem;"><i class="fa-regular fa-clock"></i> Giờ này phải nằm trong thời gian bạn ngồi tại bàn (chọn giờ đến ở trang Đặt bàn).</div></c:otherwise></c:choose>
-
-                        </div>
-
-                        <div class="cg-price">
-                            <div><span>Giá mẫu</span><span id="gfBase">—</span></div>
-                            <div id="gfSizeRow" hidden><span>Phụ thu đổi cỡ</span><span id="gfSize"></span></div>
-                            <div class="total"><span>Thành tiền</span><span id="gfTotal">—</span></div>
-                        </div>
-
-                        <div style="display: grid; gap: 10px;" class="mt-2">
-                            <button type="submit" class="btn btn-primary w-full">
-                                <i class="fa-solid fa-gift"></i> ${draft.hasGiftSelection() ? 'Cập nhật hoa/quà trong đơn' : 'Thêm hoa/quà vào đơn đặt bàn'}
-                            </button>
-                            <button type="submit" name="goCheckout" value="1" class="btn btn-gold w-full">
-                                Lưu &amp; đi tới đặt bàn ngay &rarr;
-                            </button>
-                        </div>
-                    </form>
-
-                    <c:if test="${draft.hasGiftSelection()}">
-                        <form method="post" action="${ctx}/cakes-gifts" class="mt-2">
-                            <input type="hidden" name="action" value="clearGift">
-                            <button type="submit" class="btn btn-ghost btn-sm w-full" style="color: var(--color-danger);">Gỡ hoa/quà đã chọn</button>
-                        </form>
-                    </c:if>
-                </div>
-            </div>
         </div>
     </div>
 </main>
+
+<!-- Modal: Tuy chinh banh su kien (chi hien khi bam Chon / tuy chinh) -->
+<div id="cakeCustomModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 560px;">
+        <div class="modal-header">
+            <h3 class="mb-0"><i class="fa-solid fa-cake-candles"></i> Thiết kế riêng bánh</h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+        </div>
+        <div class="modal-body" id="cakeFormCard">
+            <form method="post" action="${ctx}/cakes-gifts" enctype="multipart/form-data" id="cakeForm">
+                <input type="hidden" name="action" value="saveCake">
+                <div class="form-group">
+                    <label class="form-label">Mẫu bánh đã chọn <span class="required">*</span></label>
+                    <select id="selCakeId" name="cakeId" class="form-select" required>
+                        <option value="">-- Chọn mẫu bánh --</option>
+                        <c:forEach var="c" items="${cakes}">
+                            <option value="${c.cakeId}" ${draft.cakeId == c.cakeId ? 'selected' : ''}
+                                    data-base="<fmt:formatNumber value='${c.basePrice}' groupingUsed='false' maxFractionDigits='0'/>"
+                                    data-size="<c:out value='${c.size}'/>" data-flavor="<c:out value='${c.flavor}'/>">
+                                <c:out value="${c.cakeName}"/> (<c:out value="${c.size}"/>) — <fmt:formatNumber value="${c.basePrice}" type="number" groupingUsed="true"/>đ
+                            </option>
+                        </c:forEach>
+                    </select>
+                </div>
+                <div class="grid grid-2" style="gap: 10px;">
+                    <div class="form-group">
+                        <label class="form-label" for="cakeSize">Kích cỡ</label>
+                        <select id="cakeSize" name="cakeSize" class="form-select">
+                            <option value="">Giữ cỡ theo mẫu</option>
+                            <c:forEach var="e" items="${cakeSizeFees}">
+                                <option value="${e.key}" data-fee="${e.value}" ${draft.cakeSize == e.key ? 'selected' : ''}><c:out value="${cakeSizeLabels[e.key]}"/></option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cakeFlavor">Vị bánh</label>
+                        <select id="cakeFlavor" name="cakeFlavor" class="form-select">
+                            <option value="">Giữ vị theo mẫu</option>
+                            <c:forEach var="f" items="${cakeFlavors}">
+                                <option value="${f}" ${draft.cakeFlavor == f ? 'selected' : ''}><c:out value="${flavorLabels[f]}"/></option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="cakeColor">Màu kem / tông trang trí <span class="text-muted" style="font-weight: 400;">(tùy chọn)</span></label>
+                    <input id="cakeColor" name="cakeColor" type="text" maxlength="50" class="form-control" value="<c:out value='${draft.cakeColor}'/>" placeholder="VD: hồng pastel, trắng viền vàng">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nội dung chữ viết trên bánh</label>
+                    <input name="cakeWrittenText" type="text" maxlength="40" class="form-control" value="<c:out value='${draft.cakeWrittenText}'/>" placeholder="VD: Happy Anniversary My Love">
+                </div>
+                <div class="grid grid-2" style="gap: 10px;">
+                    <div class="form-group">
+                        <label class="form-label" for="candleType">Loại nến</label>
+                        <select id="candleType" name="candleType" class="form-select">
+                            <c:forEach var="e" items="${candleFees}">
+                                <option value="${e.key}" data-fee="${e.value}" ${draft.candleType == e.key or (empty draft.candleType and e.key == 'Không dùng nến') ? 'selected' : ''}>
+                                    <c:out value="${e.key}"/><c:if test="${e.value > 0}"> (+<fmt:formatNumber value="${e.value}" type="number" groupingUsed="true"/>đ)</c:if>
+                                </option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Giờ mang bánh bất ngờ</label>
+                        <input name="surpriseServingTime" type="time" class="form-control" min="${stayStart}" max="${stayEnd}" value="<c:out value='${draft.cakeSurpriseServingTime}'/>">
+                        <c:if test="${not empty stayStart}"><div class="text-muted mt-1" style="font-size: 0.78rem;">Trong lúc ngồi: <strong>${stayStart} – ${stayEnd}</strong></div></c:if>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="cakeSpecialRequest">Yêu cầu thêm cho bếp bánh</label>
+                    <textarea id="cakeSpecialRequest" name="cakeSpecialRequest" rows="2" maxlength="300" class="form-textarea" placeholder="VD: ít ngọt, thêm dâu tươi..."><c:out value="${draft.cakeSpecialRequest}"/></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Tải ảnh mẫu bánh mong muốn (nếu có)</label>
+                    <input name="cakeRefImage" type="file" accept="image/*" class="form-control" style="padding: 7px;">
+                </div>
+                <div class="cg-price" id="cakePriceBox">
+                    <div><span>Giá mẫu</span><span id="ckBase">—</span></div>
+                    <div id="ckSizeRow" hidden><span>Chênh lệch đổi cỡ</span><span id="ckSize"></span></div>
+                    <div id="ckCandleRow" hidden><span>Nến</span><span id="ckCandle"></span></div>
+                    <div class="total"><span>Thành tiền</span><span id="ckTotal">—</span></div>
+                    <small id="ckNote" hidden></small>
+                </div>
+                <div style="display: grid; gap: 8px;" class="mt-2">
+                    <button type="submit" class="btn btn-primary w-full"><i class="fa-solid fa-cake-candles"></i> ${draft.hasCakeSelection() ? 'Cập nhật bánh trong đơn' : 'Thêm bánh vào đơn đặt bàn'}</button>
+                    <button type="submit" name="goCheckout" value="1" class="btn btn-gold w-full">Lưu &amp; đi tới đặt bàn ngay &rarr;</button>
+                </div>
+            </form>
+            <c:if test="${draft.hasCakeSelection()}">
+                <form method="post" action="${ctx}/cakes-gifts" class="mt-2">
+                    <input type="hidden" name="action" value="clearCake">
+                    <button type="submit" class="btn btn-ghost btn-sm w-full" style="color: var(--color-danger);">Gỡ bánh đã chọn</button>
+                </form>
+            </c:if>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Tuy chinh hoa & qua tang (chi hien khi bam Chon / tuy chinh) -->
+<div id="giftCustomModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 560px;">
+        <div class="modal-header">
+            <h3 class="mb-0"><i class="fa-solid fa-gift"></i> Thiết kế riêng hoa &amp; quà</h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+        </div>
+        <div class="modal-body" id="giftFormCard">
+            <form method="post" action="${ctx}/cakes-gifts" id="giftForm">
+                <input type="hidden" name="action" value="saveGift">
+                <div class="form-group">
+                    <label class="form-label">Hoa / quà tặng chọn kèm <span class="required">*</span></label>
+                    <select id="selGiftId" name="giftId" class="form-select" required>
+                        <option value="">-- Chọn hoa / quà tặng --</option>
+                        <c:forEach var="g" items="${gifts}">
+                            <option value="${g.giftId}" ${draft.giftId == g.giftId ? 'selected' : ''}
+                                    data-base="<fmt:formatNumber value='${empty g.price ? 0 : g.price}' groupingUsed='false' maxFractionDigits='0'/>"
+                                    data-category="<c:out value='${g.category}'/>">
+                                <c:out value="${g.giftName}"/> — <fmt:formatNumber value="${g.price}" type="number" groupingUsed="true"/>đ
+                            </option>
+                        </c:forEach>
+                    </select>
+                </div>
+                <div class="grid grid-2" style="gap: 10px;">
+                    <div class="form-group" id="giftSizeGroup">
+                        <label class="form-label" for="giftSize">Kích cỡ bó hoa</label>
+                        <select id="giftSize" name="giftSize" class="form-select">
+                            <c:forEach var="e" items="${giftSizeFactors}">
+                                <option value="${e.key}" data-factor="${e.value}" ${draft.giftSize == e.key ? 'selected' : ''}><c:out value="${giftSizeLabels[e.key]}"/></option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="giftColorTone">Tông màu</label>
+                        <select id="giftColorTone" name="giftColorTone" class="form-select">
+                            <option value="">Theo mẫu (như ảnh)</option>
+                            <c:forEach var="t" items="${giftColorTones}">
+                                <option value="<c:out value='${t}'/>" ${draft.giftColorTone == t ? 'selected' : ''}><c:out value="${t}"/></option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="giftSpecialRequest">Yêu cầu thêm cho shop hoa</label>
+                    <textarea id="giftSpecialRequest" name="giftSpecialRequest" rows="2" maxlength="300" class="form-textarea" placeholder="VD: thay giấy gói màu kem..."><c:out value="${draft.giftSpecialRequest}"/></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nội dung thiệp chúc mừng viết tay</label>
+                    <textarea name="cardMessage" rows="3" maxlength="500" class="form-textarea" placeholder="Gửi người thương những lời ngọt ngào nhất..."><c:out value="${draft.giftCardMessage}"/></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Thời điểm nhân viên trao hoa / quà</label>
+                    <input name="deliveryTimeSpot" type="time" class="form-control" min="${stayStart}" max="${stayEnd}" value="<c:out value='${draft.giftDeliveryTimeSpot}'/>">
+                </div>
+                <div class="cg-price">
+                    <div><span>Giá mẫu</span><span id="gfBase">—</span></div>
+                    <div id="gfSizeRow" hidden><span>Phụ thu đổi cỡ</span><span id="gfSize"></span></div>
+                    <div class="total"><span>Thành tiền</span><span id="gfTotal">—</span></div>
+                </div>
+                <div style="display: grid; gap: 10px;" class="mt-2">
+                    <button type="submit" class="btn btn-primary w-full"><i class="fa-solid fa-gift"></i> ${draft.hasGiftSelection() ? 'Cập nhật hoa/quà trong đơn' : 'Thêm hoa/quà vào đơn đặt bàn'}</button>
+                    <button type="submit" name="goCheckout" value="1" class="btn btn-gold w-full">Lưu &amp; đi tới đặt bàn ngay &rarr;</button>
+                </div>
+            </form>
+            <c:if test="${draft.hasGiftSelection()}">
+                <form method="post" action="${ctx}/cakes-gifts" class="mt-2">
+                    <input type="hidden" name="action" value="clearGift">
+                    <button type="submit" class="btn btn-ghost btn-sm w-full" style="color: var(--color-danger);">Gỡ hoa/quà đã chọn</button>
+                </form>
+            </c:if>
+        </div>
+    </div>
+</div>
 
 <style>
     .cg-price { background: #fffaf7; border: 1px solid #f0e6e1; border-radius: 12px; padding: 10px 12px; font-size: 0.88rem; }
@@ -383,13 +363,13 @@ function selectCake(btn) {
     switchCakeGiftTab('cake');
     const sel = document.getElementById('selCakeId');
     if (sel) { sel.value = btn.dataset.id; calcCake(); }
-    document.getElementById('cakeFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    App.openModal('cakeCustomModal');
 }
 function selectGift(btn) {
     switchCakeGiftTab('gift');
     const sel = document.getElementById('selGiftId');
     if (sel) { sel.value = btn.dataset.id; calcGift(); }
-    document.getElementById('giftFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    App.openModal('giftCustomModal');
 }
 function switchCakeGiftTab(tab) {
     const cPanel = document.getElementById('cakesTabPanel');
@@ -398,8 +378,8 @@ function switchCakeGiftTab(tab) {
     const gBtn = document.getElementById('btnTabGift');
     if (!cPanel || !gPanel || !cBtn || !gBtn) return;
     const isCake = tab === 'cake';
-    cPanel.style.display = isCake ? 'grid' : 'none';
-    gPanel.style.display = isCake ? 'none' : 'grid';
+    cPanel.style.display = isCake ? 'block' : 'none';
+    gPanel.style.display = isCake ? 'none' : 'block';
     cBtn.className = 'btn btn-sm ' + (isCake ? 'btn-primary' : 'btn-outline');
     gBtn.className = 'btn btn-sm ' + (!isCake ? 'btn-primary' : 'btn-outline');
 }
@@ -407,6 +387,7 @@ function switchCakeGiftTab(tab) {
 ['selGiftId', 'giftSize'].forEach(function (id) { document.getElementById(id).addEventListener('change', calcGift); });
 calcCake();
 calcGift();
+if (new URLSearchParams(location.search).get('tab') === 'gifts') switchCakeGiftTab('gift');
 </script>
 
 <%@ include file="/WEB-INF/views/layout/footer.jspf" %>

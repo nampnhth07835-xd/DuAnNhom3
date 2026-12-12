@@ -184,6 +184,7 @@ public class ThemeDecorService {
             draft.setCustomUploadedPhotoUrl(uploadedPhotoUrl);
         }
         draft.setKeepSecret(keepSecret);
+        com.romanticdining.util.StayWindow.require(draft, setupDeadlineTime, "Giờ hoàn tất trang trí");
         draft.setSetupDeadlineTime(setupDeadlineTime);
 
         Map<Integer, DecorServiceItem> serviceMap = dao.findDecorServiceMap();

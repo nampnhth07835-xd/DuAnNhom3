@@ -72,6 +72,27 @@
             </div>
         </div>
 
+        <div class="flex flex-wrap gap-sm mb-3" id="anFocusBar">
+            <button type="button" class="btn btn-primary btn-sm an-focus-btn" data-mode="overview" onclick="setAnalyticsFocus('overview', this)">Chế độ gọn (Tổng quan)</button>
+            <button type="button" class="btn btn-outline btn-sm an-focus-btn" data-mode="all" onclick="setAnalyticsFocus('all', this)">Xem tất cả chi tiết</button>
+        </div>
+        <script>
+        function setAnalyticsFocus(mode, btn) {
+            document.querySelectorAll('.an-focus-btn').forEach(function (b) {
+                b.className = 'btn ' + (b === btn ? 'btn-primary' : 'btn-outline') + ' btn-sm an-focus-btn';
+            });
+            var cards = Array.from(document.querySelectorAll('.admin-content > .card, .admin-content > .grid'));
+            cards.forEach(function (el, idx) {
+                if (idx <= 2) return; // giu bo loc + tong quan + bieu do chinh
+                el.style.display = (mode === 'all') ? '' : 'none';
+            });
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            var firstBtn = document.querySelector('.an-focus-btn[data-mode="overview"]');
+            if (firstBtn) setAnalyticsFocus('overview', firstBtn);
+        });
+        </script>
+
         <%-- Tong quan theo ky: chon ky -> 6 chi so chinh --%>
         <div class="card mb-3">
             <div class="card-header">

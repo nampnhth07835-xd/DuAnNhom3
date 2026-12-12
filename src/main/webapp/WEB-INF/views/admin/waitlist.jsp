@@ -62,18 +62,18 @@
                 <div class="card">
                     <div class="card-header"><strong><i class="fa-solid fa-ticket"></i> Lấy số chờ bàn</strong></div>
                     <div class="card-body">
-                        <form method="post" action="${ctx}${portalBase}/waitlist" autocomplete="off">
+                        <form method="post" action="${ctx}${portalBase}/waitlist" autocomplete="off" onsubmit="return validateWaitlistForm()">
                             <input type="hidden" name="action" value="create">
                             <div class="form-group">
-                                <label class="form-label" for="wlName">Tên khách</label>
+                                <label class="form-label" for="wlName">Tên khách <span class="required">*</span></label>
                                 <input id="wlName" name="customerName" class="form-control" maxlength="150" required value="${fn:escapeXml(param.name)}" placeholder="VD: Nguyễn Văn An">
                             </div>
                             <div class="form-group">
-                                <label class="form-label" for="wlPhone">Số điện thoại</label>
-                                <input id="wlPhone" name="phone" class="form-control" maxlength="15" required value="${fn:escapeXml(param.phone)}" placeholder="0901234567" inputmode="tel">
+                                <label class="form-label" for="wlPhone">Số điện thoại <span class="required">*</span></label>
+                                <input id="wlPhone" name="phone" class="form-control" maxlength="15" required pattern="0[0-9]{9}" title="Nhập 10 chữ số bắt đầu bằng 0 (VD: 0901234567)" value="${fn:escapeXml(param.phone)}" placeholder="0901234567" inputmode="tel">
                             </div>
                             <div class="form-group">
-                                <label class="form-label" for="wlGuests">Số khách</label>
+                                <label class="form-label" for="wlGuests">Số khách <span class="required">*</span></label>
                                 <input id="wlGuests" name="guestCount" type="number" min="1" max="30" value="${empty param.guests ? 2 : fn:escapeXml(param.guests)}" class="form-control" required>
                             </div>
                             <div class="form-group">
@@ -290,16 +290,47 @@
     if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = pickVoice;
 
     function speak(text) {
-        if (!voiceBox.checked || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return false;
-        var u = new SpeechSynthesisUtterance(text);
-        u.lang = 'vi-VN';
+        if (!voiceBox.checked) return false;
         var v = pickVoice();
-        if (v) u.voice = v;
-        u.rate = 0.92;
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(u);
-        return true;
+        if (v && window.speechSynthesis && window.SpeechSynthesisUtterance) {
+            var u = new SpeechSynthesisUtterance(text);
+            u.lang = 'vi-VN';
+            u.voice = v;
+            u.rate = 0.92;
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(u);
+            return true;
+        }
+        try {
+            var audio = new Audio('https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=' + encodeURIComponent(text));
+            audio.play().catch(function () {
+                if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+                    var u = new SpeechSynthesisUtterance(text);
+                    u.lang = 'vi-VN';
+                    u.rate = 0.92;
+                    window.speechSynthesis.cancel();
+                    window.speechSynthesis.speak(u);
+                }
+            });
+            return true;
+        } catch (e) {
+            return false;
+        }
     }
+
+    window.validateWaitlistForm = function () {
+        var name = (document.getElementById('wlName')?.value || '').trim();
+        var phone = (document.getElementById('wlPhone')?.value || '').replace(/\s+/g, '');
+        if (name.length < 2) {
+            if (window.App && App.toast) App.toast('Vui lòng nhập tên khách (tối thiểu 2 ký tự).', 'error');
+            return false;
+        }
+        if (!/^0\d{9}$/.test(phone)) {
+            if (window.App && App.toast) App.toast('Số điện thoại không hợp lệ (10 chữ số, VD: 0901234567).', 'error');
+            return false;
+        }
+        return true;
+    };
 
     // Chi hien bàn du cho cho so khach cua tung phieu
     document.querySelectorAll('.wl-ticket').forEach(function (card) {

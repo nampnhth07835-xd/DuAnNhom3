@@ -68,7 +68,8 @@ public class PaymentCouponService {
         }
         BigDecimal safeSub = subtotal != null ? subtotal : BigDecimal.ZERO;
         if (safeSub.compareTo(coupon.getMinOrderValue()) < 0) {
-            throw new BusinessException("Mã " + coupon.getCode() + " yêu cầu đơn tối thiểu " + coupon.getMinOrderValue().longValue() + "đ.");
+            throw new BusinessException("Mã " + coupon.getCode() + " yêu cầu đơn tối thiểu "
+                    + String.format("%,d", coupon.getMinOrderValue().longValue()).replace(',', '.') + "đ.");
         }
 
         BigDecimal discount = CouponDAO.calculateDiscountAmount(coupon, safeSub);
@@ -97,8 +98,18 @@ public class PaymentCouponService {
                 && c.getDiscountValue().compareTo(new BigDecimal("100")) > 0) {
             throw new BusinessException("Mức giảm phần trăm không được vượt quá 100%.");
         }
+        if ("FIXED".equalsIgnoreCase(c.getDiscountType())
+                && c.getDiscountValue().compareTo(new BigDecimal("1000")) < 0) {
+            throw new BusinessException("Số tiền giảm cố định phải tối thiểu 1.000đ.");
+        }
         if (c.getStartDate() == null || c.getEndDate() == null || !c.getEndDate().isAfter(c.getStartDate())) {
             throw new BusinessException("Thời gian kết thúc phải sau thời gian bắt đầu.");
+        }
+        if (c.getCouponId() <= 0) {
+            LocalDate today = LocalDate.now();
+            if (c.getStartDate().toLocalDate().isBefore(today) || c.getEndDate().toLocalDate().isBefore(today)) {
+                throw new BusinessException("Ngày bắt đầu và ngày kết thúc khi tạo mã mới không được ở trong quá khứ.");
+            }
         }
         c.setCode(c.getCode().trim().toUpperCase().replaceAll("\\s+", ""));
         c.setDiscountType(c.getDiscountType().toUpperCase());
@@ -279,15 +290,25 @@ public class PaymentCouponService {
     public record CounterPaymentResult(int paymentId, String method, BigDecimal amount,
                                        BigDecimal cashReceived, BigDecimal change) {}
 
-    /** Voucher khach dung duoc cho don (ma chung + voucher rieng), ma giam nhieu nhat dung dau. */
+    /** Voucher trong kho cua khach dung duoc cho don (ma da luu + voucher rieng), ma giam nhieu nhat dung dau. */
     public List<Coupon> getCouponsForBooking(Booking booking, BookingBillSummary bill) throws SQLException {
+        if (booking == null || booking.getUserId() <= 0) return List.of();
         BigDecimal subtotal = bill != null ? bill.getSubtotalBeforeDiscount() : BigDecimal.ZERO;
-        return couponDAO.findAvailableForUser(booking != null ? booking.getUserId() : null, subtotal);
+        return couponDAO.findWalletForUser(booking.getUserId(), subtotal);
     }
 
-    /** Voucher cua khach (trang khach hang): ma chung + voucher rieng, ma ngon nhat dau tien. */
+    /** Voucher trong kho cua khach, ma ngon nhat dau tien. */
     public List<Coupon> getCouponsForCustomer(int userId) throws SQLException {
-        return couponDAO.findAvailableForUser(userId, null);
+        return couponDAO.findWalletForUser(userId, null);
+    }
+
+    public BigDecimal applyCouponToBookingByCustomer(int bookingId, int customerId, String code) throws SQLException {
+        Booking booking = bookingDAO.findBookingById(bookingId);
+        if (booking == null) throw new BusinessException("Đơn đặt bàn không tồn tại.");
+        if (booking.getUserId() != customerId) {
+            throw new BusinessException("Bạn không có quyền áp mã giảm giá cho đơn này.");
+        }
+        return applyCouponToBooking(bookingId, code, null);
     }
 
     public BigDecimal applyCouponToBooking(int bookingId, String code, Integer actorStaffId) throws SQLException {
@@ -355,9 +376,7 @@ public class PaymentCouponService {
         paymentRefundDAO.failPendingPayments(bookingId);
 
         if ("CASH".equals(m)) {
-            if (cashReceived == null || cashReceived.compareTo(due) < 0) {
-                throw new BusinessException("Số tiền khách đưa phải từ " + String.format("%,d", due.longValue()).replace(',', '.') + "đ trở lên.");
-            }
+            validateCashReceivedBounds(cashReceived, due);
             BigDecimal change = cashReceived.subtract(due);
             int paymentId = paymentRefundDAO.recordPayment(bookingId, "REMAINING_AT_STORE", "CASH",
                     "CASH-" + booking.getBookingCode() + "-" + ThreadLocalRandom.current().nextInt(100, 999),
@@ -394,6 +413,19 @@ public class PaymentCouponService {
         }
         if (part.signum() <= 0) throw new BusinessException("Phần tiền mặt không hợp lệ.");
         return part;
+    }
+
+    private static final BigDecimal MAX_CASH_EXCESS = new BigDecimal("100000000");
+
+    private static void validateCashReceivedBounds(BigDecimal cashReceived, BigDecimal due) {
+        if (cashReceived == null || cashReceived.compareTo(due) < 0) {
+            throw new BusinessException("Số tiền khách đưa phải từ " + String.format("%,d", due.longValue()).replace(',', '.') + "đ trở lên.");
+        }
+        BigDecimal maxAllowed = due.add(MAX_CASH_EXCESS);
+        if (cashReceived.compareTo(maxAllowed) > 0) {
+            throw new BusinessException("Số tiền khách đưa không hợp lệ (tối đa "
+                    + String.format("%,d", maxAllowed.longValue()).replace(',', '.') + "đ). Vui lòng kiểm tra lại.");
+        }
     }
 
     // ================= Thanh toan gop ca nhom ban lien ket =================
@@ -463,9 +495,7 @@ public class PaymentCouponService {
         for (Booking b : payable) paymentRefundDAO.failPendingPayments(b.getBookingId());
 
         if ("CASH".equals(m)) {
-            if (cashReceived == null || cashReceived.compareTo(total) < 0) {
-                throw new BusinessException("Số tiền khách đưa phải từ " + String.format("%,d", total.longValue()).replace(',', '.') + "đ trở lên.");
-            }
+            validateCashReceivedBounds(cashReceived, total);
             BigDecimal change = cashReceived.subtract(total);
             int lastId = 0;
             for (int i = 0; i < payable.size(); i++) {

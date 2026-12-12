@@ -65,6 +65,10 @@ public class PaymentCouponApiServlet extends HttpServlet {
         }
 
         try {
+            String couponCode = req.getParameter("couponCode");
+            if ("FULL_PREPAY".equalsIgnoreCase(paymentType) && !ValidationUtil.isBlank(couponCode)) {
+                paymentCouponService.applyCouponToBookingByCustomer(bookingId, currentUser.getUserId(), couponCode);
+            }
             int paymentId = paymentCouponService.processPayment(
                     bookingId, currentUser.getUserId(), paymentType, paymentMethod, null, null);
             if (!"CASH".equalsIgnoreCase(paymentMethod)) {

@@ -73,6 +73,15 @@
             <div>Mã đơn: <strong><c:out value="${booking.bookingCode}"/></strong></div>
             <div>Trạng thái: <strong><c:out value="${booking.bookingStatus}"/></strong></div>
             <div>Ngày hẹn: <strong><c:out value="${booking.bookingDate}"/></strong></div>
+            <c:set var="cashierName" value=""/>
+            <c:forEach var="p" items="${payments}">
+                <c:if test="${p.paymentStatus == 'PAID' and not empty p.collectedByName}">
+                    <c:set var="cashierName" value="${p.collectedByName}"/>
+                </c:if>
+            </c:forEach>
+            <c:if test="${not empty cashierName}">
+                <div>Thu ngân: <strong><c:out value="${cashierName}"/></strong></div>
+            </c:if>
         </div>
     </div>
 
@@ -223,6 +232,24 @@
             <span>Còn lại cần thanh toán:</span>
             <strong><fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ</strong>
         </div>
+        <c:set var="totalCashGiven" value="${0}"/>
+        <c:set var="totalCashChange" value="${0}"/>
+        <c:forEach var="p" items="${payments}">
+            <c:if test="${p.paymentStatus == 'PAID' and not empty p.cashReceived}">
+                <c:set var="totalCashGiven" value="${totalCashGiven + p.cashReceived}"/>
+                <c:set var="totalCashChange" value="${totalCashChange + (not empty p.changeAmount ? p.changeAmount : 0)}"/>
+            </c:if>
+        </c:forEach>
+        <c:if test="${totalCashGiven > 0}">
+            <div class="totals-row" style="color: #444; border-top: 1px dashed #EAE2DE; margin-top: 6px; padding-top: 6px;">
+                <span>Tiền mặt khách đưa:</span>
+                <strong><fmt:formatNumber value="${totalCashGiven}" type="number" groupingUsed="true"/> đ</strong>
+            </div>
+            <div class="totals-row" style="color: #1A7F37;">
+                <span>Tiền thừa trả khách:</span>
+                <strong><fmt:formatNumber value="${totalCashChange}" type="number" groupingUsed="true"/> đ</strong>
+            </div>
+        </c:if>
     </div>
     <c:if test="${paySplit.deposit > 0}">
         <div class="totals" style="margin-top: 0; font-size: 0.88rem;">
@@ -240,6 +267,7 @@
                     <th>Loại</th>
                     <th>Phương thức</th>
                     <th>Trạng thái</th>
+                    <th>Thu ngân / Chi tiết</th>
                     <th class="num">Số tiền (VNĐ)</th>
                 </tr>
             </thead>
@@ -250,6 +278,13 @@
                         <td><c:choose><c:when test="${p.paymentType == 'DEPOSIT'}">Tiền cọc</c:when><c:when test="${p.paymentType == 'REMAINING_AT_STORE'}">Thanh toán tại quầy</c:when><c:when test="${p.paymentType == 'FULL_PREPAY'}">Thanh toán trước toàn bộ</c:when><c:otherwise><c:out value="${p.paymentType}"/></c:otherwise></c:choose></td>
                         <td><c:choose><c:when test="${p.paymentMethod == 'CASH'}">Tiền mặt</c:when><c:when test="${p.paymentMethod == 'QR'}">Chuyển khoản QR</c:when><c:otherwise><c:out value="${p.paymentMethod}"/></c:otherwise></c:choose></td>
                         <td><c:choose><c:when test="${p.paymentStatus == 'PAID'}">Đã thanh toán</c:when><c:when test="${p.paymentStatus == 'PENDING'}">Đang chờ</c:when><c:when test="${p.paymentStatus == 'FAILED'}">Thất bại</c:when><c:when test="${p.paymentStatus == 'REFUNDED'}">Đã hoàn tiền</c:when><c:otherwise><c:out value="${p.paymentStatus}"/></c:otherwise></c:choose></td>
+                        <td style="font-size: 0.84rem; color: #555;">
+                            <c:if test="${not empty p.collectedByName}"><div><c:out value="${p.collectedByName}"/></div></c:if>
+                            <c:if test="${not empty p.cashReceived}">
+                                <div>Khách đưa: <fmt:formatNumber value="${p.cashReceived}" type="number" groupingUsed="true"/>đ · Thối: <fmt:formatNumber value="${not empty p.changeAmount ? p.changeAmount : 0}" type="number" groupingUsed="true"/>đ</div>
+                            </c:if>
+                            <c:if test="${empty p.collectedByName and empty p.cashReceived}">—</c:if>
+                        </td>
                         <td class="num"><fmt:formatNumber value="${p.amount}" type="number" groupingUsed="true"/></td>
                     </tr>
                 </c:forEach>

@@ -1,11 +1,11 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
-<body style="background: linear-gradient(145deg, #241017 0%, #4A1226 55%, #1E0D14 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;">
+<body style="background: #220D15; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;">
 <%@ include file="/WEB-INF/views/layout/toast.jspf" %>
 
-<div class="card" style="max-width: 460px; width: 100%; border-radius: 18px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.45);">
-    <div style="background: linear-gradient(135deg, #7B1E3B, #4A1226); color: #FFF; padding: 28px 30px;">
+<main class="card" style="max-width: 460px; width: 100%; border-radius: 16px; border: none; overflow: hidden; box-shadow: 0 20px 48px rgba(0,0,0,0.4);">
+    <div style="background: #7B1E3B; color: #FFF; padding: 28px 30px;">
         <div style="font-size: 0.8rem; color: #F0CFA0; font-weight: 600;">
             <i class="fa-solid fa-shield-halved"></i> Cổng quản lý L'Amour
         </div>
@@ -48,7 +48,7 @@
                     </label>
                     <label class="dest-option">
                         <input type="radio" name="targetPortal" value="staff" ${targetPortal == 'staff' ? 'checked' : ''}>
-                        <span><strong>Trang nhân viên</strong><br><small class="text-muted">Check-in &amp; quầy thu ngân</small></span>
+                        <span><strong>Trang nhân viên</strong><br><small class="text-muted">Check-in &amp; thu ngân</small></span>
                     </label>
                 </div>
             </div>
@@ -63,6 +63,6 @@
             <a href="${ctx}/home"><i class="fa-solid fa-house"></i> Trang khách hàng</a>
         </div>
     </div>
-</div>
+</main>
 
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

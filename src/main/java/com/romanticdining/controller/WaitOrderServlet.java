@@ -88,47 +88,7 @@ public class WaitOrderServlet extends BaseServlet {
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         String token = req.getParameter("t");
         String back = "/wait-order?t=" + URLEncoder.encode(token == null ? "" : token, StandardCharsets.UTF_8);
-        try {
-            Map<String, Object> t = waitlistDAO.findByToken(token);
-            if (t == null) {
-                redirectTo(req, resp, back);
-                return;
-            }
-            Map<Integer, Integer> qty = new LinkedHashMap<>();
-            Enumeration<String> names = req.getParameterNames();
-            while (names.hasMoreElements()) {
-                String n = names.nextElement();
-                if (!n.startsWith("qty_")) continue;
-                try {
-                    int itemId = Integer.parseInt(n.substring(4));
-                    int q = Integer.parseInt(req.getParameter(n).trim());
-                    if (q > 0) qty.put(itemId, Math.min(q, 20));
-                } catch (NumberFormatException ignored) {
-                    // bo qua o nhap sai
-                }
-            }
-            if (qty.size() > 40) {
-                FlashMessageUtil.setError(req, "Danh sách quá dài, vui lòng gọi tối đa 40 món khác nhau.");
-                redirectTo(req, resp, back);
-                return;
-            }
-            if (!waitlistDAO.replacePreorder((Integer) t.get("id"), qty)) {
-                FlashMessageUtil.setError(req, "Phiếu chờ đã được xử lý (đã vào bàn hoặc đã hủy), không gọi trước được nữa.");
-            } else {
-                int total = qty.values().stream().mapToInt(Integer::intValue).sum();
-                FlashMessageUtil.setSuccess(req, total > 0
-                        ? "Đã gửi " + total + " món gọi trước. Nhà hàng sẽ chuẩn bị khi quý khách vào bàn, tính chung hóa đơn."
-                        : "Đã bỏ toàn bộ món gọi trước.");
-                StaffNotificationDAO.notifyQuietly(null, null, StaffNotificationDAO.TYPE_WAITLIST,
-                        "Khách chờ bàn gọi món trước",
-                        "Số " + t.get("ticketCode") + " (" + t.get("customerName") + ") "
-                                + (total > 0 ? "gọi trước " + total + " món." : "bỏ các món gọi trước."),
-                        "/waitlist");
-            }
-        } catch (SQLException ex) {
-            LOGGER.error("Cannot save wait preorder", ex);
-            FlashMessageUtil.setError(req, "Không lưu được món gọi trước, vui lòng thử lại.");
-        }
+        FlashMessageUtil.setWarning(req, "Quý khách vui lòng đợi nhân viên xếp vào bàn rồi mới gọi món bằng mã QR tại bàn.");
         redirectTo(req, resp, back);
     }
 

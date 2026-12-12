@@ -143,6 +143,17 @@ public class MenuComboServlet extends HttpServlet {
             }
             req.setAttribute("combosMetaJson", gson.toJson(combosMeta));
 
+            List<Map<String, Object>> menuItemsMeta = new ArrayList<>();
+            for (MenuItem m : allAvailableMenuItems) {
+                Map<String, Object> mm = new LinkedHashMap<>();
+                mm.put("itemId", m.getItemId());
+                mm.put("itemName", m.getItemName());
+                mm.put("category", m.getCategory());
+                mm.put("unitPrice", m.getUnitPrice());
+                menuItemsMeta.add(mm);
+            }
+            req.setAttribute("menuItemsMetaJson", gson.toJson(menuItemsMeta));
+
             // Map itemId -> MenuItem for Draft Cart summary display
             Map<Integer, MenuItem> menuById = new LinkedHashMap<>();
             for (MenuItem m : allAvailableMenuItems) menuById.put(m.getItemId(), m);

@@ -80,7 +80,12 @@ public class BookingCheckoutServlet extends HttpServlet {
             int primaryId = AppConfig.getPrimaryRestaurantId();
             draft.setRestaurantId(primaryId);
             Restaurant primary = spaceService.getRestaurantById(primaryId, null);
-            req.setAttribute("restaurants", List.of(primary));
+            boolean restaurantClosed = (primary == null || !"ACTIVE".equalsIgnoreCase(primary.getStatus()));
+            req.setAttribute("restaurantClosed", restaurantClosed);
+            if (restaurantClosed) {
+                FlashMessageUtil.setWarning(req, "Nhà hàng hiện đang tạm ngừng nhận đặt bàn trực tuyến.");
+            }
+            req.setAttribute("restaurants", primary != null ? List.of(primary) : List.of());
 
             List<TimeSlot> slots = spaceService.getOpenTimeSlotsByRestaurantAndDate(primaryId, draft.getBookingDate());
             if (qSlotId != null && qTime == null) {
@@ -118,10 +123,6 @@ public class BookingCheckoutServlet extends HttpServlet {
             req.setAttribute("timeSlots", slots);
             req.setAttribute("tables", tables);
             req.setAttribute("policy", policy);
-            // Ma chung + voucher rieng cua khach (vd. voucher boi thuong khieu nai), ma giam nhieu nhat len dau
-            req.setAttribute("activeCoupons", currentUser != null
-                    ? paymentCouponService.getCouponsForCustomer(currentUser.getUserId())
-                    : paymentCouponService.getActiveCoupons());
         } catch (SQLException ex) {
             LOGGER.error("Error loading booking checkout page", ex);
             FlashMessageUtil.setError(req, "Không thể tải dữ liệu đặt bàn lúc này.");
@@ -189,11 +190,16 @@ public class BookingCheckoutServlet extends HttpServlet {
         String bookerPhone = req.getParameter("bookerPhone");
         String partnerName = req.getParameter("partnerName");
         String specialNotes = req.getParameter("specialNotes");
-        String couponCode = req.getParameter("couponCode");
 
         try {
+            Restaurant primary = spaceService.getRestaurantById(AppConfig.getPrimaryRestaurantId(), null);
+            if (primary == null || !"ACTIVE".equalsIgnoreCase(primary.getStatus())) {
+                FlashMessageUtil.setError(req, "Nhà hàng hiện đang tạm ngừng nhận đặt bàn trực tuyến.");
+                resp.sendRedirect(req.getContextPath() + "/booking/create");
+                return;
+            }
             BookingService.OnlineBookingResult result = bookingService.createOnlineBooking(
-                    currentUser.getUserId(), draft, bookerName, bookerPhone, partnerName, specialNotes, couponCode);
+                    currentUser.getUserId(), draft, bookerName, bookerPhone, partnerName, specialNotes, null);
             session.removeAttribute(SessionKeys.BOOKING_DRAFT);
 
             if (result.depositRequired()) {

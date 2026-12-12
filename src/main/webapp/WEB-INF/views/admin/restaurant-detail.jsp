@@ -11,14 +11,10 @@
     <main class="admin-content">
         <div class="flex-between mb-3 flex-wrap gap-sm">
             <div class="flex flex-wrap gap-sm">
-                <button type="button" id="btnRestTabInfo" class="btn btn-primary btn-sm" onclick="switchRestDetailTab('info')">
-                    <i class="fa-solid fa-store"></i> Thông tin &amp; ảnh đại diện
-                </button>
-                <button type="button" id="btnRestTabPolicy" class="btn btn-outline btn-sm" onclick="switchRestDetailTab('policy')">
-                    <i class="fa-solid fa-shield-halved"></i> Chính sách cọc &amp; hoàn tiền
-                </button>
+                <span class="badge badge-primary"><i class="fa-solid fa-store"></i> Thông tin &amp; ảnh đại diện</span>
             </div>
             <div class="flex gap-sm">
+                <a href="${ctx}/admin/parameters?restaurantId=${restaurant.restaurantId}" class="btn btn-outline btn-sm"><i class="fa-solid fa-sliders"></i> Chính sách &amp; tham số</a>
                 <a href="${ctx}/admin/areas?restaurantId=${restaurant.restaurantId}" class="btn btn-outline btn-sm"><i class="fa-solid fa-chair"></i> Khu vực &amp; bàn</a>
                 <a href="${ctx}/admin/slots?restaurantId=${restaurant.restaurantId}" class="btn btn-outline btn-sm"><i class="fa-regular fa-clock"></i> Khung giờ &amp; lịch trống</a>
                 <a href="${ctx}/restaurants/detail?id=${restaurant.restaurantId}" class="btn btn-ghost btn-sm"><i class="fa-solid fa-eye"></i> Xem trang khách</a>
@@ -119,76 +115,6 @@
                                 </form>
                             </div>
                         </c:forEach>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- TAB 2: CHINH SACH COC & HOAN TIEN -->
-        <div id="restPolicyPanel" class="grid grid-2" style="align-items: start; display: none;">
-            <!-- Policy Configuration -->
-            <div class="card">
-                <div class="card-header"><h3 class="mb-0">Chính sách đặt cọc, hủy &amp; hoàn tiền</h3></div>
-                <div class="card-body">
-                    <form method="post" action="${ctx}/admin/restaurants/detail" data-validate="true" novalidate>
-                        <input type="hidden" name="action" value="savePolicy">
-                        <input type="hidden" name="restaurantId" value="${restaurant.restaurantId}">
-
-                        <div class="grid grid-2" style="gap: 12px;">
-                            <div class="form-group">
-                                <label class="form-label">Tỷ lệ đặt cọc (%) <span class="required">*</span></label>
-                                <input name="depositRequirementPercent" type="number" step="1" min="0" max="100" class="form-control"
-                                       value="${not empty policy ? policy.depositRequirementPercent : 30}" data-rules="required|nonNegative">
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">Giữ bàn tạm thời (phút) <span class="required">*</span></label>
-                                <input name="maxHoldTimeMinutes" type="number" min="5" max="120" class="form-control"
-                                       value="${not empty policy ? policy.maxHoldTimeMinutes : 15}" data-rules="required|positive">
-                            </div>
-                        </div>
-
-                        <div class="grid grid-2" style="gap: 12px;">
-                            <div class="form-group">
-                                <label class="form-label">Báo hủy trước (giờ) <span class="required">*</span></label>
-                                <input name="cancellationLeadHours" type="number" min="0" class="form-control"
-                                       value="${not empty policy ? policy.cancellationLeadHours : 24}" data-rules="required|nonNegative">
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">Tỷ lệ hoàn cọc (%) <span class="required">*</span></label>
-                                <input name="refundPercentage" type="number" step="1" min="0" max="100" class="form-control"
-                                       value="${not empty policy ? policy.refundPercentage : 100}" data-rules="required|nonNegative">
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Điều khoản chi tiết hiển thị cho khách</label>
-                            <textarea name="policyTerms" rows="3" class="form-textarea"><c:out value="${policy.policyTerms}"/></textarea>
-                        </div>
-
-                        <button type="submit" class="btn btn-gold"><i class="fa-solid fa-shield-check"></i> Lưu chính sách</button>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Cac khoan phi khac: cai o dau -->
-            <div class="card">
-                <div class="card-header"><h3 class="mb-0">Các khoản phí khác cài ở đâu?</h3></div>
-                <div class="card-body" style="display: grid; gap: 12px; font-size: 0.88rem;">
-                    <div>
-                        <strong><i class="fa-solid fa-chair"></i> Phụ thu từng bàn</strong> (bàn view đẹp, VIP...)
-                        <div class="text-muted">Cài ở mục <a href="${ctx}/admin/areas">Tầng, khu vực &amp; sơ đồ 2D</a>, trong thông tin từng bàn.</div>
-                    </div>
-                    <div>
-                        <strong><i class="fa-regular fa-clock"></i> Phí ngồi quá giờ, thời hạn chuyển cọc, giờ đặt trước...</strong>
-                        <div class="text-muted">Cài ở mục <a href="${ctx}/admin/parameters">Tham số hệ thống</a>.</div>
-                    </div>
-                    <div>
-                        <strong><i class="fa-solid fa-cake-candles"></i> Giá trang trí, bánh, quà, chụp ảnh, món ăn</strong>
-                        <div class="text-muted">Cài trong từng danh mục dịch vụ tương ứng.</div>
-                    </div>
-                    <div class="text-muted" style="font-size: 0.8rem; border-top: 1px dashed var(--color-border); padding-top: 10px;">
-                        <i class="fa-solid fa-circle-info"></i> Mọi khoản trên đều tự cộng vào hóa đơn khi khách đặt hoặc gọi thêm.
-                        Chính sách bên trái quyết định tiền cọc khi đặt và tiền hoàn khi khách hủy.
                     </div>
                 </div>
             </div>

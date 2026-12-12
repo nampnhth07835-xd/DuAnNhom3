@@ -56,6 +56,7 @@ public final class StayWindow {
     /** Kiem tra tat ca cac gio dich vu trong don nhap (goi truoc khi tao don). */
     public static void requireAll(BookingDraft draft) {
         if (draft == null || draft.getArrivalTime() == null) return;
+        require(draft, draft.getSetupDeadlineTime(), "Giờ hoàn tất trang trí");
         if (draft.hasCakeSelection()) require(draft, draft.getCakeSurpriseServingTime(), "Giờ mang bánh bất ngờ");
         if (draft.hasGiftSelection()) require(draft, draft.getGiftDeliveryTimeSpot(), "Giờ trao hoa / quà");
         require(draft, draft.getPlayTimeSpot(), "Giờ phát nhạc / video");

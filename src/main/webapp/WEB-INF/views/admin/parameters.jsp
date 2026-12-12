@@ -31,7 +31,12 @@
                         <c:forEach var="p" items="${g.value}">
                             <tr>
                                 <td>
-                                    <label class="param-name" for="param_${p.key}"><c:out value="${p.label}"/></label>
+                                    <label class="param-name" for="param_${p.key}">
+                                        <c:out value="${p.label}"/>
+                                        <c:if test="${not empty p.hint}">
+                                            <span title="<c:out value='${p.hint}'/>" style="cursor: help; color: var(--color-primary); margin-left: 4px;"><i class="fa-regular fa-circle-question"></i></span>
+                                        </c:if>
+                                    </label>
                                     <span class="param-group"><c:out value="${g.key}"/></span>
                                 </td>
                                 <td>
@@ -49,9 +54,8 @@
                                     </c:choose>
                                 </td>
                                 <td class="param-hint">
-                                    <c:if test="${not empty p.hint}"><div><c:out value="${p.hint}"/></div></c:if>
-                                    <div class="text-muted">
-                                        <c:if test="${p.min != null && p.max != null}">Từ ${p.min} đến ${p.max}</c:if>
+                                    <div class="text-muted" style="font-size: 0.82rem;">
+                                        <c:if test="${p.min != null && p.max != null}">Giới hạn: ${p.min}–${p.max}</c:if>
                                         <c:if test="${p.min != null && p.max != null && not empty p.defaultValue}"> · </c:if>
                                         <c:if test="${not empty p.defaultValue}">Mặc định: <c:out value="${p.defaultValue}"/></c:if>
                                     </div>

@@ -40,8 +40,8 @@
         <c:if test="${ticket.status == 'WAITING'}"><br>Đang có <strong>${aheadCount}</strong> lượt chờ trước quý khách</c:if>
         <c:if test="${ticket.priority}"><br><span class="tk-small">Khách đặt trước <c:out value="${ticket.priorityBookingCode}"/> · được ưu tiên</span></c:if>
     </div>
-    <img src="${fn:escapeXml(menuQrImage)}" alt="Mã QR gọi món trong lúc chờ" crossorigin="anonymous">
-    <div class="tk-small">Quét mã để xem số thứ tự và gọi món trước trong lúc chờ<br>(món gọi trước tính vào hóa đơn khi vào bàn).<br>Nhân viên sẽ gọi số của quý khách khi có bàn.</div>
+    <img src="${fn:escapeXml(menuQrImage)}" alt="Mã QR theo dõi hàng chờ" crossorigin="anonymous">
+    <div class="tk-small">Quét mã để theo dõi số thứ tự và xem trước thực đơn trong lúc chờ.<br>Nhân viên sẽ gọi số của quý khách khi có bàn.</div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script>

@@ -131,6 +131,16 @@ public class ChatApiServlet extends HttpServlet {
                     goLive(convId, conv, customer, clean(req.getParameter("name")));
                     JsonResponseUtil.sendSuccess(resp, payload(chatDAO.findById(convId), after));
                 }
+                case "/bot" -> {
+                    Map<String, Object> conv = resolveConversation(req);
+                    if (conv != null && "OPEN".equals(conv.get("status"))) {
+                        int convId = (Integer) conv.get("id");
+                        chatDAO.setMode(convId, ChatDAO.MODE_BOT);
+                        chatDAO.addMessage(convId, "SYSTEM", null, "Đã quay lại trợ lý tự động L'Amour. Bạn có thể tiếp tục hỏi hoặc chọn gợi ý bên dưới.");
+                        conv = chatDAO.findById(convId);
+                    }
+                    JsonResponseUtil.sendSuccess(resp, payload(conv, after));
+                }
                 case "/end" -> {
                     Map<String, Object> conv = resolveConversation(req);
                     if (conv != null && "OPEN".equals(conv.get("status"))) {

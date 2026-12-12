@@ -39,7 +39,7 @@
                 <ul class="footer-links">
                     <li><i class="fa-solid fa-phone" style="color: var(--color-accent);"></i> Hotline: 1900 6868</li>
                     <li><i class="fa-regular fa-envelope" style="color: var(--color-accent);"></i> concierge@lamour.vn</li>
-                    <li><i class="fa-solid fa-location-dot" style="color: var(--color-accent);"></i> Hoàn kiếm, Hà Nội</li>
+                    <li><i class="fa-solid fa-location-dot" style="color: var(--color-accent);"></i> Hoàn Kiếm, Hà Nội</li>
                     <li><i class="fa-regular fa-clock" style="color: var(--color-accent);"></i> 10:00 – 23:00 mỗi ngày</li>
                 </ul>
             </div>
@@ -50,7 +50,7 @@
         </div>
     </div>
 </footer>
-<script src="${ctx}/assets/js/app.js?v=20261207g"></script>
+<script src="${ctx}/assets/js/app.js?v=20261212a"></script>
 <script src="${ctx}/assets/js/validation.js?v=20261206f"></script>
 <script src="${ctx}/assets/js/ui-controls.js?v=20261208e"></script>
 <c:if test="${empty currentUser}">

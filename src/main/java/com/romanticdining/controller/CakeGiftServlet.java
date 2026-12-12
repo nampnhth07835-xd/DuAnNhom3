@@ -125,7 +125,8 @@ public class CakeGiftServlet extends HttpServlet {
         if ("1".equals(req.getParameter("goCheckout"))) {
             resp.sendRedirect(req.getContextPath() + "/booking/create");
         } else {
-            resp.sendRedirect(req.getContextPath() + "/cakes-gifts");
+            String tabParam = ("saveGift".equals(action) || "clearGift".equals(action)) ? "?tab=gifts" : "";
+            resp.sendRedirect(req.getContextPath() + "/cakes-gifts" + tabParam);
         }
     }
 

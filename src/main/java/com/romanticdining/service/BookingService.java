@@ -120,10 +120,14 @@ public class BookingService {
 
     /** Loi neu gio den qua som so voi thoi gian dat truoc toi thieu; null neu hop le. */
     public static String onlineArrivalError(LocalDate date, LocalTime arrival) {
+        return onlineArrivalError(date, arrival, 0);
+    }
+
+    public static String onlineArrivalError(LocalDate date, LocalTime arrival, int graceMinutes) {
         if (date == null || arrival == null) return null;
         LocalDateTime at = LocalDateTime.of(date, arrival);
         LocalDateTime now = LocalDateTime.now();
-        int lead = minLeadMinutes();
+        int lead = Math.max(0, minLeadMinutes() - Math.max(0, graceMinutes));
         if (lead > 0 ? at.isBefore(now.withSecond(0).withNano(0).plusMinutes(lead)) : !at.isAfter(now)) {
             LocalDateTime e = earliestOnlineArrival();
             String when = e.toLocalTime().toString() + (e.toLocalDate().equals(LocalDate.now()) ? " hôm nay"
@@ -181,16 +185,6 @@ public class BookingService {
             draft.setDurationHours(new BigDecimal("2.0"));
         }
         validateDuration(draft.getDurationHours());
-
-        List<Booking> existing = bookingDAO.findBookings(userId, null, null, null);
-        for (Booking b : existing) {
-            String st = b.getBookingStatus();
-            if (BookingStatus.PENDING.equalsIgnoreCase(st)
-                    || BookingStatus.CONFIRMED.equalsIgnoreCase(st)
-                    || BookingStatus.ARRIVED.equalsIgnoreCase(st)) {
-                throw new BusinessException("Mỗi tài khoản khách hàng chỉ được đặt 1 bàn đang hoạt động tại một thời điểm (đơn hiện tại: " + b.getBookingCode() + ").");
-            }
-        }
 
         try {
             return bookingDAO.createMasterBooking(
@@ -600,9 +594,14 @@ public class BookingService {
                                                    String partnerName, String specialNotes, String couponCode)
             throws SQLException {
         validateDraftBasics(draft);
+        com.romanticdining.entity.Restaurant rest = new RestaurantSpaceService()
+                .getRestaurantById(draft.getRestaurantId(), null);
+        if (rest == null || !"ACTIVE".equalsIgnoreCase(rest.getStatus())) {
+            throw new BusinessException("Nhà hàng hiện đang tạm ngừng nhận đặt bàn trực tuyến. Vui lòng quay lại sau.");
+        }
         // Khach dat online khong tu ghep ban; doan dong hon ban lon nhat lien he nha hang de Quan ly dat ghep ban
         draft.setExtraTableIds(null);
-        String leadError = onlineArrivalError(draft.getBookingDate(), draft.getArrivalTime());
+        String leadError = onlineArrivalError(draft.getBookingDate(), draft.getArrivalTime(), 5);
         if (leadError != null) {
             throw new BusinessException(leadError);
         }
@@ -616,7 +615,7 @@ public class BookingService {
                 deposit ? LocalDateTime.now().plusMinutes(depositPaymentMinutes()) : null,
                 deposit ? BookingStatus.PENDING : BookingStatus.CONFIRMED);
         int bookingId = createMasterBookingWithOptions(userId, draft, bookerName, bookerPhone,
-                partnerName, specialNotes, couponCode, opt, true);
+                partnerName, specialNotes, couponCode, opt, false);
         if (deposit) {
             // Tien coc tinh ra = 0 (ma giam 100%, chinh sach coc 0%) -> khong bat chuyen khoan, xac nhan don ngay
             BookingBillSummary bill = bookingDAO.findBillByBookingId(bookingId);
