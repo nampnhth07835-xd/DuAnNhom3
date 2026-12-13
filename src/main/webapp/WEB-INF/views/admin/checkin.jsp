@@ -85,14 +85,8 @@
                     <h3 class="mb-0"><i class="fa-solid fa-map-location-dot"></i> Sơ đồ bàn
                         <span class="text-muted" style="font-weight: 500; font-size: 0.85rem;">${isToday ? 'lúc' : 'ngày '.concat(mapDateLabel).concat(' lúc')} <span id="ckMapClock">${mapTime}</span><c:if test="${mapLive}"> <span class="badge badge-success" style="font-size: 0.7rem; vertical-align: middle;" title="Giờ tự chạy, sơ đồ tự cập nhật mỗi phút">trực tiếp</span></c:if></span>
                     </h3>
-                    <form method="get" action="${ctx}${bookingListPath}" class="ck-map-form">
-                        <input name="date" type="date" class="form-control" value="${mapDate}" aria-label="Ngày">
-                        <input name="time" id="ckMapTime" type="time" step="300" class="form-control" value="${mapTime}" aria-label="Giờ">
-                        <button type="submit" class="btn btn-outline btn-sm">Xem</button>
-                        <a href="${ctx}${bookingListPath}" class="btn btn-ghost btn-sm">Bây giờ</a>
-                        <a href="${ctx}${portal == 'staff' ? '/staff/bookings' : '/admin/bookings'}?view=timeline&date=${mapDate}" class="btn btn-ghost btn-sm" title="Dòng thời gian cả ngày theo từng bàn"><i class="fa-solid fa-chart-gantt"></i> Dòng thời gian</a>
-                        <a href="${ctx}${portal == 'staff' ? '/staff/bookings' : '/admin/bookings'}?view=calendar" class="btn btn-ghost btn-sm" title="Lịch đặt bàn cả tháng"><i class="fa-regular fa-calendar"></i> Lịch tháng</a>
-                    </form>
+                    <%-- Check-in chi xem hom nay, theo gio thuc. Ngay khac / Dong thoi gian / Lich thang: Quan ly dat ban. --%>
+                    <span class="text-muted" style="font-size: 0.82rem;"><i class="fa-regular fa-calendar"></i> Hôm nay ${mapDateLabel}</span>
                 </div>
                 <div class="card-body">
                     <div class="ck-legend">
@@ -110,7 +104,7 @@
             <div class="card ck-panel">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chair"></i> Thông tin bàn</h3></div>
                 <div class="card-body" id="fmPanel">
-                    <p class="text-muted mb-0">Bấm vào một thẻ bàn (hoặc một thanh đơn trên Dòng thời gian) để xem khách, check-in, đổi bàn, lên món, thanh toán hoặc đặt bàn trống. Kéo thẻ bàn thả vào bàn trống để đổi bàn, thả vào bàn có đơn để gộp hóa đơn.</p>
+                    <p class="text-muted mb-0">Bấm vào một thẻ bàn để xem khách, check-in, đổi bàn, lên món, thanh toán. Kéo thẻ bàn thả vào bàn có đơn để gộp hóa đơn. Đặt bàn mới (chọn bàn trên lưới bàn / dòng thời gian): bấm <strong>Đặt bàn cho khách</strong>.</p>
                 </div>
             </div>
         </div>
@@ -240,7 +234,7 @@
     @media (max-width: 1100px) { .ck-layout { grid-template-columns: 1fr; } .ck-panel { position: static; } }
 </style>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261213d"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261214a"></script>
 <script>
 (function () {
     const CTX = '${ctx}';
@@ -382,6 +376,7 @@
     let selectedId = null;
     const fm = LiveFloorMap.render(document.getElementById('staffFloorMap'), DATA, {
         staffMode: true,
+        checkinMode: true, // chi luoi ban hom nay, khong o tim rieng; dat ban theo luoi / dong thoi gian: trang Dat ban cho khach
         ctx: CTX,
         postUrl: LIST,
         newBookingUrl: BASE + '/bookings/new',

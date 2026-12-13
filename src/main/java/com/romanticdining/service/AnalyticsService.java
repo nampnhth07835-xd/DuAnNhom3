@@ -169,6 +169,16 @@ public class AnalyticsService {
         return list;
     }
 
+    /** Xu huong dat theo gio (gio den) trong khoang ngay; khong chon khoang -> 90 ngay gan nhat. */
+    public List<Map<String, Object>> getBookingsByHour(Integer restaurantId, LocalDate from, LocalDate to,
+                                                       String channel, String status) throws SQLException {
+        LocalDate today = LocalDate.now();
+        LocalDate f = from != null ? from : (to != null ? to : today.minusDays(89));
+        LocalDate t = to != null ? to : (from != null ? from : today);
+        if (t.isBefore(f)) { LocalDate tmp = f; f = t; t = tmp; }
+        return dao.findBookingsByHour(restaurantId, f, t, channel, status);
+    }
+
     // [VŨ - R280] Lấy danh sách email tài khoản ADMIN đang ACTIVE để gửi báo cáo doanh thu định kỳ
     public List<Map<String, Object>> getAdminEmailRecipients() throws SQLException {
         return dao.findAdminEmailRecipients();
@@ -263,7 +273,7 @@ public class AnalyticsService {
                 setMoneyCell(r, 10, d.getTotalGrossRevenue().doubleValue(), moneyStyle);
                 setMoneyCell(r, 11, d.getAvgSpendingPerCouple().doubleValue(), moneyStyle);
             }
-            autoSize(s1, h1.length);
+            finishSheet(s1, h1.length);
 
             // Sheet 2: Booking Status Ratios & Satisfaction (R274 + R277)
             Sheet s2 = wb.createSheet("2_Trang_Thai_Hai_Long");
@@ -300,7 +310,7 @@ public class AnalyticsService {
                 r.createCell(5).setCellValue(((Number) row.get("avgDecor")).doubleValue());
                 r.createCell(6).setCellValue(((Number) row.get("avgPrivacy")).doubleValue());
             }
-            autoSize(s2, h2.length);
+            finishSheet(s2, h2.length);
 
             // Sheet 3: Monthly Trends (R276)
             Sheet s3 = wb.createSheet("3_Xu_Huong_Thang");
@@ -315,7 +325,7 @@ public class AnalyticsService {
                 r.createCell(3).setCellValue(t.getTotalProposalsOrganized());
                 r.createCell(4).setCellValue(t.getTotalAnniversariesOrganized());
             }
-            autoSize(s3, h3.length);
+            finishSheet(s3, h3.length);
 
             // Sheet 4: Top 10 Combos/Items & Top 10 Extra Items (R281 + R282)
             Sheet s4 = wb.createSheet("4_Top_Combo_Extra");
@@ -346,7 +356,7 @@ public class AnalyticsService {
                 r.createCell(3).setCellValue(((Number) row.get("extraQuantity")).intValue());
                 setMoneyCell(r, 4, ((BigDecimal) row.get("extraRevenue")).doubleValue(), moneyStyle);
             }
-            autoSize(s4, h4.length);
+            finishSheet(s4, h4.length);
 
             // Sheet 5: Period-over-Period Growth (R283)
             Sheet s5 = wb.createSheet("5_Tang_Truong_Ky");
@@ -365,7 +375,7 @@ public class AnalyticsService {
                 Double g = (Double) row.get("revenueGrowthPct");
                 r.createCell(7).setCellValue(g != null ? (g + "%") : "Kỳ gốc");
             }
-            autoSize(s5, h5.length);
+            finishSheet(s5, h5.length);
 
             wb.write(out);
         }
@@ -562,6 +572,53 @@ public class AnalyticsService {
 
     private void autoSize(Sheet sheet, int cols) {
         for (int i = 0; i < cols; i++) sheet.autoSizeColumn(i);
+    }
+
+    /**
+     * Dinh dang sheet thanh bang that khi mo bang Excel: ke vien moi o co du lieu, co dinh dong tieu de,
+     * bat loc (AutoFilter) cho bang dau tien, do rong cot vua noi dung.
+     */
+    private void finishSheet(Sheet sheet, int cols) {
+        Workbook wb = sheet.getWorkbook();
+        Map<Short, CellStyle> bordered = new java.util.HashMap<>();
+        int maxCol = cols;
+        int firstBlockEnd = 0;
+        boolean inFirst = true;
+        for (int r = 0; r <= sheet.getLastRowNum(); r++) {
+            Row row = sheet.getRow(r);
+            if (row == null || row.getLastCellNum() <= 0) { inFirst = false; continue; }
+            if (inFirst) firstBlockEnd = r;
+            maxCol = Math.max(maxCol, row.getLastCellNum());
+            int last = Math.max(row.getLastCellNum(), cols);
+            for (int c = 0; c < last; c++) {
+                Cell cell = row.getCell(c);
+                if (cell == null) {
+                    if (c >= row.getLastCellNum()) continue;
+                    cell = row.createCell(c);
+                }
+                CellStyle base = cell.getCellStyle();
+                CellStyle st = bordered.computeIfAbsent(base.getIndex(), k -> {
+                    CellStyle s = wb.createCellStyle();
+                    s.cloneStyleFrom(base);
+                    s.setBorderTop(org.apache.poi.ss.usermodel.BorderStyle.THIN);
+                    s.setBorderBottom(org.apache.poi.ss.usermodel.BorderStyle.THIN);
+                    s.setBorderLeft(org.apache.poi.ss.usermodel.BorderStyle.THIN);
+                    s.setBorderRight(org.apache.poi.ss.usermodel.BorderStyle.THIN);
+                    s.setVerticalAlignment(org.apache.poi.ss.usermodel.VerticalAlignment.CENTER);
+                    return s;
+                });
+                cell.setCellStyle(st);
+            }
+        }
+        sheet.createFreezePane(0, 1);
+        if (firstBlockEnd >= 1) {
+            sheet.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(0, firstBlockEnd, 0, cols - 1));
+        }
+        for (int i = 0; i < maxCol; i++) {
+            sheet.autoSizeColumn(i);
+            // chua cho nut loc o dong tieu de + khoang dem
+            sheet.setColumnWidth(i, Math.min(255 * 256, sheet.getColumnWidth(i) + 3 * 256));
+        }
     }
 
     private void setMoneyCell(Row row, int col, double val, CellStyle style) {

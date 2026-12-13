@@ -5,7 +5,10 @@
  *     data    = { areas: [...], tables: [...], openTime, closeTime, openMin, closeMin, bufferMinutes, freeStayHours,
  *                 mapDate, mapTime, isToday, defaultImageUrl }
  *     options = { staffMode, onTableClick(table, status) -> false de tu choi chon, selectedTableId, guestCount, floor,
- *                 ctx, postUrl, newBookingUrl, mapDate, mapTime }
+
+ *                 ctx, postUrl, newBookingUrl, mapDate, mapTime,
+ *                 checkinMode (quay check-in: chi luoi ban, khong o tim rieng, mac dinh chi ban co don hom nay),
+ *                 onSlotClick(table, date, hhmm) (bam khoang trong tren Dong thoi gian: thay vi chuyen trang dat ban) }
  *     tra ve  { select(tableId), setGuestCount(n), update(newData) }
  *
  *   Che do Nhan vien (staffMode: true):
@@ -151,12 +154,12 @@
         var state = {
             floor: options.floor || null,
             area: 'ALL',
-            status: 'ALL',
+            status: options.checkinMode ? 'ACTIVE' : 'ALL',
             size: 'ALL',
             query: '',
             feats: {},
             hideEmpty: store('lfmHideEmpty') === '1',
-            view: options.view === 'timeline' || options.view === 'grid' ? options.view : (staff ? (store('lfmView') === 'timeline' ? 'timeline' : 'grid') : 'grid'),
+            view: options.checkinMode ? 'grid' : (options.view === 'timeline' || options.view === 'grid' ? options.view : (staff ? (store('lfmView') === 'timeline' ? 'timeline' : 'grid') : 'grid')),
             fontScale: parseFloat(store('lfmFontScale')) || 1,
             selectedTableId: options.selectedTableId != null && options.selectedTableId !== '' ? String(options.selectedTableId) : null
         };
@@ -213,6 +216,7 @@
             return wrap;
         }
 
+        var checkin = staff && !!options.checkinMode;
         if (staff) {
             var search = document.createElement('input');
             search.type = 'search';
@@ -220,8 +224,8 @@
             search.placeholder = 'Tìm số bàn, tên khách, SĐT...';
             search.setAttribute('aria-label', 'Tìm nhanh bàn');
             search.addEventListener('input', function () { state.query = search.value.trim(); draw(); });
-            tools.appendChild(search);
-            tools.appendChild(makeSelect(STATUS_FILTERS, state.status, function (v) { state.status = v; draw(); }, 'fa-solid fa-filter', 'Lọc trạng thái'));
+            if (!checkin) tools.appendChild(search); // quay check-in da co o "Khach den quay" phia tren
+            tools.appendChild(makeSelect(checkin ? [{ key: 'ACTIVE', label: 'Bàn có đơn hôm nay' }].concat(STATUS_FILTERS.map(function (f) { return f.key === 'ALL' ? { key: 'ALL', label: 'Tất cả bàn (cả bàn trống)' } : f; })) : STATUS_FILTERS, state.status, function (v) { state.status = v; draw(); }, 'fa-solid fa-filter', 'Lọc trạng thái'));
             tools.appendChild(makeSelect(SIZE_FILTERS, state.size, function (v) { state.size = v; draw(); }, 'fa-solid fa-chair', 'Lọc loại bàn'));
             tools.appendChild(makeSelect(FONT_SCALES, state.fontScale, function (v) {
                 state.fontScale = parseFloat(v) || 1;
@@ -238,7 +242,7 @@
                 b.addEventListener('click', function () { state.view = v[0]; store('lfmView', v[0]); draw(); });
                 views.appendChild(b);
             });
-            tools.appendChild(views);
+            if (!checkin) tools.appendChild(views); // luoi ban / dong thoi gian de dat ban: o trang Dat ban cho khach
         }
 
         function applyFont() {
@@ -252,7 +256,9 @@
             if (floorOf(t) !== state.floor) return false;
             if (state.area !== 'ALL' && String(t.areaId) !== String(state.area)) return false;
             if (state.size !== 'ALL' && sizeKey(t.capacity) !== state.size) return false;
-            if (staff && state.status !== 'ALL') {
+            if (staff && state.status === 'ACTIVE') {
+                if (st === 'BLOCKED' || (st === 'AVAILABLE' && !t.upcoming)) return false;
+            } else if (staff && state.status !== 'ALL') {
                 if (state.status === 'BOOKED' ? (st !== 'BOOKED' && st !== 'HOLD') : st !== state.status) return false;
             }
             if (state.feats.window && !t.isWindowSide) return false;
@@ -624,7 +630,9 @@
         function drawGrid(list) {
             var wrap = h('div', 'lfm-grid-wrap');
             var groups = groupByArea(list);
-            if (!groups.length) wrap.appendChild(h('div', 'lfm-empty', 'Không có bàn nào khớp bộ lọc.'));
+            if (!groups.length) wrap.appendChild(h('div', 'lfm-empty', state.status === 'ACTIVE'
+                ? 'Tầng này chưa có bàn nào có đơn hôm nay. Chọn "Tất cả bàn" ở ô lọc để xem cả bàn trống.'
+                : 'Không có bàn nào khớp bộ lọc.'));
             groups.forEach(function (g) {
                 var sec = h('section', 'lfm-area-group');
                 var head = h('div', 'lfm-area-head');
@@ -639,7 +647,8 @@
                 wrap.appendChild(sec);
             });
             if (staff && options.postUrl) {
-                wrap.appendChild(h('div', 'lfm-hint', 'Mẹo: kéo thẻ bàn đang có khách / đã đặt thả vào bàn trống để đổi bàn, thả vào bàn có đơn khác để gộp chung hóa đơn.'));
+                wrap.appendChild(h('div', 'lfm-hint', 'Mẹo: kéo thẻ bàn đang có khách / đã đặt thả vào bàn trống để đổi bàn, thả vào bàn có đơn khác để gộp chung hóa đơn.'
+                    + (state.status === 'ACTIVE' ? ' Muốn kéo sang bàn trống: chọn "Tất cả bàn" ở ô lọc (hoặc dùng "Đổi sang bàn trống" trong khung Thông tin bàn).' : '')));
             }
             return wrap;
         }
@@ -790,7 +799,7 @@
                     }
                     if (st === 'BLOCKED') track.classList.add('is-blocked');
                     track.addEventListener('click', function (e) {
-                        if (!options.newBookingUrl || st === 'BLOCKED') return;
+                        if ((!options.newBookingUrl && !options.onSlotClick) || st === 'BLOCKED') return;
                         var rect = track.getBoundingClientRect();
                         var minute = openMin + (e.clientX - rect.left) / pxPerMin;
                         minute = Math.round(minute / 15) * 15;
@@ -801,6 +810,7 @@
                             dt.setDate(dt.getDate() + 1);
                             date = dt.getFullYear() + '-' + (dt.getMonth() < 9 ? '0' : '') + (dt.getMonth() + 1) + '-' + (dt.getDate() < 10 ? '0' : '') + dt.getDate();
                         }
+                        if (options.onSlotClick) { options.onSlotClick(t, date, hm(minute)); return; }
                         ask('Đặt bàn ' + t.tableNumber + ' lúc ' + hm(minute) + (date ? ' ngày ' + date.split('-').reverse().join('/') : '') + '?', function () {
                             window.location.href = options.newBookingUrl + (options.newBookingUrl.indexOf('?') >= 0 ? '&' : '?')
                                 + 'mode=customer&tableId=' + encodeURIComponent(t.tableId)

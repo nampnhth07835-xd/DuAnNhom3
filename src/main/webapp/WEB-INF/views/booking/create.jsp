@@ -454,7 +454,7 @@
 </main>
 <c:if test="${not restaurantClosed}">
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261213d"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261214a"></script>
 <script>
 const CTX = '${ctx}';
 const TODAY = '<c:out value="${todayDate}"/>';

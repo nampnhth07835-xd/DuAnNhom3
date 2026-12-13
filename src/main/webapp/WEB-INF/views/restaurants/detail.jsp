@@ -169,7 +169,7 @@
     </div>
 </div>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261213d"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261214a"></script>
 <script>
 const DETAIL_CTX = '${ctx}';
 const DETAIL_REST_ID = '${restaurant.restaurantId}';

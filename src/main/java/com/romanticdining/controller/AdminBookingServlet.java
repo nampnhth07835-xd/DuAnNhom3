@@ -66,6 +66,19 @@ public class AdminBookingServlet extends BaseAdminServlet {
             handleCheckoutGet(req, resp, path, base, staffPortal);
             return;
         }
+        if (path.endsWith("/bookings/new") && "1".equals(req.getParameter("floorMap"))) {
+            // So do ban (luoi ban + dong thoi gian) cho trang "Dat ban cho khach": du lieu JSON theo ngay / gio dang chon
+            LocalDate d = getDate(req, "date");
+            if (d == null || staffPortal) d = LocalDate.now();
+            java.time.LocalTime t = staffPortal ? null : getTime(req, "time");
+            if (t == null) t = java.time.LocalTime.now().withSecond(0).withNano(0);
+            FloorMapServlet.populateFloorMap(req, d, t);
+            resp.setContentType("application/json; charset=UTF-8");
+            resp.setHeader("Cache-Control", "no-store");
+            Object json = req.getAttribute("floorMapJson");
+            resp.getWriter().write(json != null ? json.toString() : "{}");
+            return;
+        }
         if (path.endsWith("/bookings/new")) {
             showNewBookingForm(req, resp, staffPortal);
             return;
@@ -305,11 +318,11 @@ public class AdminBookingServlet extends BaseAdminServlet {
      */
     private void showCheckinDesk(HttpServletRequest req, HttpServletResponse resp, boolean staffPortal)
             throws ServletException, IOException {
-        LocalDate date = getDate(req, "date");
-        if (date == null) date = LocalDate.now();
-        java.time.LocalTime time = getTime(req, "time");
-        // Khong chon gio cu the + dang xem hom nay -> so do chay theo gio thuc (trang tu cap nhat moi phut)
-        req.setAttribute("mapLive", time == null && date.equals(LocalDate.now()));
+        // Check-in chi lam viec voi HOM NAY theo gio thuc (bo qua ?date / ?time): xem ngay khac / gio khac
+        // dung Quan ly dat ban (Dong thoi gian, Lich thang) hoac Dat ban cho khach.
+        LocalDate date = LocalDate.now();
+        java.time.LocalTime time = null;
+        req.setAttribute("mapLive", true);
         if (time == null) time = java.time.LocalTime.now().withSecond(0).withNano(0);
         req.setAttribute("serverSec", java.time.LocalTime.now().getSecond());
         String keyword = getStr(req, "keyword");

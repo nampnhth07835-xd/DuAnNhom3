@@ -75,12 +75,8 @@ public class AdminAnalyticsServlet extends HttpServlet {
             String format = ValidationUtil.trimOrNull(req.getParameter("format"));
             String dateTag = LocalDate.now().toString();
             try {
-                if ("csv".equalsIgnoreCase(format)) {
-                    resp.setContentType("text/csv; charset=UTF-8");
-                    resp.setHeader("Content-Disposition",
-                            "attachment; filename=\"RomanticDining_Report_" + dateTag + ".csv\"");
-                    analyticsService.exportCsvReport(restaurantId, fromDate, toDate, channel, status, resp.getOutputStream());
-                } else if ("pdf".equalsIgnoreCase(format)) {
+                // CSV mo bang Excel bi don het vao 1 cot -> format=csv cung tra ve file Excel (.xlsx) dang bang
+                if ("pdf".equalsIgnoreCase(format)) {
                     resp.setContentType("application/pdf");
                     resp.setHeader("Content-Disposition",
                             "attachment; filename=\"RomanticDining_Analytics_" + dateTag + ".pdf\"");
@@ -208,6 +204,9 @@ public class AdminAnalyticsServlet extends HttpServlet {
             req.setAttribute("trendChartJson", gson.toJson(trendChart));
             req.setAttribute("statusChartJson", gson.toJson(statusByRest));
             req.setAttribute("growthChartJson", gson.toJson(growthChart));
+            // Xu huong dat theo gio (thay bieu do cau hon / ky niem o Tong quan): gio nao nhieu don nhat
+            req.setAttribute("hourChartJson", gson.toJson(analyticsService.getBookingsByHour(restaurantId, fromDate, toDate, channel, status)));
+            req.setAttribute("hourChartRange", (fromDate == null && toDate == null) ? "90 ngày gần nhất" : filterLabel(fromDate, toDate, null, null).split(" · ")[0]);
         } catch (SQLException ex) {
             LOGGER.error("Error loading analytics dashboard", ex);
             FlashMessageUtil.setError(req, "Không thể tải dữ liệu thống kê kinh doanh.");
@@ -262,13 +261,20 @@ public class AdminAnalyticsServlet extends HttpServlet {
         LocalDate today = LocalDate.now();
         LocalDate monthStart = today.withDayOfMonth(1);
         LocalDate quarterStart = today.withMonth(((today.getMonthValue() - 1) / 3) * 3 + 1).withDayOfMonth(1);
+        // Gop "Chon nhanh" + cac tab ky cua Tong quan thanh 1 danh sach (1 dropdown tren thanh loc)
+        LocalDate weekStart = today.minusDays(today.getDayOfWeek().getValue() - 1L);
+        LocalDate yearStart = today.withDayOfYear(1);
         Object[][] defs = {
                 {"Hôm nay", today, today},
                 {"Hôm qua", today.minusDays(1), today.minusDays(1)},
                 {"7 ngày qua", today.minusDays(6), today},
+                {"Tuần này", weekStart, weekStart.plusDays(6)},
+                {"Tuần trước", weekStart.minusDays(7), weekStart.minusDays(1)},
                 {"Tháng này", monthStart, monthStart.plusMonths(1).minusDays(1)},
+                {"Tháng trước", monthStart.minusMonths(1), monthStart.minusDays(1)},
                 {"Quý này", quarterStart, quarterStart.plusMonths(3).minusDays(1)},
-                {"Năm nay", today.withDayOfYear(1), today.withDayOfYear(1).plusYears(1).minusDays(1)}
+                {"Năm nay", yearStart, yearStart.plusYears(1).minusDays(1)},
+                {"Năm trước", yearStart.minusYears(1), yearStart.minusDays(1)}
         };
         List<Map<String, Object>> list = new ArrayList<>();
         for (Object[] d : defs) {

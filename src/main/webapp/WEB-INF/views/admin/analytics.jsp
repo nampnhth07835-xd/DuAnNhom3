@@ -25,7 +25,7 @@
 
     <main class="admin-content">
         <%-- Thanh loc khoang ngay + xuat bao cao --%>
-        <div class="card mb-3">
+        <div class="card mb-3" style="overflow: visible;"><%-- visible: menu Xuat bao cao khong bi cat --%>
             <div class="card-body an-toolbar">
                 <form method="get" action="${ctx}/admin/analytics" class="an-filter">
                     <input type="hidden" name="restaurantId" value="${restaurantIdFilter}">
@@ -55,21 +55,47 @@
                     <a href="${ctx}/admin/analytics" class="btn btn-ghost btn-sm">Đặt lại</a>
                 </form>
                 <c:set var="anFilterQs" value="restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}&amp;channel=${channelFilter}&amp;status=${statusFilter}"/>
-                <div class="an-export">
-                    <a href="${ctx}/admin/reports?format=xlsx&amp;${anFilterQs}" class="btn btn-success btn-sm"><i class="fa-solid fa-file-excel"></i> Excel</a>
-                    <a href="${ctx}/admin/reports?format=pdf&amp;${anFilterQs}" class="btn btn-outline btn-sm"><i class="fa-solid fa-file-pdf"></i> PDF</a>
-                    <a href="${ctx}/admin/reports?format=print&amp;${anFilterQs}" target="_blank" class="btn btn-ghost btn-sm"><i class="fa-solid fa-print"></i> In</a>
-                    <a href="${ctx}/admin/reports?format=csv&amp;${anFilterQs}" class="btn btn-ghost btn-sm"><i class="fa-solid fa-file-csv"></i> CSV</a>
-                </div>
+                <%-- Xuat bao cao: 1 nut tha xuong (Excel dang bang 5 sheet / PDF / ban in) --%>
+                <details class="an-dd an-export-dd">
+                    <summary class="btn btn-success btn-sm"><i class="fa-solid fa-file-arrow-down"></i> Xuất báo cáo <i class="fa-solid fa-chevron-down" style="font-size: .7rem;"></i></summary>
+                    <div class="dropdown-panel open">
+                        <a class="dropdown-item" href="${ctx}/admin/reports?format=xlsx&amp;${anFilterQs}"><i class="fa-solid fa-file-excel" style="color: #15803D;"></i> Excel (.xlsx)</a>
+                        <a class="dropdown-item" href="${ctx}/admin/reports?format=pdf&amp;${anFilterQs}"><i class="fa-solid fa-file-pdf" style="color: #B91C1C;"></i> PDF (.pdf)</a>
+                        <a class="dropdown-item" href="${ctx}/admin/reports?format=print&amp;${anFilterQs}" target="_blank"><i class="fa-solid fa-print"></i> Bản in</a>
+                    </div>
+                </details>
+                <%-- Khoang thoi gian: gop "Chon nhanh" va cac tab ky cua Tong quan thanh 1 dropdown --%>
                 <div class="an-quick">
-                    <span class="text-muted"><i class="fa-regular fa-clock"></i> Chọn nhanh:</span>
-                    <c:forEach var="qr" items="${quickRanges}">
-                        <a href="${ctx}/admin/analytics?fromDate=${qr.from}&amp;toDate=${qr.to}&amp;channel=${channelFilter}&amp;status=${statusFilter}"
-                           class="an-tab ${qr.active ? 'active' : ''}"><c:out value="${qr.label}"/></a>
-                    </c:forEach>
                     <span class="an-filter-label" title="Bộ lọc đang áp dụng cho chỉ số, biểu đồ, bảng đơn và file xuất">
                         <i class="fa-solid fa-sliders"></i> <c:out value="${filterLabel}"/></span>
+                    <label class="an-range-pick"><i class="fa-regular fa-clock"></i>
+                        <select class="form-select" aria-label="Chọn nhanh khoảng thời gian" onchange="if (this.value) location.href = this.value;">
+                            <option value="${ctx}/admin/analytics?channel=${channelFilter}&amp;status=${statusFilter}" ${empty fromDate and empty toDate ? 'selected' : ''}>Mặc định (tổng quan hôm nay)</option>
+                            <c:set var="anyQuick" value="${false}"/>
+                            <c:forEach var="qr" items="${quickRanges}">
+                                <c:if test="${qr.active}"><c:set var="anyQuick" value="${true}"/></c:if>
+                                <option value="${ctx}/admin/analytics?fromDate=${qr.from}&amp;toDate=${qr.to}&amp;channel=${channelFilter}&amp;status=${statusFilter}" ${qr.active ? 'selected' : ''}><c:out value="${qr.label}"/></option>
+                            </c:forEach>
+                            <c:if test="${(not empty fromDate or not empty toDate) and not anyQuick}"><option value="" selected>Khoảng tự chọn</option></c:if>
+                        </select>
+                    </label>
                 </div>
+                <style>
+                    .an-dd { position: relative; }
+                    .an-dd > summary { list-style: none; cursor: pointer; }
+                    .an-dd > summary::-webkit-details-marker { display: none; }
+                    .an-dd:not([open]) .dropdown-panel { display: none; }
+                    .an-dd .dropdown-panel { right: 0; left: auto; top: calc(100% + 6px); min-width: 190px; }
+                    .an-toolbar .an-quick { justify-content: space-between; }
+                    .an-range-pick { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 auto; color: var(--color-text-muted); }
+                    .an-range-pick .form-select { min-height: 34px; padding-top: 4px; padding-bottom: 4px; font-size: .84rem; min-width: 210px; }
+                    .an-view-tabs { display: flex; gap: 4px; }
+                </style>
+                <script>
+                    document.addEventListener('click', function (e) {
+                        document.querySelectorAll('details.an-dd[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
+                    });
+                </script>
             </div>
         </div>
 
@@ -98,16 +124,18 @@
         <div class="card mb-3">
             <div class="card-header">
                 <h3 class="mb-0"><i class="fa-solid fa-chart-simple"></i> Tổng quan</h3>
+                <%-- Ky thoi gian chon o o "Khoang thoi gian" tren thanh loc; Tong quan gom 2 phan: So lieu / Bieu do --%>
                 <div class="an-tabs" role="tablist">
-                    <c:forEach var="ps" items="${periodSummaries}">
-                        <button type="button" class="an-tab ${ps.key == (not empty fromDate ? 'custom' : 'today') ? 'active' : ''}"
-                                data-period="${ps.key}" onclick="selectPeriod('${ps.key}')"><c:out value="${ps.label}"/></button>
-                    </c:forEach>
+                    <button type="button" class="an-tab an-view-tab active" data-view="stats" onclick="selectOverviewView('stats')"><i class="fa-solid fa-table-cells-large"></i> Số liệu</button>
+                    <button type="button" class="an-tab an-view-tab" data-view="charts" onclick="selectOverviewView('charts')"><i class="fa-solid fa-chart-column"></i> Biểu đồ</button>
                 </div>
             </div>
             <div class="card-body">
+                <div class="an-view" data-view="stats">
+                <c:set var="anPanelKey" value="${not empty fromDate or not empty toDate ? 'custom' : 'today'}"/>
                 <c:forEach var="ps" items="${periodSummaries}">
-                    <div class="an-panel" data-period="${ps.key}" ${ps.key == (not empty fromDate ? 'custom' : 'today') ? '' : 'hidden'}>
+                    <c:if test="${ps.key == anPanelKey}">
+                    <div class="an-panel" data-period="${ps.key}">
                         <div class="an-range"><i class="fa-regular fa-calendar"></i> <c:out value="${ps.range}"/></div>
                         <div class="stat-grid">
                             <div class="stat-tile">
@@ -156,6 +184,7 @@
                             </div>
                         </div>
                     </div>
+                    </c:if>
                 </c:forEach>
 
                 <div class="an-quality">
@@ -168,22 +197,27 @@
                     <div><span class="text-muted">Khiếu nại đang mở</span>
                         <strong>${not empty kpis.openComplaints ? kpis.openComplaints : 0}</strong></div>
                 </div>
-            </div>
-        </div>
+                </div>
 
-        <%-- Bieu do dat ngay duoi Tong quan: doanh thu theo dich vu, tang truong theo ky, xu huong cau hon / ky niem --%>
-        <div class="an-charts mb-3">
-            <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-column"></i> Doanh thu theo dịch vụ</h3></div>
-                <div class="card-body"><div class="an-chart-box"><canvas id="dailyRevenueChart"></canvas></div></div>
-            </div>
-            <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-arrow-trend-up"></i> Tăng trưởng doanh thu &amp; lượt đặt</h3></div>
-                <div class="card-body"><div class="an-chart-box"><canvas id="periodGrowthChart"></canvas></div></div>
-            </div>
-            <div class="card">
-                <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-line"></i> Xu hướng cầu hôn &amp; kỷ niệm</h3></div>
-                <div class="card-body"><div class="an-chart-box"><canvas id="monthlyTrendChart"></canvas></div></div>
+                <%-- Bieu do: doanh thu theo dich vu, tang truong theo ky, xu huong dat theo gio --%>
+                <div class="an-view" data-view="charts" hidden>
+                    <div class="an-charts">
+                        <div class="card">
+                            <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-column"></i> Doanh thu theo dịch vụ</h3></div>
+                            <div class="card-body"><div class="an-chart-box"><canvas id="dailyRevenueChart"></canvas></div></div>
+                        </div>
+                        <div class="card">
+                            <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-arrow-trend-up"></i> Tăng trưởng doanh thu &amp; lượt đặt</h3></div>
+                            <div class="card-body"><div class="an-chart-box"><canvas id="periodGrowthChart"></canvas></div></div>
+                        </div>
+                        <div class="card">
+                            <div class="card-header"><h3 class="mb-0"><i class="fa-regular fa-clock"></i> Xu hướng đặt theo giờ</h3>
+                                <span class="text-muted" style="font-size: 0.76rem;"><c:out value="${hourChartRange}"/></span></div>
+                            <div class="card-body"><div class="an-chart-box"><canvas id="hourTrendChart"></canvas></div>
+                                <div id="hourTrendNote" class="text-muted" style="font-size: 0.78rem; margin-top: 6px;"></div></div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -797,11 +831,20 @@ const DAILY_DATA = <c:out value="${not empty dailyChartJson ? dailyChartJson : '
 const TREND_DATA = <c:out value="${not empty trendChartJson ? trendChartJson : '[]'}" escapeXml="false"/>;
 const GROWTH_DATA = <c:out value="${not empty growthChartJson ? growthChartJson : '[]'}" escapeXml="false"/>;
 
-// Chon ky o the "Tong quan": doi bo chi so hien thi
-function selectPeriod(key) {
-    document.querySelectorAll('.an-tab').forEach(function (b) { b.classList.toggle('active', b.dataset.period === key); });
-    document.querySelectorAll('.an-panel').forEach(function (p) { p.hidden = p.dataset.period !== key; });
+// Tong quan: chuyen giua So lieu va Bieu do (nho lua chon trong phien)
+function selectOverviewView(view) {
+    document.querySelectorAll('.an-view-tab').forEach(function (b) { b.classList.toggle('active', b.dataset.view === view); });
+    document.querySelectorAll('.an-view').forEach(function (p) { p.hidden = p.dataset.view !== view; });
+    try { sessionStorage.setItem('anOverviewView', view); } catch (e) { /* bo qua */ }
+    // Bieu do ve luc dang an co kich thuoc 0 -> ve lai theo khung that khi hien
+    if (view === 'charts' && window.Chart && Chart.instances) Object.values(Chart.instances).forEach(function (c) { c.resize(); });
 }
+const HOUR_DATA = <c:out value="${not empty hourChartJson ? hourChartJson : '[]'}" escapeXml="false"/>;
+document.addEventListener('DOMContentLoaded', function () {
+    var v = null;
+    try { v = sessionStorage.getItem('anOverviewView'); } catch (e) { /* bo qua */ }
+    if (v === 'charts') selectOverviewView('charts');
+});
 
 // [VŨ - R280] Điền nhanh cấu hình mẫu SMTP (Gmail 587 STARTTLS, Gmail 465 SSL, Outlook, Mailtrap)
 function applySmtpPreset(host, port, security) {
@@ -869,37 +912,52 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    var trendCanvas = document.getElementById('monthlyTrendChart');
-    if (trendCanvas && TREND_DATA.length > 0) {
-        new Chart(trendCanvas, {
-            type: 'line',
-            data: {
-                labels: TREND_DATA.map(function(x) { return x.month; }),
-                datasets: [
-                    {
-                        label: 'Cầu hôn',
-                        data: TREND_DATA.map(function(x) { return Number(x.proposals || 0); }),
-                        borderColor: '#7B1E3B',
-                        backgroundColor: 'rgba(123, 30, 59, 0.14)',
-                        tension: 0.35,
-                        fill: true
-                    },
-                    {
-                        label: 'Kỷ niệm',
-                        data: TREND_DATA.map(function(x) { return Number(x.anniversaries || 0); }),
-                        borderColor: '#C8A26A',
-                        backgroundColor: 'rgba(200, 162, 106, 0.18)',
-                        tension: 0.35,
-                        fill: true
+    // Xu huong dat theo gio den: cot = so don, duong = so khach; to dam gio cao diem
+    var hourCanvas = document.getElementById('hourTrendChart');
+    if (hourCanvas) {
+        var byHour = {};
+        HOUR_DATA.forEach(function (x) { byHour[Number(x.hour)] = x; });
+        var hours = HOUR_DATA.map(function (x) { return Number(x.hour); });
+        var hFrom = hours.length ? Math.min.apply(null, hours) : 10, hTo = hours.length ? Math.max.apply(null, hours) : 22;
+        var labels = [], bookings = [], guests = [];
+        for (var hh = hFrom; hh <= hTo; hh++) {
+            labels.push((hh < 10 ? '0' : '') + hh + 'h');
+            bookings.push(byHour[hh] ? Number(byHour[hh].bookings) : 0);
+            guests.push(byHour[hh] ? Number(byHour[hh].guests) : 0);
+        }
+        var peak = Math.max.apply(null, bookings.concat([0]));
+        var note = document.getElementById('hourTrendNote');
+        if (!HOUR_DATA.length) {
+            if (note) note.textContent = 'Chưa có đơn đặt bàn trong khoảng này.';
+        } else {
+            var peakHours = labels.filter(function (l, i) { return bookings[i] === peak && peak > 0; });
+            if (note) note.textContent = 'Giờ cao điểm: ' + peakHours.join(', ') + ' (' + peak + ' đơn). Không tính đơn đã hủy.';
+            new Chart(hourCanvas, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            type: 'bar', label: 'Số đơn', data: bookings, yAxisID: 'y',
+                            backgroundColor: bookings.map(function (v) { return v === peak ? '#7B1E3B' : 'rgba(123, 30, 59, 0.35)'; }),
+                            borderRadius: 4
+                        },
+                        {
+                            type: 'line', label: 'Số khách', data: guests, yAxisID: 'y1',
+                            borderColor: '#C8A26A', backgroundColor: '#C8A26A', tension: 0.35, pointRadius: 3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Đơn' } },
+                        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { precision: 0 }, title: { display: true, text: 'Khách' } }
                     }
-                ]
-            },
-            options: {
-                responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { position: 'bottom' } },
-                scales: { y: { beginAtZero: true } }
-            }
-        });
+                }
+            });
+        }
     }
 });
 </script>

@@ -231,6 +231,17 @@
                                     <option value="" data-surcharge="0">-- Chọn ngày giờ để xem bàn trống --</option>
                                 </select>
                                 <div id="nbTableHint" class="text-muted mt-1" style="font-size: 0.8rem;"></div>
+                                <%-- Chon ban tren so do: luoi ban / dong thoi gian (chuyen tu Quay check-in sang day) --%>
+                                <details class="nb-map-box" open>
+                                    <summary><i class="fa-solid fa-map-location-dot"></i> Chọn bàn trên sơ đồ
+                                        <span class="text-muted" style="font-weight: 400; font-size: 0.78rem;">Lưới bàn: bấm thẻ bàn để chọn. Dòng thời gian: ${isStaffPortal ? 'xem bàn nào sắp có khách' : 'bấm khoảng trống để chọn bàn + giờ đến'}.</span></summary>
+                                    <div id="nbFloorMap" class="nb-floor-map"><div class="text-muted" style="padding: 12px; font-size: 0.82rem;">Đang tải sơ đồ bàn...</div></div>
+                                </details>
+                                <style>
+                                    .nb-map-box { margin-top: 10px; border: 1px solid var(--color-border); border-radius: 10px; padding: 8px 12px; background: var(--color-surface); }
+                                    .nb-map-box > summary { cursor: pointer; font-weight: 600; font-size: 0.88rem; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+                                    .nb-floor-map { margin-top: 8px; max-height: 620px; overflow: auto; }
+                                </style>
                                 <%-- Dat nhanh tai quay ma het ban: chuyen khach sang hang cho, dien san ten / SDT / so khach --%>
                                 <div id="nbWaitBox" class="nb-wait-box" style="display: none;">
                                     <div><i class="fa-solid fa-people-line"></i> <strong>Hết bàn trống cho khách.</strong>
@@ -594,6 +605,7 @@
     </main>
 </div>
 
+<script src="${ctx}/assets/js/floor-map.js?v=20261214a"></script>
 <script>
 (function () {
     const IS_STAFF = ${isStaffPortal ? 'true' : 'false'};
@@ -1069,6 +1081,74 @@
         renderExtraSeats();
     }
 
+    // ---- So do ban (luoi ban + dong thoi gian) de chon ban: du lieu tu ?floorMap=1, chon ban -> o "Ban" ben tren ----
+    let nbMap = null;
+    let nbMapKey = '';
+    let pendingMapTable = null;
+    function mapHint(msg) {
+        if (typeof App !== 'undefined' && App.toast) App.toast(msg, 'warning'); else el('nbTableHint').textContent = msg;
+    }
+    function pickTableFromMap(t) {
+        const sel = el('nbTable');
+        const opt = Array.from(sel.options).find(o => o.value === String(t.tableId));
+        if (!opt) { mapHint('Bàn ' + t.tableNumber + ' không có trong danh sách bàn của giờ đã chọn.'); return false; }
+        if (opt.disabled) {
+            mapHint('Bàn ' + t.tableNumber + ' không nhận được: ' + (opt.textContent.indexOf('không đủ chỗ') >= 0 ? 'không đủ chỗ cho số khách.' : 'đã có khách / đơn trong khung giờ này.'));
+            return false;
+        }
+        sel.value = String(t.tableId);
+        sel.dispatchEvent(new Event('change'));
+        return true;
+    }
+    async function loadFloorMap() {
+        const box = el('nbFloorMap');
+        if (!box || typeof LiveFloorMap === 'undefined') return;
+        const date = el('nbDate').value;
+        const time = IS_STAFF ? '' : el('nbTime').value;
+        if (!date) return;
+        const key = date + '|' + time;
+        if (key !== nbMapKey || !nbMap) {
+            nbMapKey = key;
+            try {
+                const res = await fetch(location.pathname + '?floorMap=1&date=' + encodeURIComponent(date)
+                    + (time ? '&time=' + encodeURIComponent(time) : ''), { headers: { 'Accept': 'application/json' } });
+                const data = await res.json();
+                if (key !== nbMapKey) return; // da doi ngay / gio trong luc tai
+                if (nbMap) nbMap.update(data);
+                else {
+                    box.innerHTML = '';
+                    nbMap = LiveFloorMap.render(box, data, {
+                        staffMode: true,
+                        ctx: CTX,
+                        mapDate: data.mapDate,
+                        mapTime: data.mapTime,
+                        isToday: data.isToday,
+                        guestCount: Number(el('nbGuests').value || 1),
+                        selectedTableId: el('nbTable').value,
+                        onTableClick: function (t) { return pickTableFromMap(t); },
+                        onSlotClick: function (t, d, hhmm) {
+                            if (IS_STAFF) { pickTableFromMap(t); return; } // dat tai quay: giu gio hien tai
+                            if (d && d < el('nbDate').min) { mapHint('Không đặt được cho ngày đã qua.'); return; }
+                            pendingMapTable = t;
+                            if (d) el('nbDate').value = d;
+                            el('nbTime').value = hhmm;
+                            el('nbTime').dispatchEvent(new Event('input'));
+                            loadTables();
+                        }
+                    });
+                }
+            } catch (e) {
+                box.innerHTML = '<div class="text-muted" style="padding: 12px; font-size: 0.82rem;">Không tải được sơ đồ bàn.</div>';
+                nbMap = null;
+                return;
+            }
+        }
+        if (nbMap) {
+            nbMap.setGuestCount(Number(el('nbGuests').value || 1));
+            nbMap.select(el('nbTable').value);
+        }
+    }
+
     async function loadTables() {
         const sel = el('nbTable');
         const date = el('nbDate').value;
@@ -1080,9 +1160,10 @@
             sel.innerHTML = '<option value="" data-surcharge="0">-- Chọn bàn --</option>';
             el('nbTableHint').textContent = issue;
             recalc();
+            loadFloorMap();
             return;
         }
-        if (!date || !time) { recalc(); return; }
+        if (!date || !time) { recalc(); loadFloorMap(); return; }
         try {
             const res = await fetch(CTX + '/api/tables/availability?bookingDate=' + encodeURIComponent(date)
                 + (IS_STAFF ? '&counter=1' : (arriveSoon() ? '' : '&online=1')) + '&arrivalTime=' + encodeURIComponent(time)
@@ -1125,10 +1206,11 @@
             syncWaitBox();
         } catch (e) {
             lastTables = []; needMerge = false;
-            el('nbTableHint').textContent = 'Không tải được danh sách bàn.';
         }
+        if (pendingMapTable) { const pt = pendingMapTable; pendingMapTable = null; pickTableFromMap(pt); }
         renderExtras();
         recalc();
+        loadFloorMap();
     }
 
     let lastLookup = '';
@@ -1397,7 +1479,7 @@
     }
     el('nbGuests').addEventListener('change', loadTables);
     if (el('nbDuration')) el('nbDuration').addEventListener('change', () => { loadTables(); recalc(); });
-    el('nbTable').addEventListener('change', () => { renderExtras(); recalc(); });
+    el('nbTable').addEventListener('change', () => { renderExtras(); recalc(); if (nbMap) nbMap.select(el('nbTable').value); });
     el('nbExtraList').addEventListener('change', () => { renderExtraSeats(); recalc(); });
     document.querySelectorAll('select.js-price, input.js-qty, select.nb-swap-qty').forEach(i => i.addEventListener('change', recalc));
     document.querySelectorAll('select.nb-swap').forEach(i => i.addEventListener('change', () => { syncSwapBoxes(); recalc(); }));

@@ -795,6 +795,45 @@ public class AnalyticsDAO extends BaseDAO {
      *  - Tien coc = cac khoan coc da thanh toan trong ky; Chua thanh toan = phan con lai cua cac don khong huy trong ky.
      * Don da gop vao don khac (merged_into_booking_id) khong tinh rieng.
      */
+    /**
+     * Xu huong dat theo gio: so don (khong tinh don huy / don da gop) va so khach theo gio den (start_time) trong khoang ngay.
+     * Tra ve [{hour, bookings, guests}] chi cac gio co don, sap theo gio.
+     */
+    public List<Map<String, Object>> findBookingsByHour(Integer restaurantId, LocalDate from, LocalDate toInclusive,
+                                                       String channel, String status) throws SQLException {
+        String sql = """
+                SELECT DATEPART(HOUR, b.[start_time]) AS hr, COUNT(*) AS bookings, ISNULL(SUM(b.[guest_count]), 0) AS guests
+                FROM [bookings] b
+                WHERE b.[start_time] IS NOT NULL AND b.[booking_date] >= ? AND b.[booking_date] <= ?
+                  AND b.[merged_into_booking_id] IS NULL
+                  AND (? IS NULL OR b.[restaurant_id] = ?)
+                  AND (? IS NULL OR ISNULL(b.[booking_channel], 'ONLINE') = ?)
+                  AND ((? IS NULL AND b.[booking_status] <> 'CANCELLED') OR b.[booking_status] = ?)
+                GROUP BY DATEPART(HOUR, b.[start_time])
+                ORDER BY hr
+                """;
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setDate(1, java.sql.Date.valueOf(from));
+            ps.setDate(2, java.sql.Date.valueOf(toInclusive));
+            Integer rid = restaurantId != null && restaurantId > 0 ? restaurantId : null;
+            for (int i : new int[]{3, 4}) { if (rid != null) ps.setInt(i, rid); else ps.setNull(i, java.sql.Types.INTEGER); }
+            for (int i : new int[]{5, 6}) { if (channel != null) ps.setNString(i, channel); else ps.setNull(i, java.sql.Types.NVARCHAR); }
+            for (int i : new int[]{7, 8}) { if (status != null) ps.setNString(i, status); else ps.setNull(i, java.sql.Types.NVARCHAR); }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("hour", rs.getInt("hr"));
+                    m.put("bookings", rs.getInt("bookings"));
+                    m.put("guests", rs.getInt("guests"));
+                    list.add(m);
+                }
+            }
+        }
+        return list;
+    }
+
     public Map<String, Object> findPeriodSummary(Integer restaurantId, LocalDate from, LocalDate toExclusive) throws SQLException {
         return findPeriodSummaryInternal(restaurantId, from, toExclusive, null, null);
     }
