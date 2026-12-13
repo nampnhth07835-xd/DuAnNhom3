@@ -122,10 +122,12 @@
                     <div class="text-muted" style="font-size: 0.84rem;">
                         <i class="fa-solid fa-hand-pointer" style="color: var(--color-primary);"></i> Chọn tầng, khu vực và tiêu chí hẹn hò, rồi bấm vào <strong>thẻ bàn</strong> để xem ảnh góc ngồi, giữ chỗ 15 phút hoặc đặt ngay.
                     </div>
-                    <label class="flex gap-sm" style="align-items: center; font-size: 0.84rem; margin: 0;">
-                        <i class="fa-solid fa-user-group" style="color: var(--color-primary);"></i> Số khách
-                        <input id="explorerGuests" type="number" min="1" max="30" value="2" class="form-control" style="width: 76px; min-height: 34px; padding: 4px 8px;">
-                    </label>
+                    <div class="flex gap-sm" style="align-items: center; font-size: 0.84rem;">
+                        <label for="explorerGuests" style="margin: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;">
+                            <i class="fa-solid fa-user-group" style="color: var(--color-primary);"></i> Số khách
+                        </label>
+                        <input id="explorerGuests" type="number" min="1" max="30" value="2" data-no-hint class="form-control" style="width: 132px; min-height: 34px;">
+                    </div>
                 </div>
                 <div id="guestSpaceExplorer" class="mb-3">
                     <div class="text-muted" style="font-size: 0.85rem;">Đang tải không gian nhà hàng...</div>
@@ -274,7 +276,11 @@ document.addEventListener('DOMContentLoaded', () => {
             guestCount: Number(guests ? guests.value : 2),
             onTableClick: function (t, status) { openGuestTableModal(t, status); return true; }
         });
-        if (guests) guests.addEventListener('input', () => guestExplorer.setGuestCount(Number(guests.value || 0)));
+        if (guests) {
+            const syncGuests = () => guestExplorer.setGuestCount(Number(guests.value || 0));
+            guests.addEventListener('input', syncGuests);
+            guests.addEventListener('change', syncGuests);
+        }
     }
 });
 

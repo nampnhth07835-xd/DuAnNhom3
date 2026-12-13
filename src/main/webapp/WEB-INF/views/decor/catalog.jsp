@@ -7,61 +7,53 @@
 
 <main class="section-sm">
     <div class="container">
-        <div class="section-header" style="margin-bottom: 20px;">
-            <div>
-                <div class="section-eyebrow"><i class="fa-solid fa-wand-magic-sparkles"></i> Cá nhân hóa không gian</div>
-                <h1 class="section-title mb-0">Dịch vụ trang trí bàn &amp; không gian</h1>
-                <p class="section-subtitle">Chọn thêm phụ kiện và phong cách trang trí cho bàn của bạn.</p>
+        <div class="section-header" style="margin-bottom: 20px; display: block;">
+            <div class="flex-between flex-wrap gap-sm">
+                <div>
+                    <div class="section-eyebrow"><i class="fa-solid fa-wand-magic-sparkles"></i> Cá nhân hóa không gian</div>
+                    <h1 class="section-title mb-0">Dịch vụ trang trí bàn &amp; không gian</h1>
+                    <p class="section-subtitle">Chọn thêm phụ kiện và phong cách trang trí cho bàn của bạn.</p>
+                </div>
+                <div class="flex flex-wrap gap-sm" style="align-items: center;">
+                    <c:if test="${draft.hasThemeSelection()}">
+                        <span class="badge badge-neutral"><i class="fa-solid fa-palette"></i> Chủ đề: <c:out value="${draft.themeName}"/></span>
+                    </c:if>
+                    <c:if test="${draft.decorConfirmed}">
+                        <span class="badge badge-success" style="font-size: 0.85rem; padding: 8px 14px;">
+                            <i class="fa-solid fa-circle-check"></i> Đã xác nhận
+                        </span>
+                    </c:if>
+                </div>
             </div>
-            <div class="flex flex-wrap gap-sm" style="align-items: center;">
-                <a href="${ctx}/themes" class="btn btn-outline btn-sm">
-                    <i class="fa-solid fa-palette"></i>
-                    <c:choose>
-                        <c:when test="${draft.hasThemeSelection()}">Chủ đề: <c:out value="${draft.themeName}"/></c:when>
-                        <c:otherwise>Chủ đề</c:otherwise>
-                    </c:choose>
-                </a>
-                <a href="${ctx}/decor" class="btn btn-primary btn-sm"><i class="fa-solid fa-wand-magic-sparkles"></i> Dịch vụ trang trí</a>
-                <c:if test="${draft.decorConfirmed}">
-                    <span class="badge badge-success" style="font-size: 0.85rem; padding: 8px 14px;">
-                        <i class="fa-solid fa-circle-check"></i> Đã xác nhận
-                    </span>
-                </c:if>
-            </div>
-        </div>
-
-        <!-- Unified Filter Bar -->
-        <div class="card mb-3">
-            <div class="card-body" style="padding: 14px 18px;">
-                <form id="decorFilterForm" method="get" action="${ctx}/decor" class="flex flex-wrap gap-sm" style="align-items: center;">
-                    <select name="category" class="form-select" style="width: 195px;">
-                        <option value="">Tất cả nhóm dịch vụ</option>
-                        <option value="FLOWER" ${categoryFilter == 'FLOWER' ? 'selected' : ''}>Hoa tươi</option>
-                        <option value="CANDLE" ${categoryFilter == 'CANDLE' ? 'selected' : ''}>Nến</option>
-                        <option value="BALLOON" ${categoryFilter == 'BALLOON' ? 'selected' : ''}>Bóng bay</option>
-                        <option value="STRING_LIGHT" ${categoryFilter == 'STRING_LIGHT' ? 'selected' : ''}>Đèn dây</option>
-                        <option value="LED_LIGHT" ${categoryFilter == 'LED_LIGHT' ? 'selected' : ''}>Đèn LED</option>
-                        <option value="PHOTO_FRAME" ${categoryFilter == 'PHOTO_FRAME' ? 'selected' : ''}>Khung ảnh</option>
-                        <option value="MEMORY_PHOTO" ${categoryFilter == 'MEMORY_PHOTO' ? 'selected' : ''}>Ảnh kỷ niệm</option>
-                        <option value="WALKWAY" ${categoryFilter == 'WALKWAY' ? 'selected' : ''}>Lối đi</option>
-                        <option value="PRIVATE_ROOM" ${categoryFilter == 'PRIVATE_ROOM' ? 'selected' : ''}>Phòng riêng</option>
-                        <option value="COLOR_TONE" ${categoryFilter == 'COLOR_TONE' ? 'selected' : ''}>Theo tông màu</option>
-                        <option value="BANNER" ${categoryFilter == 'BANNER' ? 'selected' : ''}>Banner / bảng tên</option>
-                    </select>
-                    <input name="keyword" type="text" class="form-control" style="flex: 1; min-width: 190px;"
-                           value="<c:out value='${keyword}'/>"
-                           placeholder="Tìm dịch vụ (hoa hồng, nến, bóng bay...)...">
-                    <input name="maxPrice" type="number" step="50000" class="form-control" style="width: 155px;"
-                           value="<c:out value='${maxPrice}'/>" placeholder="Giá tối đa (đ)">
-                    <select name="sortBy" class="form-select" style="width: 175px;">
-                        <option value="category" ${sortBy == 'category' ? 'selected' : ''}>Theo nhóm dịch vụ</option>
-                        <option value="price_asc" ${sortBy == 'price_asc' ? 'selected' : ''}>Giá thấp đến cao</option>
-                        <option value="price_desc" ${sortBy == 'price_desc' ? 'selected' : ''}>Giá cao đến thấp</option>
-                    </select>
-                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Lọc</button>
-                    <a href="${ctx}/decor" class="btn btn-ghost btn-sm" id="decorFilterReset" style="display: none;">Đặt lại</a>
-                </form>
-            </div>
+            <form id="decorFilterForm" method="get" action="${ctx}/decor" class="flex flex-wrap gap-sm"
+                  style="align-items: center; border-top: 1px dashed rgba(123,30,59,0.16); padding-top: 14px; margin-top: 14px;">
+                <select name="category" class="form-select" style="width: 195px;">
+                    <option value="">Tất cả nhóm dịch vụ</option>
+                    <option value="FLOWER" ${categoryFilter == 'FLOWER' ? 'selected' : ''}>Hoa tươi</option>
+                    <option value="CANDLE" ${categoryFilter == 'CANDLE' ? 'selected' : ''}>Nến</option>
+                    <option value="BALLOON" ${categoryFilter == 'BALLOON' ? 'selected' : ''}>Bóng bay</option>
+                    <option value="STRING_LIGHT" ${categoryFilter == 'STRING_LIGHT' ? 'selected' : ''}>Đèn dây</option>
+                    <option value="LED_LIGHT" ${categoryFilter == 'LED_LIGHT' ? 'selected' : ''}>Đèn LED</option>
+                    <option value="PHOTO_FRAME" ${categoryFilter == 'PHOTO_FRAME' ? 'selected' : ''}>Khung ảnh</option>
+                    <option value="MEMORY_PHOTO" ${categoryFilter == 'MEMORY_PHOTO' ? 'selected' : ''}>Ảnh kỷ niệm</option>
+                    <option value="WALKWAY" ${categoryFilter == 'WALKWAY' ? 'selected' : ''}>Lối đi</option>
+                    <option value="PRIVATE_ROOM" ${categoryFilter == 'PRIVATE_ROOM' ? 'selected' : ''}>Phòng riêng</option>
+                    <option value="COLOR_TONE" ${categoryFilter == 'COLOR_TONE' ? 'selected' : ''}>Theo tông màu</option>
+                    <option value="BANNER" ${categoryFilter == 'BANNER' ? 'selected' : ''}>Banner / bảng tên</option>
+                </select>
+                <input name="keyword" type="text" class="form-control" style="flex: 1; min-width: 190px;"
+                       value="<c:out value='${keyword}'/>"
+                       placeholder="Tìm dịch vụ (hoa hồng, nến, bóng bay...)...">
+                <input name="maxPrice" type="number" step="50000" class="form-control" style="width: 155px;"
+                       value="<c:out value='${maxPrice}'/>" placeholder="Giá tối đa (đ)">
+                <select name="sortBy" class="form-select" style="width: 175px;">
+                    <option value="category" ${sortBy == 'category' ? 'selected' : ''}>Theo nhóm dịch vụ</option>
+                    <option value="price_asc" ${sortBy == 'price_asc' ? 'selected' : ''}>Giá thấp đến cao</option>
+                    <option value="price_desc" ${sortBy == 'price_desc' ? 'selected' : ''}>Giá cao đến thấp</option>
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Lọc</button>
+                <a href="${ctx}/decor" class="btn btn-ghost btn-sm" id="decorFilterReset" style="display: none;">Đặt lại</a>
+            </form>
         </div>
 
         <!-- Main Decor Configurator Form -->
@@ -83,10 +75,7 @@
                     <div id="decor-services-list" class="card">
                         <div class="card-header flex-between flex-wrap gap-sm">
                             <h3 class="mb-0">1. Danh sách dịch vụ trang trí</h3>
-                            <div class="flex gap-sm" style="align-items: center;">
-                                <input id="decorQuickSearch" type="search" class="form-control" style="width: 210px; padding: 6px 10px; font-size: 0.84rem;" placeholder="Lọc nhanh dịch vụ...">
-                                <span id="decorVisibleCount" class="text-muted" style="font-size: 0.8rem; white-space: nowrap;"></span>
-                            </div>
+                            <span id="decorVisibleCount" class="badge badge-neutral" style="font-size: 0.8rem;"></span>
                         </div>
                         <div class="table-responsive">
                             <table class="data-table">
@@ -523,7 +512,6 @@ function stepDecorQty(btn, delta) {
 }
 
 function filterDecorRows() {
-    const q = (document.getElementById('decorQuickSearch')?.value || '').trim().toLowerCase();
     const f = document.getElementById('decorFilterForm');
     const cat = f ? (f.elements.category.value || '') : '';
     const kw = f ? (f.elements.keyword.value || '').trim().toLowerCase() : '';
@@ -542,7 +530,7 @@ function filterDecorRows() {
     let shown = 0;
     rows.forEach(r => {
         const hay = (r.dataset.name || '').toLowerCase();
-        const match = (!q || hay.includes(q)) && (!kw || hay.includes(kw))
+        const match = (!kw || hay.includes(kw))
             && (!cat || r.dataset.category === cat)
             && (!maxPrice || Number(r.dataset.price) <= maxPrice);
         r.style.display = match ? '' : 'none';
@@ -559,8 +547,6 @@ document.addEventListener('DOMContentLoaded', () => {
         el.addEventListener('change', computeDecorSummary);
         el.addEventListener('input', computeDecorSummary);
     });
-    const quickSearch = document.getElementById('decorQuickSearch');
-    if (quickSearch) quickSearch.addEventListener('input', filterDecorRows);
     const filterForm = document.getElementById("decorFilterForm");
     if (filterForm) {
         // Loc / sap xep ngay tren trang, khong tai lai de giu nguyen cac lua chon chua luu
