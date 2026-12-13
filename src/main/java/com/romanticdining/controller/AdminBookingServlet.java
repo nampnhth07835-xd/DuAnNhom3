@@ -538,7 +538,8 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 BookingService.CounterBookingResult r = bookingService.createCounterBooking(channel,
                         getStr(req, "customerName"), getStr(req, "customerPhone"), getStr(req, "customerEmail"),
                         draft, getStr(req, "partnerName"), getStr(req, "specialNotes"), skipDeposit,
-                        !walkInMode && "1".equals(getStr(req, "guestMode")));
+                        !walkInMode && "1".equals(getStr(req, "guestMode")),
+                        !walkInMode && "1".equals(getStr(req, "arriveSoon")));
 
                 if (r.walkIn()) {
                     com.romanticdining.dao.TableQrDAO.ensureTokensQuietly();
@@ -550,8 +551,19 @@ public class AdminBookingServlet extends BaseAdminServlet {
                             LOGGER.warn("Mark waitlist seated failed: {}", wlEx.getMessage());
                         }
                     }
+                    // Khach cho email: gui xac nhan dat ban ngay (chay nen, quay khong phai cho SMTP).
+                    // Nho dia chi web cong khai de email cam on sau khi thanh toan kem duoc link danh gia.
+                    com.romanticdining.config.AppConfig.getPublicBaseUrl(req);
+                    if (r.emailTo() != null) {
+                        final int newId = r.bookingId();
+                        final String to = r.emailTo();
+                        com.romanticdining.service.ScheduledReportEmailService.runInBackground(
+                                () -> new BookingService().sendConfirmationEmailQuietly(newId, to));
+                    }
                     // Dat nhanh tai quay: khach vao an ngay, khong coc -> mo thang hoa don de thanh toan
-                    FlashMessageUtil.setSuccess(req, "Đã đặt bàn và check-in cho khách. Lên món, dịch vụ rồi thanh toán.");
+                    FlashMessageUtil.setSuccess(req, "Đã đặt bàn và check-in cho khách. Lên món, dịch vụ rồi thanh toán."
+                            + (r.emailTo() != null ? " Đã gửi email xác nhận tới " + r.emailTo()
+                               + "; sau khi thanh toán khách nhận thêm email cảm ơn kèm link đánh giá." : ""));
                     redirectTo(req, resp, base + "/bookings/checkout?id=" + r.bookingId());
                     return;
                 }
@@ -1090,7 +1102,7 @@ public class AdminBookingServlet extends BaseAdminServlet {
             } catch (SQLException ignored) {
                 // khong co nhom ban -> chi thanh toan rieng
             }
-            req.setAttribute("coupons", paymentCouponService.getCouponsForBooking(bundle.booking(), bundle.bill()));
+            req.setAttribute("coupons", paymentCouponService.getCouponsForCheckout(bundle.booking(), bundle.bill()));
             req.setAttribute("appliedCouponCode", paymentCouponService.getAppliedCouponCode(id));
             req.setAttribute("pendingChecklist", bookingDAO.countIncompleteChecklist(id, false));
             req.setAttribute("unservedCount", "ARRIVED".equalsIgnoreCase(bundle.booking().getBookingStatus())
@@ -1242,6 +1254,12 @@ public class AdminBookingServlet extends BaseAdminServlet {
         req.setAttribute("maxExtraChairs", BookingService.maxExtraChairs());
         req.setAttribute("photoMaxMinutes", com.romanticdining.dao.SurpriseDAO.photoMaxMinutes());
         req.setAttribute("depositMinutes", BookingService.depositPaymentMinutes());
+        req.setAttribute("minLeadMinutes", BookingService.minLeadMinutes());
+        // Dich vu can chuan bi truoc (giong luong online): form tinh thoi gian dat truoc theo dich vu dang chon
+        req.setAttribute("decorLeadHours", BookingService.decorLeadHours());
+        req.setAttribute("cakeCustomLeadHours", BookingService.cakeCustomLeadHours());
+        req.setAttribute("cakeModifyLeadHours", BookingService.cakeModifyLeadHours());
+        req.setAttribute("giftModifyLeadHours", BookingService.giftModifyLeadHours());
         req.setAttribute("bookingListPath", staffPortal ? "/staff/checkin" : "/admin/checkin");
         // Ca Quan ly va Nhan vien deu dung duoc 2 che do: dat ban cho khach (hen truoc) va dat nhanh tai quay (vao ngoi ngay)
         boolean walkIn = isWalkInMode(getStr(req, "mode"), staffPortal);

@@ -76,6 +76,7 @@ public class CakeGiftService {
         }
         boolean customized = size != null || flavor != null || color != null || req != null;
         draft.setCakeId(cake.getCakeId());
+        draft.setCakeCategory(cake.getCategory());
         draft.setCakeName(cake.getCakeName() + " (" + (size != null ? size : cake.getSize()) + " - "
                 + (flavor != null ? CakeGiftOptions.CAKE_FLAVOR_LABEL.getOrDefault(flavor, flavor) : cake.getFlavor()) + ")"
                 + (customized ? " · đã chỉnh theo yêu cầu" : ""));
@@ -95,6 +96,7 @@ public class CakeGiftService {
 
     public void clearCakeFromDraft(BookingDraft draft) {
         draft.setCakeId(null);
+        draft.setCakeCategory(null);
         draft.setCakeName(null);
         draft.setCakePrice(BigDecimal.ZERO);
         draft.setCakeWrittenText(null);

@@ -65,7 +65,8 @@ public class EventOperationsDAO extends BaseDAO {
             String kw = "%" + keyword.trim() + "%";
             params.add(kw); params.add(kw); params.add(kw);
         }
-        sql.append(" ORDER BY b.[booking_date] ASC, ts.[start_time] ASC, b.[booking_id] DESC");
+        // Don moi nhat (ngay / gio hen gan nhat) len dau: truoc day xep tang dan nen don moi bi day xuong trang cuoi
+        sql.append(" ORDER BY b.[booking_date] DESC, COALESCE(b.[start_time], ts.[start_time]) DESC, b.[booking_id] DESC");
 
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection conn = DBContext.getConnection();

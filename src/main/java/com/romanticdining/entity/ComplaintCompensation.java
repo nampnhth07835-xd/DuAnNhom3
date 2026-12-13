@@ -37,7 +37,8 @@ public class ComplaintCompensation implements Serializable {
     public String getCompensationTypeLabel() {
         if ("REFUND_PARTIAL".equals(compensationType)) return "Hoàn tiền một phần";
         if ("VOUCHER".equals(compensationType)) return "Tặng mã Voucher";
-        if ("FREE_DECOR_NEXT_TIME".equals(compensationType)) return "Miễn phí trang trí lần sau";
+        // Ban ghi cu "Mien phi trang tri lan sau": phieu nay da chuyen thanh phieu giam gia thuong (tru tong hoa don)
+        if ("FREE_DECOR_NEXT_TIME".equals(compensationType)) return "Tặng mã Voucher";
         return compensationType != null ? compensationType : "";
     }
 }

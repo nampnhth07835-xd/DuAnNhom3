@@ -110,7 +110,9 @@
                                             </c:forEach>
                                             <c:if test="${empty timeSlots}"><strong style="color: var(--color-danger);">Ngày này nhà hàng nghỉ</strong></c:if>
                                             <c:if test="${minLeadMinutes > 0}">
-                                                <div><i class="fa-regular fa-clock"></i> Đặt trước ít nhất <strong>${minLeadMinutes} phút</strong>.</div>
+                                                <div><i class="fa-regular fa-clock"></i>
+                                                    <c:if test="${not empty leadReason}"><c:out value="${leadReason}"/>: </c:if>đặt trước ít nhất <strong><c:out value="${leadLabel}"/></strong><c:if test="${not empty leadReason}"> để nhà hàng kịp chuẩn bị</c:if>.
+                                                </div>
                                             </c:if>
                                         </div>
                                     </div>
@@ -465,6 +467,9 @@ const FREE_STAY_HOURS = Number('${freeStayHours}') || 2;
 const EXTRA_HOUR_FEE = Number('${extraHourFee}') || 0;
 const MAX_GUESTS = Number('${maxOnlineGuests}') || 20;
 const MIN_LEAD = Math.max(0, Number('${minLeadMinutes}') || 0);
+// Don co trang tri / banh / qua can chuan bi -> thoi gian dat truoc dai hon (tinh o may chu)
+const LEAD_LABEL = '${leadLabel}';
+const LEAD_REASON = '${leadReason}';
 const SERVICES_TOTAL = Number('${draft.estimatedDecorCost != null ? draft.estimatedDecorCost : 0}')
     + Number('${draft.cakePrice != null ? draft.cakePrice : 0}')
     + Number('${draft.giftPrice != null ? draft.giftPrice : 0}')
@@ -552,7 +557,8 @@ function arrivalIssue() {
     const min = new Date(); min.setSeconds(0, 0); min.setMinutes(min.getMinutes() + MIN_LEAD);
     if (MIN_LEAD > 0 ? at < min : at <= new Date()) {
         return MIN_LEAD > 0
-            ? 'Vui lòng đặt trước ít nhất ' + MIN_LEAD + ' phút. Giờ đến sớm nhất có thể chọn là ' + fmtEarliest() + '.'
+            ? (LEAD_REASON ? LEAD_REASON + ' cần đặt trước giờ đến ít nhất ' + LEAD_LABEL + '.' : 'Vui lòng đặt trước ít nhất ' + LEAD_LABEL + '.')
+              + ' Giờ đến sớm nhất có thể chọn là ' + fmtEarliest() + '.'
             : 'Giờ đến ' + t + ' đã qua. Vui lòng chọn giờ sau ' + nowHHMM() + '.';
     }
     if (!findSlot(t)) return 'Giờ đã chọn nằm ngoài giờ mở cửa.';

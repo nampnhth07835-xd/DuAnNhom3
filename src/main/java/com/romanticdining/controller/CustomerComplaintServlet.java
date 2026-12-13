@@ -63,7 +63,11 @@ public class CustomerComplaintServlet extends HttpServlet {
         String content = req.getParameter("content");
 
         try {
-            service.submitCustomerComplaint(currentUser.getUserId(), bookingId, complaintType, content);
+            int complaintId = service.submitCustomerComplaint(currentUser.getUserId(), bookingId, complaintType, content);
+            // Bao quan tri vien co khieu nai moi (gui nen)
+            com.romanticdining.service.CustomerEmailService.newComplaintToAdmins(complaintId, bookingId,
+                    complaintType != null ? complaintType.trim().toUpperCase() : "OTHER", content,
+                    com.romanticdining.config.AppConfig.getPublicBaseUrl(req) + "/admin/customer_complaints/hien-thi");
             FlashMessageUtil.setSuccess(req, "Đã gửi yêu cầu khiếu nại thành công! Bộ phận CSKH sẽ kiểm tra và phản hồi sớm nhất.");
         } catch (BusinessException ex) {
             FlashMessageUtil.setError(req, ex.getMessage());

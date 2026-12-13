@@ -127,20 +127,30 @@
                 <!-- 5 Linked Services Summary -->
                 <div class="card">
                     <div class="card-header"><h3 class="mb-0">Dịch vụ hẹn hò đã liên kết</h3></div>
-                    <div class="card-body" style="display: grid; gap: 12px; font-size: 0.9rem;">
+                    <div class="card-body" style="display: grid; gap: 12px; font-size: 0.9rem; align-content: start;">
                         <!-- Decor -->
                         <c:if test="${not empty linkedServices.decor}">
                             <c:set var="dc" value="${linkedServices.decor}"/>
                             <div style="padding: 12px; border: 1px solid var(--color-border); border-radius: 10px;">
                                 <div class="flex-between mb-1">
                                     <strong><i class="fa-solid fa-palette" style="color: var(--color-primary);"></i> Trang trí: <c:out value="${dc.themeName}"/></strong>
-                                    <span class="badge ${dc.status == 'APPROVED' ? 'badge-success' : (dc.status == 'REJECTED' ? 'badge-danger' : 'badge-warning')}">${dc.status == 'APPROVED' ? 'Mẫu đã duyệt' : (dc.status == 'REJECTED' ? 'Mẫu cần chỉnh lại' : 'Đang chờ duyệt mẫu')}</span>
+                                    <strong><fmt:formatNumber value="${dc.decorTotal}" type="number" groupingUsed="true"/> đ</strong>
                                 </div>
-                                <div class="text-muted">
-                                    <c:if test="${not empty dc.colorTone}">Tông màu: <c:out value="${dc.colorTone}"/> · </c:if>
-                                    <c:if test="${not empty dc.tableStyle}">Phong cách: <c:out value="${dc.tableStyle}"/> · </c:if>
+                                <div class="text-muted" style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+                                    <span class="badge ${dc.status == 'APPROVED' ? 'badge-success' : (dc.status == 'REJECTED' ? 'badge-danger' : 'badge-warning')}">${dc.status == 'APPROVED' ? 'Mẫu đã duyệt' : (dc.status == 'REJECTED' ? 'Mẫu cần chỉnh lại' : 'Đang chờ duyệt mẫu')}</span>
+                                    <c:if test="${not empty dc.colorTone}"><span>Tông màu: <c:out value="${dc.colorTone}"/></span></c:if>
                                     <c:if test="${dc.keepSecret}"><span class="badge badge-warning">Giữ bí mật tuyệt đối</span></c:if>
                                 </div>
+                                <%-- Bang ke: vi sao tien trang tri bang tong nay --%>
+                                <table style="width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 0.84rem;">
+                                    <tr style="border-top: 1px dashed var(--color-border);"><td style="padding: 4px 0;">Chủ đề <c:out value="${dc.themeName}"/></td><td style="padding: 4px 0; text-align: right; white-space: nowrap;"><fmt:formatNumber value="${dc.themePrice}" type="number" groupingUsed="true"/> đ</td></tr>
+                                    <c:if test="${not empty dc.styleName or dc.styleFee > 0}">
+                                        <tr style="border-top: 1px dashed var(--color-border);"><td style="padding: 4px 0;">Phong cách: <c:out value="${not empty dc.styleName ? dc.styleName : dc.tableStyle}"/></td><td style="padding: 4px 0; text-align: right; white-space: nowrap;"><fmt:formatNumber value="${dc.styleFee}" type="number" groupingUsed="true"/> đ</td></tr>
+                                    </c:if>
+                                    <c:forEach var="it" items="${dc.items}">
+                                        <tr style="border-top: 1px dashed var(--color-border);"><td style="padding: 4px 0;"><c:out value="${it.name}"/> × ${it.quantity} <span class="text-muted">(<fmt:formatNumber value="${it.unitPrice}" type="number" groupingUsed="true"/> đ/cái)</span></td><td style="padding: 4px 0; text-align: right; white-space: nowrap;"><fmt:formatNumber value="${it.lineTotal}" type="number" groupingUsed="true"/> đ</td></tr>
+                                    </c:forEach>
+                                </table>
                                 <c:if test="${not empty dc.customText}">
                                     <div class="mt-1">Lời chúc: &ldquo;<c:out value="${dc.customText}"/>&rdquo;</div>
                                 </c:if>

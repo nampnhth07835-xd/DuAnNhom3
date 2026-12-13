@@ -127,7 +127,7 @@
                                             <c:choose>
                                                 <c:when test="${comp.compensation_type == 'VOUCHER'}">Tặng voucher</c:when>
                                                 <c:when test="${comp.compensation_type == 'REFUND_PARTIAL'}">Hoàn tiền một phần</c:when>
-                                                <c:when test="${comp.compensation_type == 'FREE_DECOR_NEXT_TIME'}">Miễn phí trang trí lần sau</c:when>
+                                                <c:when test="${comp.compensation_type == 'FREE_DECOR_NEXT_TIME'}">Tặng voucher</c:when>
                                                 <c:otherwise><c:out value="${comp.compensation_type}"/></c:otherwise>
                                             </c:choose>
                                         </strong>
@@ -200,9 +200,8 @@
                 <div class="form-group">
                     <label class="form-label">Hình thức bồi hoàn <span class="required">*</span></label>
                     <select id="mCompType" name="compensationType" class="form-select" onchange="syncCompType()">
-                        <option value="VOUCHER">Tặng phiếu giảm giá vào tài khoản khách (dùng 1 lần)</option>
+                        <option value="VOUCHER">Tặng phiếu giảm giá cho đơn sau (trừ vào tổng hóa đơn, dùng 1 lần)</option>
                         <option value="REFUND_PARTIAL">Hoàn tiền một phần (không tạo phiếu giảm giá)</option>
-                        <option value="FREE_DECOR_NEXT_TIME">Miễn phí trang trí lần sau (phiếu chỉ trừ vào tiền trang trí của đơn sau)</option>
                     </select>
                     <div id="mCompHint" class="text-muted mt-1" style="font-size: 0.8rem;"></div>
                 </div>
@@ -235,7 +234,8 @@ function openCompensationModal(btn) {
     const d = btn.dataset;
     document.getElementById('compModalTitle').textContent = 'Xử lý bồi hoàn · Khiếu nại #' + d.id + ' (' + (d.code || '') + ')';
     document.getElementById('mCompComplaintId').value = d.id || '0';
-    document.getElementById('mCompType').value = d.ctype || 'VOUCHER';
+    // Ban ghi cu "Mien phi trang tri lan sau" nay xu ly nhu phieu giam gia thuong
+    document.getElementById('mCompType').value = (d.ctype === 'REFUND_PARTIAL') ? 'REFUND_PARTIAL' : 'VOUCHER';
     document.getElementById('mCompAmount').value = d.amount || '';
     document.getElementById('mCompVoucher').value = d.voucher || ('SORRY' + d.id);
     document.getElementById('mCompNote').value = d.note || '';
@@ -245,16 +245,13 @@ function openCompensationModal(btn) {
 /** Chi "Tang phieu giam gia" moi co ma va tao phieu trong tai khoan khach; cac hinh thuc khac an o ma. */
 function syncCompType() {
     const type = document.getElementById('mCompType').value;
-    const isVoucher = type === 'VOUCHER' || type === 'FREE_DECOR_NEXT_TIME';
+    const isVoucher = type === 'VOUCHER';
     document.getElementById('mCompVoucherGroup').style.display = isVoucher ? '' : 'none';
     document.getElementById('mCompVoucher').disabled = !isVoucher;
-    document.getElementById('mCompAmountLabel').textContent = type === 'VOUCHER' ? 'Giá trị voucher (VNĐ) *'
-        : (type === 'REFUND_PARTIAL' ? 'Số tiền hoàn (VNĐ) *' : 'Giá trị gói trang trí được miễn (VNĐ) *');
-    document.getElementById('mCompHint').textContent = type === 'VOUCHER'
-        ? 'Hệ thống tạo phiếu giảm giá riêng cho khách (hạn 90 ngày). Khách thấy ngay ở Tài khoản → Phiếu giảm giá và khi đặt bàn.'
-        : (type === 'REFUND_PARTIAL'
-            ? 'Chỉ ghi nhận số tiền hoàn cho khách, KHÔNG tạo phiếu giảm giá. Nhớ chuyển khoản / hoàn tiền thực tế cho khách.'
-            : 'Hệ thống tạo phiếu riêng (hạn 90 ngày) CHỈ trừ vào tiền chủ đề / trang trí của đơn sau, tối đa bằng giá trị này. Không trừ tiền bàn, món, bánh, quà hay tiền cọc. Đơn sau không chọn trang trí thì chưa dùng được mã.');
+    document.getElementById('mCompAmountLabel').textContent = isVoucher ? 'Giá trị phiếu giảm giá (VNĐ) *' : 'Số tiền hoàn (VNĐ) *';
+    document.getElementById('mCompHint').textContent = isVoucher
+        ? 'Hệ thống tạo phiếu giảm giá riêng cho khách (hạn 90 ngày), trừ vào tổng hóa đơn của đơn sau. Khách thấy ngay ở Tài khoản → Phiếu giảm giá và khi đặt bàn.'
+        : 'Chỉ ghi nhận số tiền hoàn cho khách, KHÔNG tạo phiếu giảm giá. Nhớ chuyển khoản / hoàn tiền thực tế cho khách.';
 }
 </script>
 

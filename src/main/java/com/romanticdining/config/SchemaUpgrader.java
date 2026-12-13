@@ -48,12 +48,11 @@ public final class SchemaUpgrader {
             // Admin bat / tat hieu luc ma giam gia (thay cho xoa)
             "IF COL_LENGTH('dbo.coupons', 'is_active') IS NULL ALTER TABLE dbo.[coupons] ADD [is_active] BIT NOT NULL CONSTRAINT [DF_coupons_is_active] DEFAULT 1",
             "IF COL_LENGTH('dbo.coupons', 'source_complaint_id') IS NULL ALTER TABLE dbo.[coupons] ADD [source_complaint_id] INT NULL",
-            // Pham vi ap dung ma: NULL = ca don, 'DECOR' = chi tru tien trang tri (voucher "Mien phi trang tri lan sau")
+            // Pham vi ap dung ma: NULL = tru vao tong hoa don (cot giu lai, khong xoa)
             "IF COL_LENGTH('dbo.coupons', 'applies_to') IS NULL ALTER TABLE dbo.[coupons] ADD [applies_to] VARCHAR(20) NULL",
-            // Voucher "Mien phi trang tri" da cap truoc do: chuyen ve pham vi chi tru tien trang tri
-            "IF COL_LENGTH('dbo.coupons', 'applies_to') IS NOT NULL AND OBJECT_ID('dbo.complaint_compensations', 'U') IS NOT NULL "
-                    + "EXEC('UPDATE c SET c.[applies_to] = ''DECOR'' FROM dbo.[coupons] c INNER JOIN dbo.[complaint_compensations] cc "
-                    + "ON cc.[complaint_id] = c.[source_complaint_id] WHERE c.[applies_to] IS NULL AND cc.[compensation_type] = ''FREE_DECOR_NEXT_TIME''')",
+            // Da bo kieu phieu "chi tru tien trang tri": phieu cu chuyen ve tru vao tong hoa don nhu voucher thuong
+            "IF COL_LENGTH('dbo.coupons', 'applies_to') IS NOT NULL "
+                    + "EXEC('UPDATE dbo.[coupons] SET [applies_to] = NULL WHERE [applies_to] = ''DECOR''')",
             // So lan toi da MOI TAI KHOAN duoc dung 1 ma (mac dinh 1)
             "IF COL_LENGTH('dbo.coupons', 'per_user_limit') IS NULL ALTER TABLE dbo.[coupons] ADD [per_user_limit] INT NOT NULL CONSTRAINT [DF_coupons_per_user_limit] DEFAULT 1",
             // Ma giam gia da ap cho don -> hoan lai luot dung khi don bi huy / tu huy do qua han coc

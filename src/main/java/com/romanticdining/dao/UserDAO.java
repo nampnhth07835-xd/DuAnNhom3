@@ -173,6 +173,26 @@ public class UserDAO extends BaseDAO {
     }
 
     /**
+     * Khach vang lai lan truoc khong cho email (ho so mang email tam walkin.*@guest.lamour.local), lan nay cho email that:
+     * dien email that vao ho so de khach nhan duoc email xac nhan / cam on / moi danh gia.
+     * Chi doi khi email moi chua thuoc tai khoan nao khac. Tra ve true neu da cap nhat.
+     */
+    public boolean replaceGuestPlaceholderEmail(int userId, String realEmail) throws SQLException {
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement("""
+                     UPDATE [users] SET [email] = ?
+                     WHERE [user_id] = ? AND [email] LIKE N'%@guest.lamour.local'
+                       AND NOT EXISTS (SELECT 1 FROM [users] o WHERE o.[email] = ? AND o.[user_id] <> ?)
+                     """)) {
+            ps.setNString(1, realEmail);
+            ps.setInt(2, userId);
+            ps.setNString(3, realEmail);
+            ps.setInt(4, userId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /**
      * Tao nhanh tai khoan khach hang khi Quan ly / Nhan vien dat ban ho (khach chua co tai khoan).
      * Email da duoc xac thuc san de khach co the dang nhap bang "Quen mat khau" ve sau.
      */

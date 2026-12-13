@@ -279,10 +279,15 @@
     try { if (localStorage.getItem('wl_voice') === '0') voiceBox.checked = false; } catch (e) { /* bo qua */ }
     voiceBox.addEventListener('change', function () { try { localStorage.setItem('wl_voice', voiceBox.checked ? '1' : '0'); } catch (e) { /* bo qua */ } });
 
-    function pickVoice() {
+    function pickVoice(lang) {
         if (!window.speechSynthesis) return null;
         var vs = window.speechSynthesis.getVoices() || [];
-        for (var i = 0; i < vs.length; i++) { if (/^vi/i.test(vs[i].lang)) return vs[i]; }
+        var re = lang === 'en' ? /^en/i : /^vi/i;
+        // Tieng Anh: uu tien giong en-US / en-GB cho de nghe
+        if (lang === 'en') {
+            for (var j = 0; j < vs.length; j++) { if (/^en[-_](US|GB)/i.test(vs[j].lang)) return vs[j]; }
+        }
+        for (var i = 0; i < vs.length; i++) { if (re.test(vs[i].lang)) return vs[i]; }
         return null;
     }
     if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = pickVoice;
@@ -315,7 +320,16 @@
         if (cur) out.push(cur.trim());
         return out.length ? out : [String(text || '')];
     }
-    function speakNative(list, voice) {
+    // segs: [{ text, lang: 'vi' | 'en' }] -> danh sach doan ngan, giu thu tu (tieng Viet truoc, tieng Anh sau)
+    function toList(segs) {
+        var out = [];
+        segs.forEach(function (s) {
+            if (!s || !s.text) return;
+            chunks(s.text).forEach(function (c) { out.push({ text: c, lang: s.lang }); });
+        });
+        return out;
+    }
+    function speakNative(list, useVoices) {
         var ss = window.speechSynthesis;
         var gen = (SPEECH.gen = (SPEECH.gen || 0) + 1);
         ss.cancel();
@@ -324,10 +338,11 @@
         // Su kien cua lan doc cu (bi cancel) khong duoc tat lan doc moi
         function done() { if (gen === SPEECH.gen) speechEnd(); }
         list.forEach(function (part, idx) {
-            var u = new SpeechSynthesisUtterance(part);
-            u.lang = 'vi-VN';
+            var u = new SpeechSynthesisUtterance(part.text);
+            u.lang = part.lang === 'en' ? 'en-US' : 'vi-VN';
+            var voice = useVoices ? pickVoice(part.lang) : null;
             if (voice) u.voice = voice;
-            u.rate = 0.92;
+            u.rate = part.lang === 'en' ? 0.95 : 0.92;
             if (idx === list.length - 1) { u.onend = done; u.onerror = done; }
             SPEECH.refs.push(u);
             ss.speak(u);
@@ -353,7 +368,9 @@
         function next() {
             if (gen !== SPEECH.gen) return;
             if (i >= list.length) { speechEnd(); return; }
-            var a = new Audio('https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=' + encodeURIComponent(list[i++]));
+            var part = list[i++];
+            var a = new Audio('https://translate.google.com/translate_tts?ie=UTF-8&tl=' + (part.lang === 'en' ? 'en' : 'vi')
+                    + '&client=tw-ob&q=' + encodeURIComponent(part.text));
             SPEECH.refs.push(a);
             a.onended = next;
             a.onerror = fail;
@@ -361,27 +378,28 @@
         }
         next();
     }
-    function speak(text) {
+    // Goi khach: doc tieng Viet truoc roi tieng Anh
+    function speak(textVi, textEn) {
         if (!voiceBox.checked) return false;
         var hasNative = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
-        var list = chunks(text);
-        var v = pickVoice();
-        if (v && hasNative) { speakNative(list, v); return true; }
+        var list = toList([{ text: textVi, lang: 'vi' }, { text: textEn, lang: 'en' }]);
+        if (!list.length) return false;
+        if (pickVoice('vi') && hasNative) { speakNative(list, true); return true; }
         if (hasNative && (window.speechSynthesis.getVoices() || []).length === 0) {
             // Danh sach giong chua tai xong: cho mot chut roi doc (khong doc vo giong mac dinh bi cat)
             speechStart();
             setTimeout(function () {
-                var v2 = pickVoice();
-                if (v2) speakNative(list, v2);
-                else speakAudio(list, function () { speakNative(list, null); });
+                if (pickVoice('vi')) speakNative(list, true);
+                else speakAudio(list, function () { speakNative(list, true); });
             }, 600);
             return true;
         }
         try {
-            speakAudio(list, function () { if (hasNative) speakNative(list, null); });
+            // May khong co giong tieng Viet: doc qua dich vu doc cua Google, loi thi dung giong cua may
+            speakAudio(list, function () { if (hasNative) speakNative(list, true); });
             return true;
         } catch (e) {
-            if (hasNative) { speakNative(list, null); return true; }
+            if (hasNative) { speakNative(list, true); return true; }
             return false;
         }
     }
@@ -433,7 +451,7 @@
                 .then(function (r) { return r.json(); })
                 .then(function (res) {
                     if (!res || !res.success) { if (typeof App !== 'undefined' && App.toast) App.toast((res && res.message) || 'Không gọi được khách.', 'error'); return; }
-                    var spoke = speak(res.data.speech);
+                    var spoke = speak(res.data.speech, res.data.speechEn);
                     card.classList.add('called');
                     card.querySelector('.wl-calls').textContent = 'đã gọi ' + res.data.callCount + ' lần';
                     btn.innerHTML = '<i class="fa-solid fa-bullhorn"></i> Gọi lại';

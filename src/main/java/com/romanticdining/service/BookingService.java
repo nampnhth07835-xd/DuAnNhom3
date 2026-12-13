@@ -113,9 +113,61 @@ public class BookingService {
 
     /** Gio den som nhat khach dat online duoc (lam tron len moc 5 phut). */
     public static LocalDateTime earliestOnlineArrival() {
-        LocalDateTime t = LocalDateTime.now().withSecond(0).withNano(0).plusMinutes(Math.max(1, minLeadMinutes()));
+        return earliestArrival(minLeadMinutes());
+    }
+
+    /** Gio den som nhat = bay gio + leadMinutes (lam tron len moc 5 phut). */
+    public static LocalDateTime earliestArrival(int leadMinutes) {
+        LocalDateTime t = LocalDateTime.now().withSecond(0).withNano(0).plusMinutes(Math.max(1, leadMinutes));
         int mod = t.getMinute() % 5;
         return mod == 0 ? t : t.plusMinutes(5 - mod);
+    }
+
+    // ---- Thoi gian dat truoc theo dich vu (Tham so he thong) ----
+    public static int decorLeadHours() { return Math.max(0, Math.min(72, com.romanticdining.dao.SystemParameterDAO.getInt("decor_lead_hours", 3))); }
+    public static int cakeCustomLeadHours() { return Math.max(0, Math.min(168, com.romanticdining.dao.SystemParameterDAO.getInt("cake_custom_lead_hours", 24))); }
+    public static int cakeModifyLeadHours() { return Math.max(0, Math.min(72, com.romanticdining.dao.SystemParameterDAO.getInt("cake_modify_lead_hours", 6))); }
+    public static int giftModifyLeadHours() { return Math.max(0, Math.min(72, com.romanticdining.dao.SystemParameterDAO.getInt("gift_modify_lead_hours", 3))); }
+
+    /**
+     * Thoi gian dat truoc toi thieu cua 1 don (phut) = lau nhat trong: quy dinh chung (min_lead_minutes),
+     * trang tri (decor_lead_hours), banh thiet ke rieng / banh co chinh sua, hoa qua co chinh sua.
+     * @param reason dich vu quyet dinh muc nay (null = chi theo quy dinh chung)
+     */
+    public record LeadRequirement(int minutes, String reason) {
+        public String label() { return leadLabel(minutes); }
+    }
+
+    public static LeadRequirement leadRequirement(BookingDraft d) {
+        return leadRequirement(d, minLeadMinutes());
+    }
+
+    /** @param baseMinutes moc chung (0 = Quan ly dat ho cho khach dang tren duong toi, chi tinh thoi gian chuan bi dich vu) */
+    public static LeadRequirement leadRequirement(BookingDraft d, int baseMinutes) {
+        int best = Math.max(0, baseMinutes);
+        String reason = null;
+        if (d != null) {
+            if (d.hasDecorSelection() && decorLeadHours() * 60 > best) {
+                best = decorLeadHours() * 60;
+                reason = "Đơn có trang trí";
+            }
+            int cake = d.isCustomDesignCake() ? cakeCustomLeadHours() * 60 : (d.isModifiedCake() ? cakeModifyLeadHours() * 60 : 0);
+            if (cake > best) {
+                best = cake;
+                reason = d.isCustomDesignCake() ? "Bánh thiết kế riêng" : "Bánh có chỉnh sửa (cỡ / vị / màu kem / yêu cầu riêng)";
+            }
+            if (d.isModifiedGift() && giftModifyLeadHours() * 60 > best) {
+                best = giftModifyLeadHours() * 60;
+                reason = "Hoa / quà có chỉnh sửa (cỡ / tông màu / yêu cầu riêng)";
+            }
+        }
+        return new LeadRequirement(best, reason);
+    }
+
+    /** 30 -> "30 phút", 180 -> "3 giờ", 90 -> "1 giờ 30 phút". */
+    public static String leadLabel(int minutes) {
+        if (minutes < 60) return minutes + " phút";
+        return (minutes / 60) + " giờ" + (minutes % 60 > 0 ? " " + (minutes % 60) + " phút" : "");
     }
 
     /** Loi neu gio den qua som so voi thoi gian dat truoc toi thieu; null neu hop le. */
@@ -124,17 +176,30 @@ public class BookingService {
     }
 
     public static String onlineArrivalError(LocalDate date, LocalTime arrival, int graceMinutes) {
+        return arrivalLeadError(date, arrival, graceMinutes, new LeadRequirement(minLeadMinutes(), null));
+    }
+
+    /** Nhu onlineArrivalError nhung tinh ca thoi gian chuan bi cac dich vu trong don (trang tri, banh, qua). */
+    public static String draftArrivalError(BookingDraft draft, int graceMinutes) {
+        if (draft == null) return null;
+        return arrivalLeadError(draft.getBookingDate(), draft.getArrivalTime(), graceMinutes, leadRequirement(draft));
+    }
+
+    public static String arrivalLeadError(LocalDate date, LocalTime arrival, int graceMinutes, LeadRequirement req) {
         if (date == null || arrival == null) return null;
         LocalDateTime at = LocalDateTime.of(date, arrival);
         LocalDateTime now = LocalDateTime.now();
-        int lead = Math.max(0, minLeadMinutes() - Math.max(0, graceMinutes));
+        int lead = Math.max(0, req.minutes() - Math.max(0, graceMinutes));
         if (lead > 0 ? at.isBefore(now.withSecond(0).withNano(0).plusMinutes(lead)) : !at.isAfter(now)) {
-            LocalDateTime e = earliestOnlineArrival();
+            LocalDateTime e = earliestArrival(req.minutes());
             String when = e.toLocalTime().toString() + (e.toLocalDate().equals(LocalDate.now()) ? " hôm nay"
                     : " ngày " + e.toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM")));
-            return lead > 0
-                    ? "Vui lòng đặt trước ít nhất " + lead + " phút. Giờ đến sớm nhất có thể chọn là " + when + "."
-                    : "Giờ đến phải sau thời điểm hiện tại (sớm nhất " + when + ").";
+            if (lead <= 0) return "Giờ đến phải sau thời điểm hiện tại (sớm nhất " + when + ").";
+            // Bao dung so phut cai dat (phan cho du graceMinutes chi de khong chan oan luc dang dien form)
+            return req.reason() != null
+                    ? req.reason() + " cần đặt trước giờ đến ít nhất " + req.label() + " để nhà hàng kịp chuẩn bị. "
+                      + "Giờ đến sớm nhất có thể chọn là " + when + " (hoặc bỏ / giữ nguyên mẫu dịch vụ đó)."
+                    : "Vui lòng đặt trước ít nhất " + req.label() + ". Giờ đến sớm nhất có thể chọn là " + when + ".";
         }
         return null;
     }
@@ -601,7 +666,7 @@ public class BookingService {
         }
         // Khach dat online khong tu ghep ban; doan dong hon ban lon nhat lien he nha hang de Quan ly dat ghep ban
         draft.setExtraTableIds(null);
-        String leadError = onlineArrivalError(draft.getBookingDate(), draft.getArrivalTime(), 5);
+        String leadError = draftArrivalError(draft, 5);
         if (leadError != null) {
             throw new BusinessException(leadError);
         }
@@ -672,6 +737,17 @@ public class BookingService {
     public CounterBookingResult createCounterBooking(String channel, String fullName, String phone, String email,
                                                      BookingDraft draft, String partnerName, String specialNotes,
                                                      boolean skipDeposit, boolean guestMode) throws SQLException {
+        return createCounterBooking(channel, fullName, phone, email, draft, partnerName, specialNotes, skipDeposit, guestMode, false);
+    }
+
+    /**
+     * @param arriveSoon Quan ly tich "Khach dang tren duong toi": khach goi dien va se den ngay (VD 10 phut nua)
+     *                   -> bo moc dat truoc chung (min_lead_minutes), chi can gio den sau hien tai.
+     *                   Thoi gian chuan bi trang tri / banh / qua van ap dung (den ngay thi khong kip lam).
+     */
+    public CounterBookingResult createCounterBooking(String channel, String fullName, String phone, String email,
+                                                     BookingDraft draft, String partnerName, String specialNotes,
+                                                     boolean skipDeposit, boolean guestMode, boolean arriveSoon) throws SQLException {
         boolean walkIn = "WALK_IN".equalsIgnoreCase(channel);
         String cleanEmail = ValidationUtil.trimOrNull(email);
         String cleanPhone = ValidationUtil.trimOrNull(phone);
@@ -723,11 +799,16 @@ public class BookingService {
         }
 
         validateDraftBasics(draft);
-        if (!walkIn && draft.getBookingDate().isEqual(LocalDate.now())
-                && draft.getArrivalTime() != null && !draft.getArrivalTime().isAfter(LocalTime.now())) {
-            // Quan ly dat ho = dat truoc nhu khach online: gio den phai sau hien tai (chi quay vang lai moi vao ban ngay)
-            throw new BusinessException("Giờ đến " + draft.getArrivalTime() + " đã qua. Vui lòng chọn giờ sau "
-                    + LocalTime.now().withSecond(0).withNano(0) + ".");
+        if (!walkIn) {
+            // Quan ly dat ho = dat truoc nhu khach online: min_lead_minutes + thoi gian chuan bi trang tri / banh / qua,
+            // cho du 5 phut nhu luong online (luc dien form). Chi quay vang lai moi vao ban ngay.
+            String leadError = arrivalLeadError(draft.getBookingDate(), draft.getArrivalTime(), 5,
+                    leadRequirement(draft, arriveSoon ? 0 : minLeadMinutes()));
+            if (leadError != null) throw new BusinessException(leadError);
+            if (arriveSoon) {
+                String note = "Khách gọi điện, đang trên đường tới (hẹn " + draft.getArrivalTime() + ").";
+                specialNotes = ValidationUtil.isBlank(specialNotes) ? note : note + " " + specialNotes.trim();
+            }
         }
         bindSlotAndValidateTable(draft);
         com.romanticdining.util.StayWindow.requireAll(draft);
@@ -790,19 +871,33 @@ public class BookingService {
             if (overrideEmail != null && !overrideEmail.isBlank()) {
                 booking.setCustomerEmail(overrideEmail.trim());
             }
-            // Kem danh sach tung mon da goi de email liet ke day du dich vu khach chon
-            Map<String, Object> services = new java.util.LinkedHashMap<>();
-            if (bundle.linkedServices() != null) services.putAll(bundle.linkedServices());
-            try {
-                services.put("menuLines", new com.romanticdining.dao.MenuComboDAO().findBookingMenuLines(bookingId));
-            } catch (Exception ignored) {
-                // khong co chi tiet mon van gui email
-            }
             return new ScheduledReportEmailService().sendBookingConfirmationEmail(
-                    booking, bundle.bill(), services, depositPaymentLink);
+                    booking, bundle.bill(), buildEmailServices(bookingId, bundle), depositPaymentLink);
         } catch (Exception ex) {
             return false;
         }
+    }
+
+    /**
+     * Du lieu cho khoi "Chi tiet hoa don" trong email (EmailLayout.invoice): dich vu lien ket, tung mon da goi,
+     * cac lan thanh toan va ma giam gia dang ap. Phan nao loi thi bo qua, email van gui.
+     */
+    public Map<String, Object> buildEmailServices(int bookingId, BookingDetailBundle bundle) {
+        Map<String, Object> services = new java.util.LinkedHashMap<>();
+        if (bundle != null && bundle.linkedServices() != null) services.putAll(bundle.linkedServices());
+        try {
+            services.put("menuLines", new com.romanticdining.dao.MenuComboDAO().findBookingMenuLines(bookingId));
+        } catch (Exception ignored) {
+            // khong co chi tiet mon van gui email
+        }
+        if (bundle != null && bundle.payments() != null) services.put("payments", bundle.payments());
+        try {
+            String code = new com.romanticdining.dao.CouponDAO().findAppliedCode(bookingId);
+            if (code != null && !code.isBlank()) services.put("couponCode", code);
+        } catch (Exception ignored) {
+            // khong doc duoc ma giam gia van gui email
+        }
+        return services;
     }
 
     private User findOrCreateCustomer(String fullName, String phone, String email) throws SQLException {
@@ -811,6 +906,11 @@ public class BookingService {
         if (found != null) {
             if (found.isStaff() && !found.isCustomer()) {
                 throw new BusinessException("Email / số điện thoại này thuộc tài khoản nhân viên, vui lòng dùng thông tin khác.");
+            }
+            // Khach vang lai quay lai, lan nay cho email that -> cap nhat ho so de khach nhan duoc email
+            if (email != null && found.getEmail() != null && found.getEmail().endsWith("@guest.lamour.local")
+                    && userDAO.replaceGuestPlaceholderEmail(found.getUserId(), email)) {
+                found = userDAO.findById(found.getUserId());
             }
             return found;
         }

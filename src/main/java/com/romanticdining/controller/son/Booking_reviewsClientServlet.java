@@ -111,6 +111,10 @@ public class Booking_reviewsClientServlet extends BaseServlet {
                 if (saved != null) photoUrls.add(saved);
             }
             reviewRepo.add(review, photoUrls);
+            com.romanticdining.service.CustomerEmailService.newReviewToAdmins(bookingId, review.getOverallRating(),
+                    review.getPrivacyRating(), review.getFoodRating(), review.getDecorRating(), review.getServiceRating(),
+                    review.getComment(), false,
+                    com.romanticdining.config.AppConfig.getPublicBaseUrl(request) + "/admin/review_photo/hien-thi");
             FlashMessageUtil.setSuccess(request, "Cảm ơn hai bạn đã chia sẻ đánh giá! Điểm nhà hàng đã được cập nhật.");
             redirectTo(request, response, PAGE_URL + "?bookingId=" + bookingId);
             return;

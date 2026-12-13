@@ -192,6 +192,9 @@
                                         <td>
                                             <a class="pl-booking" href="${ctx}${portalBase}/bookings/detail?id=${p.bookingId}"><c:out value="${p.bookingCode}"/></a>
                                             <div class="pl-customer"><i class="fa-regular fa-user"></i> <c:out value="${empty p.customerName ? 'Khách lẻ' : p.customerName}"/></div>
+                                            <a class="pl-invoice-btn" target="_blank" rel="noopener"
+                                               href="${ctx}/booking/invoice?id=${p.bookingId}&portal=${portalBase == '/staff' ? 'staff' : 'admin'}"
+                                               title="Mở hóa đơn chi tiết của đơn ${p.bookingCode} (tab mới)"><i class="fa-solid fa-file-invoice"></i> Xem hóa đơn</a>
                                         </td>
                                         <td class="pl-c">
                                             <span class="pl-type pl-type-${fn:toLowerCase(p.paymentType)}">
@@ -312,6 +315,8 @@
     .pl-status.is-paid { background: #E7F5EE; color: #1E7E57; }
     .pl-status.is-pending { background: #FEF3C7; color: #B45309; }
     .pl-status.is-failed { background: #FDECEC; color: #C02626; }
+    .pl-invoice-btn { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 3px 10px; border: 1px solid var(--color-border, #E7D9DC); border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: var(--color-primary); background: #fff; text-decoration: none; white-space: nowrap; }
+    .pl-invoice-btn:hover { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
     .pl-recon { font-size: 0.78rem; color: var(--color-text-muted); white-space: nowrap; }
     .pl-recon.is-ok { color: #1E7E57; font-weight: 700; }
     .pl-recon.is-wait { display: block; color: #B45309; font-weight: 700; margin-bottom: 4px; }

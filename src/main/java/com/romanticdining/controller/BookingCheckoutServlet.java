@@ -98,8 +98,8 @@ public class BookingCheckoutServlet extends HttpServlet {
             }
             // Chua chon gio / gio da qua hoac qua sat (duoi thoi gian dat truoc toi thieu) -> goi y gio som nhat hop le
             if (draft.getArrivalTime() == null
-                    || BookingService.onlineArrivalError(draft.getBookingDate(), draft.getArrivalTime()) != null) {
-                LocalDateTime earliest = BookingService.earliestOnlineArrival();
+                    || BookingService.draftArrivalError(draft, 0) != null) {
+                LocalDateTime earliest = BookingService.earliestArrival(BookingService.leadRequirement(draft).minutes());
                 if (!draft.getBookingDate().isAfter(earliest.toLocalDate())) {
                     boolean dateChanged = !draft.getBookingDate().equals(earliest.toLocalDate());
                     draft.setBookingDate(earliest.toLocalDate());
@@ -110,7 +110,7 @@ public class BookingCheckoutServlet extends HttpServlet {
             TimeSlot slot = BookingService.resolveSlotForTime(slots, draft.getArrivalTime());
             if (slot == null && !slots.isEmpty()) {
                 // Gio chua chon / nam ngoai gio mo cua -> goi y gio hop le som nhat (trong ca, sau thoi gian dat truoc toi thieu)
-                LocalDateTime earliest = BookingService.earliestOnlineArrival();
+                LocalDateTime earliest = BookingService.earliestArrival(BookingService.leadRequirement(draft).minutes());
                 for (TimeSlot ts : slots) {
                     LocalTime cand = ts.getStartTime();
                     if (cand == null) continue;
@@ -170,7 +170,11 @@ public class BookingCheckoutServlet extends HttpServlet {
         req.setAttribute("freeStayHours", BookingService.freeStayHours());
         req.setAttribute("extraHourFee", BookingService.extraHourFee());
         req.setAttribute("maxStayHours", (double) BookingService.maxStayHours());
-        req.setAttribute("minLeadMinutes", BookingService.minLeadMinutes());
+        // Thoi gian dat truoc toi thieu cua don nay: quy dinh chung hoac lau hon neu co trang tri / banh / qua can chuan bi
+        BookingService.LeadRequirement lead = BookingService.leadRequirement(draft);
+        req.setAttribute("minLeadMinutes", lead.minutes());
+        req.setAttribute("leadLabel", lead.label());
+        req.setAttribute("leadReason", lead.reason());
         req.setAttribute("pageTitle", "Đặt bàn | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/booking/create.jsp").forward(req, resp);
     }

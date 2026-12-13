@@ -194,16 +194,16 @@ public class ScheduledReportEmailService {
             recordDelivery(null, "(email chưa gửi)", false, "Chưa cấu hình SMTP (máy chủ / tài khoản / mật khẩu ứng dụng) nên không gửi được.");
             return false;
         }
-        String safeName = (fullName != null && !fullName.isBlank()) ? escapeHtml(fullName) : "Quý khách";
-        String safePurpose = (purpose != null && !purpose.isBlank()) ? escapeHtml(purpose) : "Xác thực tài khoản";
-        String html = "<div style=\"font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e8ddd6;border-radius:12px;\">"
-                + "<h2 style=\"color:#7B1E3B;margin-top:0;\">L'Amour Dining — " + safePurpose + "</h2>"
-                + "<p>Xin chào <strong>" + safeName + "</strong>,</p>"
-                + "<p>Mã xác thực OTP của bạn (có hiệu lực trong 15 phút) là:</p>"
-                + "<div style=\"font-size:28px;font-weight:700;letter-spacing:6px;color:#7B1E3B;background:#FBF4E8;padding:14px 20px;border-radius:8px;text-align:center;margin:16px 0;\">"
-                + escapeHtml(otpCode) + "</div>"
-                + "<p style=\"color:#665B60;font-size:13px;\">Vui lòng không chia sẻ mã này cho bất kỳ ai.</p>"
-                + "</div>";
+        String safePurpose = (purpose != null && !purpose.isBlank()) ? purpose : "Xác thực tài khoản"; // page() tu escape
+        String body = EmailLayout.greeting(fullName)
+                + EmailLayout.para("Mã xác thực của bạn (có hiệu lực trong <strong>15 phút</strong>) là:")
+                + "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:8px 0 18px 0;\"><tr>"
+                + "<td align=\"center\" style=\"background:" + EmailLayout.CREAM + ";border:1px dashed " + EmailLayout.GOLD + ";border-radius:12px;"
+                + "padding:18px 10px;font-family:'Courier New',monospace;font-size:34px;font-weight:bold;letter-spacing:10px;color:" + EmailLayout.WINE + ";\">"
+                + escapeHtml(otpCode) + "</td></tr></table>"
+                + EmailLayout.callout("Không chia sẻ mã này cho bất kỳ ai, kể cả nhân viên nhà hàng. Nếu bạn không yêu cầu mã, hãy bỏ qua email này.", "warn");
+        String html = EmailLayout.page("Mã xác thực của bạn: " + otpCode, safePurpose.toUpperCase(new Locale("vi", "VN")),
+                "Mã xác thực OTP", body);
         try {
             return sendAsync(host, port, security, user, pass, fromEmail, fromName,
                     toEmail.trim(), "[L'Amour Dining] Mã xác thực OTP: " + otpCode, html);
@@ -248,100 +248,65 @@ public class ScheduledReportEmailService {
             LOGGER.warn("Chua cau hinh SMTP, khong gui duoc email xac nhan dat ban {}", b.getBookingCode());
             return false;
         }
-        NumberFormat nf = NumberFormat.getInstance(new Locale("vi", "VN"));
         DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
         String timeLabel = b.getDisplayTime() != null ? b.getDisplayTime().toString() : "";
-
-        StringBuilder rows = new StringBuilder();
-        rows.append(row("Mã đơn", b.getBookingCode()));
-        rows.append(row("Khách hàng", b.getBookerName()));
-        rows.append(row("Số điện thoại", b.getBookerPhone()));
-        rows.append(row("Email", b.getCustomerEmail()));
-        if (b.getPartnerName() != null && !b.getPartnerName().isBlank()) rows.append(row("Người đi cùng", b.getPartnerName()));
-        rows.append(row("Nhà hàng", b.getRestaurantName() + (b.getRestaurantAddress() != null ? " - " + b.getRestaurantAddress() : "")));
-        rows.append(row("Bàn", "Bàn " + b.getTableNumber() + (b.getAreaName() != null ? " · " + b.getAreaName() : "")));
-        rows.append(row("Ngày", b.getBookingDate() != null ? b.getBookingDate().format(dateFmt) : ""));
         if (b.getDisplayTime() != null && b.getDurationHours() != null && b.getDurationHours().signum() > 0) {
             java.time.LocalTime end = b.getDisplayTime().plusMinutes(b.getDurationHours().multiply(java.math.BigDecimal.valueOf(60)).longValue());
             timeLabel = timeLabel + " - " + end + " (" + b.getDurationHours().stripTrailingZeros().toPlainString() + " giờ)";
         }
-        rows.append(row("Thời gian", timeLabel));
-        rows.append(row("Số khách", String.valueOf(b.getGuestCount())));
-        if (b.getSpecialNotes() != null && !b.getSpecialNotes().isBlank()) rows.append(row("Ghi chú", b.getSpecialNotes()));
+        List<String[]> info = new ArrayList<>();
+        info.add(new String[]{"Mã đơn", b.getBookingCode()});
+        info.add(new String[]{"Khách hàng", b.getBookerName() + (b.getBookerPhone() != null ? " · " + b.getBookerPhone() : "")});
+        if (b.getPartnerName() != null && !b.getPartnerName().isBlank()) info.add(new String[]{"Người đi cùng", b.getPartnerName()});
+        info.add(new String[]{"Nhà hàng", b.getRestaurantName() + (b.getRestaurantAddress() != null ? " - " + b.getRestaurantAddress() : "")});
+        info.add(new String[]{"Bàn", "Bàn " + b.getTableNumber() + (b.getAreaName() != null ? " · " + b.getAreaName() : "")});
+        info.add(new String[]{"Ngày", b.getBookingDate() != null ? b.getBookingDate().format(dateFmt) : ""});
+        info.add(new String[]{"Thời gian", timeLabel});
+        info.add(new String[]{"Số khách", b.getGuestCount() + " người"});
+        if (b.getSpecialNotes() != null && !b.getSpecialNotes().isBlank()) info.add(new String[]{"Ghi chú", b.getSpecialNotes()});
 
-        StringBuilder svc = new StringBuilder();
-        if (services != null) {
-            Map<String, Object> decor = (Map<String, Object>) services.get("decor");
-            if (decor != null) svc.append("<li>Trang trí: ").append(escapeHtml(strOr(decor.get("themeName"), "Thiết kế riêng"))).append("</li>");
-            Map<String, Object> cake = (Map<String, Object>) services.get("cake");
-            if (cake != null) svc.append("<li>Bánh: ").append(escapeHtml(strOr(cake.get("cakeName"), "Bánh kỷ niệm"))).append("</li>");
-            Map<String, Object> gift = (Map<String, Object>) services.get("gift");
-            if (gift != null) svc.append("<li>Hoa / Quà: ").append(escapeHtml(strOr(gift.get("giftName"), "Quà tặng"))).append("</li>");
-            Map<String, Object> menu = (Map<String, Object>) services.get("menu");
-            if (menu != null) {
-                Object combo = menu.get("comboName");
-                svc.append("<li>Thực đơn: ").append(escapeHtml(combo != null ? String.valueOf(combo) : "Món gọi trước")).append("</li>");
-            }
-            // Chi tiet tung mon: so luong x ten mon = thanh tien
-            Object linesObj = services.get("menuLines");
-            if (linesObj instanceof java.util.List<?> lines && !lines.isEmpty()) {
-                if (menu == null) svc.append("<li>Thực đơn:</li>");
-                svc.append("<ul style=\"margin:4px 0 6px 0;\">");
-                for (Object o : lines) {
-                    if (!(o instanceof Map<?, ?> line)) continue;
-                    Object total = line.get("lineTotal");
-                    svc.append("<li>").append(escapeHtml(String.valueOf(line.get("quantity")))).append(" × ")
-                            .append(escapeHtml(String.valueOf(line.get("itemName"))));
-                    if (Boolean.TRUE.equals(line.get("inCombo"))) {
-                        svc.append(" (trong combo");
-                        if (total instanceof java.math.BigDecimal bd && bd.signum() > 0) {
-                            svc.append(", phụ thu đổi món ").append(nf.format(bd)).append(" đ");
-                        }
-                        svc.append(")");
-                    }
-                    else if (total instanceof java.math.BigDecimal bd) svc.append(" — ").append(nf.format(bd)).append(" đ");
-                    svc.append("</li>");
-                }
-                svc.append("</ul>");
-            }
-            Map<String, Object> surprise = (Map<String, Object>) services.get("surprise");
-            if (surprise != null) {
-                Object title = surprise.get("scriptTitle");
-                svc.append("<li>Kịch bản bất ngờ: ").append(escapeHtml(title != null ? String.valueOf(title) : "Theo yêu cầu")).append("</li>");
-            }
-        }
-        if (svc.length() == 0) svc.append("<li>Không chọn dịch vụ đi kèm</li>");
-
-        StringBuilder money = new StringBuilder();
-        if (bill != null) {
-            money.append(row("Tổng tiền", nf.format(bill.getTotalAmount()) + " đ"));
-            if (bill.getDiscountAmount() != null && bill.getDiscountAmount().signum() > 0) {
-                money.append(row("Giảm giá", "-" + nf.format(bill.getDiscountAmount()) + " đ"));
-            }
-            money.append(row("Tiền cọc", nf.format(bill.getDepositAmount()) + " đ"));
-            money.append(row("Đã thanh toán", nf.format(b.getTotalPaid()) + " đ"));
-            money.append(row("Còn lại", nf.format(bill.getRemainingAmount()) + " đ"));
+        // Tieu de / loi mo dau theo trang thai don
+        String status = b.getBookingStatus() != null ? b.getBookingStatus().toUpperCase() : "";
+        boolean needDeposit = depositPaymentLink != null && bill != null && bill.getDepositAmount() != null && bill.getDepositAmount().signum() > 0;
+        String eyebrow, heading, intro, subject;
+        if ("ARRIVED".equals(status)) {
+            eyebrow = "CHÀO MỪNG BẠN ĐẾN L'AMOUR";
+            heading = "Bàn của bạn đã sẵn sàng";
+            intro = "Cảm ơn bạn đã ghé L'Amour Dining. Dưới đây là thông tin bàn và hóa đơn tạm tính của bạn, hóa đơn sẽ được cập nhật khi gọi thêm món.";
+            subject = "Thông tin bàn & hóa đơn tạm tính " + b.getBookingCode();
+        } else if ("PENDING".equals(status) || needDeposit) {
+            eyebrow = "ĐANG GIỮ BÀN";
+            heading = "Hoàn tất tiền cọc để xác nhận bàn";
+            intro = "L'Amour Dining đang giữ bàn cho bạn. Đơn được xác nhận ngay khi nhà hàng nhận đủ tiền cọc.";
+            subject = "Giữ bàn " + b.getBookingCode() + " - vui lòng chuyển khoản cọc";
+        } else {
+            eyebrow = "XÁC NHẬN ĐẶT BÀN";
+            heading = "Đặt bàn thành công!";
+            intro = "L'Amour Dining đã xác nhận bàn của bạn. Hẹn gặp hai bạn tại nhà hàng.";
+            subject = "Xác nhận đặt bàn " + b.getBookingCode();
         }
 
-        String html = "<div style=\"font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e8ddd6;border-radius:12px;\">"
-                + "<h2 style=\"color:#7B1E3B;margin-top:0;\">Đặt bàn thành công</h2>"
-                + "<p>Xin chào <strong>" + escapeHtml(b.getBookerName()) + "</strong>, L'Amour Dining đã giữ bàn cho bạn với thông tin sau:</p>"
-                + "<table style=\"width:100%;border-collapse:collapse;font-size:14px;\">" + rows + "</table>"
-                + "<h3 style=\"color:#7B1E3B;margin-bottom:6px;\">Dịch vụ đã chọn</h3><ul style=\"margin-top:0;\">" + svc + "</ul>"
-                + "<h3 style=\"color:#7B1E3B;margin-bottom:6px;\">Chi phí</h3>"
-                + "<table style=\"width:100%;border-collapse:collapse;font-size:14px;\">" + money + "</table>"
-                + (depositPaymentLink != null && bill != null && bill.getDepositAmount() != null && bill.getDepositAmount().signum() > 0
-                    ? "<div style=\"margin-top:16px;padding:14px;border-radius:10px;background:#FFF6E5;border:1px solid #F0D9A8;\">"
-                      + "<strong>Vui lòng chuyển khoản tiền cọc " + nf.format(bill.getDepositAmount()) + " đ trong 10 phút</strong>"
-                      + " để giữ bàn, quá hạn đơn sẽ tự hủy.<br>"
-                      + "<a href=\"" + escapeHtml(depositPaymentLink) + "\" style=\"display:inline-block;margin-top:10px;padding:10px 18px;"
-                      + "background:#7B1E3B;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;\">Thanh toán tiền cọc</a></div>"
-                    : "")
-                + "<p style=\"color:#665B60;font-size:13px;margin-top:18px;\">Vui lòng đọc số điện thoại hoặc mã đơn tại quầy khi đến để check-in.</p>"
-                + "</div>";
+        StringBuilder body = new StringBuilder();
+        body.append(EmailLayout.greeting(b.getBookerName()));
+        body.append(EmailLayout.para(escapeHtml(intro)));
+        if (needDeposit) {
+            body.append(EmailLayout.callout("<strong>Vui lòng chuyển khoản tiền cọc " + EmailLayout.vnd(bill.getDepositAmount())
+                    + " trong 10 phút</strong> để giữ bàn, quá hạn đơn sẽ tự hủy.", "warn"));
+            body.append(EmailLayout.button(depositPaymentLink, "Thanh toán tiền cọc"));
+        }
+        body.append(EmailLayout.sectionTitle("Thông tin đặt bàn"));
+        body.append(EmailLayout.infoCard(info));
+        body.append(EmailLayout.invoice(b, bill, services));
+        if ("ARRIVED".equals(status)) {
+            body.append(EmailLayout.smallNote("Sau khi thanh toán, bạn sẽ nhận email cảm ơn kèm hóa đơn cuối và đường dẫn đánh giá bữa ăn."));
+        } else if (!"COMPLETED".equals(status)) {
+            body.append(EmailLayout.callout("Khi đến nhà hàng, bạn chỉ cần đọc <strong>số điện thoại</strong> hoặc <strong>mã đơn "
+                    + escapeHtml(b.getBookingCode()) + "</strong> tại quầy để check-in.", "info"));
+        }
+        String html = EmailLayout.page(heading + " · " + b.getBookingCode(), eyebrow, heading, body.toString());
         try {
             return sendAsync(host, port, security, user, pass, fromEmail, fromName,
-                    b.getCustomerEmail().trim(), "[L'Amour Dining] Xác nhận đặt bàn " + b.getBookingCode(), html);
+                    b.getCustomerEmail().trim(), "[L'Amour Dining] " + subject, html);
         } catch (Exception ex) {
             LOGGER.warn("Could not send booking email to {}: {}", b.getCustomerEmail(), ex.getMessage());
             return false;
@@ -371,30 +336,33 @@ public class ScheduledReportEmailService {
             LOGGER.warn("Chua cau hinh SMTP, khong gui duoc email huy don {}", b.getBookingCode());
             return false;
         }
-        NumberFormat nf = NumberFormat.getInstance(new Locale("vi", "VN"));
         DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-        StringBuilder rows = new StringBuilder();
-        rows.append(row("Mã đơn", b.getBookingCode()));
-        rows.append(row("Khách hàng", b.getBookerName()));
-        rows.append(row("Bàn", "Bàn " + b.getTableNumber()));
-        rows.append(row("Ngày", b.getBookingDate() != null ? b.getBookingDate().format(dateFmt) : ""));
-        rows.append(row("Giờ", b.getDisplayTime() != null ? b.getDisplayTime().toString() : ""));
-        rows.append(row("Người hủy", cancelledBy));
-        rows.append(row("Lý do", reason));
+        List<String[]> info = new ArrayList<>();
+        info.add(new String[]{"Mã đơn", b.getBookingCode()});
+        info.add(new String[]{"Khách hàng", b.getBookerName()});
+        info.add(new String[]{"Bàn", "Bàn " + b.getTableNumber() + (b.getRestaurantName() != null ? " · " + b.getRestaurantName() : "")});
+        info.add(new String[]{"Ngày giờ hẹn", (b.getDisplayTime() != null ? b.getDisplayTime() + " · " : "")
+                + (b.getBookingDate() != null ? b.getBookingDate().format(dateFmt) : "")});
+        info.add(new String[]{"Người hủy", cancelledBy});
+        info.add(new String[]{"Lý do", reason});
+        StringBuilder body = new StringBuilder();
+        body.append(EmailLayout.greeting(b.getBookerName()));
+        body.append(EmailLayout.para("Đơn đặt bàn của bạn tại L'Amour Dining đã được hủy. Chi tiết như sau:"));
+        body.append(EmailLayout.infoCard(info));
         if (paid != null && paid.signum() > 0) {
-            rows.append(row("Đã thanh toán", nf.format(paid) + " đ"));
-            rows.append(row("Phí hủy", nf.format(fee != null ? fee : java.math.BigDecimal.ZERO) + " đ"));
-            rows.append(row("Số tiền hoàn", nf.format(refund != null ? refund : java.math.BigDecimal.ZERO) + " đ"));
+            List<String[]> money = new ArrayList<>();
+            money.add(new String[]{"Đã thanh toán", EmailLayout.vnd(paid)});
+            money.add(new String[]{"Phí hủy", EmailLayout.vnd(fee)});
+            money.add(new String[]{"Số tiền hoàn", EmailLayout.vnd(refund)});
+            body.append(EmailLayout.sectionTitle("Tiền đã thanh toán"));
+            body.append(EmailLayout.infoCard(money));
         }
-        String html = "<div style=\"font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e8ddd6;border-radius:12px;\">"
-                + "<h2 style=\"color:#7B1E3B;margin-top:0;\">Đơn đặt bàn đã bị hủy</h2>"
-                + "<p>Xin chào <strong>" + escapeHtml(b.getBookerName()) + "</strong>, đơn đặt bàn của bạn tại L'Amour Dining đã được hủy:</p>"
-                + "<table style=\"width:100%;border-collapse:collapse;font-size:14px;\">" + rows + "</table>"
-                + (refund != null && refund.signum() > 0
-                    ? "<p style=\"margin-top:14px;\">Khoản hoàn <strong>" + nf.format(refund) + " đ</strong> sẽ được nhà hàng chuyển lại cho bạn theo chính sách hoàn cọc.</p>"
-                    : "")
-                + "<p style=\"color:#665B60;font-size:13px;margin-top:18px;\">Nếu bạn không yêu cầu hủy hoặc cần hỗ trợ, vui lòng liên hệ nhà hàng. Rất mong được đón tiếp bạn lần sau.</p>"
-                + "</div>";
+        if (refund != null && refund.signum() > 0) {
+            body.append(EmailLayout.callout("Khoản hoàn <strong>" + EmailLayout.vnd(refund)
+                    + "</strong> sẽ được nhà hàng chuyển lại cho bạn theo chính sách hoàn cọc.", "ok"));
+        }
+        body.append(EmailLayout.smallNote("Nếu bạn không yêu cầu hủy hoặc cần hỗ trợ, vui lòng liên hệ nhà hàng. Rất mong được đón tiếp bạn lần sau."));
+        String html = EmailLayout.page("Đơn " + b.getBookingCode() + " đã được hủy", "THÔNG BÁO HỦY ĐƠN", "Đơn đặt bàn đã được hủy", body.toString());
         try {
             return sendAsync(host, port, security, user, pass, fromEmail, fromName,
                     b.getCustomerEmail().trim(), "[L'Amour Dining] Hủy đơn đặt bàn " + b.getBookingCode(), html);
@@ -504,22 +472,32 @@ public class ScheduledReportEmailService {
             LOGGER.warn("Chua cau hinh SMTP, bo qua email: {}", subject);
             return false;
         }
-        StringBuilder table = new StringBuilder();
-        if (rows != null && !rows.isEmpty()) {
-            table.append("<table style=\"width:100%;border-collapse:collapse;font-size:14px;margin-top:8px;\">");
-            for (String[] r : rows) table.append(row(r[0], r.length > 1 ? r[1] : ""));
-            table.append("</table>");
+        StringBuilder body = new StringBuilder();
+        body.append(EmailLayout.greeting(fullName));
+        if (introText != null) body.append(EmailLayout.para(escapeHtml(introText)));
+        if (rows != null && !rows.isEmpty()) body.append(EmailLayout.infoCard(rows));
+        if (noteHtml != null) {
+            body.append("<div style=\"margin-top:14px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:")
+                .append(EmailLayout.INK).append(";\">").append(noteHtml).append("</div>");
         }
-        String html = "<div style=\"font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e8ddd6;border-radius:12px;\">"
-                + "<h2 style=\"color:#7B1E3B;margin-top:0;\">" + escapeHtml(heading) + "</h2>"
-                + "<p>Xin chào <strong>" + escapeHtml(fullName != null && !fullName.isBlank() ? fullName : "Quý khách") + "</strong>,</p>"
-                + (introText != null ? "<p>" + escapeHtml(introText) + "</p>" : "")
-                + table
-                + (noteHtml != null ? "<div style=\"margin-top:14px;\">" + noteHtml + "</div>" : "")
-                + "<p style=\"color:#665B60;font-size:13px;margin-top:18px;\">Email được gửi tự động từ L'Amour Dining. Cần hỗ trợ, vui lòng liên hệ nhà hàng.</p>"
-                + "</div>";
+        String html = EmailLayout.page(heading, eyebrowFor(subject), heading, body.toString());
         return sendAsync(host, port, security, user, pass, fromEmail, fromName, toEmail.trim(),
                 "[L'Amour Dining] " + subject, html);
+    }
+
+    /** Chu nho tren tieu de email thong bao, doan theo tieu de thu. */
+    private static String eyebrowFor(String subject) {
+        String s = subject == null ? "" : subject.toLowerCase(new Locale("vi", "VN"));
+        if (s.contains("cảm ơn")) return "CẢM ƠN BẠN";
+        if (s.contains("nhắc")) return "NHẮC LỊCH HẸN";
+        if (s.contains("đổi") || s.contains("lịch")) return "CẬP NHẬT ĐẶT BÀN";
+        if (s.contains("voucher") || s.contains("phiếu") || s.contains("mã giảm")) return "QUÀ TẶNG DÀNH CHO BẠN";
+        if (s.contains("hoàn tiền") || s.contains("hoàn cọc")) return "HOÀN TIỀN";
+        if (s.contains("khiếu nại")) return "KHIẾU NẠI & HỖ TRỢ";
+        if (s.contains("đánh giá")) return "ĐÁNH GIÁ";
+        if (s.contains("mật khẩu") || s.contains("tài khoản")) return "BẢO MẬT TÀI KHOẢN";
+        if (s.contains("hủy")) return "THÔNG BÁO HỦY ĐƠN";
+        return "THÔNG BÁO";
     }
 
     /** Escape HTML cho noi dung tu tao (dung o cac service khac khi dung noteHtml). */
@@ -542,7 +520,7 @@ public class ScheduledReportEmailService {
     /** Ban chu thuong rut tu HTML email (bo the, giu xuong dong theo khoi, giu duong link). */
     static String htmlToPlainText(String html) {
         if (html == null) return "";
-        String t = html.replaceAll("(?is)<(style|script)[^>]*>.*?</\\1>", " ")
+        String t = html.replaceAll("(?is)<(style|script|title)[^>]*>.*?</\\1>", " ")
                 .replaceAll("(?i)<br\\s*/?>", "\n")
                 .replaceAll("(?i)</(p|div|tr|h[1-6]|li|table)>", "\n")
                 .replaceAll("(?is)<a\\s[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>", "$2 ($1)")

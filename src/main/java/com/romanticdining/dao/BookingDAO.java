@@ -1442,6 +1442,7 @@ public class BookingDAO extends BaseDAO {
     /**
      * Loads human-readable details of all 5 linked service modules for Booking Detail & Invoice pages.
      */
+    @SuppressWarnings("unchecked")
     public Map<String, Object> findLinkedServicesSummary(int bookingId) throws SQLException {
         Map<String, Object> summary = new LinkedHashMap<>();
         BookingServiceLink link = findServiceLinkByBookingId(bookingId);
@@ -1450,9 +1451,11 @@ public class BookingDAO extends BaseDAO {
         try (Connection conn = DBContext.getConnection()) {
             if (link.getDecorRequestId() != null) {
                 String sql = """
-                        SELECT r.*, ISNULL(t.[theme_name], N'Thiết kế riêng') AS theme_name
+                        SELECT r.*, ISNULL(t.[theme_name], N'Thiết kế riêng') AS theme_name,
+                               ISNULL(t.[base_price], 0) AS theme_price, s.[style_name]
                         FROM [booking_decor_requests] r
                         LEFT JOIN [romantic_themes] t ON r.[theme_id] = t.[theme_id]
+                        LEFT JOIN [decor_styles] s ON s.[style_id] = r.[decor_style_id]
                         WHERE r.[decor_request_id] = ?
                         """;
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -1469,9 +1472,45 @@ public class BookingDAO extends BaseDAO {
                             m.put("setupDeadline", getLocalTime(rs, "setup_deadline_time"));
                             m.put("proofUrl", rs.getNString("custom_design_proof_url"));
                             m.put("status", rs.getNString("status"));
+                            // Bang ke tien trang tri (truoc day trang chi hien ten chu de, khach khong biet vi sao tong cao)
+                            BigDecimal themePrice = getBigDecimalOrZero(rs, "theme_price");
+                            BigDecimal styleFee = getBigDecimalOrZero(rs, "decor_style_fee");
+                            m.put("themePrice", themePrice);
+                            m.put("styleName", rs.getNString("style_name"));
+                            m.put("styleFee", styleFee);
                             summary.put("decor", m);
                         }
                     }
+                }
+                Map<String, Object> dm = (Map<String, Object>) summary.get("decor");
+                if (dm != null) {
+                    List<Map<String, Object>> items = new ArrayList<>();
+                    BigDecimal total = ((BigDecimal) dm.get("themePrice")).add((BigDecimal) dm.get("styleFee"));
+                    try (PreparedStatement ps = conn.prepareStatement("""
+                            SELECT d.[quantity], d.[unit_price], ISNULL(s.[service_name], N'Dịch vụ trang trí') AS service_name
+                            FROM [booking_decor_details] d
+                            LEFT JOIN [decor_services] s ON s.[service_id] = d.[service_id]
+                            WHERE d.[decor_request_id] = ?
+                            ORDER BY d.[detail_id]
+                            """)) {
+                        ps.setInt(1, link.getDecorRequestId());
+                        try (ResultSet rs = ps.executeQuery()) {
+                            while (rs.next()) {
+                                Map<String, Object> it = new LinkedHashMap<>();
+                                int qty = rs.getInt("quantity");
+                                BigDecimal unit = getBigDecimalOrZero(rs, "unit_price");
+                                BigDecimal line = unit.multiply(BigDecimal.valueOf(qty));
+                                it.put("name", rs.getNString("service_name"));
+                                it.put("quantity", qty);
+                                it.put("unitPrice", unit);
+                                it.put("lineTotal", line);
+                                items.add(it);
+                                total = total.add(line);
+                            }
+                        }
+                    }
+                    dm.put("items", items);
+                    dm.put("decorTotal", total);
                 }
             }
 
@@ -1669,7 +1708,13 @@ public class BookingDAO extends BaseDAO {
                 }
                 return true;
             });
-            if (Boolean.TRUE.equals(done)) count++;
+            if (Boolean.TRUE.equals(done)) {
+                count++;
+                // Bao khach (sau commit): don chua duoc giu vi chua nhan coc
+                com.romanticdining.service.CustomerEmailService.autoCancelled(row[0],
+                        "Quá hạn chuyển khoản tiền cọc nên hệ thống đã tự hủy đơn và trả bàn. Bạn chưa bị trừ khoản tiền nào,"
+                                + " vui lòng đặt bàn lại nếu vẫn muốn đến.", BigDecimal.ZERO);
+            }
         }
         return count;
     }
@@ -1708,6 +1753,7 @@ public class BookingDAO extends BaseDAO {
         for (int i = 0; i < rows.size(); i++) {
             int[] row = rows.get(i);
             LocalDate date = dates.get(i);
+            BigDecimal[] paidHolder = {BigDecimal.ZERO};
             Boolean done = DBContext.executeInTransaction(conn -> {
                 int updated;
                 try (PreparedStatement ps = conn.prepareStatement(
@@ -1726,6 +1772,7 @@ public class BookingDAO extends BaseDAO {
                     ps.executeUpdate();
                 }
                 BigDecimal paid = getPaidTotalInTx(conn, row[0]);
+                paidHolder[0] = paid != null ? paid : BigDecimal.ZERO;
                 String reason = "Khách không đến (no-show): quá giờ hẹn " + graceMinutes + " phút chưa check-in. Nhà hàng giữ tiền cọc.";
                 try (PreparedStatement ps = conn.prepareStatement("""
                         INSERT INTO [booking_refunds]
@@ -1745,7 +1792,14 @@ public class BookingDAO extends BaseDAO {
                 }
                 return true;
             });
-            if (Boolean.TRUE.equals(done)) count++;
+            if (Boolean.TRUE.equals(done)) {
+                count++;
+                com.romanticdining.service.CustomerEmailService.autoCancelled(row[0],
+                        "Quá " + graceMinutes + " phút sau giờ hẹn nhưng bạn chưa đến nhận bàn nên đơn được tự hủy (không đến)."
+                                + (paidHolder[0].signum() > 0
+                                    ? " Theo chính sách, nhà hàng giữ lại tiền cọc đã thanh toán."
+                                    : " Bàn đã được trả lại cho khách khác."), paidHolder[0]);
+            }
         }
         return count;
     }
@@ -1836,6 +1890,7 @@ public class BookingDAO extends BaseDAO {
                 ps.setInt(4, bookingId);
                 ps.executeUpdate();
             }
+            couponDAO.refreshDepositInTransaction(conn, bookingId);
             if (actorStaffId != null) {
                 logStaffAudit(conn, actorStaffId, "APPLY_COUPON", "bookings", bookingId,
                         (currentCode != null ? "Đổi mã " + currentCode + " sang " : "Áp mã ") + code.trim().toUpperCase()
@@ -1884,6 +1939,7 @@ public class BookingDAO extends BaseDAO {
                 ps.setInt(3, bookingId);
                 ps.executeUpdate();
             }
+            couponDAO.refreshDepositInTransaction(conn, bookingId);
             if (actorStaffId != null) {
                 logStaffAudit(conn, actorStaffId, "REMOVE_COUPON", "bookings", bookingId,
                         "Bỏ mã " + currentCode + " khỏi đơn #" + bookingId);

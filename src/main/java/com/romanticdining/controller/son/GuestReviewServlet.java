@@ -140,6 +140,10 @@ public class GuestReviewServlet extends BaseServlet {
                 if (saved != null) photoUrls.add(saved);
             }
             reviewRepo.add(review, photoUrls);
+            com.romanticdining.service.CustomerEmailService.newReviewToAdmins(review.getBookingId(), review.getOverallRating(),
+                    review.getPrivacyRating(), review.getFoodRating(), review.getDecorRating(), review.getServiceRating(),
+                    review.getComment(), true,
+                    com.romanticdining.config.AppConfig.getPublicBaseUrl(request) + "/admin/review_photo/hien-thi");
             FlashMessageUtil.setSuccess(request, "Cảm ơn bạn đã dành thời gian đánh giá! Nhà hàng sẽ phản hồi tại trang này.");
         } catch (IllegalArgumentException ex) {
             FlashMessageUtil.setError(request, ex.getMessage());

@@ -228,8 +228,14 @@ public class WaitlistServlet extends BaseAdminServlet {
             String speech = "Xin mời quý khách số " + spellCode((String) t.get("ticketCode"))
                     + ", anh chị " + t.get("customerName")
                     + (tableNumber != null ? ", vào bàn " + spellCode(tableNumber) : ", đến quầy lễ tân") + ".";
+            // Doc loa 2 thu tieng: tieng Viet truoc, tieng Anh sau (ten khach bo dau de giong tieng Anh doc ro)
+            String speechEn = "Calling ticket number " + spellCode((String) t.get("ticketCode"))
+                    + ", " + stripAccents(String.valueOf(t.get("customerName")))
+                    + (tableNumber != null ? ", please proceed to table " + spellCode(tableNumber)
+                                           : ", please come to the reception desk") + ". Thank you.";
             Map<String, Object> data = new LinkedHashMap<>();
             data.put("speech", speech);
+            data.put("speechEn", speechEn);
             data.put("callCount", calls);
             data.put("tableNumber", tableNumber);
             JsonResponseUtil.sendSuccess(resp, "Đã gọi khách", data);
@@ -397,6 +403,12 @@ public class WaitlistServlet extends BaseAdminServlet {
     }
 
     /** "W01" -> "W 01", "B05" -> "B 05": giong doc doc tung phan cho ro. */
+    private static String stripAccents(String s) {
+        if (s == null) return "";
+        String n = java.text.Normalizer.normalize(s.replace('đ', 'd').replace('Đ', 'D'), java.text.Normalizer.Form.NFD);
+        return n.replaceAll("\\p{M}+", "");
+    }
+
     private static String spellCode(String code) {
         if (code == null) return "";
         return code.replaceAll("([A-Za-z]+)(\\d+)", "$1 $2");

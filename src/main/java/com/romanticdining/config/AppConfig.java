@@ -189,7 +189,25 @@ public final class AppConfig {
      * khong co "/" o cuoi. Dung cho moi ma QR khach quet bang dien thoai (thanh toan, QR tai ban, ve cho).
      */
     public static String getPublicBaseUrl(jakarta.servlet.http.HttpServletRequest req) {
-        return com.romanticdining.controller.QrPaymentServlet.resolvePublicBaseUrl(req);
+        String base = com.romanticdining.controller.QrPaymentServlet.resolvePublicBaseUrl(req);
+        if (base != null) lastPublicBaseUrl = base;
+        return base;
+    }
+
+    private static volatile String lastPublicBaseUrl;
+
+    /**
+     * Dia chi web cong khai khi khong co request (email gui nen, vd email cam on sau khi thanh toan):
+     * tham so public_base_url neu Admin da dat, khong thi dia chi lan gan nhat da tinh tu mot request. Co the null.
+     */
+    public static String getPublicBaseUrl() {
+        try {
+            String base = com.romanticdining.dao.SystemParameterDAO.get("public_base_url");
+            if (base != null && base.matches("(?i)https?://\\S+")) return base.replaceAll("/+$", "");
+        } catch (RuntimeException ignored) {
+            // CSDL chua san sang -> dung dia chi da nho
+        }
+        return lastPublicBaseUrl;
     }
 
     /** Anh ma QR (dich vu tao anh QR cong khai, giong trang thanh toan QR hien co). */
