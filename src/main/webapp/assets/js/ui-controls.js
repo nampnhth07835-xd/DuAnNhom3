@@ -395,10 +395,16 @@
         }
         let cur = toMin(inp.value);
         let hour = cur != null ? Math.floor(cur / 60) : null;
+        // data-ranges="00:00-02:00,03:00-05:00": chi cho chon gio nam trong cac khung (gio ket thuc khong tinh, khung qua nua dem duoc)
+        const ranges = (inp.dataset.ranges || '').split(',').map(r => {
+            const p = r.split('-'); const a = toMin(p[0] && p[0].trim()), b = toMin(p[1] && p[1].trim());
+            return a != null && b != null ? [a, b] : null;
+        }).filter(Boolean);
+        const inRanges = v => (!ranges.length && !inp.hasAttribute('data-ranges')) || ranges.some(r => r[1] > r[0] ? (v >= r[0] && v < r[1]) : (v >= r[0] || v < r[1]));
         // min > max: khung gio qua nua dem (VD 22:00 -> 01:00)
-        const okRange = v => (min != null && max != null && min > max)
+        const okRange = v => inRanges(v) && ((min != null && max != null && min > max)
             ? (v >= min || v <= max)
-            : (min == null || v >= min) && (max == null || v <= max);
+            : (min == null || v >= min) && (max == null || v <= max));
 
         const panel = document.createElement('div');
         panel.className = 'ux-time-pop';
@@ -419,6 +425,9 @@
                 html += '<button type="button" data-m="' + mm + '" class="ux-time-cell' + (cur != null && mm === curMin && hour === Math.floor(cur / 60) ? ' is-selected' : '') + '"' + (ok ? '' : ' disabled') + '>' + pad(mm) + '</button>';
             });
             html += '</div></div>';
+            if (![...Array(24).keys()].some(h => [...Array(60 / stepMin).keys()].some(i => okRange(h * 60 + i * stepMin)))) {
+                html = '<div class="ux-time-empty">Không còn giờ nào hợp lệ để chọn.</div>';
+            }
             panel.innerHTML = html;
             panel.querySelectorAll('.ux-time-col').forEach(col => {
                 // Chua chon gio: cuon toi o dau tien duoc phep (VD khung 19:00 - 21:00 thi hien ngay 19)

@@ -74,7 +74,7 @@
                                                         <input type="hidden" name="refundStatus" value="PROCESSED">
                                                         <button type="submit" class="btn btn-success btn-sm">Duyệt hoàn tiền</button>
                                                     </form>
-                                                    <form method="post" action="${ctx}/admin/refunds" style="display: inline;" onsubmit="return confirm('Từ chối yêu cầu hoàn cọc này?');">
+                                                    <form method="post" action="${ctx}/admin/refunds" style="display: inline;" data-confirm="Từ chối yêu cầu hoàn cọc này?">
                                                         <input type="hidden" name="refundId" value="${rf.refundId}">
                                                         <input type="hidden" name="refundStatus" value="REJECTED">
                                                         <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">Từ chối</button>

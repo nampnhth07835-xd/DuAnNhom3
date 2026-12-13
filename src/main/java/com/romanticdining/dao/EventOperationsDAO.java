@@ -155,6 +155,7 @@ public class EventOperationsDAO extends BaseDAO {
                     a.setStaffId(rs.getInt("staff_id"));
                     a.setAssignedRole(rs.getNString("assigned_role"));
                     a.setAssignedAt(getLocalDateTime(rs, "assigned_at"));
+                    try { a.setCompletedAt(getLocalDateTime(rs, "completed_at")); } catch (SQLException ignoredCol) { /* CSDL chua nang cap */ }
                     a.setStaffName(rs.getNString("staff_name"));
                     a.setStaffEmail(rs.getNString("staff_email"));
                     list.add(a);
@@ -190,6 +191,7 @@ public class EventOperationsDAO extends BaseDAO {
                     a.setStaffId(rs.getInt("staff_id"));
                     a.setAssignedRole(rs.getNString("assigned_role"));
                     a.setAssignedAt(getLocalDateTime(rs, "assigned_at"));
+                    try { a.setCompletedAt(getLocalDateTime(rs, "completed_at")); } catch (SQLException ignoredCol) { /* CSDL chua nang cap */ }
                     a.setBookingCode(rs.getString("booking_code"));
                     a.setBookingDate(getLocalDate(rs, "booking_date"));
                     a.setBookerName(rs.getNString("booker_name"));

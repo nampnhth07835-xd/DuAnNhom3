@@ -9,7 +9,7 @@
 <div class="admin-main">
     <%@ include file="/WEB-INF/views/layout/topbar-admin.jspf" %>
 
-    <main class="admin-content">
+    <main class="admin-content" data-soft-region>
         <style>
             .wl-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px; }
             .wl-stat { background: #fff; border: 1px solid var(--color-border, #E8DDD6); border-radius: 14px; padding: 12px 14px; }
@@ -271,8 +271,6 @@
                 </div>
             </div>
         </div>
-    </main>
-</div>
 
 <script>
 (function () {
@@ -289,44 +287,129 @@
     }
     if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = pickVoice;
 
+    /*
+     * Doc loa goi khach. Truoc day hay bi ngat giua chung vi:
+     *  - goi khach lam doi du lieu -> vai giay sau trang tu cap nhat -> giong doc bi cat;
+     *  - trinh duyet don rac mat cau dang doc (khong giu tham chieu) / Chrome tu dung cau dai qua ~15 giay.
+     * Nay: danh dau "dang doc" de trang khong tu cap nhat, giu tham chieu tung doan, chia cau ngan va doc noi tiep.
+     */
+    var SPEECH = window.__wlSpeech || (window.__wlSpeech = { refs: [], timer: null, keep: null });
+    function speechStart() {
+        document.body.setAttribute('data-live-busy', 'speech');
+        clearTimeout(SPEECH.timer);
+        SPEECH.timer = setTimeout(speechEnd, 45000); // an toan: toi da 45 giay
+    }
+    function speechEnd() {
+        clearTimeout(SPEECH.timer);
+        clearInterval(SPEECH.keep);
+        SPEECH.keep = null;
+        SPEECH.refs = [];
+        if (document.body.getAttribute('data-live-busy') === 'speech') document.body.removeAttribute('data-live-busy');
+    }
+    function chunks(text) {
+        var parts = String(text || '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?,;:])\s+/);
+        var out = [], cur = '';
+        parts.forEach(function (p) {
+            if ((cur + ' ' + p).trim().length > 160 && cur) { out.push(cur.trim()); cur = p; } else { cur = (cur + ' ' + p).trim(); }
+        });
+        if (cur) out.push(cur.trim());
+        return out.length ? out : [String(text || '')];
+    }
+    function speakNative(list, voice) {
+        var ss = window.speechSynthesis;
+        var gen = (SPEECH.gen = (SPEECH.gen || 0) + 1);
+        ss.cancel();
+        SPEECH.refs = [];
+        speechStart();
+        // Su kien cua lan doc cu (bi cancel) khong duoc tat lan doc moi
+        function done() { if (gen === SPEECH.gen) speechEnd(); }
+        list.forEach(function (part, idx) {
+            var u = new SpeechSynthesisUtterance(part);
+            u.lang = 'vi-VN';
+            if (voice) u.voice = voice;
+            u.rate = 0.92;
+            if (idx === list.length - 1) { u.onend = done; u.onerror = done; }
+            SPEECH.refs.push(u);
+            ss.speak(u);
+        });
+        // Chrome tu tam dung giong doc dai: nhac tiep moi 10 giay
+        clearInterval(SPEECH.keep);
+        SPEECH.keep = setInterval(function () {
+            if (gen !== SPEECH.gen) return;
+            if (!ss.speaking) { speechEnd(); return; }
+            ss.pause(); ss.resume();
+        }, 10000);
+    }
+    function speakAudio(list, onFail) {
+        var gen = (SPEECH.gen = (SPEECH.gen || 0) + 1);
+        var failed = false;
+        speechStart();
+        var i = 0;
+        function fail() {
+            if (failed || gen !== SPEECH.gen) return;
+            failed = true;
+            onFail();
+        }
+        function next() {
+            if (gen !== SPEECH.gen) return;
+            if (i >= list.length) { speechEnd(); return; }
+            var a = new Audio('https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=' + encodeURIComponent(list[i++]));
+            SPEECH.refs.push(a);
+            a.onended = next;
+            a.onerror = fail;
+            a.play().catch(fail);
+        }
+        next();
+    }
     function speak(text) {
         if (!voiceBox.checked) return false;
+        var hasNative = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+        var list = chunks(text);
         var v = pickVoice();
-        if (v && window.speechSynthesis && window.SpeechSynthesisUtterance) {
-            var u = new SpeechSynthesisUtterance(text);
-            u.lang = 'vi-VN';
-            u.voice = v;
-            u.rate = 0.92;
-            window.speechSynthesis.cancel();
-            window.speechSynthesis.speak(u);
+        if (v && hasNative) { speakNative(list, v); return true; }
+        if (hasNative && (window.speechSynthesis.getVoices() || []).length === 0) {
+            // Danh sach giong chua tai xong: cho mot chut roi doc (khong doc vo giong mac dinh bi cat)
+            speechStart();
+            setTimeout(function () {
+                var v2 = pickVoice();
+                if (v2) speakNative(list, v2);
+                else speakAudio(list, function () { speakNative(list, null); });
+            }, 600);
             return true;
         }
         try {
-            var audio = new Audio('https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=' + encodeURIComponent(text));
-            audio.play().catch(function () {
-                if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
-                    var u = new SpeechSynthesisUtterance(text);
-                    u.lang = 'vi-VN';
-                    u.rate = 0.92;
-                    window.speechSynthesis.cancel();
-                    window.speechSynthesis.speak(u);
-                }
-            });
+            speakAudio(list, function () { if (hasNative) speakNative(list, null); });
             return true;
         } catch (e) {
+            if (hasNative) { speakNative(list, null); return true; }
             return false;
         }
     }
+
+    // Khach vang lai chuyen tu trang Dat nhanh tai quay sang: dien san ten / SDT / so khach
+    try {
+        var pre = sessionStorage.getItem('wlPrefill');
+        if (pre) {
+            sessionStorage.removeItem('wlPrefill');
+            pre = JSON.parse(pre);
+            var nm = document.getElementById('wlName'), pn = document.getElementById('wlPhone'), gs = document.getElementById('wlGuests');
+            if (nm && !nm.value && pre.name) nm.value = pre.name;
+            if (pn && !pn.value && pre.phone) pn.value = pre.phone;
+            if (gs && pre.guests) gs.value = pre.guests;
+            if (typeof App !== 'undefined' && App.toast) App.toast('Đã điền sẵn thông tin khách vãng lai. Kiểm tra lại rồi bấm Cấp số.', 'info');
+            if (nm) nm.focus();
+        }
+    } catch (e) { /* bo qua */ }
 
     window.validateWaitlistForm = function () {
         var name = (document.getElementById('wlName')?.value || '').trim();
         var phone = (document.getElementById('wlPhone')?.value || '').replace(/\s+/g, '');
         if (name.length < 2) {
-            if (window.App && App.toast) App.toast('Vui lòng nhập tên khách (tối thiểu 2 ký tự).', 'error');
+            if (typeof App !== 'undefined' && App.toast) App.toast('Vui lòng nhập tên khách (tối thiểu 2 ký tự).', 'error');
             return false;
         }
         if (!/^0\d{9}$/.test(phone)) {
-            if (window.App && App.toast) App.toast('Số điện thoại không hợp lệ (10 chữ số, VD: 0901234567).', 'error');
+            if (typeof App !== 'undefined' && App.toast) App.toast('Số điện thoại không hợp lệ (10 chữ số, VD: 0901234567).', 'error');
             return false;
         }
         return true;
@@ -349,21 +432,21 @@
             fetch(POST_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' }, body: body })
                 .then(function (r) { return r.json(); })
                 .then(function (res) {
-                    if (!res || !res.success) { if (window.App && App.toast) App.toast((res && res.message) || 'Không gọi được khách.', 'error'); return; }
+                    if (!res || !res.success) { if (typeof App !== 'undefined' && App.toast) App.toast((res && res.message) || 'Không gọi được khách.', 'error'); return; }
                     var spoke = speak(res.data.speech);
                     card.classList.add('called');
                     card.querySelector('.wl-calls').textContent = 'đã gọi ' + res.data.callCount + ' lần';
                     btn.innerHTML = '<i class="fa-solid fa-bullhorn"></i> Gọi lại';
-                    if (window.App && App.toast) App.toast(res.data.speech + (spoke ? '' : ' (trình duyệt không hỗ trợ đọc loa)'), 'info');
+                    if (typeof App !== 'undefined' && App.toast) App.toast(res.data.speech + (spoke ? '' : ' (trình duyệt không hỗ trợ đọc loa)'), 'info');
                 })
-                .catch(function () { if (window.App && App.toast) App.toast('Lỗi kết nối khi gọi khách.', 'error'); })
+                .catch(function () { if (typeof App !== 'undefined' && App.toast) App.toast('Lỗi kết nối khi gọi khách.', 'error'); })
                 .finally(function () { btn.disabled = false; });
         });
 
         card.querySelector('.wl-seat-form').addEventListener('submit', function (e) {
             if (!sel.value) {
                 e.preventDefault();
-                if (window.App && App.toast) App.toast('Chọn bàn trống cho khách trước.', 'warning');
+                if (typeof App !== 'undefined' && App.toast) App.toast('Chọn bàn trống cho khách trước.', 'warning');
                 sel.focus();
                 return;
             }
@@ -372,5 +455,7 @@
     });
 })();
 </script>
+    </main>
+</div>
 
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

@@ -1,4 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%-- ==============================================================================
@@ -68,7 +69,7 @@
                 <td>#${c.comboId}</td>
                 <td><c:out value="${c.restaurantName}"/></td>
                 <td><strong><c:out value="${c.comboName}"/></strong></td>
-                <td><c:out value="${c.comboType}"/></td>
+                <td><c:out value="${CodeLabels.of(c.comboType)}"/></td>
                 <td><c:out value="${not empty c.occasionTag ? c.occasionTag : '—'}"/> <c:if test="${not empty c.applicableSlotName}">(<c:out value="${c.applicableSlotName}"/>)</c:if></td>
                 <td>
                     <c:forEach var="d" items="${c.details}" varStatus="st">

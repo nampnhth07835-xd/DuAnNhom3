@@ -35,6 +35,12 @@
             </div>
         </div>
 
+        <div class="alert alert-info mb-3" style="font-size: 0.86rem;">
+            <i class="fa-solid fa-circle-info"></i>
+            <div><strong>Cách dùng mã:</strong> mã được trừ vào <strong>hóa đơn cuối</strong>, khi bạn trả trước toàn bộ trong trang chi tiết đơn hoặc khi thanh toán tại quán (đưa mã cho nhân viên).
+                Tiền cọc giữ bàn không áp mã, nên gọi thêm món tại quán vẫn chọn được mã tốt nhất. Mỗi đơn dùng 1 mã; đơn bị hủy được trả lại lượt dùng.</div>
+        </div>
+
         <c:choose>
             <c:when test="${empty vouchers}">
                 <div class="card"><div class="card-body text-center text-muted" style="padding: 32px;">
@@ -59,6 +65,7 @@
                                     <span class="voucher-code"><c:out value="${v.code}"/></span>
                                     <c:if test="${st.first}"><span class="badge badge-success">Tốt nhất</span></c:if>
                                     <c:if test="${v.personal}"><span class="badge badge-gold">Dành riêng cho bạn</span></c:if>
+                                    <c:if test="${v.decorOnly}"><span class="badge badge-info" title="Chỉ trừ vào tiền chủ đề / trang trí của đơn, không trừ tiền bàn, món, bánh, quà">Miễn phí trang trí</span></c:if>
                                 </div>
                                 <div class="text-muted" style="font-size: 0.85rem;">
                                     <c:choose>
@@ -66,10 +73,10 @@
                                         <c:otherwise>Không yêu cầu đơn tối thiểu</c:otherwise>
                                     </c:choose>
                                     <c:if test="${not empty v.maxDiscountAmount}"> · giảm tối đa <fmt:formatNumber value="${v.maxDiscountAmount}" type="number" groupingUsed="true"/>đ</c:if>
-                                    · mỗi tài khoản dùng 1 lần
+                                    · bạn còn dùng được <strong>${v.userRemainingUses}</strong>/${v.perUserLimit} lần
                                 </div>
                                 <div class="text-muted" style="font-size: 0.85rem;">
-                                    HSD: <c:out value="${v.endDate.toLocalDate()}"/>
+                                    Dùng được từ ${v.startDateText} đến <strong>${v.endDateText}</strong>
                                 </div>
                                 <div style="margin-top: auto;">
                                     <button type="button" class="btn btn-ghost btn-sm js-copy-code" data-code="<c:out value='${v.code}'/>">
@@ -89,7 +96,7 @@
 document.querySelectorAll('.js-copy-code').forEach(function (btn) {
     btn.addEventListener('click', function () {
         const code = btn.dataset.code;
-        const done = function () { if (window.App && App.toast) App.toast('Đã sao chép mã ' + code, 'success'); };
+        const done = function () { if (typeof App !== 'undefined' && App.toast) App.toast('Đã sao chép mã ' + code, 'success'); };
         if (navigator.clipboard) navigator.clipboard.writeText(code).then(done).catch(function () {});
     });
 });

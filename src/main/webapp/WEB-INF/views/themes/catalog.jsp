@@ -240,7 +240,7 @@
             <h3 class="mb-0"><i class="fa-solid fa-pen-ruler"></i> Yêu cầu thiết kế chủ đề riêng</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
-        <form method="post" action="${ctx}/themes" enctype="multipart/form-data">
+        <form id="customThemeForm" method="post" action="${ctx}/themes" enctype="multipart/form-data" data-keep-draft>
             <input type="hidden" name="action" value="requestCustomTheme">
             <div class="modal-body">
                 <div class="form-group">

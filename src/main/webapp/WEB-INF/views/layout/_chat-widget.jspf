@@ -212,7 +212,7 @@
         send('/send', 'text=' + encodeURIComponent(t));
     });
     endBtn.addEventListener('click', function () {
-        if (confirm('Kết thúc cuộc trò chuyện này?')) send('/end');
+        App.confirm('Kết thúc cuộc trò chuyện này?').then(function (ok) { if (ok) send('/end'); });
     });
     var botBtnEl = document.getElementById('lcBotBtn');
     if (botBtnEl) botBtnEl.addEventListener('click', function () { send('/bot'); });

@@ -46,7 +46,7 @@
                         <select name="status" class="form-select">
                             <option value="">Tất cả trạng thái</option>
                             <option value="OPEN" ${param.status == 'OPEN' ? 'selected' : ''}>Mới tiếp nhận</option>
-                            <option value="INVESTIGATING" ${param.status == 'INVESTIGATING' ? 'selected' : ''}>Đang xác minh</option>
+                            <option value="INVESTIGATING" ${param.status == 'INVESTIGATING' ? 'selected' : ''}>Đã xác minh · chờ bồi hoàn</option>
                             <option value="RESOLVED" ${param.status == 'RESOLVED' ? 'selected' : ''}>Đã bồi hoàn</option>
                             <option value="REJECTED" ${param.status == 'REJECTED' ? 'selected' : ''}>Từ chối</option>
                         </select>
@@ -117,7 +117,7 @@
                             <td style="font-size: 0.84rem;">
                                 <c:choose>
                                     <c:when test="${c.status == 'RESOLVED'}"><span class="badge badge-success">Đã bồi hoàn</span></c:when>
-                                    <c:when test="${c.status == 'INVESTIGATING'}"><span class="badge badge-info">Đang xác minh</span></c:when>
+                                    <c:when test="${c.status == 'INVESTIGATING'}"><span class="badge badge-info">Đã xác minh · chờ bồi hoàn</span></c:when>
                                     <c:when test="${c.status == 'REJECTED'}"><span class="badge badge-danger">Từ chối</span></c:when>
                                     <c:otherwise><span class="badge badge-warning">Mới tiếp nhận</span></c:otherwise>
                                 </c:choose>
@@ -161,7 +161,7 @@
                                     <i class="fa-solid fa-gift"></i> Bồi hoàn
                                 </button>
                                 <c:if test="${c.status != 'REJECTED' and c.status != 'RESOLVED'}">
-                                    <form method="post" action="${ctx}/admin/customer_complaints/update-status" style="display: inline;" onsubmit="return confirm('Từ chối khiếu nại này?');">
+                                    <form method="post" action="${ctx}/admin/customer_complaints/update-status" style="display: inline;" data-confirm="Từ chối khiếu nại này?">
                                         <input type="hidden" name="complaintId" value="${c.complaint_id}">
                                         <input type="hidden" name="status" value="REJECTED">
                                         <input type="hidden" name="back" value="<c:out value='${backUrl}'/>">
@@ -202,14 +202,14 @@
                     <select id="mCompType" name="compensationType" class="form-select" onchange="syncCompType()">
                         <option value="VOUCHER">Tặng phiếu giảm giá vào tài khoản khách (dùng 1 lần)</option>
                         <option value="REFUND_PARTIAL">Hoàn tiền một phần (không tạo phiếu giảm giá)</option>
-                        <option value="FREE_DECOR_NEXT_TIME">Miễn phí trang trí lần sau (tạo phiếu giảm giá bằng giá trị trang trí)</option>
+                        <option value="FREE_DECOR_NEXT_TIME">Miễn phí trang trí lần sau (phiếu chỉ trừ vào tiền trang trí của đơn sau)</option>
                     </select>
                     <div id="mCompHint" class="text-muted mt-1" style="font-size: 0.8rem;"></div>
                 </div>
                 <div class="grid grid-2" style="gap: 10px;">
                     <div class="form-group">
                         <label class="form-label" id="mCompAmountLabel">Giá trị voucher (VNĐ)</label>
-                        <input id="mCompAmount" name="amount" type="number" min="0" step="10000" class="form-control" placeholder="VD: 200000">
+                        <input id="mCompAmount" name="amount" type="number" min="0" max="50000000" step="1000" class="form-control" placeholder="VD: 200000">
                     </div>
                     <div class="form-group" id="mCompVoucherGroup">
                         <label class="form-label">Mã phiếu giảm giá <span class="required">*</span></label>
@@ -254,7 +254,7 @@ function syncCompType() {
         ? 'Hệ thống tạo phiếu giảm giá riêng cho khách (hạn 90 ngày). Khách thấy ngay ở Tài khoản → Phiếu giảm giá và khi đặt bàn.'
         : (type === 'REFUND_PARTIAL'
             ? 'Chỉ ghi nhận số tiền hoàn cho khách, KHÔNG tạo phiếu giảm giá. Nhớ chuyển khoản / hoàn tiền thực tế cho khách.'
-            : 'Hệ thống tạo phiếu giảm giá riêng (hạn 90 ngày) bằng giá trị gói trang trí, khách nhập mã khi đặt bàn lần sau.');
+            : 'Hệ thống tạo phiếu riêng (hạn 90 ngày) CHỈ trừ vào tiền chủ đề / trang trí của đơn sau, tối đa bằng giá trị này. Không trừ tiền bàn, món, bánh, quà hay tiền cọc. Đơn sau không chọn trang trí thì chưa dùng được mã.');
 }
 </script>
 

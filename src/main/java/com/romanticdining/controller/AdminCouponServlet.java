@@ -30,14 +30,17 @@ public class AdminCouponServlet extends BaseAdminServlet {
             java.util.List<Coupon> coupons = service.getAllCoupons();
             String state = getStr(req, "state");
             String q = getStr(req, "q");
-            int active = 0, disabled = 0, expired = 0;
+            int active = 0, disabled = 0, expired = 0, upcoming = 0;
             java.util.List<Coupon> shown = new java.util.ArrayList<>();
             for (Coupon c : coupons) {
-                String st = c.isActiveNow() ? "active" : (!c.isEnabled() ? "disabled" : (c.isExpired() ? "expired" : "upcoming"));
+                // active | upcoming | expired (qua ngay) | soldout (het luot) | disabled (admin tat)
+                String st = c.getStatusKey();
                 if ("active".equals(st)) active++;
                 else if ("disabled".equals(st)) disabled++;
-                else if ("expired".equals(st)) expired++;
+                else if ("upcoming".equals(st)) upcoming++;
+                else expired++;
                 boolean stateOk = state == null || state.isBlank() || state.equals(st)
+                        || ("ended".equals(state) && ("expired".equals(st) || "soldout".equals(st)))
                         || ("inactive".equals(state) && !"active".equals(st));
                 boolean qOk = q == null || q.isBlank()
                         || (c.getCode() != null && c.getCode().toUpperCase().contains(q.trim().toUpperCase()));
@@ -57,6 +60,7 @@ public class AdminCouponServlet extends BaseAdminServlet {
             req.setAttribute("couponActive", active);
             req.setAttribute("couponDisabled", disabled);
             req.setAttribute("couponExpired", expired);
+            req.setAttribute("couponUpcoming", upcoming);
             req.setAttribute("couponInactive", coupons.size() - active);
             req.setAttribute("stateFilter", state == null ? "" : state);
             req.setAttribute("q", q == null ? "" : q);
@@ -79,7 +83,7 @@ public class AdminCouponServlet extends BaseAdminServlet {
             if ("toggle".equals(action)) {
                 boolean active = "1".equals(req.getParameter("active"));
                 service.setCouponActive(getInt(req, "couponId", 0), active, actorId);
-                FlashMessageUtil.setSuccess(req, active ? "Đã bật hiệu lực mã giảm giá." : "Đã chuyển mã giảm giá sang hết hiệu lực.");
+                FlashMessageUtil.setSuccess(req, active ? "Đã bật hiệu lực mã giảm giá." : "Đã tắt mã giảm giá, khách không dùng được nữa.");
             } else {
                 Coupon c = new Coupon();
                 c.setCouponId(getInt(req, "couponId", 0));
@@ -93,6 +97,7 @@ public class AdminCouponServlet extends BaseAdminServlet {
                 c.setStartDate(sd != null ? sd.atStartOfDay() : null);
                 c.setEndDate(ed != null ? ed.atTime(23, 59, 59) : null);
                 c.setUsageLimit(getInt(req, "usageLimit", 100));
+                c.setPerUserLimit(getInt(req, "perUserLimit", 1));
                 service.saveCoupon(c, actorId);
                 FlashMessageUtil.setSuccess(req, "Đã lưu mã giảm giá " + c.getCode() + ".");
             }

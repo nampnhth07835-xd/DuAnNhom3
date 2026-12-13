@@ -75,8 +75,7 @@
                         <c:forEach var="t" items="${themes}">
                             <tr>
                                 <td>
-                                    <span class="badge badge-gold"><c:out value="${t.themeCode}"/></span>
-                                    <strong style="margin-left: 6px;"><c:out value="${t.themeName}"/></strong>
+                                    <strong><c:out value="${t.themeName}"/></strong>
                                     <div class="text-muted" style="font-size: 0.8rem;"><c:out value="${t.description}"/></div>
                                 </td>
                                 <td><span class="badge badge-info"><c:out value="${t.categoryLabel}"/></span></td>
@@ -98,7 +97,7 @@
                                             data-desc="<c:out value='${t.description}'/>"
                                             data-price="${t.basePrice}"
                                             onclick="editThemeFromBtn(this)"><i class="fa-solid fa-pen"></i></button>
-                                    <form method="post" action="${ctx}/admin/themes" style="display: inline;" onsubmit="return confirm('Xóa chủ đề này?');">
+                                    <form method="post" action="${ctx}/admin/themes" style="display: inline;" data-confirm="Xóa chủ đề này?">
                                         <input type="hidden" name="action" value="deleteTheme">
                                         <input type="hidden" name="themeId" value="${t.themeId}">
                                         <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-trash"></i></button>
@@ -163,7 +162,7 @@
                                                     onclick="editGalleryFromBtn(this)">
                                                 <i class="fa-solid fa-pen"></i> Sửa
                                             </button>
-                                            <form method="post" action="${ctx}/admin/themes" style="display: inline;" onsubmit="return confirm('Xóa hình ảnh mẫu này?');">
+                                            <form method="post" action="${ctx}/admin/themes" style="display: inline;" data-confirm="Xóa hình ảnh mẫu này?">
                                                 <input type="hidden" name="action" value="deleteGallery">
                                                 <input type="hidden" name="galleryId" value="${g.galleryId}">
                                                 <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">
@@ -183,7 +182,7 @@
 </div>
 
 <!-- Theme Modal -->
-<div id="themeModal" class="modal-backdrop">
+<div id="themeModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog">
         <div class="modal-header">
             <h3 id="themeModalTitle" class="mb-0">Thêm chủ đề hẹn hò</h3>
@@ -200,7 +199,7 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">Giá cơ bản (VNĐ) <span class="required">*</span></label>
-                        <input id="mThemePrice" name="basePrice" type="number" step="50000" min="0" class="form-control" data-rules="required|nonNegative">
+                        <input id="mThemePrice" name="basePrice" type="number" step="1000" min="0" max="50000000" class="form-control" data-rules="required|nonNegative">
                     </div>
                 </div>
                 <div class="grid grid-2" style="gap: 12px;">
@@ -239,7 +238,7 @@
 </div>
 
 <!-- Gallery Add/Edit Modal -->
-<div id="galleryModal" class="modal-backdrop">
+<div id="galleryModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog" style="max-width: 500px;">
         <div class="modal-header">
             <h3 id="galleryModalTitle" class="mb-0">Thêm hình ảnh mẫu</h3>

@@ -57,6 +57,11 @@
         return null;
     }
     function vnd(n) { return Number(n || 0).toLocaleString('vi-VN') + 'đ'; }
+    // Hop xac nhan dep cua App (neu co), khong thi dung confirm cua trinh duyet
+    function ask(msg, onOk) {
+        if (typeof App !== 'undefined' && App.confirm) App.confirm(msg).then(function (ok) { if (ok) onOk(); });
+        else if (window.confirm(msg)) onOk();
+    }
     function hm(min) {
         var m = ((Math.round(min) % 1440) + 1440) % 1440;
         return (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + (m % 60);
@@ -133,7 +138,7 @@
             f.appendChild(i);
         });
         document.body.appendChild(f);
-        f.submit();
+        if (f.requestSubmit) f.requestSubmit(); else f.submit(); // qua su kien submit -> trang van hanh gui ngam, khong tai lai
     }
 
     /* ============================================================ RENDER */
@@ -142,7 +147,7 @@
         options = options || {};
         data = data || {};
         var staff = !!options.staffMode;
-        var ctx = options.ctx != null ? options.ctx : (window.App && App.contextPath ? App.contextPath : '');
+        var ctx = options.ctx != null ? options.ctx : (typeof App !== 'undefined' && App.contextPath ? App.contextPath : '');
         var state = {
             floor: options.floor || null,
             area: 'ALL',
@@ -502,8 +507,9 @@
                     done.type = 'button';
                     done.addEventListener('click', function (e) {
                         e.stopPropagation();
-                        if (!window.confirm('Xác nhận Bàn ' + t.tableNumber + ' đã dọn xong, sẵn sàng đón khách?')) return;
-                        submitPost(options.postUrl, { action: 'finishCleaning', tableId: t.tableId, mapDate: options.mapDate, mapTime: options.mapTime });
+                        ask('Xác nhận Bàn ' + t.tableNumber + ' đã dọn xong, sẵn sàng đón khách?', function () {
+                            submitPost(options.postUrl, { action: 'finishCleaning', tableId: t.tableId, mapDate: options.mapDate, mapTime: options.mapTime });
+                        });
                     });
                     mid.appendChild(done);
                 }
@@ -576,10 +582,11 @@
             var st = tableStatus(target);
             if (st === 'AVAILABLE') {
                 if (sb.status === 'ARRIVED') {
-                    if (!window.confirm('Chuyển khách ' + (sb.bookerName || '') + ' (đơn ' + sb.bookingCode + ', ' + sb.guestCount + ' khách)\n'
+                    ask('Chuyển khách ' + (sb.bookerName || '') + ' (đơn ' + sb.bookingCode + ', ' + sb.guestCount + ' khách)\n'
                         + 'từ Bàn ' + src.tableNumber + ' sang Bàn ' + target.tableNumber + ' (' + target.capacity + ' chỗ, phụ phí ' + vnd(target.surcharge) + ')?\n\n'
-                        + 'Hóa đơn sẽ tính lại phụ phí bàn; Bàn ' + src.tableNumber + ' chuyển sang "Đang dọn".')) return;
-                    submitPost(options.postUrl, Object.assign({ action: 'moveTable', bookingId: sb.bookingId, targetTableId: target.tableId }, common));
+                        + 'Hóa đơn sẽ tính lại phụ phí bàn; Bàn ' + src.tableNumber + ' chuyển sang "Đang dọn".', function () {
+                        submitPost(options.postUrl, Object.assign({ action: 'moveTable', bookingId: sb.bookingId, targetTableId: target.tableId }, common));
+                    });
                     return;
                 }
                 // Don chua check-in: check-in va doi sang ban moi (chi trong ngay)
@@ -591,25 +598,27 @@
                     window.alert('Đơn ' + sb.bookingCode + ' đang chờ chuyển khoản cọc, chưa thể check-in đổi bàn.');
                     return;
                 }
-                if (!window.confirm('Đơn ' + sb.bookingCode + ' (' + (sb.bookerName || '') + ') chưa check-in.\n'
+                ask('Đơn ' + sb.bookingCode + ' (' + (sb.bookerName || '') + ') chưa check-in.\n'
                     + 'Check-in khách và đổi từ Bàn ' + src.tableNumber + ' sang Bàn ' + target.tableNumber + '?\n'
-                    + 'Chỉ tính chênh lệch phụ phí bàn, không mất phí đổi.')) return;
-                var phone = null;
-                if (sb.channel !== 'WALK_IN') {
-                    phone = window.prompt('Nhập SĐT khách để đối chiếu khi check-in (đơn ' + sb.bookingCode + '):', '');
-                    if (phone == null || !phone.trim()) return;
-                }
-                submitPost(options.postUrl, Object.assign({
-                    action: 'updateStatus', bookingId: sb.bookingId, bookingStatus: 'ARRIVED',
-                    targetTableId: target.tableId, confirmPhone: phone ? phone.trim() : null
-                }, common));
+                    + 'Chỉ tính chênh lệch phụ phí bàn, không mất phí đổi.', function () {
+                    var phone = null;
+                    if (sb.channel !== 'WALK_IN') {
+                        phone = window.prompt('Nhập SĐT khách để đối chiếu khi check-in (đơn ' + sb.bookingCode + '):', '');
+                        if (phone == null || !phone.trim()) return;
+                    }
+                    submitPost(options.postUrl, Object.assign({
+                        action: 'updateStatus', bookingId: sb.bookingId, bookingStatus: 'ARRIVED',
+                        targetTableId: target.tableId, confirmPhone: phone ? phone.trim() : null
+                    }, common));
+                });
                 return;
             }
             var tb = target.booking;
-            if (!window.confirm('Gộp đơn Bàn ' + src.tableNumber + ' (' + sb.bookingCode + ', ' + (sb.bookerName || '') + ')\n'
+            ask('Gộp đơn Bàn ' + src.tableNumber + ' (' + sb.bookingCode + ', ' + (sb.bookerName || '') + ')\n'
                 + 'vào Bàn ' + target.tableNumber + ' (' + tb.bookingCode + ', ' + (tb.bookerName || '') + ') thành chung 1 hóa đơn?\n\n'
-                + 'Món, dịch vụ và tiền đã trả của đơn ' + sb.bookingCode + ' chuyển về đơn ' + tb.bookingCode + '.')) return;
-            submitPost(options.postUrl, Object.assign({ action: 'mergeBooking', bookingId: tb.bookingId, sourceBookingId: sb.bookingId }, common));
+                + 'Món, dịch vụ và tiền đã trả của đơn ' + sb.bookingCode + ' chuyển về đơn ' + tb.bookingCode + '.', function () {
+                submitPost(options.postUrl, Object.assign({ action: 'mergeBooking', bookingId: tb.bookingId, sourceBookingId: sb.bookingId }, common));
+            });
         }
 
         function drawGrid(list) {
@@ -792,11 +801,12 @@
                             dt.setDate(dt.getDate() + 1);
                             date = dt.getFullYear() + '-' + (dt.getMonth() < 9 ? '0' : '') + (dt.getMonth() + 1) + '-' + (dt.getDate() < 10 ? '0' : '') + dt.getDate();
                         }
-                        if (!window.confirm('Đặt bàn ' + t.tableNumber + ' lúc ' + hm(minute) + (date ? ' ngày ' + date.split('-').reverse().join('/') : '') + '?')) return;
-                        window.location.href = options.newBookingUrl + (options.newBookingUrl.indexOf('?') >= 0 ? '&' : '?')
-                            + 'mode=customer&tableId=' + encodeURIComponent(t.tableId)
-                            + '&bookingDate=' + encodeURIComponent(date) + '&date=' + encodeURIComponent(date)
-                            + '&arrivalTime=' + encodeURIComponent(hm(minute));
+                        ask('Đặt bàn ' + t.tableNumber + ' lúc ' + hm(minute) + (date ? ' ngày ' + date.split('-').reverse().join('/') : '') + '?', function () {
+                            window.location.href = options.newBookingUrl + (options.newBookingUrl.indexOf('?') >= 0 ? '&' : '?')
+                                + 'mode=customer&tableId=' + encodeURIComponent(t.tableId)
+                                + '&bookingDate=' + encodeURIComponent(date) + '&date=' + encodeURIComponent(date)
+                                + '&arrivalTime=' + encodeURIComponent(hm(minute));
+                        });
                     });
                     row.appendChild(track);
                     grid.appendChild(row);

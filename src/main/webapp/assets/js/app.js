@@ -271,9 +271,17 @@ const App = (() => {
             return !!(sel && sel.length);
         }
         function refresh() {
+            // Trang van hanh (check-in, hang cho, chi tiet don): chi thay noi dung, khong tai lai ca trang
+            if (softRegion()) { if (pill) { pill.remove(); pill = null; } softReload(); return; }
             try { sessionStorage.setItem('liveScrollY:' + location.href, String(window.scrollY)); } catch (e) { /* bo qua */ }
             location.reload();
         }
+        liveReset = function () {
+            base = null;
+            dirty = false;
+            pending = false;
+            if (pill) { pill.remove(); pill = null; }
+        };
         function showPill() {
             if (pill) return;
             pill = document.createElement('button');
@@ -391,8 +399,14 @@ const App = (() => {
             });
         });
         document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
-            backdrop.addEventListener('click', e => { if (e.target === backdrop) backdrop.classList.remove('open'); });
+            backdrop.addEventListener('click', e => { if (e.target === backdrop && !backdrop.classList.contains('fp-mode')) backdrop.classList.remove('open'); });
         });
+        setupFormPages();
+        // Thong bao cua thao tac vua gui ngam truoc khi chuyen sang trang nay
+        try {
+            const sf = sessionStorage.getItem('softFlash');
+            if (sf) { sessionStorage.removeItem('softFlash'); JSON.parse(sf).forEach(x => toast(x[1], x[0])); }
+        } catch (e) { /* bo qua */ }
 
         document.querySelectorAll('[data-flash-toast]').forEach(node => {
             const type = node.getAttribute('data-flash-type') || 'info';
@@ -430,15 +444,328 @@ const App = (() => {
                 + (price ? ': ' + price + '.' : '.') : '');
     }
 
+    // ---------------------------------------------------------------- hop xac nhan / thong bao dep (thay confirm / alert cua trinh duyet)
+    const DANGER_WORDS = /(xóa|hủy|huỷ|khóa|khoá|từ chối|gỡ|bỏ về|trả lại bàn|kết thúc|tách)/i;
+    let dialogOpen = null;
+
+    /** Mo hop thoai. opts: { title, okText, cancelText, danger, alertOnly }. Tra ve Promise<boolean>. */
+    function dialog(message, opts = {}) {
+        if (dialogOpen) dialogOpen(false);
+        return new Promise(resolve => {
+            const danger = opts.danger != null ? opts.danger : (!opts.alertOnly && DANGER_WORDS.test(String(message)));
+            const back = document.createElement('div');
+            back.className = 'fe-dialog-backdrop';
+            const box = document.createElement('div');
+            box.className = 'fe-dialog' + (danger ? ' is-danger' : '');
+            box.setAttribute('role', opts.alertOnly ? 'alertdialog' : 'dialog');
+            box.setAttribute('aria-modal', 'true');
+            const icon = opts.alertOnly ? 'fa-circle-info' : (danger ? 'fa-triangle-exclamation' : 'fa-circle-question');
+            box.innerHTML = '<div class="fe-dialog-body"><div class="fe-dialog-icon"><i class="fa-solid ' + icon + '"></i></div>'
+                + '<div style="min-width: 0;"><div class="fe-dialog-title"></div><p class="fe-dialog-msg"></p></div></div>'
+                + '<div class="fe-dialog-actions">'
+                + (opts.alertOnly ? '' : '<button type="button" class="btn btn-ghost fe-dialog-cancel"></button>')
+                + '<button type="button" class="btn btn-primary fe-dialog-ok"></button></div>';
+            box.querySelector('.fe-dialog-title').textContent = opts.title || (opts.alertOnly ? 'Thông báo' : 'Xác nhận thao tác');
+            box.querySelector('.fe-dialog-msg').textContent = String(message == null ? '' : message);
+            box.querySelector('.fe-dialog-ok').textContent = opts.okText || (opts.alertOnly ? 'Đã hiểu' : 'Đồng ý');
+            const cancelBtn = box.querySelector('.fe-dialog-cancel');
+            if (cancelBtn) cancelBtn.textContent = opts.cancelText || 'Quay lại';
+            back.appendChild(box);
+            const prevFocus = document.activeElement;
+            let done = false;
+            function close(result) {
+                if (done) return;
+                done = true;
+                dialogOpen = null;
+                document.removeEventListener('keydown', onKey, true);
+                back.remove();
+                try { if (prevFocus && prevFocus.focus) prevFocus.focus({ preventScroll: true }); } catch (err) { /* bo qua */ }
+                resolve(result);
+            }
+            function onKey(e) {
+                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(!!opts.alertOnly); }
+                else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); close(true); }
+            }
+            box.querySelector('.fe-dialog-ok').addEventListener('click', () => close(true));
+            if (cancelBtn) cancelBtn.addEventListener('click', () => close(false));
+            back.addEventListener('mousedown', e => { if (e.target === back) close(!!opts.alertOnly); });
+            document.addEventListener('keydown', onKey, true);
+            dialogOpen = close;
+            document.body.appendChild(back);
+            box.querySelector('.fe-dialog-ok').focus();
+        });
+    }
+    function confirmDialog(message, opts) { return dialog(message, opts); }
+    function alertDialog(message, opts) { return dialog(message, Object.assign({ alertOnly: true }, opts || {})); }
+
+    /** Gui lai form sau khi nguoi dung bam Dong y (chay lai validate va cac handler submit khac). */
+    function resubmit(f, btn) {
+        f.dataset.feConfirmed = '1';
+        if (f.requestSubmit) {
+            try { f.requestSubmit(btn && btn.form === f ? btn : undefined); return; } catch (err) { /* nut khong hop le -> submit thuong */ }
+        }
+        if (btn && btn.name) {
+            const h = document.createElement('input');
+            h.type = 'hidden'; h.name = btn.name; h.value = btn.value;
+            f.appendChild(h);
+        }
+        f.submit();
+    }
+
+    /** Dung trong onsubmit: onsubmit="return App.confirmSubmit(this, 'Cau hoi?')". */
+    function confirmSubmit(f, message, opts) {
+        if (f.dataset.feConfirmed === '1') { delete f.dataset.feConfirmed; return true; }
+        confirmDialog(message, opts).then(ok => { if (ok) resubmit(f, null); });
+        return false;
+    }
+
+    // alert() cu trong cac trang -> hop thong bao dep (khong chan trang)
+    window.alert = function (message) { alertDialog(message); };
+
+    // ---------------------------------------------------------------- hop nhap thong tin -> giao dien nhap rieng (data-form-page)
+    // Cac hop tao / sua (ban, khu vuc, mon, combo, ma giam gia, nhan su...) khong bat len de len danh sach nua:
+    // mo thanh mot man nhap rieng chiem ca vung noi dung, co nut "Quay lai danh sach" (nut Back cua trinh duyet cung dong duoc).
+    function fpPageTitle() {
+        const h = document.querySelector('.admin-page-title');
+        return h ? h.textContent.trim() : '';
+    }
+    function fpEnter(modal) {
+        let inherited = false;
+        document.querySelectorAll('.modal-backdrop.fp-mode.open').forEach(m => {
+            if (m === modal) return;
+            if (m._fpPushed) inherited = true;
+            m._fpSilent = true;
+            m._fpPushed = false;
+            m.classList.remove('open');
+        });
+        modal._fpOpen = true;
+        if (!inherited) modal._fpScroll = window.scrollY;
+        document.body.classList.add('fp-open');
+        const crumb = modal.querySelector('.fp-crumb');
+        const head = modal.querySelector('.modal-header h3, .modal-header h4');
+        if (crumb) crumb.textContent = fpPageTitle() + (head ? '  ›  ' + head.textContent.trim() : '');
+        window.scrollTo(0, 0);
+        if (inherited) {
+            modal._fpPushed = true;
+        } else {
+            try { history.pushState({ fp: modal.id || '1' }, ''); modal._fpPushed = true; } catch (e) { modal._fpPushed = false; }
+        }
+        const first = modal.querySelector('.modal-body input:not([type=hidden]):not([readonly]):not([disabled]):not([type=checkbox]):not([type=radio]):not([type=file]), .modal-body select, .modal-body textarea');
+        if (first) setTimeout(() => { try { first.focus({ preventScroll: true }); } catch (e) { /* bo qua */ } }, 40);
+    }
+    function fpLeave(modal) {
+        modal._fpOpen = false;
+        const silent = modal._fpSilent;
+        modal._fpSilent = false;
+        if (silent) return;
+        if (!document.querySelector('.modal-backdrop.fp-mode.open')) document.body.classList.remove('fp-open');
+        const popped = modal._fpPopped;
+        modal._fpPopped = false;
+        if (modal._fpPushed && !popped) {
+            modal._fpPushed = false;
+            try { history.back(); } catch (e) { /* bo qua */ }
+        }
+        modal._fpPushed = false;
+        const y = modal._fpScroll || 0;
+        setTimeout(() => window.scrollTo(0, y), 0);
+    }
+    function setupFormPages() {
+        const host = document.querySelector('.admin-content');
+        if (!host) return;
+        document.querySelectorAll('.modal-backdrop[data-form-page]').forEach(modal => {
+            if (modal._fpReady) return;
+            modal._fpReady = true;
+            modal.classList.add('fp-mode');
+            if (modal.parentNode !== host) host.insertBefore(modal, host.firstChild);
+            const dlg = modal.querySelector('.modal-dialog');
+            if (dlg && !modal.querySelector('.fp-back')) {
+                const bar = document.createElement('div');
+                bar.className = 'fp-back';
+                bar.innerHTML = '<button type="button" class="btn btn-outline btn-sm"><i class="fa-solid fa-arrow-left"></i> Quay lại danh sách</button><span class="fp-crumb"></span>';
+                bar.querySelector('button').addEventListener('click', () => modal.classList.remove('open'));
+                modal.insertBefore(bar, dlg);
+            }
+            new MutationObserver(() => {
+                const open = modal.classList.contains('open');
+                if (open && !modal._fpOpen) fpEnter(modal);
+                else if (!open && modal._fpOpen) fpLeave(modal);
+            }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+            if (modal.classList.contains('open')) fpEnter(modal);
+        });
+        if (!fpPopBound) {
+            fpPopBound = true;
+            window.addEventListener('popstate', () => {
+                document.querySelectorAll('.modal-backdrop.fp-mode.open').forEach(m => { m._fpPopped = true; m.classList.remove('open'); });
+            });
+        }
+    }
+    let fpPopBound = false;
+
+    // ---------------------------------------------------------------- thao tac khong tai lai trang (trang co [data-soft-region])
+    // Form POST duoc gui ngam: may chu xu ly va chuyen huong nhu cu, trang chi thay noi dung vung [data-soft-region]
+    // nen giu nguyen cho dang xem (khong nhay len dau, khong chop trang). Ket qua o trang khac -> chuyen trang nhu thuong.
+    let softBusy = false;
+    let liveReset = null;
+    function softRegion() { return document.querySelector('[data-soft-region]'); }
+    function softEligible(f) {
+        if (!softRegion() || !window.fetch || !window.DOMParser || !window.URLSearchParams) return false;
+        if (f.hasAttribute('data-no-soft') || (f.closest && f.closest('[data-no-soft]'))) return false;
+        const target = f.getAttribute('target');
+        if (target && target !== '_self') return false;
+        if ((f.getAttribute('method') || 'GET').toUpperCase() !== 'POST') return false;
+        try { if (new URL(f.action || location.href, location.href).origin !== location.origin) return false; } catch (e) { return false; }
+        return true;
+    }
+    function softBody(f, btn) {
+        let fd;
+        try { fd = btn ? new FormData(f, btn) : new FormData(f); } catch (e) {
+            fd = new FormData(f);
+            if (btn && btn.name) fd.append(btn.name, btn.value);
+        }
+        if ((f.getAttribute('enctype') || '').toLowerCase().indexOf('multipart') >= 0) return fd;
+        const p = new URLSearchParams();
+        fd.forEach((v, k) => { if (typeof v === 'string') p.append(k, v); });
+        return p;
+    }
+    function flashList(doc) {
+        const list = [];
+        doc.querySelectorAll('[data-flash-toast]').forEach(n => {
+            const msg = n.getAttribute('data-flash-message');
+            if (msg) list.push([n.getAttribute('data-flash-type') || 'info', msg]);
+        });
+        return list;
+    }
+    function softGo(res, doc) {
+        // Sang trang khac: giu thong bao cua may chu de hien o trang moi
+        try { const l = doc ? flashList(doc) : []; if (l.length) sessionStorage.setItem('softFlash', JSON.stringify(l)); } catch (e) { /* bo qua */ }
+        location.href = res.url;
+    }
+    function runRegionScripts(root, loaded) {
+        root.querySelectorAll('script').forEach(old => {
+            const src = old.getAttribute('src');
+            if (src) {
+                let abs = src;
+                try { abs = new URL(src, location.href).href; } catch (e) { /* bo qua */ }
+                if (loaded.has(abs)) return;
+            }
+            const s = document.createElement('script');
+            Array.prototype.forEach.call(old.attributes, a => s.setAttribute(a.name, a.value));
+            if (!src) s.textContent = old.textContent;
+            old.replaceWith(s);
+        });
+    }
+    function enhanceRegion(root) {
+        root.querySelectorAll('[data-modal-close]').forEach(btn => {
+            btn.addEventListener('click', () => { const b = btn.closest('.modal-backdrop'); if (b) b.classList.remove('open'); });
+        });
+        root.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+            backdrop.addEventListener('click', e => { if (e.target === backdrop && !backdrop.classList.contains('fp-mode')) backdrop.classList.remove('open'); });
+        });
+        if (typeof FormValidator !== 'undefined' && FormValidator.attach) {
+            root.querySelectorAll('form[data-validate="true"]').forEach(f => { try { FormValidator.attach(f); } catch (e) { /* bo qua */ } });
+        }
+        formatIsoDates(root);
+        translateStatuses(root);
+        paginateAll(root);
+        setupFormPages();
+    }
+    function swapRegion(doc, finalUrl) {
+        const region = softRegion();
+        const next = doc.querySelector('[data-soft-region]');
+        if (!region || !next) return false;
+        const y = window.scrollY;
+        const loaded = new Set(Array.prototype.map.call(document.querySelectorAll('script[src]'), s => s.src));
+        document.querySelectorAll('.modal-backdrop.open').forEach(m => { if (!m.classList.contains('fp-mode')) m.classList.remove('open'); });
+        if (dialogOpen) dialogOpen(false);
+        region.innerHTML = next.innerHTML;
+        if (doc.title) document.title = doc.title;
+        if (finalUrl && history.replaceState) {
+            try {
+                const u = new URL(finalUrl);
+                if (u.pathname === location.pathname) history.replaceState(history.state, '', u.pathname + u.search + location.hash);
+            } catch (e) { /* bo qua */ }
+        }
+        runRegionScripts(region, loaded);
+        enhanceRegion(region);
+        window.scrollTo(0, y);
+        flashList(doc).forEach(x => toast(x[1], x[0]));
+        if (liveReset) liveReset();
+        try { document.dispatchEvent(new CustomEvent('app:soft-swap', { detail: { region: region } })); } catch (e) { /* bo qua */ }
+        return true;
+    }
+    function softFetch(target, init) {
+        return fetch(target, Object.assign({ credentials: 'same-origin', redirect: 'follow', cache: 'no-store',
+            headers: { 'X-Soft-Request': '1' } }, init)).then(res => {
+            const ct = res.headers.get('content-type') || '';
+            if (ct.indexOf('text/html') < 0) return { res: res, doc: null };
+            return res.text().then(html => ({ res: res, doc: new DOMParser().parseFromString(html, 'text/html') }));
+        });
+    }
+    function softApply(r) {
+        let u = null;
+        try { u = new URL(r.res.url); } catch (e) { /* bo qua */ }
+        if (!r.doc || !r.res.ok || !u || u.pathname !== location.pathname || !r.doc.querySelector('[data-soft-region]')) {
+            softGo(r.res, r.doc);
+            return;
+        }
+        if (!swapRegion(r.doc, r.res.url)) softGo(r.res, r.doc);
+    }
+    function softSubmit(f, btn) {
+        if (softBusy) return;
+        const region = softRegion();
+        let body;
+        try { body = softBody(f, btn); } catch (e) { f.dataset.noSoftOnce = '1'; f.submit(); return; }
+        softBusy = true;
+        region.classList.add('soft-loading');
+        const buttons = Array.prototype.filter.call(f.querySelectorAll('button, input[type=submit]'), b => !b.disabled);
+        if (btn && buttons.indexOf(btn) < 0 && !btn.disabled) buttons.push(btn);
+        buttons.forEach(b => { b.disabled = true; });
+        let target = location.href;
+        try { target = new URL(f.getAttribute('action') || location.href, location.href).href; } catch (e) { /* bo qua */ }
+        softFetch(target, { method: 'POST', body: body })
+            .then(softApply)
+            .catch(() => { toast('Mất kết nối khi gửi thao tác. Kiểm tra mạng rồi thử lại (tải lại trang để xem kết quả).', 'error'); })
+            .finally(() => {
+                softBusy = false;
+                region.classList.remove('soft-loading');
+                buttons.forEach(b => { if (b.isConnected) b.disabled = false; });
+            });
+    }
+    /** Tai lai du lieu cua trang ma khong tai lai ca trang (dung cho cap nhat tu dong). */
+    function softReload() {
+        if (!softRegion() || !window.fetch || !window.DOMParser) { location.reload(); return; }
+        if (softBusy) return;
+        softBusy = true;
+        softFetch(location.href, { method: 'GET' })
+            .then(softApply)
+            .catch(() => { /* mat mang tam thoi: lan cap nhat sau thu lai */ })
+            .finally(() => { softBusy = false; });
+    }
+    // Pha bubble: chay sau xac nhan (capture), validate va handler submit rieng cua trang; ai da chan (preventDefault) thi bo qua
+    document.addEventListener('submit', function (e) {
+        const f = e.target;
+        if (e.defaultPrevented || !f || !f.getAttribute || !softEligible(f)) return;
+        if (f.dataset.noSoftOnce === '1') { delete f.dataset.noSoftOnce; return; }
+        e.preventDefault();
+        try { sessionStorage.removeItem('scrollY:' + location.pathname); } catch (err) { /* bo qua */ }
+        softSubmit(f, e.submitter || null);
+    });
+
     document.addEventListener('submit', function (e) {
         const f = e.target;
         if (!f || !f.getAttribute) return;
         const btn = e.submitter;
         const msg = (btn && btn.getAttribute && btn.getAttribute('data-confirm')) || checkinConfirmMessage(f) || f.getAttribute('data-confirm');
-        if (msg && !window.confirm(msg)) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            return;
+        if (msg) {
+            if (f.dataset.feConfirmed === '1') {
+                delete f.dataset.feConfirmed;
+            } else {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                const okText = (btn && btn.getAttribute && btn.getAttribute('data-confirm-ok')) || f.getAttribute('data-confirm-ok') || null;
+                confirmDialog(msg, { okText: okText }).then(ok => { if (ok) resubmit(f, btn); });
+                return;
+            }
         }
         try {
             if ((f.method || 'GET').toUpperCase() === 'POST') {
@@ -466,5 +793,6 @@ const App = (() => {
             }
         } catch (err) {}
     });
-    return { contextPath, url, formatVND, toast, fetchJson, openModal, closeModal, paginateAll, translateStatuses, formatIsoDates, PAGE_SIZE };
+    return { contextPath, url, formatVND, toast, fetchJson, openModal, closeModal, paginateAll, translateStatuses, formatIsoDates, PAGE_SIZE,
+        confirm: confirmDialog, alert: alertDialog, confirmSubmit, softReload };
 })();

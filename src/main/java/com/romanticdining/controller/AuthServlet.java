@@ -94,13 +94,26 @@ public class AuthServlet extends HttpServlet {
 
         try {
             User authenticated = authService.login(email, password);
+            boolean justEnabled = false;
             if (!authenticated.isCustomer() && authenticated.isStaff()) {
-                throw new BusinessException(
-                        "Tài khoản Quản lý / Nhân viên vui lòng đăng nhập tại Cổng Quản lý (/admin/login) hoặc Cổng Nhân viên (/staff/login).");
+                // Email nay dang la tai khoan noi bo, chua co ho so khach hang: hoi truoc, khach dong y thi mo them
+                // tai khoan khach (dung chung email + mat khau). Khong nhac gi toi trang quan ly / nhan vien o trang khach.
+                if (!"1".equals(req.getParameter("enableCustomer"))) {
+                    req.setAttribute("offerCustomerProfile", true);
+                    req.setAttribute("emailValue", email);
+                    req.setAttribute("returnUrl", returnUrl);
+                    req.setAttribute("pageTitle", "Đăng nhập khách hàng | L'Amour Dining");
+                    req.getRequestDispatcher("/WEB-INF/views/auth/login.jsp").forward(req, resp);
+                    return;
+                }
+                authenticated = authService.enableCustomerProfile(authenticated, "khách tự mở khi đăng nhập trang khách");
+                justEnabled = true;
             }
-            establishAuthenticatedSession(req, authenticated);
+            SessionKeys.setCustomerSession(req, authenticated);
 
-            FlashMessageUtil.setSuccess(req, "Chào mừng " + authenticated.getFullName() + " quay trở lại!");
+            FlashMessageUtil.setSuccess(req, justEnabled
+                    ? "Đã tạo tài khoản khách hàng cho email này. Chào mừng " + authenticated.getFullName() + "!"
+                    : "Chào mừng " + authenticated.getFullName() + " quay trở lại!");
             if (isSafeRelativeReturnUrl(returnUrl) && !returnUrl.startsWith("/admin") && !returnUrl.startsWith("/staff")) {
                 resp.sendRedirect(req.getContextPath() + returnUrl);
             } else {
@@ -133,7 +146,16 @@ public class AuthServlet extends HttpServlet {
                     fullName, email, phone, dob, password, confirmPassword
             );
 
-            HttpSession session = establishAuthenticatedSession(req, result.user());
+            if (result.otpCode() == null) {
+                // Email nhan su da co tai khoan: nhap dung mat khau cua email do -> mo them tai khoan khach, khong can OTP
+                SessionKeys.setCustomerSession(req, result.user());
+                FlashMessageUtil.setSuccess(req, "Đã tạo tài khoản khách hàng cho email này (dùng chung mật khẩu hiện tại). Chào mừng "
+                        + result.user().getFullName() + "!");
+                resp.sendRedirect(req.getContextPath() + "/home");
+                return;
+            }
+            SessionKeys.setCustomerSession(req, result.user());
+            HttpSession session = req.getSession(true);
             session.setAttribute("otpResendAvailableAt", System.currentTimeMillis() + 60_000L);
 
             int counterBookings = authService.countClaimableCounterBookings(phone);
@@ -254,7 +276,7 @@ public class AuthServlet extends HttpServlet {
             authService.logStaffLogout(u);
             SessionKeys.clearPortalSession(req, "staff");
             FlashMessageUtil.setInfo(req, "Đã đăng xuất khỏi trang Nhân viên.");
-            resp.sendRedirect(req.getContextPath() + "/staff/login");
+            resp.sendRedirect(req.getContextPath() + "/admin/login?portal=staff");
             return;
         }
         SessionKeys.clearPortalSession(req, "customer");

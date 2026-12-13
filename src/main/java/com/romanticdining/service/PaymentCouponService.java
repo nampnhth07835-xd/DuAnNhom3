@@ -64,7 +64,7 @@ public class PaymentCouponService {
             throw new BusinessException("Mã " + coupon.getCode() + " là voucher riêng của khách hàng khác.");
         }
         if (currentUserId != null && couponDAO.hasUserUsedCoupon(coupon.getCode(), currentUserId, null)) {
-            throw new BusinessException("Bạn đã dùng mã " + coupon.getCode() + " cho một đơn khác. Mỗi tài khoản chỉ dùng mỗi mã 1 lần.");
+            throw new BusinessException(CouponDAO.perUserLimitMessage(coupon));
         }
         BigDecimal safeSub = subtotal != null ? subtotal : BigDecimal.ZERO;
         if (safeSub.compareTo(coupon.getMinOrderValue()) < 0) {
@@ -101,6 +101,24 @@ public class PaymentCouponService {
         if ("FIXED".equalsIgnoreCase(c.getDiscountType())
                 && c.getDiscountValue().compareTo(new BigDecimal("1000")) < 0) {
             throw new BusinessException("Số tiền giảm cố định phải tối thiểu 1.000đ.");
+        }
+        BigDecimal moneyCap = new BigDecimal("100000000");
+        if ("FIXED".equalsIgnoreCase(c.getDiscountType()) && c.getDiscountValue().compareTo(moneyCap) > 0) {
+            throw new BusinessException("Số tiền giảm cố định tối đa 100.000.000đ.");
+        }
+        if (c.getMinOrderValue() != null && c.getMinOrderValue().compareTo(moneyCap) > 0) {
+            throw new BusinessException("Đơn hàng tối thiểu không được vượt quá 100.000.000đ.");
+        }
+        if (c.getMaxDiscountAmount() != null && c.getMaxDiscountAmount().signum() > 0
+                && (c.getMaxDiscountAmount().compareTo(new BigDecimal("1000")) < 0 || c.getMaxDiscountAmount().compareTo(moneyCap) > 0)) {
+            throw new BusinessException("Mức giảm tối đa phải từ 1.000đ đến 100.000.000đ (để trống nếu không giới hạn).");
+        }
+        // usage_limit = so luot CON LAI (moi lan dung tru 1): sua ma da het luot thi duoc de 0
+        if (c.getUsageLimit() < (c.getCouponId() > 0 ? 0 : 1) || c.getUsageLimit() > 100000) {
+            throw new BusinessException("Số lượt sử dụng tối đa phải từ 1 đến 100.000.");
+        }
+        if (c.getPerUserLimit() < 1 || c.getPerUserLimit() > 100) {
+            throw new BusinessException("Số lần mỗi khách được dùng phải từ 1 đến 100.");
         }
         if (c.getStartDate() == null || c.getEndDate() == null || !c.getEndDate().isAfter(c.getStartDate())) {
             throw new BusinessException("Thời gian kết thúc phải sau thời gian bắt đầu.");
@@ -294,7 +312,7 @@ public class PaymentCouponService {
     public List<Coupon> getCouponsForBooking(Booking booking, BookingBillSummary bill) throws SQLException {
         if (booking == null || booking.getUserId() <= 0) return List.of();
         BigDecimal subtotal = bill != null ? bill.getSubtotalBeforeDiscount() : BigDecimal.ZERO;
-        return couponDAO.findWalletForUser(booking.getUserId(), subtotal);
+        return couponDAO.findWalletForUser(booking.getUserId(), subtotal, bill != null ? bill.getDecorCost() : null);
     }
 
     /** Voucher trong kho cua khach, ma ngon nhat dau tien. */
@@ -315,6 +333,18 @@ public class PaymentCouponService {
         if (ValidationUtil.isBlank(code)) throw new BusinessException("Vui lòng chọn hoặc nhập mã giảm giá.");
         try {
             return bookingDAO.applyCouponToBooking(bookingId, code.trim().toUpperCase(), actorStaffId);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ex.getMessage(), ex);
+        }
+    }
+
+    public String getAppliedCouponCode(int bookingId) throws SQLException {
+        return couponDAO.findAppliedCode(bookingId);
+    }
+
+    public void removeCouponFromBooking(int bookingId, Integer actorStaffId) throws SQLException {
+        try {
+            bookingDAO.removeCouponFromBooking(bookingId, actorStaffId);
         } catch (IllegalArgumentException ex) {
             throw new BusinessException(ex.getMessage(), ex);
         }
@@ -415,7 +445,11 @@ public class PaymentCouponService {
         return part;
     }
 
-    private static final BigDecimal MAX_CASH_EXCESS = new BigDecimal("100000000");
+    /**
+     * Tien thua tra khach phai DUOI 500.000 d (to tien lon nhat): neu thua tu 500.000 tro len thi khach
+     * da dua du mot to 500.000 khong can thiet -> gan nhu chac chan nhap nham (VD go thua so 0).
+     */
+    private static final BigDecimal MAX_CASH_EXCESS = new BigDecimal("499999");
 
     private static void validateCashReceivedBounds(BigDecimal cashReceived, BigDecimal due) {
         if (cashReceived == null || cashReceived.compareTo(due) < 0) {
@@ -423,8 +457,8 @@ public class PaymentCouponService {
         }
         BigDecimal maxAllowed = due.add(MAX_CASH_EXCESS);
         if (cashReceived.compareTo(maxAllowed) > 0) {
-            throw new BusinessException("Số tiền khách đưa không hợp lệ (tối đa "
-                    + String.format("%,d", maxAllowed.longValue()).replace(',', '.') + "đ). Vui lòng kiểm tra lại.");
+            throw new BusinessException("Tiền thừa trả khách phải dưới 500.000đ. Khách đưa tối đa "
+                    + String.format("%,d", maxAllowed.longValue()).replace(',', '.') + "đ, vui lòng kiểm tra lại số tiền.");
         }
     }
 

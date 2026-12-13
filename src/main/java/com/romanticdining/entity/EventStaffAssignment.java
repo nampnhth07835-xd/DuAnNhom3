@@ -16,6 +16,7 @@ public class EventStaffAssignment implements Serializable {
     private int staffId;
     private String assignedRole; // EVENT_LEAD (Phu trach chinh) | con lai = Nhan vien ho tro
     private LocalDateTime assignedAt;
+    private LocalDateTime completedAt; // null = dang phuc vu; co gia tri = don da hoan tat, ket thuc phan cong
 
     // Transient joined display fields
     private String staffName;
@@ -74,4 +75,8 @@ public class EventStaffAssignment implements Serializable {
         if ("EVENT_LEAD".equals(assignedRole)) return "Phụ trách chính";
         return "Nhân viên hỗ trợ";
     }
+
+    public LocalDateTime getCompletedAt() { return completedAt; }
+    public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
+    public boolean isCompleted() { return completedAt != null; }
 }

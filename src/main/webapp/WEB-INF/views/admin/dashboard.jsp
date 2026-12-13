@@ -106,14 +106,14 @@
                     <div class="card-body">
                         <div class="feature-icon"><i class="fa-solid fa-user-gear"></i></div>
                         <h4 class="mb-0">Nhân sự</h4>
-                        <p class="text-muted mt-1 mb-0" style="font-size: 0.84rem;">Tạo tài khoản nhân viên, cập nhật và quản lý trạng thái.</p>
+                        <p class="text-muted mt-1 mb-0" style="font-size: 0.84rem;">Tạo tài khoản, sửa thông tin, phân quyền Nhân viên / Quản trị viên, khóa tài khoản.</p>
                     </div>
                 </a>
-                <a href="${ctx}/admin/roles" class="card card-hover">
+                <a href="${ctx}/admin/audit-logs" class="card card-hover">
                     <div class="card-body">
-                        <div class="feature-icon"><i class="fa-solid fa-shield-halved"></i></div>
-                        <h4 class="mb-0">Phân quyền RBAC</h4>
-                        <p class="text-muted mt-1 mb-0" style="font-size: 0.84rem;">Gán &amp; thay đổi vai trò ADMIN, lễ tân, trang trí, đầu bếp...</p>
+                        <div class="feature-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                        <h4 class="mb-0">Nhật ký thao tác</h4>
+                        <p class="text-muted mt-1 mb-0" style="font-size: 0.84rem;">Xem ai đã làm gì, lúc nào trên hệ thống.</p>
                     </div>
                 </a>
             </c:if>

@@ -183,7 +183,8 @@ public class ReviewComplaintService {
         }
         if (complainantId != null) {
             if (issuesCoupon(type) && comp.getVoucherCode() != null) {
-                CustomerEmailService.voucherGranted(complainantId, comp.getVoucherCode(), amount, comp.getResolutionNote());
+                CustomerEmailService.voucherGranted(complainantId, comp.getVoucherCode(), amount, comp.getResolutionNote(),
+                        "FREE_DECOR_NEXT_TIME".equals(type));
             } else {
                 CustomerEmailService.complaintResolved(complainantId,
                         "REFUND_PARTIAL".equals(type) ? "Hoàn tiền một phần" : type, amount, comp.getResolutionNote());

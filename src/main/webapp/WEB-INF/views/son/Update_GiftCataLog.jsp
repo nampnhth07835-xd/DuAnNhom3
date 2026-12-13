@@ -68,7 +68,7 @@
                             <label class="form-label">Giá bán (VNĐ) <span class="required">*</span></label>
                             <div class="son-price">
                                 <input id="fPrice" name="price" type="number" class="form-control" value="${gift_cata.price.longValue()}"
-                                       min="1000" step="1000" placeholder="500000" required>
+                                       min="1000" max="50000000" step="1000" placeholder="500000" required>
                                 <span>đ</span>
                             </div>
                         </div>

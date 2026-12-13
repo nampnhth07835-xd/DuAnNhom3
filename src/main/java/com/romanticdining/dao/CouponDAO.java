@@ -19,7 +19,8 @@ import java.util.List;
 public class CouponDAO extends BaseDAO {
 
     public List<Coupon> findAll() throws SQLException {
-        String sql = "SELECT * FROM [coupons] ORDER BY [coupon_id] DESC";
+        String sql = "SELECT c.*, (SELECT COUNT(*) FROM [bookings] b WHERE b.[applied_coupon_code] = c.[code]"
+                + " AND b.[booking_status] <> 'CANCELLED') AS used_count FROM [coupons] c ORDER BY c.[coupon_id] DESC";
         List<Coupon> list = new ArrayList<>();
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -52,13 +53,16 @@ public class CouponDAO extends BaseDAO {
      */
     public List<Coupon> findAvailableForUser(Integer userId, BigDecimal subtotal) throws SQLException {
         String sql = """
-                SELECT * FROM [coupons]
-                WHERE [start_date] <= GETDATE() AND [end_date] >= GETDATE() AND [usage_limit] > 0
-                  AND ISNULL([is_active], 1) = 1
-                  AND ([assigned_user_id] IS NULL OR [assigned_user_id] = ?)
-                  -- Moi tai khoan chi dung moi ma 1 lan (don da huy duoc hoan luot nen khong tinh)
-                  AND NOT EXISTS (SELECT 1 FROM [bookings] ub WHERE ub.[user_id] = ? AND ub.[applied_coupon_code] = [coupons].[code]
-                                  AND ub.[booking_status] <> 'CANCELLED')
+                SELECT * FROM (
+                    SELECT c.*, (SELECT COUNT(*) FROM [bookings] ub WHERE ub.[user_id] = ? AND ub.[applied_coupon_code] = c.[code]
+                                 AND ub.[booking_status] <> 'CANCELLED') AS user_used_count
+                    FROM [coupons] c
+                    WHERE c.[start_date] <= GETDATE() AND c.[end_date] >= GETDATE() AND c.[usage_limit] > 0
+                      AND ISNULL(c.[is_active], 1) = 1
+                      AND (c.[assigned_user_id] IS NULL OR c.[assigned_user_id] = ?)
+                ) x
+                -- Moi tai khoan dung moi ma toi da per_user_limit lan (don da huy duoc hoan luot nen khong tinh)
+                WHERE x.[user_used_count] < ISNULL(x.[per_user_limit], 1)
                 """;
         List<Coupon> list = new ArrayList<>();
         try (Connection conn = DBContext.getConnection();
@@ -88,17 +92,26 @@ public class CouponDAO extends BaseDAO {
     }
 
     public List<Coupon> findWalletForUser(int userId, BigDecimal subtotal) throws SQLException {
+        return findWalletForUser(userId, subtotal, null);
+    }
+
+    /** decorCost: tien trang tri cua don dang xet (uoc tinh dung muc giam cua voucher "chi tru tien trang tri"). */
+    public List<Coupon> findWalletForUser(int userId, BigDecimal subtotal, BigDecimal decorCost) throws SQLException {
         String sql = """
-                SELECT c.* FROM [coupons] c
-                WHERE c.[start_date] <= GETDATE() AND c.[end_date] >= GETDATE() AND c.[usage_limit] > 0
-                  AND ISNULL(c.[is_active], 1) = 1
-                  AND (c.[assigned_user_id] = ? OR EXISTS (
-                        SELECT 1 FROM [user_claimed_vouchers] ucv
-                        WHERE ucv.[user_id] = ? AND ucv.[coupon_id] = c.[coupon_id]
-                  ))
-                  AND NOT EXISTS (SELECT 1 FROM [bookings] ub WHERE ub.[user_id] = ? AND ub.[applied_coupon_code] = c.[code]
-                                  AND ub.[booking_status] <> 'CANCELLED')
-                ORDER BY c.[end_date] ASC
+                SELECT * FROM (
+                    SELECT c.*, (SELECT COUNT(*) FROM [bookings] ub WHERE ub.[user_id] = ? AND ub.[applied_coupon_code] = c.[code]
+                                 AND ub.[booking_status] <> 'CANCELLED') AS user_used_count
+                    FROM [coupons] c
+                    WHERE c.[start_date] <= GETDATE() AND c.[end_date] >= GETDATE() AND c.[usage_limit] > 0
+                      AND ISNULL(c.[is_active], 1) = 1
+                      AND (c.[assigned_user_id] = ? OR EXISTS (
+                            SELECT 1 FROM [user_claimed_vouchers] ucv
+                            WHERE ucv.[user_id] = ? AND ucv.[coupon_id] = c.[coupon_id]
+                      ))
+                ) x
+                -- Moi tai khoan dung moi ma toi da per_user_limit lan (don da huy duoc hoan luot nen khong tinh)
+                WHERE x.[user_used_count] < ISNULL(x.[per_user_limit], 1)
+                ORDER BY x.[end_date] ASC
                 """;
         List<Coupon> list = new ArrayList<>();
         try (Connection conn = DBContext.getConnection();
@@ -113,7 +126,7 @@ public class CouponDAO extends BaseDAO {
         BigDecimal base = subtotal != null && subtotal.signum() > 0 ? subtotal : new BigDecimal("1000000");
         for (Coupon c : list) {
             boolean eligible = base.compareTo(c.getMinOrderValue()) >= 0;
-            c.setEstimatedDiscount(eligible ? calculateDiscountAmount(c, base) : BigDecimal.ZERO);
+            c.setEstimatedDiscount(eligible ? calculateDiscountAmount(c, base, decorCost) : BigDecimal.ZERO);
         }
         list.sort((a, b) -> {
             int cmp = b.getEstimatedDiscount().compareTo(a.getEstimatedDiscount());
@@ -136,7 +149,7 @@ public class CouponDAO extends BaseDAO {
             throw new IllegalArgumentException("Mã '" + code + "' là voucher riêng của tài khoản khác.");
         }
         if (hasUserUsedCoupon(code, userId, null)) {
-            throw new IllegalArgumentException("Bạn đã sử dụng mã '" + code + "' cho một đơn đặt bàn khác.");
+            throw new IllegalArgumentException(perUserLimitMessage(c));
         }
         String checkSql = "SELECT 1 FROM [user_claimed_vouchers] WHERE [user_id] = ? AND [coupon_id] = ?";
         try (Connection conn = DBContext.getConnection();
@@ -189,6 +202,12 @@ public class CouponDAO extends BaseDAO {
      */
     public BigDecimal consumeCouponInTransaction(Connection conn, String code, BigDecimal subtotal, Integer userId)
             throws SQLException {
+        return consumeCouponInTransaction(conn, code, subtotal, userId, null);
+    }
+
+    /** decorCost: tien trang tri cua don - ma "chi tru tien trang tri" chi giam trong khoan nay. */
+    public BigDecimal consumeCouponInTransaction(Connection conn, String code, BigDecimal subtotal, Integer userId,
+                                                 BigDecimal decorCost) throws SQLException {
         if (code == null || code.isBlank()) return BigDecimal.ZERO;
         String lockSql = """
                 SELECT * FROM [coupons] WITH (UPDLOCK, HOLDLOCK)
@@ -212,13 +231,17 @@ public class CouponDAO extends BaseDAO {
             throw new IllegalArgumentException("Mã " + coupon.getCode() + " là voucher riêng của khách hàng khác.");
         }
         if (userId != null && hasUserUsedCoupon(conn, coupon.getCode(), userId, null)) {
-            throw new IllegalArgumentException("Khách đã dùng mã " + coupon.getCode() + " cho một đơn khác. Mỗi tài khoản chỉ dùng mỗi mã 1 lần.");
+            throw new IllegalArgumentException(perUserLimitMessage(coupon));
         }
         if (subtotal.compareTo(coupon.getMinOrderValue()) < 0) {
             throw new IllegalArgumentException("Đơn đặt bàn chưa đạt giá trị tối thiểu để áp dụng mã " + coupon.getCode() + ".");
         }
 
-        BigDecimal discount = calculateDiscountAmount(coupon, subtotal);
+        if (coupon.isDecorOnly() && (decorCost == null || decorCost.signum() <= 0)) {
+            throw new IllegalArgumentException("Mã " + coupon.getCode() + " là voucher miễn phí trang trí, chỉ trừ vào tiền trang trí. "
+                    + "Đơn này chưa chọn chủ đề / gói trang trí nên chưa dùng được mã.");
+        }
+        BigDecimal discount = calculateDiscountAmount(coupon, subtotal, decorCost);
 
         try (PreparedStatement ps = conn.prepareStatement(
                 "UPDATE [coupons] SET [usage_limit] = [usage_limit] - 1 WHERE [coupon_id] = ?")) {
@@ -254,6 +277,17 @@ public class CouponDAO extends BaseDAO {
         }
     }
 
+    /** Ma giam gia dang gan voi don (null neu chua ap). */
+    public String findAppliedCode(int bookingId) throws SQLException {
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT [applied_coupon_code] FROM [bookings] WHERE [booking_id] = ?")) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
+    }
+
     /** Ghi nhan ma giam gia da ap cho don (de hoan luot khi huy). */
     public void markCouponAppliedInTransaction(Connection conn, int bookingId, String code) throws SQLException {
         if (code == null || code.isBlank()) return;
@@ -272,19 +306,45 @@ public class CouponDAO extends BaseDAO {
         }
     }
 
+    /**
+     * Khach da dung ma du so lan cho phep chua (cot per_user_limit, mac dinh 1).
+     * Dem cac don chua huy cua khach dang gan ma (don huy duoc hoan luot).
+     */
     public boolean hasUserUsedCoupon(Connection conn, String code, int userId, Integer excludeBookingId) throws SQLException {
         if (code == null || code.isBlank()) return false;
+        return userUsageCount(conn, code, userId, excludeBookingId) >= perUserLimitOf(conn, code);
+    }
+
+    /** So don chua huy cua khach dang / da dung ma. */
+    public int userUsageCount(Connection conn, String code, int userId, Integer excludeBookingId) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement("""
-                SELECT TOP 1 1 FROM [bookings]
+                SELECT COUNT(*) FROM [bookings]
                 WHERE [user_id] = ? AND [applied_coupon_code] = ? AND [booking_status] <> 'CANCELLED' AND [booking_id] <> ?
                 """)) {
             ps.setInt(1, userId);
             ps.setString(2, code.trim().toUpperCase());
             ps.setInt(3, excludeBookingId != null ? excludeBookingId : -1);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
+                return rs.next() ? rs.getInt(1) : 0;
             }
         }
+    }
+
+    /** So lan toi da moi tai khoan duoc dung ma (CSDL cu chua co cot -> 1). */
+    public int perUserLimitOf(Connection conn, String code) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM [coupons] WHERE [code] = ?")) {
+            ps.setString(1, code.trim().toUpperCase());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapCoupon(rs).getPerUserLimit() : 1;
+            }
+        }
+    }
+
+    /** Cau bao loi khi khach da dung ma du so lan. */
+    public static String perUserLimitMessage(Coupon c) {
+        int lim = Math.max(1, c.getPerUserLimit());
+        return "Tài khoản đã dùng mã " + c.getCode() + " đủ " + lim + " lần. Mỗi tài khoản chỉ được dùng mã này tối đa "
+                + lim + " lần (đơn đã hủy được trả lại lượt).";
     }
 
     /**
@@ -321,9 +381,10 @@ public class CouponDAO extends BaseDAO {
         if (coupon == null) return; // ma da bi xoa: giu nguyen muc giam cu
         BigDecimal subtotal;
         BigDecimal current;
+        BigDecimal decor;
         try (PreparedStatement ps = conn.prepareStatement("""
                 SELECT ([table_surcharge] + [decor_cost] + [cake_cost] + [gift_cost] + [menu_cost] + [photography_cost]) AS subtotal,
-                       [discount_amount]
+                       [discount_amount], [decor_cost]
                 FROM [booking_bill_summaries] WITH (UPDLOCK) WHERE [booking_id] = ?
                 """)) {
             ps.setInt(1, bookingId);
@@ -331,10 +392,11 @@ public class CouponDAO extends BaseDAO {
                 if (!rs.next()) return;
                 subtotal = getBigDecimalOrZero(rs, "subtotal");
                 current = getBigDecimalOrZero(rs, "discount_amount");
+                decor = getBigDecimalOrZero(rs, "decor_cost");
             }
         }
         BigDecimal discount = subtotal.compareTo(coupon.getMinOrderValue()) < 0
-                ? BigDecimal.ZERO : calculateDiscountAmount(coupon, subtotal);
+                ? BigDecimal.ZERO : calculateDiscountAmount(coupon, subtotal, decor);
         if (discount.compareTo(current) == 0) return;
         try (PreparedStatement ps = conn.prepareStatement("""
                 UPDATE s
@@ -358,8 +420,20 @@ public class CouponDAO extends BaseDAO {
     }
 
     public static BigDecimal calculateDiscountAmount(Coupon coupon, BigDecimal subtotal) {
+        return calculateDiscountAmount(coupon, subtotal, null);
+    }
+
+    /**
+     * @param decorCost tien trang tri cua don. Ma "chi tru tien trang tri" (applies_to = DECOR) giam toi da bang khoan nay,
+     *                  khong tru tien ban / mon / banh / qua. null = chua biet (chi uoc tinh): tinh tren tam tinh.
+     */
+    public static BigDecimal calculateDiscountAmount(Coupon coupon, BigDecimal subtotal, BigDecimal decorCost) {
         if (coupon == null || subtotal == null || subtotal.compareTo(BigDecimal.ZERO) <= 0) {
             return BigDecimal.ZERO;
+        }
+        if (coupon.isDecorOnly() && decorCost != null) {
+            subtotal = decorCost.min(subtotal);
+            if (subtotal.signum() <= 0) return BigDecimal.ZERO;
         }
         BigDecimal discount;
         if ("PERCENT".equalsIgnoreCase(coupon.getDiscountType())) {
@@ -385,7 +459,7 @@ public class CouponDAO extends BaseDAO {
                 String sql = """
                         UPDATE [coupons]
                         SET [code] = ?, [discount_type] = ?, [discount_value] = ?, [min_order_value] = ?,
-                            [start_date] = ?, [end_date] = ?, [usage_limit] = ?, [max_discount_amount] = ?
+                            [start_date] = ?, [end_date] = ?, [usage_limit] = ?, [max_discount_amount] = ?, [per_user_limit] = ?
                         WHERE [coupon_id] = ?
                         """;
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -397,7 +471,8 @@ public class CouponDAO extends BaseDAO {
                     setNullableTimestamp(ps, 6, c.getEndDate());
                     ps.setInt(7, c.getUsageLimit());
                     ps.setBigDecimal(8, c.getMaxDiscountAmount());
-                    ps.setInt(9, c.getCouponId());
+                    ps.setInt(9, Math.max(1, c.getPerUserLimit()));
+                    ps.setInt(10, c.getCouponId());
                     ps.executeUpdate();
                 }
                 logStaffAudit(conn, actorStaffId, "UPDATE", "coupons", c.getCouponId(),
@@ -405,8 +480,8 @@ public class CouponDAO extends BaseDAO {
             } else {
                 String sql = """
                         INSERT INTO [coupons]
-                            ([code], [discount_type], [discount_value], [min_order_value], [start_date], [end_date], [usage_limit], [max_discount_amount])
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                            ([code], [discount_type], [discount_value], [min_order_value], [start_date], [end_date], [usage_limit], [max_discount_amount], [per_user_limit])
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """;
                 int newId;
                 try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -418,6 +493,7 @@ public class CouponDAO extends BaseDAO {
                     setNullableTimestamp(ps, 6, c.getEndDate());
                     ps.setInt(7, c.getUsageLimit());
                     ps.setBigDecimal(8, c.getMaxDiscountAmount());
+                    ps.setInt(9, Math.max(1, c.getPerUserLimit()));
                     ps.executeUpdate();
                     try (ResultSet keys = ps.getGeneratedKeys()) {
                         newId = keys.next() ? keys.getInt(1) : 0;
@@ -478,6 +554,11 @@ public class CouponDAO extends BaseDAO {
         } catch (SQLException ignored) {
             c.setEnabled(true);
         }
+        // Cot moi / cot tinh them (co the khong co trong cau truy van)
+        try { c.setPerUserLimit(Math.max(1, rs.getInt("per_user_limit"))); } catch (SQLException ignored) { c.setPerUserLimit(1); }
+        try { c.setUsedCount(rs.getInt("used_count")); } catch (SQLException ignored) { }
+        try { c.setUserUsedCount(rs.getInt("user_used_count")); } catch (SQLException ignored) { }
+        try { c.setAppliesTo(rs.getString("applies_to")); } catch (SQLException ignored) { }
         return c;
     }
 }

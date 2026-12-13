@@ -95,10 +95,11 @@
                                         <div>
                                             <strong><c:out value="${a.staffName}"/></strong>
                                             <span class="badge badge-info"><c:out value="${a.assignedRoleLabel}"/></span>
+                                            <c:if test="${a.completed}"><span class="badge badge-success" title="Đơn đã thanh toán đủ và phục vụ xong"><i class="fa-solid fa-flag-checkered"></i> Đã hoàn tất</span></c:if>
                                             <div class="text-muted" style="font-size: 0.76rem;"><c:out value="${a.staffEmail}"/></div>
                                         </div>
                                         <c:if test="${portal == 'admin'}">
-                                        <form method="post" action="${ctx}${portal == 'staff' ? '/staff/assignments' : '/admin/events'}" onsubmit="return confirm('Gỡ phân công nhân sự này?');">
+                                        <form method="post" action="${ctx}${portal == 'staff' ? '/staff/assignments' : '/admin/events'}" data-confirm="Gỡ phân công nhân sự này?">
                                             <input type="hidden" name="action" value="removeAssignment">
                                             <input type="hidden" name="bookingId" value="${booking.bookingId}">
                                             <input type="hidden" name="assignmentId" value="${a.assignmentId}">
@@ -154,7 +155,7 @@
                                             </div>
                                         </div>
                                         <c:if test="${portal == 'admin'}">
-                                        <form method="post" action="${ctx}${portal == 'staff' ? '/staff/assignments' : '/admin/events'}" onsubmit="return confirm('Xóa hạng mục này?');">
+                                        <form method="post" action="${ctx}${portal == 'staff' ? '/staff/assignments' : '/admin/events'}" data-confirm="Xóa hạng mục này?">
                                             <input type="hidden" name="action" value="deleteChecklist">
                                             <input type="hidden" name="bookingId" value="${booking.bookingId}">
                                             <input type="hidden" name="checklistId" value="${ck.checklistId}">

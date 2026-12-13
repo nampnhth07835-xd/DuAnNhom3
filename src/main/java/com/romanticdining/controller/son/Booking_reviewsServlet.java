@@ -89,6 +89,15 @@ public class Booking_reviewsServlet extends BaseAdminServlet {
                 back = "/admin/review_photo/view-update?reviewId=" + reviewId;
                 String text = request.getParameter("reviewResponse");
                 reviewRepo.respond(reviewId, text, getCurrentUserId(request));
+                if (text != null && !text.isBlank()) {
+                    // Bao khach qua email; link xem lai: khach co tai khoan vao chi tiet don, khach tai quan dung /review
+                    Booking_reviews r = reviewRepo.getOne(reviewId);
+                    if (r != null) {
+                        String link = com.romanticdining.config.AppConfig.getPublicBaseUrl(request)
+                                + "/review?code=" + (r.getBookingCode() != null ? r.getBookingCode() : "");
+                        com.romanticdining.service.CustomerEmailService.reviewResponded(r.getBookingId(), text, link);
+                    }
+                }
                 FlashMessageUtil.setSuccess(request, text == null || text.isBlank()
                         ? "Đã bỏ phản hồi của đánh giá #" + reviewId + "."
                         : "Đã gửi phản hồi cho đánh giá #" + reviewId + ".");

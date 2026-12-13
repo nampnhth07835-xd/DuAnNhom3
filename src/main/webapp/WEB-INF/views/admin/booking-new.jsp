@@ -70,6 +70,16 @@
     .nb-mode strong { display: block; font-size: 0.92rem; }
     .nb-mode small { display: block; font-size: 0.78rem; color: var(--color-text-muted); }
     .nb-mode.active { border-color: var(--color-primary); background: var(--color-primary-soft); box-shadow: 0 0 0 2px var(--color-primary-soft); }
+    .nb-queue { border: 1px solid #F3D9A4; background: #FFFBEB; border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; display: grid; gap: 10px; }
+    .nb-queue-head { display: flex; gap: 12px; align-items: flex-start; }
+    .nb-queue-head > i { font-size: 1.3rem; color: #B7791F; margin-top: 2px; }
+    .nb-queue-head strong { color: #7A4B00; }
+    .nb-queue-sub { font-size: 0.84rem; color: #6B5B57; }
+    .nb-queue-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .nb-queue-item { border: 1px solid #F3D9A4; background: #FFF; border-radius: 999px; padding: 3px 10px; font-size: 0.8rem; color: #4A3B36; }
+    .nb-queue-item.prio { border-color: #D4A017; background: #FEF3C7; }
+    .nb-queue-actions { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+    .nb-queue-override { display: inline-flex; gap: 6px; align-items: center; font-size: 0.84rem; margin: 0; cursor: pointer; }
 </style>
 
 <div class="admin-main">
@@ -90,6 +100,37 @@
             <input type="hidden" name="action" value="counterBooking">
             <input type="hidden" name="depositMode" id="nbDepositMode" value="REQUIRED">
             <input type="hidden" name="bookingMode" value="${isStaffPortal ? 'walkin' : 'customer'}">
+
+            <%-- Khach vang lai va hang cho: khach lay so truoc duoc xep ban truoc --%>
+            <c:if test="${isStaffPortal and not empty waitingQueue}">
+                <div class="nb-queue" id="nbQueue">
+                    <div class="nb-queue-head">
+                        <i class="fa-solid fa-people-line"></i>
+                        <div>
+                            <strong>Hàng chờ đang có ${fn:length(waitingQueue)} khách</strong>
+                            <div class="nb-queue-sub">Khách vãng lai đến sau phải lấy số chờ sau họ. Chỉ xếp bàn ngay khi bàn này không vừa khách nào đang chờ, hoặc chính khách này đang cầm số chờ.</div>
+                        </div>
+                    </div>
+                    <div class="nb-queue-list">
+                        <c:forEach var="w" items="${waitingQueue}" varStatus="ws">
+                            <c:if test="${ws.index < 6}">
+                                <span class="nb-queue-item ${w.priority ? 'prio' : ''}" data-phone="<c:out value='${w.phone}'/>" data-guests="${w.guestCount}" data-code="<c:out value='${w.ticketCode}'/>" data-wait="${w.waitedMin}">
+                                    <strong><c:if test="${w.priority}">★</c:if><c:out value="${w.ticketCode}"/></strong> · <c:out value="${w.customerName}"/> · ${w.guestCount} khách · chờ ${w.waitedMin} phút
+                                </span>
+                            </c:if>
+                        </c:forEach>
+                        <c:forEach var="w" items="${waitingQueue}" varStatus="ws">
+                            <c:if test="${ws.index >= 6}"><span class="nb-queue-item" hidden data-phone="<c:out value='${w.phone}'/>" data-guests="${w.guestCount}" data-code="<c:out value='${w.ticketCode}'/>" data-wait="${w.waitedMin}"></span></c:if>
+                        </c:forEach>
+                        <c:if test="${fn:length(waitingQueue) > 6}"><span class="text-muted" style="font-size: 0.8rem;">và ${fn:length(waitingQueue) - 6} khách khác</span></c:if>
+                    </div>
+                    <div class="nb-queue-actions">
+                        <button type="button" class="btn btn-gold btn-sm" id="nbToWaitlist"><i class="fa-solid fa-ticket"></i> Cấp số chờ cho khách này</button>
+                        <label class="nb-queue-override"><input type="checkbox" name="waitlistOverride" value="1" id="nbWaitOverride">
+                            Vẫn xếp bàn ngay (đã báo khách đang chờ, hoặc bàn này không hợp với họ)</label>
+                    </div>
+                </div>
+            </c:if>
 
             <div class="nb-grid">
                 <div style="display: grid; gap: 16px;">
@@ -881,6 +922,31 @@
     const MAX_CHAIRS = Number('${maxExtraChairs}' || 0);
     function checkedExtras() { return Array.from(document.querySelectorAll('#nbExtraList input[name="extraTableIds"]:checked')); }
     function guestsNow() { return Number(el('nbGuests').value || 1); }
+    function onlyDigits(s) { return String(s || '').replace(/\D/g, ''); }
+    function walkInQueueIssue() {
+        const items = Array.from(document.querySelectorAll('#nbQueue .nb-queue-item'));
+        if (!items.length || (el('nbWaitOverride') && el('nbWaitOverride').checked)) return '';
+        const phone = onlyDigits(el('nbPhone').value);
+        if (phone && items.some(x => onlyDigits(x.dataset.phone) === phone)) return ''; // chinh khach nay dang cam so
+        const seats = seatsNow();
+        const fit = items.filter(x => !seats || Number(x.dataset.guests) <= seats);
+        if (!fit.length) return '';
+        return 'Đang có ' + fit.length + ' khách trong hàng chờ vừa bàn này ('
+            + fit.slice(0, 3).map(x => x.dataset.code + ' · ' + x.dataset.guests + ' khách · chờ ' + x.dataset.wait + ' phút').join(', ')
+            + (fit.length > 3 ? ', ...' : '') + '). Khách vãng lai đến sau cần lấy số chờ sau họ: bấm "Cấp số chờ cho khách này". '
+            + 'Nếu có lý do xếp ngay (khách đang chờ đồng ý, bàn không hợp với họ...), tích "Vẫn xếp bàn ngay" rồi đặt lại.';
+    }
+    if (el('nbToWaitlist')) {
+        el('nbToWaitlist').addEventListener('click', function () {
+            // Mang ten / SDT / so khach sang trang Hang cho (khong dua thong tin khach len URL)
+            try {
+                sessionStorage.setItem('wlPrefill', JSON.stringify({
+                    name: el('nbName').value.trim(), phone: el('nbPhone').value.replace(/\s+/g, ''), guests: guestsNow()
+                }));
+            } catch (err) { /* bo qua */ }
+            location.href = '${ctx}${portalBase}/waitlist';
+        });
+    }
     function seatsNow() {
         const t = selected('nbTable');
         return (t ? Number(t.dataset.cap || 0) : 0) + checkedExtras().reduce((s, x) => s + Number(x.dataset.cap || 0), 0);
@@ -1010,7 +1076,7 @@
             html = (d.registered ? 'Tài khoản web của <strong>' + esc(d.fullName) + '</strong>' : 'Khách (số điện thoại này)')
                 + ' đang có đơn <a href="' + CTX + PORTAL_BASE + '/bookings/detail?id=' + ob.bookingId + '"><strong>' + esc(ob.bookingCode) + '</strong></a>'
                 + ' (' + esc(ob.statusLabel) + (ob.bookingDate ? ', ngày ' + esc(ob.bookingDate) : '') + ') chưa hoàn tất.'
-                + ' Mỗi tài khoản chỉ giữ 1 đơn: mở đơn đó để thêm món / đổi giờ, hoặc hoàn tất / hủy trước khi đặt đơn mới.';
+                + ' Mỗi số điện thoại chỉ giữ 1 đơn chưa hoàn tất: mở đơn đó để thêm món / đổi giờ, hoặc hoàn tất / hủy trước khi đặt đơn mới.';
         } else if (d && d.registered) {
             cls += ' ok';
             html = 'Số này là <strong>tài khoản web của ' + esc(d.fullName) + '</strong>'
@@ -1293,9 +1359,16 @@
         }
         if (!el('nbTable').value) errs.push('Chọn bàn.');
         else if (needMerge && seatsNow() < guestsNow() && !(el('nbChairs').checked && guestsNow() - seatsNow() <= MAX_CHAIRS)) errs.push('Đoàn ' + guestsNow() + ' người: bàn chính + bàn ghép mới đủ ' + seatsNow() + ' chỗ. Tích thêm bàn ghép cho đủ chỗ.');
+        // Hang cho con khach vua ban nay -> khach vang lai den sau phai lay so (tru khi chinh la khach dang cho / nhan vien xac nhan)
+        const queueMsg = IS_STAFF ? walkInQueueIssue() : '';
+        if (!errs.length && queueMsg) {
+            e.preventDefault();
+            if (typeof App !== 'undefined' && App.alert) App.alert(queueMsg, { title: 'Còn khách đang chờ bàn' }); else alert(queueMsg);
+            return;
+        }
         if (errs.length) {
             e.preventDefault();
-            if (window.App && App.toast) App.toast(errs[0], 'error'); else alert(errs[0]);
+            if (typeof App !== 'undefined' && App.toast) App.toast(errs[0], 'error'); else alert(errs[0]);
             return;
         }
         el('nbDepositMode').value = submitter && submitter.dataset.deposit ? submitter.dataset.deposit : 'REQUIRED';
@@ -1342,7 +1415,7 @@
                 var ok = a <= b ? (v >= a && v <= b) : (v >= a || v <= b);
                 if (!ok) {
                     f.el.value = '';
-                    if (window.App && App.toast) App.toast(f.label + ' nằm ngoài khung ' + lo + ' – ' + hi + ', vui lòng chọn lại.', 'warning');
+                    if (typeof App !== 'undefined' && App.toast) App.toast(f.label + ' nằm ngoài khung ' + lo + ' – ' + hi + ', vui lòng chọn lại.', 'warning');
                 }
             }
         });

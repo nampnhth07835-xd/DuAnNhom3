@@ -19,23 +19,31 @@
                     <span class="badge badge-neutral">${fn:length(tables)} bàn</span>
                 </div>
                 <div class="flex flex-wrap gap-sm">
-                    <button type="button" class="btn btn-primary btn-sm sp-view-tab" data-view="all" onclick="switchSpaceTab('all', this)">Tất cả</button>
-                    <button type="button" class="btn btn-outline btn-sm sp-view-tab" data-view="areas" onclick="switchSpaceTab('areas', this)">Tầng &amp; khu vực</button>
-                    <button type="button" class="btn btn-outline btn-sm sp-view-tab" data-view="tables" onclick="switchSpaceTab('tables', this)">Danh sách bàn</button>
                     <button type="button" class="btn btn-outline btn-sm" onclick="openAreaModal()"><i class="fa-solid fa-layer-group"></i> Thêm khu vực</button>
                     <button type="button" class="btn btn-primary btn-sm" onclick="openTableModal()"><i class="fa-solid fa-plus"></i> Thêm bàn</button>
                 </div>
             </div>
         </div>
+
+        <%-- Hai man rieng: Danh sach ban / Tang & khu vuc (khong con hien chung mot man) --%>
+        <div class="sp-tabs" role="tablist" aria-label="Chọn màn hình">
+            <button type="button" class="sp-tab" role="tab" data-sp-tab="tables" onclick="switchSpaceTab('tables')"><i class="fa-solid fa-chair"></i> Danh sách bàn <span class="sp-tab-n">${fn:length(tables)}</span></button>
+            <button type="button" class="sp-tab" role="tab" data-sp-tab="areas" onclick="switchSpaceTab('areas')"><i class="fa-solid fa-layer-group"></i> Tầng &amp; khu vực <span class="sp-tab-n">${fn:length(areas)}</span></button>
+        </div>
         <script>
-        function switchSpaceTab(view, btn) {
-            document.querySelectorAll('.sp-view-tab').forEach(function (b) {
-                b.className = 'btn ' + (b === btn ? 'btn-primary' : 'btn-outline') + ' btn-sm sp-view-tab';
+        function switchSpaceTab(view) {
+            if (view !== 'areas') view = 'tables';
+            document.querySelectorAll('.sp-tab').forEach(function (b) {
+                var on = b.getAttribute('data-sp-tab') === view;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-selected', on ? 'true' : 'false');
             });
             var areaCard = document.getElementById('spSectionAreas');
             var tableCard = document.getElementById('spSectionTables');
-            if (areaCard) areaCard.style.display = (view === 'tables') ? 'none' : '';
-            if (tableCard) tableCard.style.display = (view === 'areas') ? 'none' : '';
+            if (areaCard) areaCard.hidden = view !== 'areas';
+            if (tableCard) tableCard.hidden = view !== 'tables';
+            document.querySelectorAll('input[name=returnTab]').forEach(function (i) { i.value = view; });
+            try { sessionStorage.setItem('spActiveTab', view); } catch (e) { /* bo qua */ }
         }
         </script>
 
@@ -169,8 +177,8 @@
                                                 <button type="submit" title="Xóa ảnh">&times;</button>
                                             </form>
                                         </c:forEach>
-                                        <button type="button" class="btn btn-ghost btn-sm" data-table-id="${t.tableId}" data-table-number="<c:out value='${t.tableNumber}'/>" onclick="openPhotoModal(this)">
-                                            <i class="fa-solid fa-camera"></i> Ảnh
+                                        <button type="button" class="btn btn-ghost btn-sm" title="Thêm, đổi hoặc xóa ảnh của bàn" onclick="editTableFromBtn(document.getElementById('spEdit${t.tableId}'), true)">
+                                            <i class="fa-solid fa-camera"></i> Sửa ảnh
                                         </button>
                                     </div>
                                 </td>
@@ -198,8 +206,13 @@
                                     </form>
                                 </td>
                                 <td style="text-align: right; white-space: nowrap;">
-                                    <button type="button" class="btn btn-ghost btn-sm"
+                                    <c:set var="spPhotoData" value=""/>
+                                    <c:forEach var="ph" items="${t.photos}" varStatus="phs">
+                                        <c:set var="spPhotoData" value="${spPhotoData}${phs.first ? '' : '||'}${ph.photoId}|${ph.photoUrl}"/>
+                                    </c:forEach>
+                                    <button type="button" class="btn btn-ghost btn-sm" id="spEdit${t.tableId}" title="Sửa bàn"
                                             data-id="${t.tableId}"
+                                            data-photos="<c:out value='${spPhotoData}'/>"
                                             data-area-id="${t.areaId}"
                                             data-number="<c:out value='${t.tableNumber}'/>"
                                             data-capacity="${t.capacity}"
@@ -232,7 +245,7 @@
 </div>
 
 <%-- Modal khu vuc --%>
-<div id="areaModal" class="modal-backdrop">
+<div id="areaModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog" style="max-width: 620px;">
         <div class="modal-header">
             <h3 id="areaModalTitle" class="mb-0">Thêm khu vực</h3>
@@ -297,7 +310,7 @@
 </div>
 
 <%-- Modal ban --%>
-<div id="tableModal" class="modal-backdrop">
+<div id="tableModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog" style="max-width: 620px;">
         <div class="modal-header">
             <h3 id="tableModalTitle" class="mb-0">Thêm bàn mới</h3>
@@ -363,37 +376,40 @@
                 <button type="submit" class="btn btn-primary">Lưu bàn</button>
             </div>
         </form>
-    </div>
-</div>
 
-<%-- Modal anh ban --%>
-<div id="tablePhotoModal" class="modal-backdrop">
-    <div class="modal-dialog" style="max-width: 460px;">
-        <div class="modal-header">
-            <h3 id="photoModalTitle" class="mb-0">Thêm ảnh góc ngồi</h3>
-            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
-        </div>
-        <form method="post" action="${ctx}/admin/areas" enctype="multipart/form-data">
-            <input type="hidden" name="action" value="addTablePhoto">
-            <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
-            <input type="hidden" id="photoTableId" name="tableId" value="">
-            <div class="modal-body">
-                <div class="form-group">
-                    <label class="form-label">Tải ảnh lên</label>
+        <%-- Anh goc ngoi cua ban dang sua: doi tung anh, dat anh chinh, xoa, them anh (khong can xoa roi them lai) --%>
+        <div class="sp-photo-manager" id="mTablePhotoManager" hidden>
+            <div class="sp-pm-head">
+                <h4 class="mb-0"><i class="fa-solid fa-images"></i> Ảnh góc ngồi của bàn</h4>
+                <span class="text-muted" style="font-size: 0.82rem;">Ảnh đầu tiên là ảnh chính, khách thấy ở trang đặt bàn. Bấm "Đổi ảnh" để thay ảnh, không cần xóa đi thêm lại.</span>
+            </div>
+            <div class="sp-pm-grid" id="mTablePhotoList"></div>
+            <form method="post" action="${ctx}/admin/areas" enctype="multipart/form-data" class="sp-pm-add" id="mTablePhotoAdd">
+                <input type="hidden" name="action" value="addTablePhoto">
+                <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
+                <input type="hidden" name="tableId" value="">
+                <input type="hidden" name="returnEdit" value="">
+                <div class="form-group mb-0">
+                    <label class="form-label">Thêm ảnh mới</label>
                     <input name="tablePhotoFile" type="file" accept="image/*" class="form-control" style="padding: 7px;">
                 </div>
                 <div class="form-group mb-0">
-                    <label class="form-label">Hoặc URL ảnh</label>
+                    <label class="form-label">hoặc URL ảnh</label>
                     <input name="photoUrl" type="text" class="form-control" placeholder="/uploads/tables/vip01.jpg">
                 </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
-                <button type="submit" class="btn btn-primary">Lưu ảnh</button>
-            </div>
-        </form>
+                <button type="submit" class="btn btn-outline"><i class="fa-solid fa-plus"></i> Thêm ảnh</button>
+            </form>
+        </div>
     </div>
 </div>
+
+<%-- Form an dung chung cho thao tac tren tung anh (doi / dat anh chinh / xoa) --%>
+<form method="post" action="${ctx}/admin/areas" enctype="multipart/form-data" id="mPhotoActionForm" hidden>
+    <input type="hidden" name="action" value="">
+    <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
+    <input type="hidden" name="photoId" value="">
+    <input type="hidden" name="returnEdit" value="">
+</form>
 
 <style>
     .sp-floor-block { margin-bottom: 16px; }
@@ -417,6 +433,27 @@
     .sp-cover-preview { height: 90px; border-radius: 10px; overflow: hidden; background: #F7EEF1; display: grid; place-items: center; color: #C9A3B0; font-size: 1.6rem; }
     .sp-cover-preview img { width: 100%; height: 100%; object-fit: cover; }
     @media (max-width: 900px) { .sp-filters { grid-template-columns: 1fr 1fr; } }
+    .sp-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 14px; padding: 6px; background: #FFF; border: 1px solid var(--color-border); border-radius: 14px; }
+    .sp-tab { flex: 1 1 200px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-muted); font-weight: 700; font-size: 0.95rem; cursor: pointer; }
+    .sp-tab:hover { background: var(--color-primary-soft, #FBEFF3); color: var(--color-primary); }
+    .sp-tab.active { background: var(--color-primary); color: #FFF; box-shadow: 0 4px 12px rgba(123, 30, 59, .22); }
+    .sp-tab-n { min-width: 24px; padding: 1px 8px; border-radius: 999px; background: rgba(0, 0, 0, .07); font-size: 0.8rem; }
+    .sp-tab.active .sp-tab-n { background: rgba(255, 255, 255, .22); }
+    #spSectionAreas[hidden], #spSectionTables[hidden] { display: none !important; }
+    .sp-photo-manager { border-top: 1px solid var(--color-border); padding: 18px 24px 22px; display: grid; gap: 12px; }
+    .sp-pm-head { display: grid; gap: 4px; }
+    .sp-pm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    .sp-pm-item { border: 1px solid var(--color-border); border-radius: 12px; overflow: hidden; background: #FFF; display: grid; }
+    .sp-pm-item.primary { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary-soft, #FBEFF3); }
+    .sp-pm-pic { position: relative; height: 120px; background: #F7EEF1; display: grid; place-items: center; color: #C9A3B0; }
+    .sp-pm-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .sp-pm-pic .badge { position: absolute; left: 8px; top: 8px; }
+    .sp-pm-actions { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; }
+    .sp-pm-actions form { margin: 0; }
+    .sp-pm-actions .btn { padding: 4px 8px; font-size: 0.78rem; }
+    .sp-pm-empty { padding: 14px; border: 1px dashed var(--color-border); border-radius: 12px; color: var(--color-text-muted); font-size: 0.86rem; text-align: center; }
+    .sp-pm-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+    @media (max-width: 700px) { .sp-pm-add { grid-template-columns: 1fr; } }
 </style>
 
 <script>
@@ -572,9 +609,56 @@ function openTableModal() {
     document.getElementById('mCurtain').checked = false;
     document.getElementById('mQuiet').checked = false;
     document.getElementById('mTablePhotoGroup').style.display = '';
+    document.getElementById('mTablePhotoManager').hidden = true;
     App.openModal('tableModal');
 }
-function editTableFromBtn(btn) {
+/* ---------- Anh goc ngoi khi sua ban ---------- */
+const SP_RESTAURANT = '${selectedRestaurantId}';
+function spEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function renderTablePhotos(tableId, raw) {
+    const list = document.getElementById('mTablePhotoList');
+    const photos = String(raw || '').split('||').filter(Boolean).map(s => {
+        const i = s.indexOf('|');
+        return { id: s.substring(0, i), url: s.substring(i + 1) };
+    });
+    const add = document.getElementById('mTablePhotoAdd');
+    add.querySelector('input[name=tableId]').value = tableId;
+    add.querySelector('input[name=returnEdit]').value = tableId;
+    add.querySelectorAll('input[type=file], input[name=photoUrl]').forEach(x => { x.value = ''; });
+    if (!photos.length) {
+        list.innerHTML = '<div class="sp-pm-empty"><i class="fa-regular fa-image"></i> Bàn chưa có ảnh. Thêm ảnh ở ô bên dưới.</div>';
+        return;
+    }
+    list.innerHTML = photos.map((p, idx) => '<div class="sp-pm-item' + (idx === 0 ? ' primary' : '') + '">'
+        + '<div class="sp-pm-pic"><img alt="" src="' + spEsc(spImg(p.url)) + '" onerror="this.style.visibility=\'hidden\';">'
+        + (idx === 0 ? '<span class="badge badge-primary">Ảnh chính</span>' : '') + '</div>'
+        + '<div class="sp-pm-actions">'
+        + '<form method="post" action="' + SP_CTX + '/admin/areas" enctype="multipart/form-data">'
+        + '<input type="hidden" name="action" value="replaceTablePhoto">'
+        + '<input type="hidden" name="restaurantId" value="' + spEsc(SP_RESTAURANT) + '">'
+        + '<input type="hidden" name="photoId" value="' + spEsc(p.id) + '">'
+        + '<input type="hidden" name="returnEdit" value="' + spEsc(tableId) + '">'
+        + '<label class="btn btn-outline btn-sm" style="margin: 0; cursor: pointer;" title="Chọn ảnh khác để thay ảnh này"><i class="fa-solid fa-arrows-rotate"></i> Đổi ảnh'
+        + '<input type="file" name="tablePhotoFile" accept="image/*" hidden onchange="if (this.files.length) { this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit(); }"></label>'
+        + '</form>'
+        + (idx === 0 ? '' : '<button type="button" class="btn btn-ghost btn-sm" onclick="tablePhotoAction(\'primaryTablePhoto\', ' + Number(p.id) + ', ' + Number(tableId) + ')"><i class="fa-regular fa-star"></i> Đặt làm ảnh chính</button>')
+        + '<button type="button" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" onclick="tablePhotoAction(\'deleteTablePhoto\', ' + Number(p.id) + ', ' + Number(tableId) + ')"><i class="fa-solid fa-trash"></i> Xóa</button>'
+        + '</div></div>').join('');
+}
+function tablePhotoAction(action, photoId, tableId) {
+    const f = document.getElementById('mPhotoActionForm');
+    f.querySelector('input[name=action]').value = action;
+    f.querySelector('input[name=photoId]').value = photoId;
+    f.querySelector('input[name=returnEdit]').value = tableId;
+    const go = () => { f.requestSubmit ? f.requestSubmit() : f.submit(); };
+    if (action === 'deleteTablePhoto' && typeof App !== 'undefined' && App.confirm) {
+        App.confirm('Xóa ảnh này của bàn?').then(ok => { if (ok) go(); });
+    } else {
+        go();
+    }
+}
+function editTableFromBtn(btn, focusPhotos) {
+    if (!btn) return;
     const d = btn.dataset;
     document.getElementById('tableModalTitle').textContent = 'Sửa bàn ' + (d.number || '');
     document.getElementById('mTableId').value = d.id;
@@ -589,15 +673,36 @@ function editTableFromBtn(btn) {
     document.getElementById('mCity').checked = d.city === 'true';
     document.getElementById('mCurtain').checked = d.curtain === 'true';
     document.getElementById('mQuiet').checked = d.quiet === 'true';
-    // Anh cua ban da co: quan ly o cot "Anh goc ngoi"
+    // Anh cua ban da co: sua ngay ben duoi (doi / dat anh chinh / xoa / them)
     document.getElementById('mTablePhotoGroup').style.display = 'none';
+    document.getElementById('mTablePhotoManager').hidden = false;
+    renderTablePhotos(d.id, d.photos);
     App.openModal('tableModal');
+    if (focusPhotos) {
+        setTimeout(() => { document.getElementById('mTablePhotoManager').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+    }
 }
-function openPhotoModal(btn) {
-    document.getElementById('photoTableId').value = btn.dataset.tableId;
-    document.getElementById('photoModalTitle').textContent = 'Thêm ảnh góc ngồi · Bàn ' + (btn.dataset.tableNumber || '');
-    App.openModal('tablePhotoModal');
-}
+
+/* Mo dung man dang xem; vua sua anh xong thi mo lai trang sua ban do (cho app.js nap xong) */
+(function () {
+    let tab = new URLSearchParams(location.search).get('tab');
+    if (!tab) { try { tab = sessionStorage.getItem('spActiveTab'); } catch (e) { tab = null; } }
+    switchSpaceTab(tab || 'tables');
+})();
+document.addEventListener('DOMContentLoaded', function () {
+    const params = new URLSearchParams(location.search);
+    const editId = params.get('editTable');
+    if (editId) {
+        const btn = document.getElementById('spEdit' + editId);
+        if (btn) {
+            switchSpaceTab('tables');
+            editTableFromBtn(btn, true);
+        }
+        params.delete('editTable');
+        const qs = params.toString();
+        if (history.replaceState) history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
+    }
+});
 </script>
 
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

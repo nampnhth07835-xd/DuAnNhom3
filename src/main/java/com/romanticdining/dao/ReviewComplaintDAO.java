@@ -356,6 +356,8 @@ public class ReviewComplaintDAO extends BaseDAO {
                     && comp.getVoucherCode() != null && !comp.getVoucherCode().isBlank()
                     && comp.getAmount() != null && comp.getAmount().compareTo(BigDecimal.ZERO) > 0) {
                 String code = comp.getVoucherCode().trim().toUpperCase();
+                // "Mien phi trang tri lan sau": phieu chi tru vao tien trang tri cua don sau, khong tru ca don
+                boolean decorOnly = "FREE_DECOR_NEXT_TIME".equalsIgnoreCase(comp.getCompensationType());
                 // Voucher boi thuong la voucher RIENG cua khach khieu nai -> gan assigned_user_id
                 // de khach thay trong muc "Phieu giam gia cua toi" va chi khach do moi dung duoc.
                 Integer complainantId = null;
@@ -381,8 +383,8 @@ public class ReviewComplaintDAO extends BaseDAO {
                 if (existingCouponId == null) {
                     String insCoupon = """
                             INSERT INTO [coupons] ([code], [discount_type], [discount_value], [min_order_value],
-                                                   [start_date], [end_date], [usage_limit], [assigned_user_id], [source_complaint_id])
-                            VALUES (?, 'FIXED', ?, 0, ?, ?, 1, ?, ?)
+                                                   [start_date], [end_date], [usage_limit], [assigned_user_id], [source_complaint_id], [applies_to])
+                            VALUES (?, 'FIXED', ?, 0, ?, ?, 1, ?, ?, ?)
                             """;
                     try (PreparedStatement ps = conn.prepareStatement(insCoupon)) {
                         ps.setString(1, code);
@@ -391,6 +393,7 @@ public class ReviewComplaintDAO extends BaseDAO {
                         setNullableTimestamp(ps, 4, LocalDateTime.now().plusDays(90));
                         setNullableInt(ps, 5, complainantId);
                         ps.setInt(6, complaintId);
+                        ps.setString(7, decorOnly ? com.romanticdining.entity.Coupon.APPLIES_DECOR : null);
                         ps.executeUpdate();
                     }
                 } else if (existingOwner != null && complainantId != null && !existingOwner.equals(complainantId)) {
@@ -401,13 +404,14 @@ public class ReviewComplaintDAO extends BaseDAO {
                             UPDATE [coupons]
                             SET [assigned_user_id] = COALESCE([assigned_user_id], ?),
                                 [source_complaint_id] = COALESCE([source_complaint_id], ?),
-                                [discount_type] = 'FIXED', [discount_value] = ?
+                                [discount_type] = 'FIXED', [discount_value] = ?, [applies_to] = ?
                             WHERE [coupon_id] = ?
                             """)) {
                         setNullableInt(ps, 1, complainantId);
                         ps.setInt(2, complaintId);
                         ps.setBigDecimal(3, comp.getAmount());
-                        ps.setInt(4, existingCouponId);
+                        ps.setString(4, decorOnly ? com.romanticdining.entity.Coupon.APPLIES_DECOR : null);
+                        ps.setInt(5, existingCouponId);
                         ps.executeUpdate();
                     }
                 }

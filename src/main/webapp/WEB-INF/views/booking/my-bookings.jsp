@@ -69,7 +69,7 @@
                                             <c:when test="${b.bookingStatus == 'CONFIRMED'}"><span class="badge badge-info">Đã xác nhận</span></c:when>
                                             <c:when test="${b.bookingStatus == 'ARRIVED'}"><span class="badge badge-gold">Đã check-in</span></c:when>
                                             <c:when test="${b.bookingStatus == 'COMPLETED'}"><span class="badge badge-success">Hoàn tất</span></c:when>
-                                            <c:when test="${b.bookingStatus == 'CANCELLED'}"><span class="badge badge-danger">Đã hủy</span></c:when>
+                                            <c:when test="${b.bookingStatus == 'CANCELLED'}"><span class="badge badge-danger"><c:out value="${b.cancelTypeLabel}"/></span></c:when>
                                             <c:otherwise><span class="badge badge-warning">Chờ xác nhận</span></c:otherwise>
                                         </c:choose>
                                         <span class="text-muted" style="font-size: 0.84rem;">
@@ -116,8 +116,23 @@
                                             <i class="fa-solid fa-print"></i> Hóa đơn
                                         </a>
                                         <c:if test="${b.reviewable}">
-                                            <a href="${ctx}/booking_reviews_client/hien-thi?bookingId=${b.bookingId}" class="btn btn-ghost btn-sm" style="color: #8A5A00;">
-                                                <i class="fa-solid fa-star"></i> Đánh giá 5 tiêu chí
+                                            <c:choose>
+                                                <c:when test="${not empty reviewStatus and not empty reviewStatus[b.bookingId]}">
+                                                    <a href="${ctx}/booking_reviews_client/hien-thi?bookingId=${b.bookingId}" class="btn btn-ghost btn-sm" style="color: #8A5A00;">
+                                                        <i class="fa-regular fa-star"></i> Xem đánh giá
+                                                        <c:if test="${reviewStatus[b.bookingId]}"><span class="badge badge-success" style="margin-left: 4px;">Nhà hàng đã phản hồi</span></c:if>
+                                                    </a>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <a href="${ctx}/booking_reviews_client/hien-thi?bookingId=${b.bookingId}" class="btn btn-ghost btn-sm" style="color: #8A5A00;">
+                                                        <i class="fa-solid fa-star"></i> Đánh giá đơn này
+                                                    </a>
+                                                </c:otherwise>
+                                            </c:choose>
+                                        </c:if>
+                                        <c:if test="${b.bookingStatus != 'PENDING'}">
+                                            <a href="${ctx}/complaints/create?bookingId=${b.bookingId}" class="btn btn-ghost btn-sm">
+                                                <i class="fa-solid fa-headset"></i> Khiếu nại
                                             </a>
                                         </c:if>
                                     </div>

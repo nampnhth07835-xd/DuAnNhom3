@@ -226,7 +226,7 @@
                         <td style="text-align: right; white-space: nowrap;">
                             <a href="${ctx}/admin/cake_catalog/detail?cakeId=${cake.cakeId}" class="btn btn-ghost btn-sm" title="Xem chi tiết"><i class="fa-solid fa-eye"></i></a>
                             <a href="${ctx}/admin/cake_catalog/view-update?cakeId=${cake.cakeId}" class="btn btn-ghost btn-sm" title="Cập nhật"><i class="fa-solid fa-pen"></i></a>
-                            <form method="post" action="${ctx}/admin/cake_catalog/delete" style="display: inline;" onsubmit="return confirm('Xóa mẫu bánh này?');">
+                            <form method="post" action="${ctx}/admin/cake_catalog/delete" style="display: inline;" data-confirm="Xóa mẫu bánh này?">
                                 <input type="hidden" name="cakeId" value="${cake.cakeId}">
                                 <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" title="Xóa"><i class="fa-solid fa-trash"></i></button>
                             </form>
@@ -282,7 +282,7 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">Giá bán (VNĐ) <span class="required">*</span></label>
-                        <input type="number" name="basePrice" class="form-control" min="1000" step="1000" required>
+                        <input type="number" name="basePrice" class="form-control" min="1000" max="50000000" step="1000" required>
                     </div>
                 </div>
                 <div class="grid grid-2" style="gap: 10px;">

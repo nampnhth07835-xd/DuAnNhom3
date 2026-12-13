@@ -1,4 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
@@ -262,7 +263,7 @@
         </div>
 
         <%-- [VŨ - R217, R218, R219, R220, R221, R222, R223] Form tổng chọn Combo, đổi món, chọn món lẻ, nhập ghi chú dị ứng/giờ lên món và lưu giỏ --%>
-        <form id="masterMenuForm" method="post" action="${ctx}/menu">
+        <form id="masterMenuForm" method="post" action="${ctx}/menu" data-keep-draft>
             <div class="grid grid-2 mb-4" style="grid-template-columns: 1.38fr 0.62fr; align-items: start; gap: 20px;">
                 <%-- Cột trái: Chuyển qua lại giữa Tab Combo (R217/R219) và Tab Món lẻ (R218/R220) --%>
                 <div>
@@ -299,7 +300,7 @@
                         <div class="card-body">
                             <div class="flex-between mb-1">
                                 <div class="flex flex-wrap gap-sm">
-                                    <span class="badge badge-gold"><c:out value="${cb.comboType}"/></span>
+                                    <span class="badge badge-gold"><c:out value="${CodeLabels.of(cb.comboType)}"/></span>
                                     <span class="badge badge-neutral">${cb.totalItemsCount} món</span>
                                     <c:if test="${not empty cb.occasionTag}">
                                         <span class="badge badge-primary"><c:out value="${cb.occasionTag}"/></span>
@@ -421,7 +422,7 @@
                                                 </div>
                                             </div>
                                         </td>
-                                        <td><span class="badge badge-neutral"><c:out value="${m.category}"/></span></td>
+                                        <td><span class="badge badge-neutral"><c:out value="${CodeLabels.of(m.category)}"/></span></td>
                                         <td style="white-space: nowrap;"><fmt:formatNumber value="${m.unitPrice}" type="number" groupingUsed="true"/> đ</td>
                                         <td>
                                             <input type="number" min="0" max="20" name="extraQty_${m.itemId}" value="${exQty}"

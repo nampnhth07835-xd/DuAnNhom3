@@ -65,6 +65,19 @@ public class TableQrDAO extends BaseDAO {
         }
     }
 
+    /** Ma QR tai ban cua don DA HOAN TAT (khach quet lai sau bua an) -> ma don de mo trang danh gia; null neu khong co. */
+    public String findCompletedBookingCodeByToken(String token) throws SQLException {
+        if (token == null || !token.matches("[a-f0-9]{16,64}")) return null;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "SELECT TOP 1 [booking_code] FROM [bookings] WHERE [table_qr_token] = ? AND [booking_status] = 'COMPLETED'")) {
+            ps.setString(1, token);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
+    }
+
     /** Don dang ARRIVED ung voi ma QR; null neu ma sai / don da xong / da huy. */
     public Map<String, Object> findArrivedBookingByToken(String token) throws SQLException {
         if (token == null || !token.matches("[a-f0-9]{16,64}")) return null;

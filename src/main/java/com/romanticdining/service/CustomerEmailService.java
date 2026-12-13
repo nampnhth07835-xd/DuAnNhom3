@@ -224,6 +224,11 @@ public final class CustomerEmailService {
     // ------------------------------------------------------------------ (e) voucher rieng / boi thuong
     /** Voucher rieng (boi thuong khieu nai) vua duoc cap cho khach. */
     public static void voucherGranted(int userId, String code, BigDecimal value, String reasonNote) {
+        voucherGranted(userId, code, value, reasonNote, false);
+    }
+
+    /** decorOnly: voucher "Mien phi trang tri lan sau" - chi tru vao tien trang tri cua don sau. */
+    public static void voucherGranted(int userId, String code, BigDecimal value, String reasonNote, boolean decorOnly) {
         ScheduledReportEmailService.runInBackground(() -> {
             try {
                 User u = new UserDAO().findById(userId);
@@ -232,7 +237,9 @@ public final class CustomerEmailService {
                 rows.add(new String[]{"Mã voucher", code});
                 rows.add(new String[]{"Giá trị", vnd(value)});
                 rows.add(new String[]{"Hạn dùng", "90 ngày kể từ hôm nay"});
-                rows.add(new String[]{"Điều kiện", "Voucher riêng của bạn, dùng 1 lần cho đơn đặt bàn tiếp theo"});
+                rows.add(new String[]{"Điều kiện", decorOnly
+                        ? "Miễn phí trang trí: chỉ trừ vào tiền chủ đề / trang trí của đơn tiếp theo (tối đa " + vnd(value) + "), không trừ tiền bàn, món, bánh, quà"
+                        : "Voucher riêng của bạn, dùng 1 lần cho đơn đặt bàn tiếp theo"});
                 if (reasonNote != null && !reasonNote.isBlank()) rows.add(new String[]{"Ghi chú", reasonNote});
                 mail().sendNotificationEmail(u.getEmail(), u.getFullName(), "Bạn nhận được voucher " + code,
                         "Voucher dành riêng cho bạn",
@@ -240,6 +247,27 @@ public final class CustomerEmailService {
                         "<p>Voucher cũng hiển thị trong mục <strong>Phiếu giảm giá của tôi</strong> trên website.</p>");
             } catch (Exception ex) {
                 LOGGER.warn("Voucher email failed for user {}: {}", userId, ex.getMessage());
+            }
+        });
+    }
+
+    /** Nha hang vua phan hoi danh gia cua khach: gui noi dung phan hoi + link xem lai (khach tai quan dung link /review). */
+    public static void reviewResponded(int bookingId, String responseText, String viewLink) {
+        if (responseText == null || responseText.isBlank()) return;
+        ScheduledReportEmailService.runInBackground(() -> {
+            try {
+                Booking b = new BookingDAO().findBookingById(bookingId);
+                if (b == null || !realEmail(b.getCustomerEmail())) return;
+                List<String[]> rows = new ArrayList<>();
+                rows.add(new String[]{"Mã đơn", b.getBookingCode()});
+                rows.add(new String[]{"Buổi hẹn", time(b.getDisplayTime()) + " · " + date(b.getBookingDate())});
+                rows.add(new String[]{"Phản hồi của nhà hàng", responseText.trim()});
+                mail().sendNotificationEmail(b.getCustomerEmail(), b.getBookerName(),
+                        "Nhà hàng đã phản hồi đánh giá của bạn - đơn " + b.getBookingCode(), "Cảm ơn bạn đã đánh giá",
+                        "L'Amour Dining đã đọc và phản hồi đánh giá của bạn:", rows,
+                        viewLink != null ? "<p>Xem lại đánh giá và phản hồi tại: <a href=\"" + viewLink + "\">" + viewLink + "</a></p>" : null);
+            } catch (Exception ex) {
+                LOGGER.warn("Review response email failed for booking {}: {}", bookingId, ex.getMessage());
             }
         });
     }

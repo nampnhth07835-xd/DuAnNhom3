@@ -146,6 +146,20 @@ public class AdminAreaTableServlet extends BaseAdminServlet {
                 if (photoId == null) throw new BusinessException("Thiếu mã ảnh.");
                 spaceService.deleteTablePhoto(photoId, actorId);
                 FlashMessageUtil.setSuccess(req, "Đã xóa ảnh bàn.");
+
+            } else if ("replaceTablePhoto".equals(action)) {
+                // Doi anh ngay tai cho, giu nguyen vi tri anh (anh chinh van la anh chinh)
+                Integer photoId = getIntOrNull(req, "photoId");
+                if (photoId == null) throw new BusinessException("Thiếu mã ảnh.");
+                String photoUrl = uploadImage(req, "tablePhotoFile", "tables", "photoUrl");
+                spaceService.replaceTablePhoto(photoId, photoUrl, actorId);
+                FlashMessageUtil.setSuccess(req, "Đã đổi ảnh bàn.");
+
+            } else if ("primaryTablePhoto".equals(action)) {
+                Integer photoId = getIntOrNull(req, "photoId");
+                if (photoId == null) throw new BusinessException("Thiếu mã ảnh.");
+                spaceService.makePrimaryTablePhoto(photoId, actorId);
+                FlashMessageUtil.setSuccess(req, "Đã đặt làm ảnh chính của bàn.");
             }
         } catch (IllegalArgumentException ex) {
             FlashMessageUtil.setError(req, ex.getMessage());
@@ -158,6 +172,11 @@ public class AdminAreaTableServlet extends BaseAdminServlet {
         String returnTab = getStr(req, "returnTab");
         if (returnTab != null && !returnTab.isBlank()) {
             redirectUrl += (redirectUrl.contains("?") ? "&" : "?") + "tab=" + returnTab;
+        }
+        // Dang sua anh cua mot ban: quay lai mo tiep trang sua ban do
+        Integer returnEdit = getIntOrNull(req, "returnEdit");
+        if (returnEdit != null && returnEdit > 0) {
+            redirectUrl += (redirectUrl.contains("?") ? "&" : "?") + "editTable=" + returnEdit;
         }
         redirectTo(req, resp, redirectUrl);
     }

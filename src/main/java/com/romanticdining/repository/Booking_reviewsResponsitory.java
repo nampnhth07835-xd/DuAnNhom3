@@ -181,6 +181,59 @@ public class Booking_reviewsResponsitory {
         });
     }
 
+    /** Danh gia cua 1 don (null neu chua danh gia). */
+    public Booking_reviews findByBooking(int bookingId) {
+        return HibernateUtils.read(s -> {
+            List<Booking_reviews> list = s.createQuery("FROM Booking_reviews r WHERE r.bookingId = :b", Booking_reviews.class)
+                    .setParameter("b", bookingId).setMaxResults(1).list();
+            attachInfo(s, list);
+            return list.isEmpty() ? null : list.get(0);
+        });
+    }
+
+    /** bookingId -> nha hang da phan hoi chua, cho cac don khach da danh gia (nut "Xem danh gia" o Don cua toi). */
+    public Map<Integer, Boolean> reviewStatusByUser(int userId) {
+        return HibernateUtils.read(s -> {
+            Map<Integer, Boolean> map = new HashMap<>();
+            for (Object[] r : SonSql.rows(s, "SELECT [booking_id], [is_responded] FROM [booking_reviews] WHERE [user_id] = ?1", userId)) {
+                Object v = r[1];
+                map.put(SonSql.toInt(r[0]), v instanceof Boolean bv ? bv : (v instanceof Number n && n.intValue() == 1));
+            }
+            return map;
+        });
+    }
+
+    /**
+     * Khach an tai quan (khong can tai khoan): tim don theo ma don + so dien thoai nguoi dat (so khop 9 so cuoi).
+     * @return thong tin don (bookingId, userId, bookingStatus, ...) hoac null neu sai ma / sai so dien thoai
+     */
+    public Map<String, Object> findGuestReviewTarget(String bookingCode, String phone) {
+        String code = bookingCode == null ? "" : bookingCode.trim().toUpperCase();
+        String digits = phone == null ? "" : phone.replaceAll("\\D", "");
+        if (code.isEmpty() || digits.length() < 9) return null;
+        String tail = digits.substring(digits.length() - 9);
+        return HibernateUtils.read(s -> {
+            for (Object[] r : SonSql.rows(s, """
+                    SELECT b.[booking_id], b.[booking_code], b.[booking_date], b.[booking_status],
+                           b.[start_time], b.[end_time], rs.[restaurant_name], t.[table_number],
+                           b.[user_id], b.[booker_phone], u.[phone_number], COALESCE(b.[booker_name], u.[full_name])
+                    FROM [bookings] b
+                    LEFT JOIN [restaurants] rs ON rs.[restaurant_id] = b.[restaurant_id]
+                    LEFT JOIN [tables] t ON t.[table_id] = b.[table_id]
+                    LEFT JOIN [users] u ON u.[user_id] = b.[user_id]
+                    WHERE b.[booking_code] = ?1""", code)) {
+                String p1 = SonSql.str(r[9]) == null ? "" : SonSql.str(r[9]).replaceAll("\\D", "");
+                String p2 = SonSql.str(r[10]) == null ? "" : SonSql.str(r[10]).replaceAll("\\D", "");
+                if (!p1.endsWith(tail) && !p2.endsWith(tail)) return null;
+                Map<String, Object> m = toBookingMap(r);
+                m.put("userId", SonSql.toInt(r[8]));
+                m.put("bookerName", SonSql.str(r[11]));
+                return m;
+            }
+            return null;
+        });
+    }
+
     private static Map<String, Object> toBookingMap(Object[] r) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("bookingId", SonSql.toInt(r[0]));

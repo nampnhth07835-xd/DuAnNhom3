@@ -55,6 +55,8 @@ public class TableQrServlet extends BaseServlet {
             Map<String, Object> booking = tableQrDAO.findArrivedBookingByToken(token);
             if (booking == null) {
                 req.setAttribute("invalidToken", true);
+                // Bua an da xong: moi khach danh gia (khong can tai khoan)
+                try { req.setAttribute("reviewCode", tableQrDAO.findCompletedBookingCodeByToken(token)); } catch (SQLException ignored) { }
                 forwardView(req, resp, "/WEB-INF/views/table-qr/index.jsp", "Mã QR tại bàn | L'Amour");
                 return;
             }

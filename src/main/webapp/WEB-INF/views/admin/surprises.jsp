@@ -1,4 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
@@ -46,7 +47,7 @@
                                             data-steps="<c:out value='${sc.stepByStepInstructions}'/>"
                                             data-note="<c:out value='${sc.staffCoordinationNote}'/>"
                                             onclick="editScriptFromBtn(this)"><i class="fa-solid fa-pen"></i></button>
-                                    <form method="post" action="${ctx}/admin/surprises" style="display: inline;" onsubmit="return confirm('Xóa kịch bản này?');">
+                                    <form method="post" action="${ctx}/admin/surprises" style="display: inline;" data-confirm="Xóa kịch bản này?">
                                         <input type="hidden" name="action" value="deleteScript">
                                         <input type="hidden" name="scriptId" value="${sc.scriptId}">
                                         <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-trash"></i></button>
@@ -97,7 +98,7 @@
                                 <td style="font-size: 0.82rem;">
                                     <c:choose>
                                         <c:when test="${not empty ex.photoServiceType}">
-                                            <div><strong><c:out value="${ex.photoServiceType}"/></strong> (${ex.photoDurationMinutes}p)</div>
+                                            <div><strong><c:out value="${CodeLabels.of(ex.photoServiceType)}"/></strong> (${ex.photoDurationMinutes}p)</div>
                                             <div><fmt:formatNumber value="${ex.photographyFee}" type="number" groupingUsed="true"/> đ</div>
                                         </c:when>
                                         <c:otherwise>—</c:otherwise>
@@ -135,7 +136,7 @@
 </div>
 
 <!-- Surprise Script Modal -->
-<div id="scriptModal" class="modal-backdrop">
+<div id="scriptModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog">
         <div class="modal-header">
             <h3 id="scriptModalTitle" class="mb-0">Tạo mẫu kịch bản bất ngờ</h3>

@@ -878,6 +878,60 @@ public class AreaTableDAO extends BaseDAO {
         });
     }
 
+    /** Doi duong dan anh, giu nguyen photo_id (thu tu anh, anh chinh khong doi). */
+    public boolean replaceTablePhoto(int photoId, String photoUrl, int actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            int n;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE [table_photos] SET [photo_url] = ? WHERE [photo_id] = ?")) {
+                ps.setNString(1, photoUrl);
+                ps.setInt(2, photoId);
+                n = ps.executeUpdate();
+            }
+            if (n > 0) {
+                logStaffAudit(conn, actorStaffId, "UPDATE", "table_photos", photoId, "Đổi ảnh bàn #" + photoId);
+            }
+            return n > 0;
+        });
+    }
+
+    /** Anh chinh = anh co photo_id nho nhat cua ban: doi cho duong dan anh nay voi anh chinh hien tai. */
+    public boolean makePrimaryTablePhoto(int photoId, int actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            Integer tableId = null;
+            String url = null;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [table_id], [photo_url] FROM [table_photos] WITH (UPDLOCK) WHERE [photo_id] = ?")) {
+                ps.setInt(1, photoId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) { tableId = rs.getInt(1); url = rs.getNString(2); }
+                }
+            }
+            if (tableId == null) return false;
+            Integer firstId = null;
+            String firstUrl = null;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT TOP 1 [photo_id], [photo_url] FROM [table_photos] WITH (UPDLOCK) WHERE [table_id] = ? ORDER BY [photo_id] ASC")) {
+                ps.setInt(1, tableId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) { firstId = rs.getInt(1); firstUrl = rs.getNString(2); }
+                }
+            }
+            if (firstId == null || firstId == photoId) return true;
+            try (PreparedStatement ps = conn.prepareStatement("UPDATE [table_photos] SET [photo_url] = ? WHERE [photo_id] = ?")) {
+                ps.setNString(1, url);
+                ps.setInt(2, firstId);
+                ps.executeUpdate();
+                ps.setNString(1, firstUrl);
+                ps.setInt(2, photoId);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "UPDATE", "table_photos", photoId,
+                    "Đặt ảnh #" + photoId + " làm ảnh chính của bàn #" + tableId);
+            return true;
+        });
+    }
+
     // ---------- Internal Helpers ----------
 
     private boolean isTableLockedInTx(Connection conn, int tableId) throws SQLException {

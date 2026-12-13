@@ -109,9 +109,24 @@ public class BookingCheckoutServlet extends HttpServlet {
             }
             TimeSlot slot = BookingService.resolveSlotForTime(slots, draft.getArrivalTime());
             if (slot == null && !slots.isEmpty()) {
-                // Gio chua chon / khong hop le -> goi y gio bat dau ca dau tien
-                slot = slots.get(0);
-                if (draft.getArrivalTime() == null) draft.setArrivalTime(slot.getStartTime());
+                // Gio chua chon / nam ngoai gio mo cua -> goi y gio hop le som nhat (trong ca, sau thoi gian dat truoc toi thieu)
+                LocalDateTime earliest = BookingService.earliestOnlineArrival();
+                for (TimeSlot ts : slots) {
+                    LocalTime cand = ts.getStartTime();
+                    if (cand == null) continue;
+                    if (draft.getBookingDate().equals(earliest.toLocalDate()) && cand.isBefore(earliest.toLocalTime())) {
+                        cand = earliest.toLocalTime();
+                    }
+                    if (BookingService.resolveSlotForTime(List.of(ts), cand) != null) {
+                        draft.setArrivalTime(cand);
+                        slot = ts;
+                        break;
+                    }
+                }
+                if (slot == null) {
+                    slot = slots.get(0);
+                    if (draft.getArrivalTime() == null) draft.setArrivalTime(slot.getStartTime());
+                }
             }
             draft.setSlotId(slot != null ? slot.getSlotId() : null);
             List<DiningTable> tables = slot != null
@@ -122,6 +137,22 @@ public class BookingCheckoutServlet extends HttpServlet {
 
             req.setAttribute("timeSlots", slots);
             req.setAttribute("tables", tables);
+            // Dat online chi chon 1 ban -> so khach toi da = suc chua ban lon nhat dang phuc vu (doan dong hon goi hotline ghep ban)
+            // (tinh ca ban dang co khach luc nay vi khung gio khac van dat duoc)
+            int maxCap = tables.stream().mapToInt(DiningTable::getCapacity).max().orElse(20);
+            req.setAttribute("maxOnlineGuests", maxCap > 0 ? maxCap : 20);
+            if (currentUser != null) {
+                // Tai khoan dang giu don chua hoan tat -> don moi la dat ho, nhac khach nhap ten + SDT nguoi dung bua
+                List<com.romanticdining.entity.Booking> openBookings = new java.util.ArrayList<>();
+                for (com.romanticdining.entity.Booking b : bookingService.findCustomerBookings(currentUser.getUserId(), null, null)) {
+                    String st = b.getBookingStatus();
+                    if ("PENDING".equalsIgnoreCase(st) || "CONFIRMED".equalsIgnoreCase(st) || "ARRIVED".equalsIgnoreCase(st)) {
+                        openBookings.add(b);
+                    }
+                }
+                req.setAttribute("openBookings", openBookings);
+                req.setAttribute("maxOpenBookings", com.romanticdining.dao.BookingDAO.maxOpenBookingsPerAccount());
+            }
             req.setAttribute("policy", policy);
         } catch (SQLException ex) {
             LOGGER.error("Error loading booking checkout page", ex);

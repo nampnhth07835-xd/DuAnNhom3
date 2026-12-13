@@ -347,7 +347,75 @@
     </div>
 
     <c:choose>
-        <c:when test="${empty reviewableBookings}">
+        <c:when test="${empty selectedBooking}">
+          <c:choose>
+            <%-- Don da danh gia: hien danh gia + phan hoi cua nha hang --%>
+            <c:when test="${not empty selectedReview}">
+                <c:set var="rv" value="${selectedReview}"/>
+                <div class="my-review" style="padding: 20px;">
+                    <div class="flex-between flex-wrap gap-sm">
+                        <div>
+                            <div class="text-muted" style="font-size: 0.8rem;">Đánh giá của bạn cho đơn</div>
+                            <strong style="color: #881337; font-size: 1.1rem;"><c:out value="${rv.bookingCode}"/></strong>
+                            <span class="text-muted" style="font-size: 0.85rem;"> · <c:out value="${rv.restaurantName}"/> · gửi lúc <c:out value="${fn:replace(fn:substring(rv.createdAt, 0, 16), 'T', ' ')}"/></span>
+                        </div>
+                        <strong style="color: #881337; font-size: 1.2rem;"><i class="fa-solid fa-star"></i> <fmt:formatNumber value="${rv.averageRating}" maxFractionDigits="1"/></strong>
+                    </div>
+                    <div class="text-muted" style="font-size: 0.82rem; margin-top: 6px;">
+                        Tổng thể ${rv.overallRating} · Riêng tư ${rv.privacyRating} · Món ăn ${rv.foodRating} · Trang trí ${rv.decorRating} · Phục vụ ${rv.serviceRating}
+                    </div>
+                    <c:if test="${not empty rv.comment}"><p style="margin: 10px 0 0; white-space: pre-wrap;"><c:out value="${rv.comment}"/></p></c:if>
+                    <c:set var="rvPhotos" value="${photosByReviewId[rv.reviewId]}"/>
+                    <c:if test="${not empty rvPhotos}">
+                        <div class="photos">
+                            <c:forEach var="p" items="${rvPhotos}">
+                                <img src="${fn:startsWith(p, 'http') ? p : ctx += p}" alt="" onerror="this.remove()">
+                            </c:forEach>
+                        </div>
+                    </c:if>
+                    <c:choose>
+                        <c:when test="${not empty rv.reviewResponse}">
+                            <div class="reply-box"><strong><i class="fa-solid fa-reply"></i> Phản hồi từ nhà hàng<c:if test="${not empty rv.respondedAt}"> (<c:out value="${fn:replace(fn:substring(rv.respondedAt, 0, 16), 'T', ' ')}"/>)</c:if>:</strong>
+                                <div style="white-space: pre-wrap; margin-top: 4px;"><c:out value="${rv.reviewResponse}"/></div></div>
+                        </c:when>
+                        <c:otherwise>
+                            <div class="reply-box" style="border-left-color: #C9B8BE; background: #FAF7F8; color: #6B5A60;"><i class="fa-regular fa-clock"></i> Nhà hàng chưa phản hồi. Khi nhà hàng trả lời, phản hồi sẽ hiện ngay tại đây.</div>
+                        </c:otherwise>
+                    </c:choose>
+                </div>
+                <c:if test="${not guestMode}">
+                    <a href="${ctx}/booking_reviews_client/hien-thi" class="btn btn-ghost btn-sm mb-3"><i class="fa-regular fa-star"></i> Xem tất cả đánh giá của tôi</a>
+                </c:if>
+            </c:when>
+            <c:when test="${guestNotReady}">
+                <div class="card mb-3"><div class="card-body text-center" style="padding: 32px;">
+                    <i class="fa-regular fa-clock" style="font-size: 2rem; color: #881337;"></i>
+                    <h3 style="margin: 10px 0 6px;">Đơn <c:out value="${guestCode}"/> chưa hoàn tất</h3>
+                    <p class="text-muted mb-0">Bạn đánh giá được sau khi đã thanh toán và kết thúc bữa ăn. Hẹn gặp lại bạn sau bữa tối nhé!</p>
+                </div></div>
+            </c:when>
+            <c:when test="${singleMode}">
+                <div class="card mb-3"><div class="card-body text-center" style="padding: 32px;">
+                    <i class="fa-regular fa-star" style="font-size: 2rem; color: #881337;"></i>
+                    <h3 style="margin: 10px 0 6px;">Đơn này chưa đánh giá được</h3>
+                    <p class="text-muted mb-2">Chỉ đánh giá được đơn <strong>đã hoàn tất bữa tối</strong> thuộc tài khoản của bạn, mỗi đơn một lần.</p>
+                    <a href="${ctx}/booking/my-bookings" class="btn btn-outline btn-sm"><i class="fa-solid fa-receipt"></i> Về đơn đặt bàn của tôi</a>
+                </div></div>
+            </c:when>
+            <%-- Khong chon don: liet ke don cho danh gia, moi don 1 nut (khong co o chon) --%>
+            <c:when test="${not empty reviewableBookings}">
+                <h2 style="font-size: 1.15rem; margin: 0 0 12px;">Buổi hẹn đang chờ bạn đánh giá (${fn:length(reviewableBookings)})</h2>
+                <c:forEach var="opt" items="${reviewableBookings}">
+                    <div class="my-review flex-between flex-wrap gap-sm" style="align-items: center;">
+                        <div>
+                            <strong style="color: #881337;"><c:out value="${opt.bookingCode}"/></strong>
+                            <div class="text-muted" style="font-size: 0.85rem;"><c:out value="${opt.restaurantName}"/><c:if test="${not empty opt.tableNumber}"> · Bàn <c:out value="${opt.tableNumber}"/></c:if> · <c:out value="${opt.bookingDate}"/> (<c:out value="${opt.timeRange}"/>)</div>
+                        </div>
+                        <a href="${ctx}/booking_reviews_client/hien-thi?bookingId=${opt.bookingId}" class="btn btn-primary btn-sm"><i class="fa-solid fa-star"></i> Đánh giá đơn này</a>
+                    </div>
+                </c:forEach>
+            </c:when>
+            <c:otherwise>
             <div class="card mb-3">
                 <div class="card-body text-center" style="padding: 32px;">
                     <i class="fa-regular fa-star" style="font-size: 2rem; color: #881337;"></i>
@@ -356,6 +424,8 @@
                     <a href="${ctx}/booking/my-bookings" class="btn btn-outline btn-sm"><i class="fa-solid fa-receipt"></i> Xem đơn đặt bàn của tôi</a>
                 </div>
             </div>
+            </c:otherwise>
+          </c:choose>
         </c:when>
         <c:otherwise>
             <c:set var="sb" value="${selectedBooking}"/>
@@ -380,22 +450,14 @@
                         <p style="font-weight: 700;">Thời gian diễn ra</p>
                         <p class="text-muted" style="font-size: 0.88rem;"><c:out value="${sb.bookingDate}"/> · <c:out value="${sb.timeRange}"/></p>
                     </div>
-                    <c:if test="${fn:length(reviewableBookings) > 1}">
-                        <form method="get" action="${ctx}/booking_reviews_client/hien-thi">
-                            <label for="bookingSelect" class="form-label">Chọn buổi hẹn muốn đánh giá</label>
-                            <select id="bookingSelect" name="bookingId" class="form-select" onchange="this.form.submit()">
-                                <c:forEach var="opt" items="${reviewableBookings}">
-                                    <option value="${opt.bookingId}" ${opt.bookingId == sb.bookingId ? 'selected' : ''}>
-                                        <c:out value="${opt.bookingCode}"/> — <c:out value="${opt.bookingDate}"/> (<c:out value="${opt.timeRange}"/>)
-                                    </option>
-                                </c:forEach>
-                            </select>
-                        </form>
-                    </c:if>
                 </div>
             </div>
 
-            <form action="${ctx}/booking_reviews_client/add" enctype="multipart/form-data" method="post" class="review-wrapper">
+            <c:choose>
+                <c:when test="${guestMode}"><c:set var="reviewAction" value="${ctx}/review/add"/></c:when>
+                <c:otherwise><c:set var="reviewAction" value="${ctx}/booking_reviews_client/add"/></c:otherwise>
+            </c:choose>
+            <form action="${reviewAction}" enctype="multipart/form-data" method="post" class="review-wrapper">
                 <input type="hidden" name="bookingId" value="${sb.bookingId}">
 
                 <div class="flex-between flex-wrap" style="align-items: flex-end; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--color-border, #eee);">
@@ -544,7 +606,7 @@
         </c:otherwise>
     </c:choose>
 
-    <c:if test="${not empty myReviews}">
+    <c:if test="${not empty myReviews and not singleMode}">
         <h2 style="font-size: 1.3rem; margin: 10px 0 14px;">Đánh giá của bạn (${fn:length(myReviews)})</h2>
         <c:forEach var="rv" items="${myReviews}">
             <div class="my-review">
@@ -567,9 +629,12 @@
                         </c:forEach>
                     </div>
                 </c:if>
-                <c:if test="${not empty rv.reviewResponse}">
-                    <div class="reply-box"><strong><i class="fa-solid fa-reply"></i> Phản hồi từ nhà hàng:</strong> <c:out value="${rv.reviewResponse}"/></div>
-                </c:if>
+                <c:choose>
+                    <c:when test="${not empty rv.reviewResponse}">
+                        <div class="reply-box"><strong><i class="fa-solid fa-reply"></i> Phản hồi từ nhà hàng:</strong> <c:out value="${rv.reviewResponse}"/></div>
+                    </c:when>
+                    <c:otherwise><div class="text-muted" style="font-size: 0.8rem; margin-top: 8px;"><i class="fa-regular fa-clock"></i> Chờ nhà hàng phản hồi</div></c:otherwise>
+                </c:choose>
             </div>
         </c:forEach>
     </c:if>

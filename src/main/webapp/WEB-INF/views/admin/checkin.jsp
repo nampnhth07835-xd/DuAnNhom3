@@ -8,7 +8,7 @@
 <div class="admin-main">
     <%@ include file="/WEB-INF/views/layout/topbar-admin.jspf" %>
 
-    <main class="admin-content">
+    <main class="admin-content" data-soft-region>
         <c:set var="mdStr"><c:out value="${mapDate}"/></c:set>
         <c:set var="mapDateLabel" value="${fn:length(mdStr) == 10 ? fn:substring(mdStr, 8, 10).concat('/').concat(fn:substring(mdStr, 5, 7)) : mdStr}"/>
 
@@ -71,7 +71,14 @@
             </div>
         </c:if>
 
-        <%-- 3. So do ban truc tiep --%>
+        <%-- 3. Tach rieng 3 man: So do ban / Khach sap den / Ban dang phuc vu (moi man rong het chieu ngang) --%>
+        <div class="ck-tabs" role="tablist" aria-label="Chọn màn hình quầy">
+            <button type="button" class="ck-tab" role="tab" data-ck-tab="map"><i class="fa-solid fa-map-location-dot"></i> Sơ đồ bàn <span class="ck-tab-n">${countTables}</span></button>
+            <button type="button" class="ck-tab" role="tab" data-ck-tab="arrivals"><i class="fa-solid fa-door-open"></i> Khách sắp đến <span class="ck-tab-n">${fn:length(arrivals)}</span></button>
+            <button type="button" class="ck-tab" role="tab" data-ck-tab="serving"><i class="fa-solid fa-utensils"></i> Bàn đang phục vụ <span class="ck-tab-n">${fn:length(serving)}</span></button>
+        </div>
+
+        <div class="ck-pane" data-ck-pane="map">
         <div class="ck-layout">
             <div class="card">
                 <div class="card-header ck-map-head">
@@ -107,10 +114,10 @@
                 </div>
             </div>
         </div>
+        </div>
 
-        <%-- 4. Khach sap den & ban dang phuc vu --%>
-        <div class="ck-lists">
-            <div class="card">
+        <%-- 4. Khach sap den & ban dang phuc vu: moi danh sach mot man rieng --%>
+            <div class="card ck-pane" data-ck-pane="arrivals">
                 <div class="card-header flex-between flex-wrap gap-sm">
                     <h3 class="mb-0"><i class="fa-solid fa-door-open"></i> Khách sắp đến ${isToday ? 'hôm nay' : 'ngày '.concat(mapDateLabel)}</h3>
                     <div class="flex gap-sm" style="align-items: center;">
@@ -150,7 +157,7 @@
                 </div>
             </div>
 
-            <div class="card">
+            <div class="card ck-pane" data-ck-pane="serving">
                 <div class="card-header flex-between flex-wrap gap-sm">
                     <h3 class="mb-0"><i class="fa-solid fa-utensils"></i> Bàn đang phục vụ</h3>
                     <div class="flex gap-sm" style="align-items: center;">
@@ -203,9 +210,6 @@
                     </div>
                 </c:if>
             </div>
-        </div>
-    </main>
-</div>
 
 <style>
     .ck-toolbar { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
@@ -218,18 +222,25 @@
     .ck-map-form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .ck-map-form .form-control { width: auto; min-height: 34px; padding: 4px 8px; }
     .ck-legend { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
-    .ck-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+    .ck-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 14px; padding: 6px; background: #FFF; border: 1px solid var(--color-border); border-radius: 14px; }
+    .ck-tab { flex: 1 1 200px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-muted); font-weight: 700; font-size: 0.95rem; cursor: pointer; }
+    .ck-tab:hover { background: var(--color-primary-soft, #FBEFF3); color: var(--color-primary); }
+    .ck-tab.active { background: var(--color-primary); color: #FFF; box-shadow: 0 4px 12px rgba(123, 30, 59, .22); }
+    .ck-tab-n { min-width: 24px; padding: 1px 8px; border-radius: 999px; background: rgba(0, 0, 0, .07); font-size: 0.8rem; }
+    .ck-tab.active .ck-tab-n { background: rgba(255, 255, 255, .22); }
+    .ck-pane[hidden] { display: none !important; }
+    .ck-pane .data-table td { vertical-align: middle; }
+    .ck-pane .ck-checkin .form-control { width: 150px; }
     .ck-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
     .ck-actions form { display: inline-flex; gap: 4px; margin: 0; }
     .ck-checkin .form-control { width: 118px; min-height: 32px; padding: 4px 8px; font-size: 0.82rem; }
     .fm-row { display: flex; justify-content: space-between; gap: 8px; font-size: 0.86rem; padding: 3px 0; }
     .fm-sched { border-top: 1px dashed var(--color-border); margin-top: 10px; padding-top: 8px; font-size: 0.82rem; }
     .fm-sched div { padding: 3px 0; }
-    @media (max-width: 1280px) { .ck-lists { grid-template-columns: 1fr; } }
     @media (max-width: 1100px) { .ck-layout { grid-template-columns: 1fr; } .ck-panel { position: static; } }
 </style>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261208w"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261213c"></script>
 <script>
 (function () {
     const CTX = '${ctx}';
@@ -377,12 +388,13 @@
         mapDate: MAP_DATE,
         mapTime: POST_TIME,
         isToday: IS_TODAY,
-        onTableClick: function (t, status) { selectedId = String(t.tableId); showPanel(t, status); return true; }
+        onTableClick: function (t, status) { selectedId = String(t.tableId); window.__ckSelTable = selectedId; showPanel(t, status); return true; }
     });
 
-    // Sau khi trang tu cap nhat: mo lai dung ban dang xem
+    // Sau khi trang tu cap nhat / vua thao tac xong (khong tai lai trang): mo lai dung ban dang xem
     try {
-        const keep = sessionStorage.getItem(SEL_KEY);
+        let keep = sessionStorage.getItem(SEL_KEY);
+        if (keep === null && window.__ckSelTable) keep = window.__ckSelTable;
         if (keep !== null) {
             sessionStorage.removeItem(SEL_KEY);
             const t = (DATA.tables || []).filter(function (x) { return String(x.tableId) === keep; })[0];
@@ -399,9 +411,15 @@
         const t0 = Date.now() - ${empty serverSec ? 0 : serverSec} * 1000;
         let shown = baseMin;
         let edited = false;
-        let dirty = false;
+        // Trang co the duoc thay noi dung ma khong tai lai: chi gan 1 lan cac su kien cua document
+        window.__ckDirty = false;
         if (timeInput) timeInput.addEventListener('input', function () { edited = true; });
-        document.addEventListener('input', function (e) { if (e.target !== timeInput && e.target.closest && e.target.closest('form')) dirty = true; }, true);
+        if (!window.__ckInputBound) {
+            window.__ckInputBound = true;
+            document.addEventListener('input', function (e) {
+                if (e.target && e.target.id !== 'ckMapTime' && e.target.closest && e.target.closest('form')) window.__ckDirty = true;
+            }, true);
+        }
 
         function hm(m) { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
         function busy() {
@@ -410,7 +428,7 @@
             const idleSearch = a && a.id === 'ckKeyword' && !a.value;
             if (a && !idleSearch && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT'
                 || (a.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|reset)$/i.test(a.type)))) return true;
-            if (dirty || edited) return true;
+            if (window.__ckDirty || edited) return true;
             if (document.querySelector('.modal-backdrop.open, .ux-pop, .dropdown-menu.open, [data-live-busy], .live-update-pill')) return true;
             const sel = window.getSelection && String(window.getSelection());
             return !!(sel && sel.length);
@@ -420,7 +438,8 @@
                 sessionStorage.setItem('liveScrollY:' + location.href, String(window.scrollY));
                 if (selectedId !== null) sessionStorage.setItem(SEL_KEY, selectedId);
             } catch (e) { /* bo qua */ }
-            location.reload();
+            // Cap nhat so do theo gio ma khong tai lai ca trang (giu nguyen vi tri dang xem)
+            if (typeof App !== 'undefined' && App.softReload) App.softReload(); else location.reload();
         }
         let stale = false;
         function tickClock() {
@@ -438,9 +457,45 @@
             if (m >= 1440) location.href = LIST; // qua nua dem: sang so do ngay moi
             else reloadLive();
         }
-        setInterval(tickClock, 1000);
-        document.addEventListener('visibilitychange', function () { if (!document.hidden) tickClock(); });
+        if (window.__ckClockTimer) clearInterval(window.__ckClockTimer);
+        window.__ckClockTimer = setInterval(tickClock, 1000);
+        window.__ckTick = tickClock;
+        if (!window.__ckVisBound) {
+            window.__ckVisBound = true;
+            document.addEventListener('visibilitychange', function () { if (!document.hidden && window.__ckTick) window.__ckTick(); });
+        }
+    } else if (window.__ckClockTimer) {
+        clearInterval(window.__ckClockTimer);
+        window.__ckClockTimer = null;
+        window.__ckTick = null;
     }
+})();
+/* Chuyen man: So do ban / Khach sap den / Ban dang phuc vu (nho man dang xem khi thao tac xong) */
+(function () {
+    var KEY = 'ckActiveTab';
+    var tabs = document.querySelectorAll('.ck-tab');
+    var panes = document.querySelectorAll('.ck-pane');
+    function show(name) {
+        var found = false;
+        tabs.forEach(function (t) { if (t.getAttribute('data-ck-tab') === name) found = true; });
+        if (!found) name = 'map';
+        tabs.forEach(function (t) {
+            var on = t.getAttribute('data-ck-tab') === name;
+            t.classList.toggle('active', on);
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        panes.forEach(function (p) { p.hidden = p.getAttribute('data-ck-pane') !== name; });
+        try { sessionStorage.setItem(KEY, name); } catch (e) { /* bo qua */ }
+    }
+    tabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+            show(t.getAttribute('data-ck-tab'));
+            if (history.replaceState) history.replaceState(null, '', location.pathname + location.search + '#' + t.getAttribute('data-ck-tab'));
+        });
+    });
+    var start = (location.hash || '').replace('#', '');
+    if (!start) { try { start = sessionStorage.getItem(KEY) || 'map'; } catch (e) { start = 'map'; } }
+    show(start);
 })();
 function toggleCompactList(tbodyId, btn, total) {
     var body = document.getElementById(tbodyId);
@@ -451,5 +506,7 @@ function toggleCompactList(tbodyId, btn, total) {
     btn.textContent = showing ? ('Xem tất cả (' + total + ')') : 'Thu gọn';
 }
 </script>
+    </main>
+</div>
 
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

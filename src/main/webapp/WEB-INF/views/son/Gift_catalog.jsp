@@ -219,7 +219,7 @@
                         <td style="text-align: right; white-space: nowrap;">
                             <a href="${ctx}/admin/gift_catalog/detail?giftId=${gift.giftId}" class="btn btn-ghost btn-sm" title="Xem chi tiết"><i class="fa-solid fa-eye"></i></a>
                             <a href="${ctx}/admin/gift_catalog/view-update?giftId=${gift.giftId}" class="btn btn-ghost btn-sm" title="Cập nhật"><i class="fa-solid fa-pen"></i></a>
-                            <form method="post" action="${ctx}/admin/gift_catalog/delete" style="display: inline;" onsubmit="return confirm('Xóa hoa/quà này?');">
+                            <form method="post" action="${ctx}/admin/gift_catalog/delete" style="display: inline;" data-confirm="Xóa hoa/quà này?">
                                 <input type="hidden" name="giftId" value="${gift.giftId}">
                                 <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" title="Xóa"><i class="fa-solid fa-trash"></i></button>
                             </form>
@@ -314,7 +314,7 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">Giá bán (VNĐ) <span class="required">*</span></label>
-                        <input type="number" name="price" class="form-control" min="1000" step="1000" required>
+                        <input type="number" name="price" class="form-control" min="1000" max="50000000" step="1000" required>
                     </div>
                 </div>
                 <div class="form-group">

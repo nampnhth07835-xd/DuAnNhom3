@@ -1,6 +1,8 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body>
 <%@ include file="/WEB-INF/views/layout/header.jspf" %>
@@ -53,9 +55,11 @@
         <c:if test="${restaurantClosed}">
             <div class="alert alert-warning mb-3">
                 <i class="fa-solid fa-store-slash"></i>
-                <strong>Nhà hàng hiện đang tạm ngừng nhận đặt bàn trực tuyến.</strong> Vui lòng quay lại sau hoặc liên hệ trực tiếp với nhà hàng.
+                <strong>Nhà hàng hiện đang tạm ngừng nhận đặt bàn trực tuyến.</strong> Vui lòng quay lại sau hoặc gọi Hotline 1900 6868 để được hỗ trợ.
             </div>
+            <div class="flex gap-sm mb-3"><a href="${ctx}/booking/my-bookings" class="btn btn-outline">Xem đơn của tôi</a><a href="${ctx}/home" class="btn btn-primary">Về trang chủ</a></div>
         </c:if>
+        <c:if test="${not restaurantClosed}">
 
         <div class="bk-steps">
             <div class="bk-step-tab" data-step="1" onclick="goStep(1)"><span class="num">1</span> Lịch hẹn</div>
@@ -80,7 +84,7 @@
                                 <div class="grid grid-2" style="gap: 16px;">
                                     <div class="form-group">
                                         <label class="form-label" for="bkGuests">Số người <span class="required">*</span></label>
-                                        <input id="bkGuests" name="guestCount" type="number" min="1" max="20" class="form-control"
+                                        <input id="bkGuests" name="guestCount" type="number" min="1" max="${maxOnlineGuests}" class="form-control" data-no-hint
                                                value="${draft.guestCount > 0 ? draft.guestCount : 2}">
                                         <div class="fc-chips" id="guestQuickChips">
                                             <button type="button" class="fc-chip" data-guests="2">2 người</button>
@@ -88,6 +92,7 @@
                                             <button type="button" class="fc-chip" data-guests="6">6 người</button>
                                             <button type="button" class="fc-chip" data-guests="8">8 người</button>
                                         </div>
+                                        <div class="fe-hint">Đặt online tối đa <strong>${maxOnlineGuests} người</strong> (bàn lớn nhất của nhà hàng). Đoàn đông hơn vui lòng gọi Hotline 1900 6868 để nhà hàng ghép bàn.</div>
                                     </div>
                                     <div class="form-group">
                                         <label class="form-label" for="bkDate">Ngày hẹn <span class="required">*</span></label>
@@ -96,7 +101,7 @@
                                     </div>
                                     <div class="form-group">
                                         <label class="form-label" for="bkTime">Giờ đến <span class="required">*</span></label>
-                                        <input id="bkTime" name="arrivalTime" type="time" step="300" class="form-control" data-no-past data-date-input="bkDate" data-lead="<c:out value='${minLeadMinutes}'/>"
+                                        <input id="bkTime" name="arrivalTime" type="time" step="300" class="form-control" data-ranges="<c:forEach var='ts' items='${timeSlots}' varStatus='st'><c:out value='${fn:substring(ts.startTime, 0, 5)}'/>-<c:out value='${fn:substring(ts.endTime, 0, 5)}'/><c:if test='${!st.last}'>,</c:if></c:forEach>" data-no-past data-date-input="bkDate" data-lead="<c:out value='${minLeadMinutes}'/>"
                                                value="<c:out value='${draft.arrivalTime}'/>">
                                         <div class="text-muted mt-1" style="font-size: 0.8rem;">
                                             Giờ mở cửa:
@@ -208,7 +213,7 @@
                                         <div class="bk-addon-price">
                                             <fmt:formatNumber value="${draft.cakePrice}" type="number" groupingUsed="true"/> đ
                                         </div>
-                                        <a href="${ctx}/cakes-gifts" class="btn btn-ghost btn-sm js-service-link">${draft.hasCakeSelection() ? 'Chỉnh sửa' : '+ Chọn bánh'}</a>
+                                        <a href="${ctx}/cakes-gifts?tab=cakes" class="btn btn-ghost btn-sm js-service-link">${draft.hasCakeSelection() ? 'Chỉnh sửa' : '+ Chọn bánh'}</a>
                                     </div>
                                 </div>
                             </div>
@@ -233,7 +238,7 @@
                                         <div class="bk-addon-price">
                                             <fmt:formatNumber value="${draft.giftPrice}" type="number" groupingUsed="true"/> đ
                                         </div>
-                                        <a href="${ctx}/cakes-gifts" class="btn btn-ghost btn-sm js-service-link">${draft.hasGiftSelection() ? 'Chỉnh sửa' : '+ Chọn hoa/quà'}</a>
+                                        <a href="${ctx}/cakes-gifts?tab=gifts" class="btn btn-ghost btn-sm js-service-link">${draft.hasGiftSelection() ? 'Chỉnh sửa' : '+ Chọn hoa/quà'}</a>
                                     </div>
                                 </div>
                             </div>
@@ -282,7 +287,7 @@
                                                 <c:when test="${draft.hasSurpriseSelection()}">
                                                     <c:if test="${not empty draft.scriptTitle}">Kịch bản: <strong><c:out value="${draft.scriptTitle}"/></strong></c:if>
                                                     <c:if test="${not empty draft.songTitle}"> · Nhạc: <c:out value="${draft.songTitle}"/></c:if>
-                                                    <c:if test="${not empty draft.photoServiceType}"> · Quay/chụp: <span class="badge badge-info"><c:out value="${draft.photoServiceType}"/></span></c:if>
+                                                    <c:if test="${not empty draft.photoServiceType}"> · Quay/chụp: <span class="badge badge-info"><c:out value="${CodeLabels.of(draft.photoServiceType)}"/></span></c:if>
                                                     <c:if test="${not empty draft.secretPasscode}"> · Mật mã bí mật: <code><c:out value="${draft.secretPasscode}"/></code></c:if>
                                                 </c:when>
                                                 <c:otherwise>Chưa đăng ký kịch bản bất ngờ / nhiếp ảnh.</c:otherwise>
@@ -303,16 +308,34 @@
                         <div class="card">
                             <div class="card-header"><h3 class="mb-0"><i class="fa-regular fa-address-card" style="color: var(--color-primary);"></i> Thông tin liên hệ</h3></div>
                             <div class="card-body">
+                                <c:if test="${not empty openBookings}">
+                                    <div class="alert ${fn:length(openBookings) >= maxOpenBookings ? 'alert-danger' : 'alert-info'} mb-3" style="display: block; font-size: 0.86rem;">
+                                        <i class="fa-solid fa-user-group"></i>
+                                        Tài khoản của bạn đang có ${fn:length(openBookings)} đơn chưa hoàn tất:
+                                        <c:forEach var="ob" items="${openBookings}" varStatus="st"><a href="${ctx}/booking/detail?id=${ob.bookingId}"><strong><c:out value="${ob.bookingCode}"/></strong></a> (<c:out value="${ob.bookerName}"/>)<c:if test="${!st.last}">, </c:if></c:forEach>.
+                                        <c:choose>
+                                            <c:when test="${fn:length(openBookings) >= maxOpenBookings}">
+                                                <div class="mt-1">Mỗi tài khoản giữ tối đa <strong>${maxOpenBookings} đơn</strong> cùng lúc. Hãy hoàn tất hoặc hủy bớt một đơn trước khi đặt thêm.</div>
+                                            </c:when>
+                                            <c:otherwise>
+                                                <div class="mt-1">Đơn này sẽ là <strong>đặt hộ</strong>: nhập <strong>họ tên và số điện thoại của người dùng bữa</strong> (khác các đơn trên).
+                                                    Đơn đặt hộ không được trùng giờ với đơn đứng tên bạn. Tối đa ${maxOpenBookings} đơn cùng lúc.</div>
+                                            </c:otherwise>
+                                        </c:choose>
+                                    </div>
+                                </c:if>
+                                <c:set var="ownPhoneUsed" value="false"/>
+                                <c:forEach var="ob" items="${openBookings}"><c:if test="${not empty currentUser.phoneNumber and ob.bookerPhone == currentUser.phoneNumber}"><c:set var="ownPhoneUsed" value="true"/></c:if></c:forEach>
                                 <div class="grid grid-2" style="gap: 14px;">
                                     <div class="form-group">
                                         <label class="form-label" for="bookerName">Họ tên <span class="required">*</span></label>
                                         <input id="bookerName" name="bookerName" type="text" class="form-control js-remember"
-                                               value="<c:out value='${currentUser.fullName}'/>" placeholder="Nguyễn Văn A">
+                                               value="<c:if test='${not ownPhoneUsed}'><c:out value='${currentUser.fullName}'/></c:if>" placeholder="${ownPhoneUsed ? 'Họ tên người dùng bữa' : 'Nguyễn Văn A'}">
                                     </div>
                                     <div class="form-group">
                                         <label class="form-label" for="bookerPhone">Số điện thoại <span class="required">*</span></label>
                                         <input id="bookerPhone" name="bookerPhone" type="tel" class="form-control js-remember"
-                                               value="<c:out value='${currentUser.phoneNumber}'/>" placeholder="090xxxxxxx">
+                                               value="<c:if test='${not ownPhoneUsed}'><c:out value='${currentUser.phoneNumber}'/></c:if>" placeholder="${ownPhoneUsed ? 'SĐT người dùng bữa' : '090xxxxxxx'}">
                                     </div>
                                 </div>
                                 <div class="form-group mb-0">
@@ -385,6 +408,7 @@
                                         </option>
                                     </c:forEach>
                                 </select>
+                                <div id="tableDroppedNotice" class="alert alert-warning mt-2 mb-0" style="display: none; font-size: 0.8rem; padding: 8px 10px;"></div>
                                 <div id="liveTableStatusHint" class="text-muted mt-1" style="font-size: 0.78rem;">
                                     Xem vị trí trên <a href="${ctx}/restaurants/detail?id=${draft.restaurantId}" class="js-service-link">sơ đồ bàn</a>.
                                 </div>
@@ -403,7 +427,7 @@
                                 <strong id="billGrandTotal" style="color: var(--color-primary); font-size: 1.25rem;">0 đ</strong>
                             </div>
                             <div class="flex-between mb-1" style="font-size: 0.88rem;">
-                                <span class="text-muted">Tiền cọc</span>
+                                <span class="text-muted">Tiền cọc <span id="billDepositPct">(<fmt:formatNumber value="${not empty policy ? policy.depositRequirementPercent : 30}" maxFractionDigits="0"/>% tổng)</span></span>
                                 <strong id="billDeposit" style="color: #8A5A00;">0 đ</strong>
                             </div>
                             <div class="flex-between" style="font-size: 0.88rem;">
@@ -423,10 +447,12 @@
                 </aside>
             </div>
         </form>
+        </c:if>
     </div>
 </main>
+<c:if test="${not restaurantClosed}">
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261208w"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261213c"></script>
 <script>
 const CTX = '${ctx}';
 const TODAY = '<c:out value="${todayDate}"/>';
@@ -437,6 +463,7 @@ const MAX_ADVANCE_DAYS = Number('${maxAdvanceDays}') || 10;
 const MAX_STAY_HOURS = Number('${maxStayHours}') || 4;
 const FREE_STAY_HOURS = Number('${freeStayHours}') || 2;
 const EXTRA_HOUR_FEE = Number('${extraHourFee}') || 0;
+const MAX_GUESTS = Number('${maxOnlineGuests}') || 20;
 const MIN_LEAD = Math.max(0, Number('${minLeadMinutes}') || 0);
 const SERVICES_TOTAL = Number('${draft.estimatedDecorCost != null ? draft.estimatedDecorCost : 0}')
     + Number('${draft.cakePrice != null ? draft.cakePrice : 0}')
@@ -454,7 +481,7 @@ let currentStep = 1;
 const $ = (id) => document.getElementById(id);
 function clearBookingStorage() {
     try {
-        Object.keys(sessionStorage).forEach(k => { if (k.indexOf('bk_') === 0) sessionStorage.removeItem(k); });
+        Object.keys(sessionStorage).forEach(k => { if (k.indexOf('bk_') === 0 || k.indexOf('feKeep:') === 0) sessionStorage.removeItem(k); });
     } catch (e) {}
 }
 (function () {
@@ -531,12 +558,26 @@ function arrivalIssue() {
     if (!findSlot(t)) return 'Giờ đã chọn nằm ngoài giờ mở cửa.';
     return '';
 }
+/** Ban dang chon bi bo chon (gio den qua sat, ban vua co nguoi dat...) -> bao ro cho khach vi sao tong tien thay doi. */
+function notifyTableDropped(opt, reason) {
+    if (!opt || !opt.value) return;
+    const label = (opt.dataset.label || opt.textContent || '').split(' · ')[0];
+    const fee = Number(opt.dataset.surcharge || 0);
+    const msg = 'Đã bỏ chọn ' + label + ': ' + reason
+        + (fee > 0 ? ' Phụ thu bàn ' + fmtVnd(fee) + ' được trừ khỏi tạm tính, tiền cọc tính lại theo tổng mới.' : '')
+        + ' Vui lòng chọn lại bàn.';
+    if (typeof App !== 'undefined' && App.toast) App.toast(msg, 'warning', 6000);
+    const box = $('tableDroppedNotice');
+    if (box) { box.textContent = msg; box.style.display = ''; }
+}
 function lockAllTables(reason) {
     tableLockReason = reason;
     const sel = $('bkTable');
+    const dropped = sel.value ? sel.selectedOptions[0] : null;
     Array.from(sel.options).forEach(o => { if (o.value) { o.disabled = true; o.textContent = o.dataset.label || o.textContent; } });
     sel.value = '';
     $('liveTableStatusHint').textContent = reason;
+    if (dropped) { notifyTableDropped(dropped, reason); saveDraft(); }
     recalcBillSummary();
 }
 function applyTableFilter() {
@@ -553,7 +594,14 @@ function applyTableFilter() {
         opt.textContent = opt.dataset.label + (locked ? ' (đã có khách)' : (tooSmall ? ' (không đủ chỗ)' : ''));
         if (!opt.disabled) available++;
     });
-    if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) sel.value = '';
+    if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) {
+        const dropped = sel.selectedOptions[0];
+        sel.value = '';
+        notifyTableDropped(dropped, dropped.dataset.locked === 'true'
+            ? 'bàn vừa có khách khác đặt trong khung giờ này.'
+            : 'bàn không đủ chỗ cho ' + guests + ' người.');
+        saveDraft();
+    }
     // Doan dong hon ban lon nhat cua nha hang: dat online chi chon duoc 1 ban -> goi nha hang de Quan ly dat ghep ban
     const maxCap = Array.from(sel.options).reduce((m, o) => Math.max(m, Number(o.dataset.capacity || 0)), 0);
     $('liveTableStatusHint').textContent = (maxCap > 0 && guests > maxCap)
@@ -578,6 +626,7 @@ async function refreshLiveTables() {
         tableLockReason = '';
         const sel = $('bkTable');
         const prev = sel.value;
+        const prevOpt = prev ? sel.selectedOptions[0] : null;
         sel.innerHTML = '<option value="" data-surcharge="0" data-capacity="0">-- Chọn bàn còn trống --</option>';
         (json.data.tables || []).forEach(t => {
             const opt = document.createElement('option');
@@ -589,6 +638,7 @@ async function refreshLiveTables() {
             if (String(t.tableId) === String(prev)) opt.selected = true;
             sel.appendChild(opt);
         });
+        if (prevOpt && sel.value !== prev) { notifyTableDropped(prevOpt, 'bàn không còn trong danh sách bàn của khung giờ này.'); saveDraft(); }
         applyTableFilter();
         renderGuestFloorMap(json.data);
     } catch (e) {
@@ -617,6 +667,7 @@ function renderGuestFloorMap(data) {
                 return false;
             }
             $('bkTable').value = String(t.tableId);
+            $('tableDroppedNotice').style.display = 'none';
             $('liveTableStatusHint').textContent = 'Đã chọn bàn ' + t.tableNumber + ' · ' + (t.floorName || '') + ' · ' + (t.tableTypeLabel || '');
             recalcBillSummary();
             saveDraft();
@@ -684,18 +735,27 @@ function recalcBillSummary() {
     $('billTableSurcharge').textContent = fmtVnd(fees);
     $('billGrandTotal').textContent = fmtVnd(total);
     $('billDeposit').textContent = deposit > 0 ? fmtVnd(deposit) : 'Không cần cọc';
+    $('billDepositPct').style.display = deposit > 0 ? '' : 'none';
     $('billRemaining').textContent = fmtVnd(Math.max(0, total - deposit));
 
     const notice = $('depositNotice');
     if (deposit > 0) {
         notice.className = 'alert alert-warning mt-3 mb-0';
         const why = [];
-        if (HAS_SERVICES) why.push('có chọn dịch vụ');
-        if (selectedTableSurcharge() > 0) why.push('bàn có phụ thu ' + fmtVnd(selectedTableSurcharge()));
-        if (isOvertime()) why.push('thời lượng ngồi vượt ' + durationLabel(FREE_STAY_HOURS));
-        notice.innerHTML = '<i class="fa-solid fa-qrcode"></i> Cần đặt cọc <strong>' + fmtVnd(deposit) + '</strong> ('
-            + DEPOSIT_PERCENT + '% tổng tạm tính' + (why.length ? ' — áp dụng do ' + why.join(', ') : '') + ') bằng chuyển khoản QR. '
-            + 'Sau khi xác nhận bạn có <strong>' + DEPOSIT_MINUTES + ' phút</strong> để chuyển khoản, quá hạn đơn sẽ tự hủy.';
+        if (HAS_SERVICES) why.push('có chọn dịch vụ đi kèm');
+        if (selectedTableSurcharge() > 0) why.push('bàn có phụ thu');
+        if (isOvertime()) why.push('ngồi lâu hơn ' + durationLabel(FREE_STAY_HOURS) + ' miễn phí');
+        // Tach tong tam tinh thanh tung khoan de khach thay vi sao tien coc lon hon phu thu ban
+        const parts = [];
+        if (selectedTableSurcharge() > 0) parts.push('phụ thu bàn ' + fmtVnd(selectedTableSurcharge()));
+        if (overtimeFee() > 0) parts.push('phí giờ ngồi thêm ' + fmtVnd(overtimeFee()));
+        if (SERVICES_TOTAL > 0) parts.push('dịch vụ đi kèm ' + fmtVnd(SERVICES_TOTAL));
+        notice.innerHTML = '<div><i class="fa-solid fa-qrcode"></i> <strong>Tiền cọc ' + fmtVnd(deposit) + '</strong> = '
+            + DEPOSIT_PERCENT + '% của tổng tạm tính <strong>' + fmtVnd(total) + '</strong>'
+            + (parts.length > 1 ? ' (gồm ' + parts.join(' + ') + ')' : (parts.length ? ' (' + parts[0] + ')' : '')) + '.'
+            + '<div class="mt-1">Phải đặt cọc vì ' + why.join(', ') + '. Phần còn lại <strong>' + fmtVnd(Math.max(0, total - deposit))
+            + '</strong> thanh toán tại quán.</div>'
+            + '<div class="mt-1">Sau khi xác nhận, bạn có <strong>' + DEPOSIT_MINUTES + ' phút</strong> để chuyển khoản QR, quá hạn đơn sẽ tự hủy.</div></div>';
         $('submitBookingLabel').textContent = 'Xác nhận & chuyển khoản cọc';
     } else {
         notice.className = 'alert alert-success mt-3 mb-0';
@@ -714,7 +774,8 @@ function validateStep(step) {
         if (d < TODAY) return fail('Ngày đặt bàn không được là ngày trong quá khứ.', 1, 'bkDate');
         if (d > $('bkDate').max) return fail('Chỉ được đặt trước tối đa ' + MAX_ADVANCE_DAYS + ' ngày.', 1, 'bkDate');
         const g = Number($('bkGuests').value);
-        if (!g || g < 1 || g > 20) return fail('Số người phải từ 1 đến 20.', 1, 'bkGuests');
+        if (!g || g < 1) return fail('Số người phải từ 1 trở lên.', 1, 'bkGuests');
+        if (g > MAX_GUESTS) return fail('Đặt online tối đa ' + MAX_GUESTS + ' người (bàn lớn nhất của nhà hàng). Đoàn ' + g + ' người vui lòng gọi Hotline 1900 6868 để nhà hàng ghép bàn.', 1, 'bkGuests');
         if (!t) return fail('Vui lòng chọn giờ đến.', 1, 'bkTime');
         if (!findSlot(t)) return fail('Giờ ' + t + ' nằm ngoài giờ mở cửa.', 1, 'bkTime');
         const tooSoon = arrivalIssue();
@@ -796,11 +857,12 @@ document.addEventListener('DOMContentLoaded', function () {
         if (guestFloorMap) guestFloorMap.setGuestCount(Number($('bkGuests').value || 0));
         saveDraft();
     }));
+    document.querySelectorAll('#guestQuickChips .fc-chip').forEach(ch => { if (Number(ch.dataset.guests) > MAX_GUESTS) ch.remove(); });
     syncGuestChips();
     $('bkGuests').addEventListener('input', function () { syncGuestChips(); applyTableFilter(); if (guestFloorMap) guestFloorMap.setGuestCount(Number($('bkGuests').value || 0)); });
     $('bkGuests').addEventListener('change', saveDraft);
     $('bkDuration').addEventListener('change', function () { refreshLiveTables(); recalcBillSummary(); saveDraft(); });
-    $('bkTable').addEventListener('change', function () { recalcBillSummary(); saveDraft(); if (guestFloorMap) guestFloorMap.select($('bkTable').value); });
+    $('bkTable').addEventListener('change', function () { if (this.value) $('tableDroppedNotice').style.display = 'none'; recalcBillSummary(); saveDraft(); if (guestFloorMap) guestFloorMap.select($('bkTable').value); });
 
     // Di chon dich vu: luu lai ngay/gio/ban/lien he truoc khi chuyen trang, quay lai mo dung the 3
     document.querySelectorAll('.js-service-link').forEach(a => a.addEventListener('click', async function (e) {
@@ -816,9 +878,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     $('masterBookingForm').addEventListener('submit', function (e) {
         if (!validateStep(4)) { e.preventDefault(); return; }
-        rememberContact();
         $('submitBookingBtn').disabled = true;
         clearBookingStorage();
+        // Giu ten / SĐT vua nhap: neu may chu tu choi, trang quay ve #step-review va dien lai (lan mo trang moi thi khong dien)
+        rememberContact();
     });
 
     // Ngay luu tu lan truoc da qua -> dua ve hom nay, khong cho chon ngay qua khu
@@ -841,4 +904,5 @@ document.addEventListener('DOMContentLoaded', function () {
     showStep(start >= 1 && start <= 4 ? start : 1);
 });
 </script>
+</c:if>
 <%@ include file="/WEB-INF/views/layout/footer.jspf" %>

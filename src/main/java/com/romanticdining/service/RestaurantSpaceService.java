@@ -466,6 +466,21 @@ public class RestaurantSpaceService {
         areaTableDAO.deleteTablePhoto(photoId, actorStaffId);
     }
 
+    public void replaceTablePhoto(int photoId, String photoUrl, int actorStaffId) throws SQLException {
+        if (ValidationUtil.isBlank(photoUrl)) {
+            throw new BusinessException("Vui lòng chọn ảnh mới để thay.");
+        }
+        if (!areaTableDAO.replaceTablePhoto(photoId, photoUrl.trim(), actorStaffId)) {
+            throw new BusinessException("Không tìm thấy ảnh cần đổi (có thể đã bị xóa).");
+        }
+    }
+
+    public void makePrimaryTablePhoto(int photoId, int actorStaffId) throws SQLException {
+        if (!areaTableDAO.makePrimaryTablePhoto(photoId, actorStaffId)) {
+            throw new BusinessException("Không tìm thấy ảnh cần đặt làm ảnh chính.");
+        }
+    }
+
     // ---------- Admin Time Slots & Availability ----------
 
     public void saveTimeSlot(TimeSlot slot, int actorStaffId) throws SQLException {

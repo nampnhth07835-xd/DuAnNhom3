@@ -82,7 +82,7 @@
                                         <td><c:out value="${cust.createdAt}"/></td>
                                         <td>
                                             <span class="badge ${cust.status == 'ACTIVE' ? 'badge-success' : (cust.status == 'LOCKED' ? 'badge-danger' : 'badge-warning')}">
-                                                <c:out value="${cust.status}"/>
+                                                <c:out value="${cust.status == 'ACTIVE' ? 'Đang hoạt động' : (cust.status == 'LOCKED' ? 'Đã khóa' : (cust.status == 'INACTIVE' ? 'Chưa kích hoạt' : cust.status))}"/>
                                             </span>
                                         </td>
                                         <td style="text-align: right; white-space: nowrap;">
@@ -92,7 +92,7 @@
                                             <c:choose>
                                                 <c:when test="${cust.status == 'LOCKED'}">
                                                     <form method="post" action="${ctx}/admin/customers" style="display: inline;"
-                                                          onsubmit="return confirm('Mở khóa tài khoản khách hàng này?');">
+                                                          data-confirm="Mở khóa tài khoản khách hàng này?">
                                                         <input type="hidden" name="action" value="unlock">
                                                         <input type="hidden" name="userId" value="${cust.userId}">
                                                         <button type="submit" class="btn btn-success btn-sm">
@@ -102,7 +102,7 @@
                                                 </c:when>
                                                 <c:otherwise>
                                                     <form method="post" action="${ctx}/admin/customers" style="display: inline;"
-                                                          onsubmit="return confirm('Khóa tài khoản khách hàng này?');">
+                                                          data-confirm="Khóa tài khoản khách hàng này?">
                                                         <input type="hidden" name="action" value="lock">
                                                         <input type="hidden" name="userId" value="${cust.userId}">
                                                         <button type="submit" class="btn btn-danger btn-sm">

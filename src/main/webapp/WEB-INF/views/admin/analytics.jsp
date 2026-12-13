@@ -1,4 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%-- ==============================================================================
@@ -356,7 +357,7 @@
                                     <c:forEach var="cb" items="${topCombos}">
                                         <tr>
                                             <td><strong><c:out value="${cb.comboName}"/></strong><div class="text-muted" style="font-size: 0.76rem;"><c:out value="${cb.restaurantName}"/></div></td>
-                                            <td><span class="badge badge-neutral"><c:out value="${cb.comboType}"/></span></td>
+                                            <td><span class="badge badge-neutral"><c:out value="${CodeLabels.of(cb.comboType)}"/></span></td>
                                             <td><span class="badge badge-gold">${cb.usageCount} lượt</span></td>
                                             <td style="text-align: right;"><strong><fmt:formatNumber value="${cb.revenue}" type="number" groupingUsed="true"/> đ</strong></td>
                                         </tr>
@@ -405,7 +406,7 @@
                                                 <strong><c:out value="${ex.itemName}"/></strong>
                                                 <div class="text-muted" style="font-size: 0.76rem;"><c:out value="${ex.restaurantName}"/> · ${ex.orderCount} đơn</div>
                                             </td>
-                                            <td><span class="badge badge-neutral"><c:out value="${ex.category}"/></span></td>
+                                            <td><span class="badge badge-neutral"><c:out value="${CodeLabels.of(ex.category)}"/></span></td>
                                             <td><span class="badge badge-primary">${ex.extraQuantity} phần</span></td>
                                             <td style="text-align: right;"><strong><fmt:formatNumber value="${ex.extraRevenue}" type="number" groupingUsed="true"/> đ</strong></td>
                                         </tr>
@@ -738,7 +739,7 @@
                                                     <tr>
                                                         <td style="white-space: nowrap; font-size: 0.78rem;"><c:out value="${em.sentAt}"/></td>
                                                         <td>
-                                                            <span class="badge ${em.success ? 'badge-success' : 'badge-danger'}"><c:out value="${em.triggerSource}"/></span>
+                                                            <span class="badge ${em.success ? 'badge-success' : 'badge-danger'}"><c:out value="${CodeLabels.of(em.triggerSource)}"/></span>
                                                         </td>
                                                         <td style="font-size: 0.78rem;">
                                                             <strong><c:out value="${em.deliveryMode}"/></strong>

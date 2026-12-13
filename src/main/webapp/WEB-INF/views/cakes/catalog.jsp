@@ -33,6 +33,7 @@
         <div class="card mb-3">
             <div class="card-body">
                 <form method="get" action="${ctx}/cakes-gifts" class="grid grid-4" style="gap: 12px; align-items: end;">
+                    <input type="hidden" name="tab" id="cgTabInput" value="<c:out value='${param.tab}'/>">
                     <div>
                         <label class="form-label">Loại bánh</label>
                         <select name="cakeCategory" class="form-select">
@@ -136,7 +137,7 @@
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <div class="modal-body" id="cakeFormCard">
-            <form method="post" action="${ctx}/cakes-gifts" enctype="multipart/form-data" id="cakeForm">
+            <form method="post" action="${ctx}/cakes-gifts" enctype="multipart/form-data" id="cakeForm" data-keep-draft>
                 <input type="hidden" name="action" value="saveCake">
                 <div class="form-group">
                     <label class="form-label">Mẫu bánh đã chọn <span class="required">*</span></label>
@@ -234,7 +235,7 @@
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <div class="modal-body" id="giftFormCard">
-            <form method="post" action="${ctx}/cakes-gifts" id="giftForm">
+            <form method="post" action="${ctx}/cakes-gifts" id="giftForm" data-keep-draft>
                 <input type="hidden" name="action" value="saveGift">
                 <div class="form-group">
                     <label class="form-label">Hoa / quà tặng chọn kèm <span class="required">*</span></label>
@@ -382,6 +383,8 @@ function switchCakeGiftTab(tab) {
     gPanel.style.display = isCake ? 'none' : 'block';
     cBtn.className = 'btn btn-sm ' + (isCake ? 'btn-primary' : 'btn-outline');
     gBtn.className = 'btn btn-sm ' + (!isCake ? 'btn-primary' : 'btn-outline');
+    const tabInp = document.getElementById('cgTabInput');
+    if (tabInp) tabInp.value = isCake ? 'cakes' : 'gifts';
 }
 ['selCakeId', 'cakeSize', 'candleType'].forEach(function (id) { document.getElementById(id).addEventListener('change', calcCake); });
 ['selGiftId', 'giftSize'].forEach(function (id) { document.getElementById(id).addEventListener('change', calcGift); });

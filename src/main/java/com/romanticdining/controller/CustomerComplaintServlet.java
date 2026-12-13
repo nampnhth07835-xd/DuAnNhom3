@@ -35,7 +35,15 @@ public class CustomerComplaintServlet extends HttpServlet {
         Integer selectedBookingId = ValidationUtil.parseIntOrNull(req.getParameter("bookingId"));
 
         try {
-            req.setAttribute("myBookings", bookingService.findCustomerBookings(currentUser.getUserId(), null, null));
+            // Khieu nai gui tu dung 1 don (nut "Khieu nai" o Don cua toi / chi tiet don): chi hien don do, khong co o chon don
+            if (selectedBookingId != null) {
+                for (var b : bookingService.findCustomerBookings(currentUser.getUserId(), null, null)) {
+                    if (b.getBookingId() == selectedBookingId) {
+                        req.setAttribute("selectedBooking", b);
+                        break;
+                    }
+                }
+            }
             req.setAttribute("myComplaints", service.getCustomerComplaints(currentUser.getUserId()));
         } catch (SQLException ex) {
             LOGGER.error("Error loading customer complaints page", ex);
@@ -63,6 +71,6 @@ public class CustomerComplaintServlet extends HttpServlet {
             LOGGER.error("Error creating customer complaint", ex);
             FlashMessageUtil.setError(req, "Lỗi gửi khiếu nại.");
         }
-        resp.sendRedirect(req.getContextPath() + "/complaints/create");
+        resp.sendRedirect(req.getContextPath() + "/complaints/create" + (bookingId > 0 ? "?bookingId=" + bookingId + "#history" : ""));
     }
 }

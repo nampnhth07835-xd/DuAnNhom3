@@ -107,7 +107,7 @@
                                     <span class="badge ${m.featured ? 'badge-gold' : 'badge-neutral'}">${m.featured ? 'Ảnh chính ★' : m.mediaType}</span>
                                     <strong style="margin-left: 6px; font-size: 0.85rem;"><c:out value="${not empty m.caption ? m.caption : m.mediaUrl}"/></strong>
                                 </div>
-                                <form method="post" action="${ctx}/admin/restaurants/detail" onsubmit="return confirm('Xóa ảnh này?');">
+                                <form method="post" action="${ctx}/admin/restaurants/detail" data-confirm="Xóa ảnh này?">
                                     <input type="hidden" name="action" value="deleteMedia">
                                     <input type="hidden" name="restaurantId" value="${restaurant.restaurantId}">
                                     <input type="hidden" name="mediaId" value="${m.mediaId}">

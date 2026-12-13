@@ -18,14 +18,25 @@
                 <div class="metric-icon is-success"><i class="fa-solid fa-circle-check"></i></div>
                 <div class="metric-body"><div class="metric-label">Đang hiệu lực</div><div class="metric-value">${couponActive}</div></div>
             </a>
-            <a class="metric cp-metric ${stateFilter == 'inactive' ? 'is-current' : ''}" href="${ctx}/admin/coupons?state=inactive">
-                <div class="metric-icon is-warning"><i class="fa-solid fa-circle-pause"></i></div>
-                <div class="metric-body"><div class="metric-label">Hết hiệu lực</div><div class="metric-value">${couponInactive}</div></div>
+            <a class="metric cp-metric ${stateFilter == 'upcoming' ? 'is-current' : ''}" href="${ctx}/admin/coupons?state=upcoming">
+                <div class="metric-icon is-info"><i class="fa-regular fa-calendar-plus"></i></div>
+                <div class="metric-body"><div class="metric-label">Chưa đến ngày áp dụng</div><div class="metric-value">${couponUpcoming}</div></div>
             </a>
-            <a class="metric cp-metric ${stateFilter == 'expired' ? 'is-current' : ''}" href="${ctx}/admin/coupons?state=expired">
-                <div class="metric-icon is-info"><i class="fa-regular fa-calendar-xmark"></i></div>
-                <div class="metric-body"><div class="metric-label">Hết hạn hoặc hết lượt</div><div class="metric-value">${couponExpired}</div></div>
+            <a class="metric cp-metric ${stateFilter == 'ended' ? 'is-current' : ''}" href="${ctx}/admin/coupons?state=ended">
+                <div class="metric-icon is-warning"><i class="fa-regular fa-calendar-xmark"></i></div>
+                <div class="metric-body"><div class="metric-label">Hết hạn / hết lượt</div><div class="metric-value">${couponExpired}</div></div>
             </a>
+            <a class="metric cp-metric ${stateFilter == 'disabled' ? 'is-current' : ''}" href="${ctx}/admin/coupons?state=disabled">
+                <div class="metric-icon is-danger"><i class="fa-solid fa-circle-pause"></i></div>
+                <div class="metric-body"><div class="metric-label">Đã tắt</div><div class="metric-value">${couponDisabled}</div></div>
+            </a>
+        </div>
+
+        <div class="alert alert-info mb-3" style="font-size: 0.86rem;">
+            <i class="fa-solid fa-circle-info"></i>
+            <div><strong>Khách dùng mã khi nào?</strong> Mã chỉ trừ vào <strong>hóa đơn cuối</strong> (thanh toán tại quầy hoặc trả trước toàn bộ online), không trừ vào tiền cọc giữ bàn.
+                Mỗi đơn dùng 1 mã; trước khi thanh toán xong có thể đổi sang mã tốt hơn (vd. khách gọi thêm món). Khách phải nhập mã vào kho voucher (hoặc được tặng voucher riêng) mới thấy mã khi thanh toán.
+                <strong>Lượt còn lại</strong> là tổng lượt chung cho mọi khách; <strong>mỗi khách</strong> dùng được tối đa số lần đặt riêng cho từng mã. Đơn bị hủy được trả lại lượt.</div>
         </div>
 
         <div class="card">
@@ -41,10 +52,11 @@
                         <select name="state" class="form-select">
                             <option value="" ${empty stateFilter ? 'selected' : ''}>Tất cả trạng thái</option>
                             <option value="active" ${stateFilter == 'active' ? 'selected' : ''}>Đang hiệu lực</option>
-                            <option value="inactive" ${stateFilter == 'inactive' ? 'selected' : ''}>Hết hiệu lực</option>
-                            <option value="disabled" ${stateFilter == 'disabled' ? 'selected' : ''}>Đã tắt thủ công</option>
-                            <option value="expired" ${stateFilter == 'expired' ? 'selected' : ''}>Hết hạn hoặc hết lượt</option>
                             <option value="upcoming" ${stateFilter == 'upcoming' ? 'selected' : ''}>Chưa đến ngày áp dụng</option>
+                            <option value="ended" ${stateFilter == 'ended' ? 'selected' : ''}>Hết hạn hoặc hết lượt</option>
+                            <option value="expired" ${stateFilter == 'expired' ? 'selected' : ''}>Hết hạn (quá ngày kết thúc)</option>
+                            <option value="soldout" ${stateFilter == 'soldout' ? 'selected' : ''}>Hết lượt</option>
+                            <option value="disabled" ${stateFilter == 'disabled' ? 'selected' : ''}>Đã tắt</option>
                         </select>
                         <button type="submit" class="btn btn-outline btn-sm">Tìm</button>
                     </form>
@@ -61,7 +73,7 @@
                             <th>Mức giảm</th>
                             <th>Đơn tối thiểu</th>
                             <th>Thời gian hiệu lực</th>
-                            <th>Lượt còn lại</th>
+                            <th>Lượt dùng</th>
                             <th>Trạng thái</th>
                             <th style="text-align: right;">Sửa</th>
                         </tr>
@@ -95,21 +107,27 @@
                                             <div><span>Từ</span> ${cp.startDateText}</div>
                                             <div><span>Đến</span> ${cp.endDateText}</div>
                                         </td>
-                                        <td><strong>${cp.usageLimit}</strong> lượt</td>
+                                        <td class="cp-usage">
+                                            Còn <strong>${cp.usageLimit}</strong> lượt
+                                            <div class="text-muted">Đã dùng ${cp.usedCount} lượt</div>
+                                            <div class="text-muted">Mỗi khách tối đa ${cp.perUserLimit} lần</div>
+                                        </td>
                                         <td>
-                                            <form method="post" action="${ctx}/admin/coupons" class="cp-toggle-form">
-                                                <input type="hidden" name="action" value="toggle">
-                                                <input type="hidden" name="couponId" value="${cp.couponId}">
-                                                <input type="hidden" name="active" value="${cp.enabled ? '0' : '1'}">
-                                                <button type="submit" class="cp-toggle ${cp.activeNow ? 'is-on' : (cp.enabled ? 'is-warn' : '')}"
-                                                        title="${cp.enabled ? 'Bấm để tắt hiệu lực' : 'Bấm để bật hiệu lực lại'}">
-                                                    <span class="cp-switch"><span></span></span>
-                                                    <span class="cp-toggle-text">${cp.statusText}</span>
-                                                </button>
-                                                <c:if test="${cp.enabled and cp.expired}">
-                                                    <div class="text-muted cp-sub">Đã hết hạn hoặc hết lượt</div>
-                                                </c:if>
-                                            </form>
+                                            <div class="cp-state-cell">
+                                                <span class="cp-status is-${cp.statusKey}">${cp.statusText}</span>
+                                                <span class="text-muted cp-sub" style="margin-top: 0;"><c:out value="${cp.statusNote}"/></span>
+                                                <form method="post" action="${ctx}/admin/coupons" class="cp-toggle-form"
+                                                      data-confirm="${cp.enabled ? 'Tắt mã này? Khách sẽ không dùng được nữa (đơn đã áp mã vẫn giữ nguyên).' : 'Bật lại mã này?'}">
+                                                    <input type="hidden" name="action" value="toggle">
+                                                    <input type="hidden" name="couponId" value="${cp.couponId}">
+                                                    <input type="hidden" name="active" value="${cp.enabled ? '0' : '1'}">
+                                                    <button type="submit" class="cp-toggle is-small ${cp.enabled ? 'is-on' : ''}"
+                                                            title="${cp.enabled ? 'Bấm để tắt mã' : 'Bấm để bật lại mã'}">
+                                                        <span class="cp-switch"><span></span></span>
+                                                        <span class="cp-toggle-text">${cp.enabled ? 'Đang bật' : 'Đang tắt'}</span>
+                                                    </button>
+                                                </form>
+                                            </div>
                                         </td>
                                         <td style="text-align: right; white-space: nowrap;">
                                             <button type="button" class="btn btn-ghost btn-sm" title="Sửa mã giảm giá"
@@ -122,6 +140,7 @@
                                                     data-start="<c:out value='${cp.startDate}'/>"
                                                     data-end="<c:out value='${cp.endDate}'/>"
                                                     data-limit="${cp.usageLimit}"
+                                                    data-per-user="${cp.perUserLimit}"
                                                     onclick="editCouponFromBtn(this)">
                                                 <i class="fa-solid fa-pen"></i>
                                             </button>
@@ -151,7 +170,7 @@
 </div>
 
 <!-- Create / Edit Coupon Modal -->
-<div id="couponModal" class="modal-backdrop">
+<div id="couponModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog">
         <div class="modal-header">
             <h3 id="couponModalTitle" class="mb-0">Tạo mã giảm giá mới</h3>
@@ -180,25 +199,33 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">Đơn hàng tối thiểu (VNĐ)</label>
-                        <input id="mMinOrder" name="minOrderValue" type="number" min="0" step="10000" class="form-control" value="0">
+                        <input id="mMinOrder" name="minOrderValue" type="number" data-money min="0" max="100000000" step="1000" class="form-control" value="0">
                     </div>
                     <div class="form-group" id="mMaxDiscountGroup">
                         <label class="form-label">Giảm tối đa (VNĐ)</label>
-                        <input id="mMaxDiscount" name="maxDiscountAmount" type="number" min="0" step="10000" class="form-control" placeholder="Để trống = không giới hạn">
-                        <small class="text-muted" style="font-size: 0.76rem;">Chỉ áp dụng cho mã giảm theo %. Mỗi tài khoản dùng mỗi mã 1 lần.</small>
+                        <input id="mMaxDiscount" name="maxDiscountAmount" type="number" data-money min="1000" max="100000000" step="1000" class="form-control" placeholder="Để trống = không giới hạn">
+                        <small class="text-muted" style="font-size: 0.76rem;">Chỉ áp dụng cho mã giảm theo %.</small>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Ngày bắt đầu <span class="required">*</span></label>
-                        <input id="mStartDate" name="startDate" type="date" class="form-control" data-rules="required">
+                        <input id="mStartDate" name="startDate" type="date" class="form-control" data-rules="required" data-no-past>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Ngày kết thúc <span class="required">*</span></label>
-                        <input id="mEndDate" name="endDate" type="date" class="form-control" data-rules="required">
+                        <input id="mEndDate" name="endDate" type="date" class="form-control" data-rules="required" data-no-past data-after="#mStartDate">
                     </div>
                 </div>
-                <div class="form-group mb-0">
-                    <label class="form-label">Số lượt sử dụng tối đa</label>
-                    <input id="mUsageLimit" name="usageLimit" type="number" min="0" class="form-control" value="100">
+                <div class="grid grid-2" style="gap: 10px;">
+                    <div class="form-group mb-0">
+                        <label class="form-label">Tổng số lượt (cho mọi khách)</label>
+                        <input id="mUsageLimit" name="usageLimit" type="number" min="0" max="100000" class="form-control" value="100" data-no-hint>
+                        <small class="text-muted" style="font-size: 0.76rem;">Mỗi lần một đơn dùng mã sẽ trừ 1 lượt; đơn hủy được trả lại.</small>
+                    </div>
+                    <div class="form-group mb-0">
+                        <label class="form-label">Mỗi khách dùng tối đa (lần)</label>
+                        <input id="mPerUserLimit" name="perUserLimit" type="number" min="1" max="100" class="form-control" value="1" data-no-hint>
+                        <small class="text-muted" style="font-size: 0.76rem;">Thường để 1. Mỗi đơn chỉ dùng 1 mã.</small>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -220,18 +247,31 @@ function updateCouponValueConstraints() {
         valEl.max = '100';
         valEl.step = '1';
         valEl.placeholder = 'VD: 15 (tối đa 100%)';
+        if (window.FormEnhance) FormEnhance.setMoney(valEl, false);
         if (hintEl) hintEl.textContent = 'Nhập % giảm từ 1 đến 100%.';
         if (parseFloat(valEl.value) > 100) valEl.value = '100';
         document.getElementById('mMaxDiscountGroup').style.display = '';
     } else {
         valEl.min = '1000';
-        valEl.removeAttribute('max');
+        valEl.max = '100000000';
         valEl.step = '1000';
-        valEl.placeholder = 'VD: 200000';
-        if (hintEl) hintEl.textContent = 'Nhập số tiền giảm (tối thiểu 1.000đ).';
+        valEl.placeholder = 'VD: 200.000';
+        if (window.FormEnhance) FormEnhance.setMoney(valEl, true);
+        if (hintEl) hintEl.textContent = 'Nhập số tiền giảm từ 1.000 đ đến 100.000.000 đ.';
         document.getElementById('mMaxDiscountGroup').style.display = 'none';
         document.getElementById('mMaxDiscount').value = '';
     }
+}
+// Ngay hom nay theo gio may (khong dung toISOString vi do la gio UTC, lech 7 tieng)
+function couponToday() {
+    return window.FormEnhance ? FormEnhance.localDate(new Date()) : new Date().toLocaleDateString('sv-SE');
+}
+function setCouponNoPast(on) {
+    ['mStartDate', 'mEndDate'].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (on) { el.setAttribute('data-no-past', ''); el.min = couponToday(); }
+        else { el.removeAttribute('data-no-past'); el.removeAttribute('min'); }
+    });
 }
 function validateCouponForm() {
     const type = document.getElementById('mDiscountType').value;
@@ -251,7 +291,7 @@ function validateCouponForm() {
         return false;
     }
     const id = document.getElementById('mCouponId').value;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = couponToday();
     if ((id === '0' || !id) && ((start && start < today) || (end && end < today))) {
         alert('Khi tạo mã mới, ngày bắt đầu và ngày kết thúc không được ở trong quá khứ.');
         return false;
@@ -259,7 +299,8 @@ function validateCouponForm() {
     return true;
 }
 function openCouponModal() {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = couponToday();
+    setCouponNoPast(true);
     document.getElementById('couponModalTitle').textContent = 'Tạo mã giảm giá mới';
     document.getElementById('mCouponId').value = '0';
     document.getElementById('mCouponCode').value = '';
@@ -267,18 +308,16 @@ function openCouponModal() {
     document.getElementById('mDiscountValue').value = '';
     document.getElementById('mMinOrder').value = '0';
     document.getElementById('mMaxDiscount').value = '';
-    document.getElementById('mStartDate').min = today;
-    document.getElementById('mEndDate').min = today;
     document.getElementById('mStartDate').value = today;
     document.getElementById('mEndDate').value = '';
     document.getElementById('mUsageLimit').value = '100';
+    document.getElementById('mPerUserLimit').value = '1';
     updateCouponValueConstraints();
     App.openModal('couponModal');
 }
 function editCouponFromBtn(btn) {
     const d = btn.dataset;
-    document.getElementById('mStartDate').removeAttribute('min');
-    document.getElementById('mEndDate').removeAttribute('min');
+    setCouponNoPast(false);
     document.getElementById('couponModalTitle').textContent = 'Cập nhật mã ' + (d.code || '');
     document.getElementById('mCouponId').value = d.id || '0';
     document.getElementById('mCouponCode').value = d.code || '';
@@ -289,6 +328,7 @@ function editCouponFromBtn(btn) {
     document.getElementById('mStartDate').value = (d.start || '').substring(0, 10);
     document.getElementById('mEndDate').value = (d.end || '').substring(0, 10);
     document.getElementById('mUsageLimit').value = d.limit || '0';
+    document.getElementById('mPerUserLimit').value = d.perUser || '1';
     updateCouponValueConstraints();
     App.openModal('couponModal');
 }

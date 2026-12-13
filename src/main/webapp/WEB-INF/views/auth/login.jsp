@@ -15,7 +15,7 @@
                     </div>
                     <h2 style="color: #FFF; font-size: 2rem; margin-bottom: 14px;">Chào mừng trở lại</h2>
                     <p style="color: rgba(255,245,240,0.84); font-size: 0.94rem;">
-                        Đăng nhập để quản lý đặt bàn hẹn hò, lưu ngày kỷ niệm của cặp đôi, cập nhật sở thích người thương hoặc truy cập cổng vận hành nếu bạn là nhân sự nhà hàng.
+                        Đăng nhập để quản lý đặt bàn hẹn hò, lưu ngày kỷ niệm của cặp đôi và cập nhật sở thích người thương.
                     </p>
                 </div>
 
@@ -46,8 +46,17 @@
                     </div>
                 </c:if>
 
+                <c:if test="${offerCustomerProfile}">
+                    <div class="alert alert-info">
+                        <i class="fa-solid fa-user-plus"></i>
+                        <span>Email này chưa có tài khoản khách hàng. Bạn có thể tạo ngay bằng chính email và mật khẩu này:
+                            nhập lại mật khẩu rồi bấm <strong>"Tạo tài khoản khách hàng"</strong>.</span>
+                    </div>
+                </c:if>
+
                 <form method="post" action="${ctx}/auth/login" data-validate="true" novalidate>
                     <input type="hidden" name="returnUrl" value="<c:out value='${returnUrl}'/>">
+                    <c:if test="${offerCustomerProfile}"><input type="hidden" name="enableCustomer" value="1"></c:if>
 
                     <div class="form-group">
                         <label class="form-label" for="loginEmail">Email / tài khoản <span class="required">*</span></label>
@@ -68,8 +77,14 @@
                     </div>
 
                     <button type="submit" class="btn btn-primary w-full btn-lg mt-1">
-                        <i class="fa-solid fa-right-to-bracket"></i> Đăng nhập
+                        <c:choose>
+                            <c:when test="${offerCustomerProfile}"><i class="fa-solid fa-user-plus"></i> Tạo tài khoản khách hàng</c:when>
+                            <c:otherwise><i class="fa-solid fa-right-to-bracket"></i> Đăng nhập</c:otherwise>
+                        </c:choose>
                     </button>
+                    <c:if test="${offerCustomerProfile}">
+                        <a href="${ctx}/auth/login" class="btn btn-ghost w-full mt-2">Dùng email khác</a>
+                    </c:if>
                 </form>
 
                 <div style="display: flex; align-items: center; gap: 10px; margin: 16px 0;">

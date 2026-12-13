@@ -48,12 +48,22 @@
 <div class="tq-wrap">
 <c:choose>
 <c:when test="${invalidToken}">
+    <c:if test="${not empty reviewCode}">
+    <div class="tq-card tq-invalid">
+        <div style="font-size: 2.4rem; color: #7B1E3B;"><i class="fa-solid fa-star"></i></div>
+        <h2 style="justify-content: center;">Cảm ơn quý khách đã dùng bữa!</h2>
+        <p class="tq-muted">Bữa ăn của đơn <strong><c:out value="${reviewCode}"/></strong> đã kết thúc. Quý khách có thể chấm sao và để lại nhận xét, không cần tạo tài khoản.</p>
+        <a href="${ctx}/review?code=<c:out value='${reviewCode}'/>" class="tq-btn" style="display: inline-block; text-decoration: none; width: auto; padding: 10px 18px;"><i class="fa-solid fa-star"></i> Đánh giá bữa ăn</a>
+    </div>
+    </c:if>
+    <c:if test="${empty reviewCode}">
     <div class="tq-card tq-invalid">
         <div style="font-size: 2.4rem; color: #7B1E3B;"><i class="fa-solid fa-qrcode"></i></div>
         <h2 style="justify-content: center;">Mã QR không còn hiệu lực</h2>
         <p class="tq-muted">Bàn này chưa có khách check-in hoặc lượt dùng bữa đã kết thúc. Quý khách vui lòng nhờ nhân viên hỗ trợ.</p>
         <a href="${ctx}/menu" class="tq-btn" style="display: inline-block; text-decoration: none; width: auto; padding: 10px 18px;">Xem thực đơn nhà hàng</a>
     </div>
+    </c:if>
 </c:when>
 <c:otherwise>
     <c:set var="qb" value="${qrBooking}"/>
@@ -136,7 +146,7 @@
             <c:forEach var="mi" items="${menuItems}">
                 <c:if test="${mi.category != lastCat}"><div class="tq-cat" data-cat><c:out value="${mi.category}"/></div><c:set var="lastCat" value="${mi.category}"/></c:if>
                 <form method="post" action="${ctx}/table-qr" class="tq-item" data-name="${fn:escapeXml(fn:toLowerCase(mi.itemName))}"
-                      data-label="${fn:escapeXml(mi.itemName)}" onsubmit="return confirm('Gọi ' + this.quantity.value + ' × ' + this.getAttribute('data-label') + '?');">
+                      data-label="${fn:escapeXml(mi.itemName)}" onsubmit="return App.confirmSubmit(this, 'Gọi ' + this.quantity.value + ' × ' + this.getAttribute('data-label') + '?', { okText: 'Gọi món' });">
                     <input type="hidden" name="token" value="${fn:escapeXml(qb.token)}">
                     <input type="hidden" name="action" value="order">
                     <input type="hidden" name="itemId" value="${mi.itemId}">
@@ -185,7 +195,8 @@
 </c:choose>
 </div>
 <%@ include file="/WEB-INF/views/layout/toast.jspf" %>
-<script src="${ctx}/assets/js/app.js?v=20261207g"></script>
+<script src="${ctx}/assets/js/app.js?v=20261213s"></script>
+<script src="${ctx}/assets/js/form-enhance.js?v=20261213c"></script>
 <script>
 function tqOpen(id) { document.getElementById(id).classList.add('open'); }
 function tqClose(id) { document.getElementById(id).classList.remove('open'); }

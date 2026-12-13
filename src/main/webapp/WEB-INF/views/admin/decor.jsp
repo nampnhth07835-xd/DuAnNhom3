@@ -55,8 +55,7 @@
                                 <c:forEach var="st" items="${decorStyles}">
                                     <tr>
                                         <td>
-                                            <span class="badge badge-gold"><c:out value="${st.styleCode}"/></span>
-                                            <strong style="margin-left: 6px;"><c:out value="${st.styleName}"/></strong>
+                                            <strong><c:out value="${st.styleName}"/></strong>
                                             <div class="text-muted" style="font-size: 0.8rem;"><c:out value="${st.description}"/></div>
                                         </td>
                                         <td><c:out value="${not empty st.defaultColorTone ? st.defaultColorTone : '—'}"/></td>
@@ -77,7 +76,7 @@
                                                     data-img="<c:out value='${st.previewImageUrl}'/>"
                                                     data-active="${st.active ? '1' : '0'}"
                                                     onclick="editStyleFromBtn(this)"><i class="fa-solid fa-pen"></i></button>
-                                            <form method="post" action="${ctx}/admin/decor" style="display: inline;" onsubmit="return confirm('Xóa phong cách trang trí này?');">
+                                            <form method="post" action="${ctx}/admin/decor" style="display: inline;" data-confirm="Xóa phong cách trang trí này?">
                                                 <input type="hidden" name="action" value="deleteStyle">
                                                 <input type="hidden" name="styleId" value="${st.styleId}">
                                                 <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-trash"></i></button>
@@ -134,7 +133,6 @@
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Mã dịch vụ</th>
                             <th>Tên dịch vụ trang trí</th>
                             <th>Nhóm</th>
                             <th>Đơn giá</th>
@@ -144,7 +142,6 @@
                     <tbody>
                         <c:forEach var="s" items="${decorServices}">
                             <tr>
-                                <td><code><c:out value="${s.serviceCode}"/></code></td>
                                 <td><strong><c:out value="${s.serviceName}"/></strong></td>
                                 <td><span class="badge badge-info"><c:out value="${s.categoryLabel}"/></span></td>
                                 <td style="white-space: nowrap;"><strong><fmt:formatNumber value="${s.unitPrice}" type="number" groupingUsed="true"/> đ</strong></td>
@@ -156,7 +153,7 @@
                                             data-cat="<c:out value='${s.category}'/>"
                                             data-price="${s.unitPrice}"
                                             onclick="editServiceFromBtn(this)"><i class="fa-solid fa-pen"></i></button>
-                                    <form method="post" action="${ctx}/admin/decor" style="display: inline;" onsubmit="return confirm('Xóa dịch vụ trang trí này?');">
+                                    <form method="post" action="${ctx}/admin/decor" style="display: inline;" data-confirm="Xóa dịch vụ trang trí này?">
                                         <input type="hidden" name="action" value="deleteService">
                                         <input type="hidden" name="serviceId" value="${s.serviceId}">
                                         <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" title="Xóa dịch vụ trang trí">
@@ -174,7 +171,7 @@
 </div>
 
 <!-- Decor Service Modal -->
-<div id="serviceModal" class="modal-backdrop">
+<div id="serviceModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog" style="max-width: 520px;">
         <div class="modal-header">
             <h3 id="serviceModalTitle" class="mb-0">Thêm dịch vụ trang trí</h3>
@@ -186,7 +183,7 @@
             <div class="modal-body">
                 <div class="grid grid-2" style="gap: 12px;">
                     <div class="form-group">
-                        <label class="form-label">Mã dịch vụ <span class="required">*</span></label>
+                        <label class="form-label">Mã nội bộ <span class="required">*</span> <span class="text-muted" style="font-weight: 400;">(chỉ dùng trong hệ thống, không hiện cho khách)</span></label>
                         <input id="mSvcCode" name="serviceCode" type="text" class="form-control" data-rules="required" placeholder="FLW_ROSE">
                     </div>
                     <div class="form-group">
@@ -212,7 +209,7 @@
                 </div>
                 <div class="form-group mb-0">
                     <label class="form-label">Đơn giá (VNĐ) <span class="required">*</span></label>
-                    <input id="mSvcPrice" name="unitPrice" type="number" step="10000" min="0" class="form-control" data-rules="required|nonNegative">
+                    <input id="mSvcPrice" name="unitPrice" type="number" step="1000" min="0" max="50000000" class="form-control" data-rules="required|nonNegative">
                 </div>
             </div>
             <div class="modal-footer">
@@ -224,7 +221,7 @@
 </div>
 
 <!-- Decor Style Modal (Quản lý phong cách trang trí) -->
-<div id="styleModal" class="modal-backdrop">
+<div id="styleModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog" style="max-width: 540px;">
         <div class="modal-header">
             <h3 id="styleModalTitle" class="mb-0">Thêm phong cách trang trí</h3>
@@ -241,7 +238,7 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">Phụ phí (VNĐ)</label>
-                        <input id="mStylePrice" name="surchargePrice" type="number" step="50000" min="0" class="form-control" value="0">
+                        <input id="mStylePrice" name="surchargePrice" type="number" step="1000" min="0" max="50000000" class="form-control" value="0">
                     </div>
                 </div>
                 <div class="form-group">

@@ -120,33 +120,92 @@ public class BookingDAO extends BaseDAO {
      * Tai khoan da co don dang hoat dong (PENDING / CONFIRMED / ARRIVED, khong tinh don da gop vao don khac)?
      * Khoa dong tai khoan (UPDLOCK) truoc khi doc de 2 lan dat dong thoi (online + tai quay) khong cung lot qua.
      */
-    private void ensureNoOpenBooking(Connection conn, int userId) throws SQLException {
+    private void ensureNoOpenBooking(Connection conn, int userId, BookingDraft draft, String bookerPhone) throws SQLException {
+        String accountPhone = null;
         try (PreparedStatement lock = conn.prepareStatement(
-                "SELECT [user_id] FROM [users] WITH (UPDLOCK, ROWLOCK) WHERE [user_id] = ?")) {
+                "SELECT [user_id], [phone_number] FROM [users] WITH (UPDLOCK, ROWLOCK) WHERE [user_id] = ?")) {
             lock.setInt(1, userId);
-            lock.executeQuery().close();
+            try (ResultSet rs = lock.executeQuery()) {
+                if (rs.next()) accountPhone = rs.getString("phone_number");
+            }
         }
+        record OpenBooking(String code, String status, LocalDate date, String phone, String name,
+                           LocalDateTime start, LocalDateTime end) {}
+        List<OpenBooking> open = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement("""
-                SELECT TOP 1 b.[booking_code], b.[booking_status], b.[booking_date], b.[booking_channel]
+                SELECT b.[booking_code], b.[booking_status], b.[booking_date], b.[booker_phone], b.[booker_name],
+                       b.[start_time], b.[duration_hours]
                 FROM [bookings] b
                 WHERE b.[user_id] = ? AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
                   AND b.[merged_into_booking_id] IS NULL
-                ORDER BY b.[booking_id] DESC
+                ORDER BY b.[booking_id]
                 """)) {
             ps.setInt(1, userId);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    String st = rs.getString("booking_status");
-                    String stLabel = "ARRIVED".equalsIgnoreCase(st) ? "đang ngồi tại quán"
-                            : "CONFIRMED".equalsIgnoreCase(st) ? "đã xác nhận" : "đang chờ cọc / xác nhận";
+                while (rs.next()) {
                     Date d = rs.getDate("booking_date");
-                    throw new IllegalArgumentException("Tài khoản này đang có đơn " + rs.getString("booking_code")
-                            + " (" + stLabel + (d != null ? ", ngày " + d.toLocalDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "")
-                            + ") chưa hoàn tất. Mỗi tài khoản chỉ giữ 1 đơn đặt bàn tại một thời điểm: hãy sửa / đổi lịch đơn đó,"
-                            + " hoặc hoàn tất / hủy đơn đó trước khi đặt đơn mới.");
+                    java.sql.Time t = rs.getTime("start_time");
+                    BigDecimal dur = rs.getBigDecimal("duration_hours");
+                    LocalDateTime start = d != null && t != null ? LocalDateTime.of(d.toLocalDate(), t.toLocalTime()) : null;
+                    LocalDateTime end = start != null
+                            ? start.plusMinutes(Math.round((dur != null ? dur.doubleValue() : 2.0) * 60)) : null;
+                    open.add(new OpenBooking(rs.getString("booking_code"), rs.getString("booking_status"),
+                            d != null ? d.toLocalDate() : null, rs.getString("booker_phone"), rs.getNString("booker_name"),
+                            start, end));
                 }
             }
         }
+        if (open.isEmpty()) return;
+
+        DateTimeFormatter dmy = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        int max = maxOpenBookingsPerAccount();
+        if (open.size() >= max) {
+            StringBuilder codes = new StringBuilder();
+            for (OpenBooking b : open) {
+                if (codes.length() > 0) codes.append(", ");
+                codes.append(b.code());
+            }
+            throw new IllegalArgumentException("Tài khoản này đang giữ " + open.size() + " đơn chưa hoàn tất (" + codes
+                    + "). Mỗi tài khoản giữ tối đa " + max + " đơn cùng lúc (tính cả đơn đặt hộ). Hãy hoàn tất hoặc hủy bớt một đơn"
+                    + " trước khi đặt đơn mới.");
+        }
+
+        // Dat ho: moi don dang mo phai cho mot nguoi dung bua khac nhau (SDT nguoi dat khac nhau)
+        String newPhone = digitsOnly(bookerPhone);
+        for (OpenBooking b : open) {
+            if (!newPhone.isEmpty() && newPhone.equals(digitsOnly(b.phone()))) {
+                throw new IllegalArgumentException("Số điện thoại " + bookerPhone.trim() + " đã có đơn " + b.code()
+                        + (b.date() != null ? " ngày " + b.date().format(dmy) : "") + " chưa hoàn tất. Nếu đặt hộ người khác,"
+                        + " hãy nhập họ tên và số điện thoại của người dùng bữa đó; nếu muốn đổi giờ / đổi bàn, hãy sửa đơn "
+                        + b.code() + ".");
+            }
+        }
+
+        // Don dat ho khong duoc trung gio voi don dung ten chinh chu tai khoan (cung SDT cua tai khoan)
+        if (draft != null && draft.getBookingDate() != null && draft.getArrivalTime() != null) {
+            LocalDateTime newStart = LocalDateTime.of(draft.getBookingDate(), draft.getArrivalTime());
+            double hours = draft.getDurationHours() != null ? draft.getDurationHours().doubleValue() : 2.0;
+            LocalDateTime newEnd = newStart.plusMinutes(Math.round(hours * 60));
+            String own = digitsOnly(accountPhone);
+            for (OpenBooking b : open) {
+                if (own.isEmpty() || !own.equals(digitsOnly(b.phone())) || b.start() == null) continue;
+                if (newStart.isBefore(b.end()) && b.start().isBefore(newEnd)) {
+                    throw new IllegalArgumentException("Đơn đặt hộ bị trùng giờ với đơn " + b.code() + " đứng tên chủ tài khoản ("
+                            + b.start().format(DateTimeFormatter.ofPattern("HH:mm dd/MM")) + " – "
+                            + b.end().format(DateTimeFormatter.ofPattern("HH:mm")) + "). Vui lòng chọn khung giờ khác"
+                            + " hoặc để người được nhờ tự đặt bằng tài khoản của họ.");
+                }
+            }
+        }
+    }
+
+    /** So don chua hoan tat toi da 1 tai khoan duoc giu cung luc (tinh ca don dat ho). Tham so max_open_bookings_per_account. */
+    public static int maxOpenBookingsPerAccount() {
+        return Math.max(1, SystemParameterDAO.getInt("max_open_bookings_per_account", 3));
+    }
+
+    private static String digitsOnly(String s) {
+        return s == null ? "" : s.replaceAll("\\D", "");
     }
 
     public int createMasterBooking(int userId,
@@ -159,10 +218,10 @@ public class BookingDAO extends BaseDAO {
                                    CreateOptions options) throws SQLException {
         final CreateOptions opt = options != null ? options : CreateOptions.legacy();
         return DBContext.executeInTransaction(conn -> {
-            // 0. Moi tai khoan chi giu 1 don dang hoat dong (cho / da xac nhan / dang ngoi) - ap cho MOI kenh dat:
-            //    khach online, Quan ly dat ho, Nhan vien dat tai quay, vang lai, hang cho. Khoa dong cua tai khoan
+            // 0. Moi tai khoan giu toi da max_open_bookings_per_account (mac dinh 3) don dang hoat dong, don thu 2 tro di la dat ho
+            //    (SDT nguoi dung bua khac nhau, khong trung gio voi don chinh chu). Ap cho MOI kenh dat; khoa dong tai khoan
             //    de 2 lan dat cung luc khong lot qua.
-            ensureNoOpenBooking(conn, userId);
+            ensureNoOpenBooking(conn, userId, draft, bookerPhone);
 
             // 1. Validate table + slot + restaurant match & read live surcharges + deposit %
             String metaSql = """
@@ -300,7 +359,7 @@ public class BookingDAO extends BaseDAO {
             // 4. Calculate totals & atomically validate/consume Coupon if entered
             BigDecimal subtotal = tableSurcharge.add(decorCost).add(cakeCost).add(giftCost)
                     .add(menuCost).add(photographyCost);
-            BigDecimal discountAmount = couponDAO.consumeCouponInTransaction(conn, couponCode, subtotal, userId);
+            BigDecimal discountAmount = couponDAO.consumeCouponInTransaction(conn, couponCode, subtotal, userId, decorCost);
             BigDecimal totalAmount = subtotal.subtract(discountAmount).max(BigDecimal.ZERO);
             BigDecimal depositAmount = opt.depositRequired()
                     ? totalAmount.multiply(depositPercent).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP)
@@ -769,8 +828,9 @@ public class BookingDAO extends BaseDAO {
 
             // 1. Mark booking CANCELLED
             try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE [bookings] SET [booking_status] = 'CANCELLED' WHERE [booking_id] = ?")) {
-                ps.setInt(1, bookingId);
+                    "UPDATE [bookings] SET [booking_status] = 'CANCELLED', [cancel_type] = ?, [cancelled_at] = SYSDATETIME(), [payment_deadline] = NULL WHERE [booking_id] = ?")) {
+                ps.setString(1, restaurantFault ? "RESTAURANT" : "CUSTOMER");
+                ps.setInt(2, bookingId);
                 ps.executeUpdate();
             }
 
@@ -848,6 +908,12 @@ public class BookingDAO extends BaseDAO {
             if (BookingStatus.COMPLETED.equalsIgnoreCase(newStatus)) {
                 // Khach roi ban -> ban (va cac ban gop) chuyen sang "Dang don" trong buffer_minutes phut
                 markBookingTablesCleaning(conn, bookingId);
+                // Ket thuc luong phuc vu: moi phan cong nhan su cua don chuyen sang "Da hoan tat"
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE [event_staff_assignments] SET [completed_at] = SYSDATETIME() WHERE [booking_id] = ? AND [completed_at] IS NULL")) {
+                    ps.setInt(1, bookingId);
+                    ps.executeUpdate();
+                }
             }
             try (PreparedStatement ps = conn.prepareStatement(
                     "INSERT INTO [event_progress_logs] ([booking_id], [status_step], [note]) VALUES (?, ?, ?)")) {
@@ -1050,7 +1116,7 @@ public class BookingDAO extends BaseDAO {
     public List<Booking> findBookings(Integer userId, String keyword, String status, LocalDate bookingDate, String channel,
                                       LocalDate rangeFrom, LocalDate rangeTo) throws SQLException {
         StringBuilder sql = new StringBuilder("""
-                SELECT b.*, u.[email] AS customer_email,
+                SELECT b.*, u.[email] AS customer_email, u.[status] AS customer_account_status,
                        r.[restaurant_name], r.[address] AS restaurant_address,
                        ra.[area_name], t.[table_number],
                        ts.[slot_name], ts.[start_time] AS slot_start_time, ts.[end_time] AS slot_end_time,
@@ -1303,7 +1369,7 @@ public class BookingDAO extends BaseDAO {
 
     public Booking findBookingById(int bookingId) throws SQLException {
         String sql = """
-                SELECT b.*, u.[email] AS customer_email,
+                SELECT b.*, u.[email] AS customer_email, u.[status] AS customer_account_status,
                        r.[restaurant_name], r.[address] AS restaurant_address,
                        ra.[area_name], t.[table_number],
                        ts.[slot_name], ts.[start_time] AS slot_start_time, ts.[end_time] AS slot_end_time,
@@ -1581,7 +1647,8 @@ public class BookingDAO extends BaseDAO {
             Boolean done = DBContext.executeInTransaction(conn -> {
                 int updated;
                 try (PreparedStatement ps = conn.prepareStatement(
-                        "UPDATE [bookings] SET [booking_status] = 'CANCELLED' WHERE [booking_id] = ? AND [booking_status] = 'PENDING'")) {
+                        "UPDATE [bookings] SET [booking_status] = 'CANCELLED', [cancel_type] = 'DEPOSIT_EXPIRED', [cancelled_at] = SYSDATETIME()"
+                                + " WHERE [booking_id] = ? AND [booking_status] = 'PENDING'")) {
                     ps.setInt(1, row[0]);
                     updated = ps.executeUpdate();
                 }
@@ -1644,7 +1711,7 @@ public class BookingDAO extends BaseDAO {
             Boolean done = DBContext.executeInTransaction(conn -> {
                 int updated;
                 try (PreparedStatement ps = conn.prepareStatement(
-                        "UPDATE [bookings] SET [booking_status] = 'CANCELLED', [payment_deadline] = NULL"
+                        "UPDATE [bookings] SET [booking_status] = 'CANCELLED', [payment_deadline] = NULL, [cancel_type] = 'NO_SHOW', [cancelled_at] = SYSDATETIME()"
                                 + " WHERE [booking_id] = ? AND [booking_status] IN ('PENDING', 'CONFIRMED')")) {
                     ps.setInt(1, row[0]);
                     updated = ps.executeUpdate();
@@ -1721,9 +1788,10 @@ public class BookingDAO extends BaseDAO {
             }
             BigDecimal subtotal;
             BigDecimal currentDiscount;
+            BigDecimal decorCost;
             try (PreparedStatement ps = conn.prepareStatement("""
                     SELECT ([table_surcharge] + [decor_cost] + [cake_cost] + [gift_cost] + [menu_cost] + [photography_cost]) AS subtotal,
-                           [discount_amount]
+                           [discount_amount], [decor_cost]
                     FROM [booking_bill_summaries] WHERE [booking_id] = ?
                     """)) {
                 ps.setInt(1, bookingId);
@@ -1731,14 +1799,24 @@ public class BookingDAO extends BaseDAO {
                     if (!rs.next()) throw new IllegalArgumentException("Đơn chưa có hóa đơn.");
                     subtotal = getBigDecimalOrZero(rs, "subtotal");
                     currentDiscount = getBigDecimalOrZero(rs, "discount_amount");
+                    decorCost = getBigDecimalOrZero(rs, "decor_cost");
                 }
             }
-            if (currentDiscount.signum() > 0) {
-                throw new IllegalArgumentException("Đơn này đã được áp mã giảm giá trước đó.");
+            String currentCode = null;
+            try (PreparedStatement ps = conn.prepareStatement("SELECT [applied_coupon_code] FROM [bookings] WHERE [booking_id] = ?")) {
+                ps.setInt(1, bookingId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) currentCode = rs.getString(1);
+                }
             }
-            // Ma cu con gan voi don nhung khong con giam (don da xuong duoi muc toi thieu): tra luot ma cu truoc khi ap ma moi
+            if (code == null || code.isBlank()) throw new IllegalArgumentException("Vui lòng chọn hoặc nhập mã giảm giá.");
+            if (currentCode != null && currentDiscount.signum() > 0 && currentCode.equalsIgnoreCase(code.trim())) {
+                throw new IllegalArgumentException("Đơn đang dùng mã " + currentCode + " rồi.");
+            }
+            // Doi ma (vd khach goi them mon nen co ma tot hon): tra luot ma cu roi ap ma moi, cung 1 giao dich.
+            // Ma moi loi -> rollback, don giu nguyen ma cu.
             couponDAO.restoreCouponForBookingInTransaction(conn, bookingId);
-            BigDecimal discount = couponDAO.consumeCouponInTransaction(conn, code, subtotal, userId);
+            BigDecimal discount = couponDAO.consumeCouponInTransaction(conn, code, subtotal, userId, decorCost);
             couponDAO.markCouponAppliedInTransaction(conn, bookingId, code);
             BigDecimal total = subtotal.subtract(discount).max(BigDecimal.ZERO);
             BigDecimal paid = getPaidTotalInTx(conn, bookingId);
@@ -1760,9 +1838,56 @@ public class BookingDAO extends BaseDAO {
             }
             if (actorStaffId != null) {
                 logStaffAudit(conn, actorStaffId, "APPLY_COUPON", "bookings", bookingId,
-                        "Áp mã " + code.trim().toUpperCase() + " giảm " + discount + "đ cho đơn #" + bookingId);
+                        (currentCode != null ? "Đổi mã " + currentCode + " sang " : "Áp mã ") + code.trim().toUpperCase()
+                                + " giảm " + discount + "đ cho đơn #" + bookingId);
             }
             return discount;
+        });
+    }
+
+    /** Bo ma giam gia khoi don chua ket thuc: tra luot cho ma, tinh lai tong / con lai. */
+    public void removeCouponFromBooking(int bookingId, Integer actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            String status;
+            String currentCode;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [booking_status], [applied_coupon_code] FROM [bookings] WITH (UPDLOCK) WHERE [booking_id] = ?")) {
+                ps.setInt(1, bookingId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy đơn đặt bàn.");
+                    status = rs.getNString("booking_status");
+                    currentCode = rs.getString("applied_coupon_code");
+                }
+            }
+            if (BookingStatus.CANCELLED.equalsIgnoreCase(status) || BookingStatus.COMPLETED.equalsIgnoreCase(status)) {
+                throw new IllegalArgumentException("Đơn đã kết thúc, không thể bỏ mã giảm giá.");
+            }
+            if (currentCode == null || currentCode.isBlank()) throw new IllegalArgumentException("Đơn chưa áp mã giảm giá nào.");
+            couponDAO.restoreCouponForBookingInTransaction(conn, bookingId);
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    UPDATE [booking_bill_summaries]
+                    SET [discount_amount] = 0,
+                        [total_amount] = [table_surcharge] + [decor_cost] + [cake_cost] + [gift_cost] + [menu_cost] + [photography_cost]
+                    WHERE [booking_id] = ?
+                    """)) {
+                ps.setInt(1, bookingId);
+                ps.executeUpdate();
+            }
+            BigDecimal paid = getPaidTotalInTx(conn, bookingId);
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    UPDATE [booking_bill_summaries]
+                    SET [remaining_amount] = CASE WHEN [total_amount] - ? > 0 THEN [total_amount] - ? ELSE 0 END
+                    WHERE [booking_id] = ?
+                    """)) {
+                ps.setBigDecimal(1, paid);
+                ps.setBigDecimal(2, paid);
+                ps.setInt(3, bookingId);
+                ps.executeUpdate();
+            }
+            if (actorStaffId != null) {
+                logStaffAudit(conn, actorStaffId, "REMOVE_COUPON", "bookings", bookingId,
+                        "Bỏ mã " + currentCode + " khỏi đơn #" + bookingId);
+            }
         });
     }
 
@@ -2307,6 +2432,23 @@ public class BookingDAO extends BaseDAO {
         try { return rs.getString(col); } catch (SQLException ex) { return null; }
     }
 
+    /**
+     * Don chua xong cua 1 tai khoan (cho coc / da xac nhan / dang ngoi) - dung khi khoa tai khoan de admin chon giu hay huy.
+     */
+    public List<Integer> findOpenBookingIdsOfUser(int userId) throws SQLException {
+        List<Integer> ids = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "SELECT [booking_id] FROM [bookings] WHERE [user_id] = ? AND [booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')"
+                             + " ORDER BY [booking_date], [booking_id]")) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) ids.add(rs.getInt(1));
+            }
+        }
+        return ids;
+    }
+
     private static Booking mapBooking(ResultSet rs) throws SQLException {
         Booking b = new Booking();
         b.setBookingId(rs.getInt("booking_id"));
@@ -2336,6 +2478,9 @@ public class BookingDAO extends BaseDAO {
         b.setArrivalTime(optTime(rs, "start_time"));
         b.setPaymentDeadline(optDateTime(rs, "payment_deadline"));
         b.setBookingChannel(optString(rs, "booking_channel"));
+        b.setCancelType(optString(rs, "cancel_type"));
+        b.setCustomerAccountStatus(optString(rs, "customer_account_status"));
+        b.setCancelledAt(optDateTime(rs, "cancelled_at"));
         b.setTotalAmount(getBigDecimalOrZero(rs, "total_amount"));
         b.setDepositAmount(getBigDecimalOrZero(rs, "deposit_amount"));
         b.setRemainingAmount(getBigDecimalOrZero(rs, "remaining_amount"));

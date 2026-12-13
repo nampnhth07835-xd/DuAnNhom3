@@ -1,4 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%-- ==============================================================================
@@ -163,7 +164,7 @@
                     <button type="button" class="btn btn-outline btn-sm" onclick="openSlotModal()"><i class="fa-regular fa-clock"></i> Thêm khung giờ</button>
 
                     <!-- R211: Daily Bulk Availability Reset -->
-                    <form method="post" action="${ctx}/admin/menu" style="display: inline;" onsubmit="return confirm('Bật phục vụ lại cho toàn bộ món đang tạm ngưng vào đầu ngày mới?');">
+                    <form method="post" action="${ctx}/admin/menu" style="display: inline;" data-confirm="Bật phục vụ lại cho toàn bộ món đang tạm ngưng vào đầu ngày mới?">
                         <input type="hidden" name="action" value="restoreAllStock">
                         <input type="hidden" name="restaurantId" value="${restaurantId}">
                         <button type="submit" class="btn btn-outline btn-sm"><i class="fa-solid fa-sun"></i> Bật phục vụ lại đầu ngày</button>
@@ -221,7 +222,7 @@
                                         <div class="text-muted" style="font-size: 0.76rem;">Dị ứng: <c:out value="${m.allergenIngredients}"/></div>
                                     </c:if>
                                 </td>
-                                <td><span class="badge badge-neutral"><c:out value="${m.category}"/></span></td>
+                                <td><span class="badge badge-neutral"><c:choose><c:when test="${m.category == 'APPETIZER'}">Khai vị</c:when><c:when test="${m.category == 'MAIN_COURSE'}">Món chính</c:when><c:when test="${m.category == 'DESSERT'}">Tráng miệng</c:when><c:when test="${m.category == 'DRINK'}">Đồ uống</c:when><c:when test="${m.category == 'WINE'}">Rượu vang</c:when><c:otherwise><c:out value="${m.category}"/></c:otherwise></c:choose></span></td>
                                 <td style="white-space: nowrap;"><fmt:formatNumber value="${m.unitPrice}" type="number" groupingUsed="true"/> đ</td>
                                 <td>
                                     <form method="post" action="${ctx}/admin/menu" style="display: inline;">
@@ -240,7 +241,7 @@
                                             data-veg="${m.vegetarian}" data-allergen="<c:out value='${m.allergenIngredients}'/>"
                                             data-status="<c:out value='${m.status}'/>"
                                             onclick="editMenuFromBtn(this)"><i class="fa-solid fa-pen"></i></button>
-                                    <form method="post" action="${ctx}/admin/menu" style="display: inline;" onsubmit="return confirm('Xóa món này khỏi danh mục?');">
+                                    <form method="post" action="${ctx}/admin/menu" style="display: inline;" data-confirm="Xóa món này khỏi danh mục?">
                                         <input type="hidden" name="action" value="deleteMenuItem">
                                         <input type="hidden" name="itemId" value="${m.itemId}">
                                         <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
@@ -287,7 +288,7 @@
                                         </form>
                                     </div>
                                     <div class="text-muted" style="font-size: 0.78rem; margin-top: 3px;">
-                                        <c:out value="${cb.restaurantName}"/> · <span class="badge badge-gold"><c:out value="${cb.comboType}"/></span>
+                                        <c:out value="${cb.restaurantName}"/> · <span class="badge badge-gold"><c:out value="${CodeLabels.of(cb.comboType)}"/></span>
                                         <span class="badge badge-neutral">${cb.totalItemsCount} món</span>
                                         <c:if test="${not empty cb.occasionTag}"><span class="badge badge-primary"><c:out value="${cb.occasionTag}"/></span></c:if>
                                     </div>
@@ -358,7 +359,7 @@
                                                 <button type="submit" class="btn btn-ghost btn-sm" title="Hủy khuyến mãi">Gỡ KM</button>
                                             </form>
                                         </c:if>
-                                        <form method="post" action="${ctx}/admin/menu" style="display: inline;" onsubmit="return confirm('Xóa Combo này?');">
+                                        <form method="post" action="${ctx}/admin/menu" style="display: inline;" data-confirm="Xóa Combo này?">
                                             <input type="hidden" name="action" value="deleteCombo">
                                             <input type="hidden" name="comboId" value="${cb.comboId}">
                                             <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
@@ -420,7 +421,7 @@
                                             data-start="${ts.startTime}" data-end="${ts.endTime}"
                                             data-surcharge="${ts.slotSurcharge}"
                                             onclick="editSlotFromBtn(this)"><i class="fa-solid fa-pen"></i></button>
-                                    <form method="post" action="${ctx}/admin/menu" style="display: inline;" onsubmit="return confirm('Xóa khung giờ này?');">
+                                    <form method="post" action="${ctx}/admin/menu" style="display: inline;" data-confirm="Xóa khung giờ này?">
                                         <input type="hidden" name="action" value="deleteTimeSlot">
                                         <input type="hidden" name="slotId" value="${ts.slotId}">
                                         <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
@@ -522,7 +523,7 @@
 </div>
 
 <%-- [VŨ - R207] Modal Thêm mới / Cập nhật thông tin Món ăn lẻ --%>
-<div id="menuModal" class="modal-backdrop">
+<div id="menuModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog">
         <div class="modal-header">
             <h3 id="menuModalTitle" class="mb-0">Thêm món ăn</h3>
@@ -559,7 +560,7 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">Đơn giá (VNĐ) <span class="required">*</span></label>
-                    <input id="mItemPrice" name="unitPrice" type="number" step="10000" class="form-control" data-rules="required|positive">
+                    <input id="mItemPrice" name="unitPrice" type="number" step="1000" min="1000" max="50000000" class="form-control" data-rules="required|positive">
                 </div>
                 <div class="form-group">
                     <label class="form-label">Thành phần có thể gây dị ứng</label>
@@ -576,7 +577,7 @@
 </div>
 
 <%-- [VŨ - R208 & R213] Modal Tạo mới / Cập nhật Combo cặp đôi & cấu hình Giá khuyến mãi, Dịp, Khung giờ, Ngày KM --%>
-<div id="comboModal" class="modal-backdrop">
+<div id="comboModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog" style="max-width: 620px;">
         <div class="modal-header">
             <h3 id="comboModalTitle" class="mb-0">Tạo combo cặp đôi mới</h3>
@@ -614,11 +615,11 @@
                 <div class="grid grid-3" style="gap: 10px;">
                     <div class="form-group">
                         <label class="form-label">Giá gốc (VNĐ) <span class="required">*</span></label>
-                        <input id="cPrice" name="comboPrice" type="number" step="50000" class="form-control" data-rules="required|positive">
+                        <input id="cPrice" name="comboPrice" type="number" step="1000" min="1000" max="100000000" class="form-control" data-rules="required|positive">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Giá ưu đãi (VNĐ)</label>
-                        <input id="cPromoPrice" name="promotionalPrice" type="number" step="50000" class="form-control" placeholder="Nhỏ hơn giá gốc">
+                        <input id="cPromoPrice" name="promotionalPrice" type="number" step="1000" min="1000" max="100000000" class="form-control" placeholder="Nhỏ hơn giá gốc">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Tổng số món</label>
@@ -645,11 +646,11 @@
                 <div class="grid grid-2" style="gap: 10px;">
                     <div class="form-group">
                         <label class="form-label">Ưu đãi từ ngày</label>
-                        <input id="cStartDate" name="promoStartDate" type="date" class="form-control">
+                        <input id="cStartDate" name="promoStartDate" type="date" class="form-control" data-no-past>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Ưu đãi đến ngày</label>
-                        <input id="cEndDate" name="promoEndDate" type="date" class="form-control">
+                        <input id="cEndDate" name="promoEndDate" type="date" class="form-control" data-no-past data-after="#cStartDate">
                     </div>
                 </div>
                 <div class="form-group mb-0">
@@ -666,7 +667,7 @@
 </div>
 
 <%-- [VŨ - R210] Modal Thêm mới / Cập nhật Khung giờ phục vụ --%>
-<div id="slotModal" class="modal-backdrop">
+<div id="slotModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog" style="max-width: 480px;">
         <div class="modal-header">
             <h3 id="slotModalTitle" class="mb-0">Thêm khung giờ phục vụ</h3>
@@ -702,7 +703,7 @@
 </div>
 
 <%-- [VŨ - R215] Modal tải file Excel mẫu (.xlsx) & tải lên file Excel để Import hàng loạt Món ăn + Combo --%>
-<div id="importExcelModal" class="modal-backdrop">
+<div id="importExcelModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog" style="max-width: 540px;">
         <div class="modal-header">
             <h3 class="mb-0">Nhập hàng loạt món ăn &amp; combo từ Excel</h3>
@@ -774,6 +775,7 @@ function openComboModal() {
     document.getElementById('cItemsCount').value = '4';
     document.getElementById('cOccasion').value = '';
     document.getElementById('cSlotId').value = '';
+    setComboNoPast(true);
     document.getElementById('cStartDate').value = '';
     document.getElementById('cEndDate').value = '';
     document.getElementById('cDesc').value = '';
@@ -792,10 +794,19 @@ function editComboFromBtn(btn) {
     document.getElementById('cPromoPrice').value = d.promo || '';
     document.getElementById('cOccasion').value = d.occasion || '';
     document.getElementById('cSlotId').value = d.slot || '';
+    setComboNoPast(false);
     document.getElementById('cStartDate').value = d.start || '';
     document.getElementById('cEndDate').value = d.end || '';
     document.getElementById('cDesc').value = d.desc || '';
     App.openModal('comboModal');
+}
+// Tao combo moi: ngay uu dai khong duoc o qua khu. Sua combo cu: giu nguyen ngay da luu.
+function setComboNoPast(on) {
+    ['cStartDate', 'cEndDate'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (on) el.setAttribute('data-no-past', '');
+        else { el.removeAttribute('data-no-past'); el.removeAttribute('min'); }
+    });
 }
 function openSlotModal() {
     document.getElementById('slotModalTitle').textContent = 'Thêm Khung giờ phục vụ';

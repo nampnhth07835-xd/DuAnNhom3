@@ -80,13 +80,20 @@ public class ChatApiServlet extends HttpServlet {
                     Map<String, Object> conv = openOrCreate(req, customer);
                     int convId = (Integer) conv.get("id");
                     chatDAO.addMessage(convId, "CUSTOMER", senderName(customer, conv), text);
+                    String intent = ChatBotService.detectIntent(text);
                     if (ChatDAO.MODE_BOT.equals(conv.get("mode"))) {
-                        String intent = ChatBotService.detectIntent(text);
                         if (ChatBotService.INTENT_LIVE.equals(intent)) {
                             goLive(convId, conv, customer, null);
+                        } else if (ChatBotService.INTENT_BOT.equals(intent)) {
+                            chatDAO.addMessage(convId, "BOT", "Trợ lý L'Amour", "Mình là trợ lý tự động đây, bạn cứ hỏi nhé! "
+                                    + bot.answer(ChatBotService.INTENT_GREETING, text, customerId));
                         } else {
-                            chatDAO.addMessage(convId, "BOT", "Trợ lý L'Amour", bot.answer(intent, text, customerId));
+                            // Cau hoi nhieu y duoc tra loi gop (toi da 3 chu de)
+                            chatDAO.addMessage(convId, "BOT", "Trợ lý L'Amour", bot.reply(text, customerId));
                         }
+                    } else if (ChatBotService.INTENT_BOT.equals(intent)) {
+                        // Dang noi chuyen voi nhan vien, khach go "tro ly" / "chat bot" -> quay lai tro ly tu dong
+                        backToBot(convId);
                     }
                     JsonResponseUtil.sendSuccess(resp, payload(chatDAO.findById(convId), after));
                 }
@@ -135,8 +142,7 @@ public class ChatApiServlet extends HttpServlet {
                     Map<String, Object> conv = resolveConversation(req);
                     if (conv != null && "OPEN".equals(conv.get("status"))) {
                         int convId = (Integer) conv.get("id");
-                        chatDAO.setMode(convId, ChatDAO.MODE_BOT);
-                        chatDAO.addMessage(convId, "SYSTEM", null, "Đã quay lại trợ lý tự động L'Amour. Bạn có thể tiếp tục hỏi hoặc chọn gợi ý bên dưới.");
+                        backToBot(convId);
                         conv = chatDAO.findById(convId);
                     }
                     JsonResponseUtil.sendSuccess(resp, payload(conv, after));
@@ -172,13 +178,21 @@ public class ChatApiServlet extends HttpServlet {
         }
         chatDAO.setMode(convId, ChatDAO.MODE_LIVE);
         chatDAO.addMessage(convId, "SYSTEM", null,
-                "Đã chuyển tới nhân viên tư vấn. Nhân viên sẽ trả lời trong giây lát, bạn cứ nhắn nội dung cần hỗ trợ nhé.");
+                "Đã chuyển tới nhân viên tư vấn. Nhân viên sẽ trả lời trong giây lát, bạn cứ nhắn nội dung cần hỗ trợ nhé. "
+                        + "Muốn hỏi lại trợ lý tự động, bấm \"Quay lại trợ lý tự động\" hoặc gõ \"trợ lý\".");
         // Danh dau 1 tin chua doc de muc "Tin nhan" cua nhan vien sang len ngay ca khi khach chua go gi them
         chatDAO.bumpStaffUnread(convId);
         String who = customer != null ? customer.getFullName()
                 : (conv.get("guestName") != null ? conv.get("guestName") + " (khách vãng lai)" : "Khách vãng lai");
         StaffNotificationDAO.notifyQuietly(null, null, StaffNotificationDAO.TYPE_CHAT,
                 "Khách cần tư vấn qua chat", who + " muốn trò chuyện với nhân viên.", "/chat?conv=" + convId);
+    }
+
+    /** Tro ve tro ly tu dong (nut "Quay lai tro ly" hoac khach go "tro ly"); nhan vien van thay lich su trong hoi thoai. */
+    private void backToBot(int convId) throws SQLException {
+        chatDAO.setMode(convId, ChatDAO.MODE_BOT);
+        chatDAO.addMessage(convId, "SYSTEM", null, "Đã quay lại trợ lý tự động L'Amour. Bạn có thể tiếp tục hỏi hoặc chọn gợi ý bên dưới. "
+                + "Cần nhân viên lần nữa thì bấm \"Gặp nhân viên tư vấn\".");
     }
 
     /** Hoi thoai cua phien hien tai: theo conv= (neu dung chu) hoac hoi thoai dang mo. */

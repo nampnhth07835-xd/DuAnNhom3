@@ -40,6 +40,9 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
         <a href="${ctx}/staff/assignments" class="sidebar-link ${activeSidebar == 'staff-tasks' ? 'active' : ''}" title="Chuẩn bị trang trí, bánh, quà... cho các đơn sắp tới">
             <i class="fa-solid fa-list-check"></i> Chuẩn bị sự kiện
         </a>
+        <a href="${ctx}/staff/my-activity" class="sidebar-link ${activeSidebar == 'my-activity' ? 'active' : ''}" title="Xem lại mọi thao tác bạn đã làm bằng tài khoản này">
+            <i class="fa-solid fa-user-clock"></i> Lịch sử thao tác của tôi
+        </a>
 
         <c:if test="${not empty sessionScope.adminUser and not empty currentUser and sessionScope.adminUser.userId == currentUser.userId}">
             <div class="sidebar-section-label mt-3">Quyền quản lý</div>

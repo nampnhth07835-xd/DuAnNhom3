@@ -24,6 +24,8 @@ public class AdminCustomerServlet extends BaseAdminServlet {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AdminCustomerServlet.class);
     private final AdminUserService adminUserService = new AdminUserService();
+    private final com.romanticdining.dao.BookingDAO bookingDAO = new com.romanticdining.dao.BookingDAO();
+    private final com.romanticdining.service.BookingService bookingService = new com.romanticdining.service.BookingService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -42,6 +44,7 @@ public class AdminCustomerServlet extends BaseAdminServlet {
                 req.setAttribute("preferences", detail.preferences());
                 req.setAttribute("bookings", detail.bookings());
                 req.setAttribute("payments", detail.payments());
+                req.setAttribute("openBookingCount", bookingDAO.findOpenBookingIdsOfUser(customerId).size());
                 forwardAdminView(req, resp, "/WEB-INF/views/admin/customer-detail.jsp", "customers",
                         "Chi tiết khách hàng | L'Amour Ops",
                         "Hồ sơ khách hàng #" + customerId,
@@ -83,8 +86,38 @@ public class AdminCustomerServlet extends BaseAdminServlet {
                 throw new BusinessException("Thiếu mã tài khoản khách hàng.");
             }
             if ("lock".equals(action)) {
+                // Khach con don chua xong: admin phai chon GIU don (khach van den check-in bang ma don / SDT)
+                // hoac HUY cac don kieu "Nha hang huy" va hoan 100% tien da tra
+                String openAction = getStr(req, "openBookings");
+                java.util.List<Integer> open = bookingDAO.findOpenBookingIdsOfUser(targetId);
+                if (!open.isEmpty() && !"KEEP".equals(openAction) && !"CANCEL".equals(openAction)) {
+                    FlashMessageUtil.setWarning(req, "Khách đang có " + open.size() + " đơn chưa hoàn tất. Chọn giữ hay hủy các đơn này rồi bấm Khóa tài khoản.");
+                    redirectTo(req, resp, "/admin/customers/detail?id=" + targetId + "&lockAsk=1#lock-account");
+                    return;
+                }
                 adminUserService.toggleAccountLock(targetId, true, actorId);
-                FlashMessageUtil.setSuccess(req, "Đã khóa tài khoản khách hàng #" + targetId + " và ghi nhận Audit Log.");
+                int cancelled = 0, kept = 0;
+                if ("CANCEL".equals(openAction)) {
+                    for (Integer bid : open) {
+                        com.romanticdining.entity.Booking b = bookingDAO.findBookingById(bid);
+                        // Khach dang ngoi ban (ARRIVED) thi khong huy duoc: giu de phuc vu va thanh toan nhu binh thuong
+                        if (b == null || com.romanticdining.constant.BookingStatus.ARRIVED.equalsIgnoreCase(b.getBookingStatus())) { kept++; continue; }
+                        try {
+                            bookingService.cancelBooking(bid, null,
+                                    "Tài khoản khách bị khóa, nhà hàng hủy đơn và hoàn 100% tiền đã trả", actorId, true);
+                            cancelled++;
+                        } catch (Exception ex) {
+                            kept++;
+                            LOGGER.warn("Cannot cancel booking {} while locking user {}: {}", bid, targetId, ex.getMessage());
+                        }
+                    }
+                } else {
+                    kept = open.size();
+                }
+                String msg = "Đã khóa tài khoản khách hàng #" + targetId + " và ghi nhận Audit Log.";
+                if (cancelled > 0) msg += " Đã hủy " + cancelled + " đơn (Nhà hàng hủy, hoàn 100% tiền đã trả).";
+                if (kept > 0) msg += " Giữ lại " + kept + " đơn: khách vẫn đến nhận bàn bằng mã đơn / số điện thoại, quầy sẽ thấy cảnh báo tài khoản đã khóa.";
+                FlashMessageUtil.setSuccess(req, msg);
             } else if ("unlock".equals(action)) {
                 adminUserService.toggleAccountLock(targetId, false, actorId);
                 FlashMessageUtil.setSuccess(req, "Đã mở khóa tài khoản khách hàng #" + targetId + " và ghi nhận Audit Log.");

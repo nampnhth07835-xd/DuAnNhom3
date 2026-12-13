@@ -50,9 +50,10 @@
         </div>
     </div>
 </footer>
-<script src="${ctx}/assets/js/app.js?v=20261212a"></script>
+<script src="${ctx}/assets/js/app.js?v=20261213s"></script>
 <script src="${ctx}/assets/js/validation.js?v=20261206f"></script>
-<script src="${ctx}/assets/js/ui-controls.js?v=20261208e"></script>
+<script src="${ctx}/assets/js/ui-controls.js?v=20261213c"></script>
+<script src="${ctx}/assets/js/form-enhance.js?v=20261213c"></script>
 <c:if test="${empty currentUser}">
 <script>
 /* Khach chua dang nhap: chi xem dich vu; bam "Chon" se duoc dua toi trang dang nhap */
@@ -79,7 +80,7 @@
         if (!SERVICE_PATHS.includes(target)) return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (window.App && App.toast) App.toast('Vui lòng đăng nhập để chọn dịch vụ cho buổi hẹn.', 'warning');
+        if (typeof App !== 'undefined' && App.toast) App.toast('Vui lòng đăng nhập để chọn dịch vụ cho buổi hẹn.', 'warning');
         setTimeout(function () { location.href = loginUrl(target); }, 900);
     }, true);
 })();

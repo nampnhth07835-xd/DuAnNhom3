@@ -26,6 +26,9 @@
                             <div class="flex-between" style="font-size: 1.3rem;"><span>Tiền thừa trả khách</span>
                                 <strong style="color: var(--color-success);"><fmt:formatNumber value="${payment.changeAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                         </c:if>
+                        <hr style="border: 0; border-top: 1px dashed var(--color-border); margin: 4px 0;">
+                        <div class="flex-between"><span>Tổng hóa đơn</span><strong><fmt:formatNumber value="${bill.totalAmount}" type="number" groupingUsed="true"/> đ</strong></div>
+                        <div class="flex-between" style="color: var(--color-success);"><span>Khách đã trả cả đơn (gồm cọc)</span><strong><fmt:formatNumber value="${booking.totalPaid}" type="number" groupingUsed="true"/> đ</strong></div>
                         <div class="flex-between"><span>Còn lại</span><strong><fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                     </div>
                 </c:if>
@@ -44,7 +47,7 @@
 
                 <div class="flex-center flex-wrap gap-sm mt-3">
                     <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}" target="_blank" class="btn btn-primary">
-                        <i class="fa-solid fa-print"></i> In hóa đơn
+                        <i class="fa-solid fa-file-invoice"></i> Xem chi tiết &amp; in hóa đơn
                     </a>
                     <a href="${opsDetailUrl}?id=${booking.bookingId}" class="btn btn-outline">Xem đơn</a>
                     <a href="${ctx}${portalBase == '/staff' ? '/staff/bookings' : '/admin/bookings'}" class="btn btn-ghost">Về danh sách</a>

@@ -49,18 +49,30 @@ public class Booking_reviewsClientServlet extends BaseServlet {
         }
         try {
             List<Map<String, Object>> bookings = reviewRepo.findReviewableBookings(customer.getUserId());
+            List<Booking_reviews> mine = reviewRepo.findByUser(customer.getUserId());
             request.setAttribute("reviewableBookings", bookings);
+            request.setAttribute("myReviews", mine);
+            request.setAttribute("photosByReviewId", reviewRepo.photosByReview());
+            // Vao tu 1 don cu the (Don cua toi / chi tiet don): chi hien dung don do - khong co o chon don khac.
+            // Don da danh gia -> hien danh gia + phan hoi cua nha hang.
             Integer selected = getIntOrNull(request, "bookingId");
-            Map<String, Object> selectedBooking = null;
-            for (Map<String, Object> b : bookings) {
-                if (selected == null || selected.equals(b.get("bookingId"))) {
-                    selectedBooking = b;
-                    break;
+            if (selected != null) {
+                request.setAttribute("singleMode", true);
+                for (Map<String, Object> b : bookings) {
+                    if (selected.equals(b.get("bookingId"))) {
+                        request.setAttribute("selectedBooking", b);
+                        break;
+                    }
+                }
+                if (request.getAttribute("selectedBooking") == null) {
+                    for (Booking_reviews r : mine) {
+                        if (selected.equals(r.getBookingId())) {
+                            request.setAttribute("selectedReview", r);
+                            break;
+                        }
+                    }
                 }
             }
-            request.setAttribute("selectedBooking", selectedBooking);
-            request.setAttribute("myReviews", reviewRepo.findByUser(customer.getUserId()));
-            request.setAttribute("photosByReviewId", reviewRepo.photosByReview());
         } catch (RuntimeException ex) {
             LOGGER.error("Loi tai trang danh gia", ex);
             FlashMessageUtil.setError(request, "Không thể tải trang đánh giá. Vui lòng thử lại sau.");
@@ -100,7 +112,7 @@ public class Booking_reviewsClientServlet extends BaseServlet {
             }
             reviewRepo.add(review, photoUrls);
             FlashMessageUtil.setSuccess(request, "Cảm ơn hai bạn đã chia sẻ đánh giá! Điểm nhà hàng đã được cập nhật.");
-            redirectTo(request, response, PAGE_URL + "?success=1");
+            redirectTo(request, response, PAGE_URL + "?bookingId=" + bookingId);
             return;
         } catch (IllegalArgumentException ex) {
             FlashMessageUtil.setError(request, ex.getMessage());

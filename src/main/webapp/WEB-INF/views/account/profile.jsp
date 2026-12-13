@@ -120,7 +120,7 @@
 
                             <div class="form-group">
                                 <label class="form-label" for="profDob">Ngày sinh</label>
-                                <input id="profDob" name="dob" type="date" class="form-control"
+                                <input id="profDob" name="dob" type="date" data-no-future class="form-control"
                                        min="<%= java.time.LocalDate.now().minusYears(120) %>"
                                        max="<%= java.time.LocalDate.now().minusYears(18) %>"
                                        value="<c:out value='${profileUser.dob}'/>">
@@ -185,7 +185,7 @@
                                                             onclick="editAnniversaryFromBtn(this)">
                                                         <i class="fa-solid fa-pen"></i>
                                                     </button>
-                                                    <form method="post" action="${ctx}/account/profile" onsubmit="return confirm('Xóa ngày kỷ niệm này?');">
+                                                    <form method="post" action="${ctx}/account/profile" data-confirm="Xóa ngày kỷ niệm này?">
                                                         <input type="hidden" name="action" value="deleteAnniversary">
                                                         <input type="hidden" name="anniversaryId" value="${ann.anniversaryId}">
                                                         <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">
@@ -241,12 +241,12 @@
 
                             <div class="form-group">
                                 <label class="form-label" for="annDate">Ngày kỷ niệm <span class="required">*</span></label>
-                                <input id="annDate" name="anniversaryDate" type="date" class="form-control" data-rules="required">
+                                <input id="annDate" name="anniversaryDate" type="date" data-no-future class="form-control" data-rules="required">
                             </div>
 
                             <div class="form-group">
                                 <label class="form-label" for="annPartnerDob">Sinh nhật người thương</label>
-                                <input id="annPartnerDob" name="partnerDob" type="date" class="form-control">
+                                <input id="annPartnerDob" name="partnerDob" type="date" data-no-future class="form-control">
                             </div>
 
                             <div class="form-group">
@@ -296,7 +296,7 @@
                                                             onclick="editPreferenceFromBtn(this)">
                                                         <i class="fa-solid fa-pen"></i>
                                                     </button>
-                                                    <form method="post" action="${ctx}/account/profile" onsubmit="return confirm('Xóa hồ sơ sở thích này?');">
+                                                    <form method="post" action="${ctx}/account/profile" data-confirm="Xóa hồ sơ sở thích này?">
                                                         <input type="hidden" name="action" value="deletePreference">
                                                         <input type="hidden" name="preferenceId" value="${pref.preferenceId}">
                                                         <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">

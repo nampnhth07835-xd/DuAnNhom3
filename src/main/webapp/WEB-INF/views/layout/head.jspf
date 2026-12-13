@@ -21,7 +21,7 @@
     <c:if test="${isDashboardLayout}">
         <link rel="stylesheet" href="${ctx}/assets/css/dashboard.css?v=20261207f">
     </c:if>
-    <link rel="stylesheet" href="${ctx}/assets/css/ui.css?v=20261212a">
-    <c:if test="${isDashboardLayout}"><link rel="stylesheet" href="${ctx}/assets/css/admin-skin.css?v=20261207o"></c:if>
+    <link rel="stylesheet" href="${ctx}/assets/css/ui.css?v=20261213c">
+    <c:if test="${isDashboardLayout}"><link rel="stylesheet" href="${ctx}/assets/css/admin-skin.css?v=20261213f"></c:if>
     <c:if test="${activeNav == 'home'}"><link rel="stylesheet" href="${ctx}/assets/css/home.css?v=20261207e"></c:if>
 </head>

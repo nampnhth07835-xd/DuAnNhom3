@@ -127,8 +127,11 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
                 <a href="${ctx}/admin/staff" class="sidebar-link ${activeSidebar == 'staff' ? 'active' : ''}">
                     <i class="fa-solid fa-user-tie"></i> Nhân viên
                 </a>
-                <a href="${ctx}/admin/roles" class="sidebar-link ${activeSidebar == 'roles' ? 'active' : ''}">
-                    <i class="fa-solid fa-shield-halved"></i> Phân quyền tài khoản
+                <a href="${ctx}/admin/audit-logs" class="sidebar-link ${activeSidebar == 'audit' ? 'active' : ''}">
+                    <i class="fa-solid fa-clock-rotate-left"></i> Nhật ký thao tác
+                </a>
+                <a href="${ctx}/admin/my-activity" class="sidebar-link ${activeSidebar == 'my-activity' ? 'active' : ''}">
+                    <i class="fa-solid fa-user-clock"></i> Lịch sử của tôi
                 </a>
                 <a href="${ctx}/admin/events" class="sidebar-link ${activeSidebar == 'events' ? 'active' : ''}">
                     <i class="fa-solid fa-champagne-glasses"></i> Tiến độ dịch vụ

@@ -51,6 +51,11 @@
                                         </td>
                                         <td>
                                             <span class="badge badge-primary"><c:out value="${asg.assignedRoleLabel}"/></span>
+                                            <c:choose>
+                                                <c:when test="${asg.completed}"><div style="margin-top: 4px;"><span class="badge badge-success"><i class="fa-solid fa-flag-checkered"></i> Đã hoàn tất</span></div></c:when>
+                                                <c:when test="${asg.bookingStatus == 'CANCELLED'}"><div style="margin-top: 4px;"><span class="badge badge-danger">Đơn đã hủy</span></div></c:when>
+                                                <c:otherwise><div style="margin-top: 4px;"><span class="badge badge-warning">Đang phụ trách</span></div></c:otherwise>
+                                            </c:choose>
                                         </td>
                                         <td style="min-width: 150px;">
                                             <div class="flex-between" style="font-size: 0.78rem; margin-bottom: 4px;">

@@ -114,6 +114,94 @@ public class StaffAuditLogDAO extends BaseDAO {
         return actions;
     }
 
+    /** Tong quan hoat dong cua mot nhan su: tong so thao tac, hom nay, 7 ngay, lan dang nhap / thao tac gan nhat. */
+    // Class co getter (khong dung record) vi EL cua Tomcat 10.1 chua doc duoc thuoc tinh cua record trong JSP.
+    public static final class ActivitySummary implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        private final int total;
+        private final int today;
+        private final int last7Days;
+        private final int logins;
+        private final java.time.LocalDateTime lastLogin;
+        private final java.time.LocalDateTime lastAction;
+
+        public ActivitySummary(int total, int today, int last7Days, int logins,
+                               java.time.LocalDateTime lastLogin, java.time.LocalDateTime lastAction) {
+            this.total = total;
+            this.today = today;
+            this.last7Days = last7Days;
+            this.logins = logins;
+            this.lastLogin = lastLogin;
+            this.lastAction = lastAction;
+        }
+
+        public int getTotal() { return total; }
+        public int getToday() { return today; }
+        public int getLast7Days() { return last7Days; }
+        public int getLogins() { return logins; }
+        public java.time.LocalDateTime getLastLogin() { return lastLogin; }
+        public java.time.LocalDateTime getLastAction() { return lastAction; }
+    }
+
+    public ActivitySummary summarize(int staffId) throws SQLException {
+        String sql = """
+                SELECT COUNT(*) AS total,
+                       SUM(CASE WHEN [created_at] >= CAST(GETDATE() AS DATE) THEN 1 ELSE 0 END) AS today,
+                       SUM(CASE WHEN [created_at] >= DATEADD(DAY, -7, GETDATE()) THEN 1 ELSE 0 END) AS last7,
+                       SUM(CASE WHEN [action] = 'LOGIN' THEN 1 ELSE 0 END) AS logins,
+                       MAX(CASE WHEN [action] = 'LOGIN' THEN [created_at] END) AS last_login,
+                       MAX(CASE WHEN [action] NOT IN ('LOGIN', 'LOGOUT') THEN [created_at] END) AS last_action
+                FROM [staff_audit_logs] WHERE [staff_id] = ?
+                """;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, staffId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new ActivitySummary(rs.getInt("total"), rs.getInt("today"), rs.getInt("last7"),
+                            rs.getInt("logins"), getLocalDateTime(rs, "last_login"), getLocalDateTime(rs, "last_action"));
+                }
+            }
+        }
+        return new ActivitySummary(0, 0, 0, 0, null, null);
+    }
+
+    /** Lan dang nhap / thao tac gan nhat cua tung nhan su (cho bang danh sach nhan su). key = staff_id, value = [lastLogin, lastAction]. */
+    public java.util.Map<Integer, java.time.LocalDateTime[]> lastActivityByStaff() throws SQLException {
+        String sql = """
+                SELECT [staff_id],
+                       MAX(CASE WHEN [action] = 'LOGIN' THEN [created_at] END) AS last_login,
+                       MAX(CASE WHEN [action] NOT IN ('LOGIN', 'LOGOUT') THEN [created_at] END) AS last_action
+                FROM [staff_audit_logs] GROUP BY [staff_id]
+                """;
+        java.util.Map<Integer, java.time.LocalDateTime[]> map = new java.util.HashMap<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                map.put(rs.getInt("staff_id"), new java.time.LocalDateTime[] {
+                        getLocalDateTime(rs, "last_login"), getLocalDateTime(rs, "last_action") });
+            }
+        }
+        return map;
+    }
+
+    /** Cac hanh dong ma mot nhan su da tung lam (cho o loc tren trang lich su cua nhan su do). */
+    public List<String> findDistinctActionsByStaff(int staffId) throws SQLException {
+        String sql = "SELECT DISTINCT [action] FROM [staff_audit_logs] WHERE [staff_id] = ? ORDER BY [action] ASC";
+        List<String> actions = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, staffId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    actions.add(rs.getString("action"));
+                }
+            }
+        }
+        return actions;
+    }
+
     private static StaffAuditLog mapRow(ResultSet rs) throws SQLException {
         StaffAuditLog log = new StaffAuditLog();
         log.setLogId(rs.getInt("log_id"));

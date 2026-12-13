@@ -3,6 +3,7 @@ package com.romanticdining.controller.son;
 import com.romanticdining.controller.BaseAdminServlet;
 import com.romanticdining.repository.Customer_complaintsRepository;
 import com.romanticdining.service.BusinessException;
+import com.romanticdining.service.CustomerEmailService;
 import com.romanticdining.service.ReviewComplaintService;
 import com.romanticdining.util.FlashMessageUtil;
 import jakarta.servlet.ServletException;
@@ -69,7 +70,18 @@ public class Customer_complaintsServlet extends BaseAdminServlet {
             if ("update-status".equals(action)) {
                 String status = getStr(request, "status");
                 complaintRepo.updateStatus(complaintId, status, getCurrentUserId(request));
-                FlashMessageUtil.setSuccess(request, "Đã cập nhật khiếu nại #" + complaintId + " -> " + status + ".");
+                String label = "INVESTIGATING".equalsIgnoreCase(status) ? "đã xác minh, chờ bồi hoàn"
+                        : ("REJECTED".equalsIgnoreCase(status) ? "đã từ chối (đã gửi email báo khách)" : status);
+                if ("REJECTED".equalsIgnoreCase(status)) {
+                    var c = complaintRepo.getOne(complaintId);
+                    if (c != null && c.getUser_id() != null) {
+                        CustomerEmailService.complaintResolved(c.getUser_id(), "Không chấp nhận khiếu nại", null,
+                                "Sau khi xác minh, nhà hàng chưa thể chấp nhận khiếu nại #" + complaintId
+                                        + (c.getBookingCode() != null ? " (đơn " + c.getBookingCode() + ")" : "")
+                                        + ". Nếu bạn cần trao đổi thêm, vui lòng liên hệ nhà hàng hoặc nhắn tin qua khung chat trên website.");
+                    }
+                }
+                FlashMessageUtil.setSuccess(request, "Khiếu nại #" + complaintId + " " + label + ".");
             } else if ("resolve".equals(action)) {
                 compensationService.resolveComplaintWithCompensation(complaintId, getStr(request, "compensationType"),
                         getDecimal(request, "amount"), getStr(request, "voucherCode"), getStr(request, "resolutionNote"),

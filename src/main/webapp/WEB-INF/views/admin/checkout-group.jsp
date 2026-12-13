@@ -168,7 +168,7 @@
                                 <div id="mixBox" style="display: none;">
                                     <div class="form-group">
                                         <label class="form-label" for="cashPart">Phần trả tiền mặt cho cả nhóm (đ) <span class="text-muted" style="font-weight: 400;">· phải nhỏ hơn số cần thu</span></label>
-                                        <input id="cashPart" name="cashPart" type="number" min="1000" step="1000" class="form-control" style="font-size: 1.2rem;">
+                                        <input id="cashPart" name="cashPart" type="number" data-money data-no-thousand min="1000" max="${groupTotals.remaining - 1000}" step="1000" class="form-control" style="font-size: 1.2rem;">
                                     </div>
                                     <div class="flex-between" style="font-size: 1.05rem;">
                                         <span>Phần chuyển khoản QR</span>
@@ -180,7 +180,8 @@
                                 <div id="cashBox">
                                     <div class="form-group">
                                         <label class="form-label" for="cashReceived">Khách đưa (đ)</label>
-                                        <input id="cashReceived" name="cashReceived" type="number" min="0" step="1000" class="form-control" style="font-size: 1.2rem;">
+                                        <input id="cashReceived" name="cashReceived" type="number" data-money data-no-thousand min="${groupTotals.remaining}" max="${groupTotals.remaining + 499999}" step="1000" class="form-control" style="font-size: 1.2rem;" data-no-hint>
+                                        <small class="fe-hint">Ít nhất bằng số cần thu. Tiền thừa trả khách phải dưới 500.000 đ (không cần đưa thêm tờ 500.000).</small>
                                     </div>
                                     <div class="flex flex-wrap gap-sm mb-3" id="quickCash"></div>
                                     <div class="flex-between" style="font-size: 1.1rem;">
@@ -278,6 +279,11 @@ function openPayConfirm() {
         const given = Number(document.getElementById('cashReceived').value || 0);
         if (given < DUE) {
             App.toast('Số tiền khách đưa phải từ ' + fmt(DUE) + ' trở lên.', 'error');
+            document.getElementById('cashReceived').focus();
+            return;
+        }
+        if (given - DUE >= 500000) {
+            App.toast('Tiền thừa trả khách phải dưới 500.000 đ. Khách đưa tối đa ' + fmt(DUE + 499999) + ', vui lòng kiểm tra lại số tiền.', 'error');
             document.getElementById('cashReceived').focus();
             return;
         }

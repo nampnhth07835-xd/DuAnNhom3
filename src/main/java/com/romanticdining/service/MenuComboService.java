@@ -549,6 +549,18 @@ public class MenuComboService {
                 && combo.getPromoEndDate().isBefore(combo.getPromoStartDate())) {
             throw new BusinessException("Ngày kết thúc ưu đãi phải lớn hơn hoặc bằng ngày bắt đầu.");
         }
+        java.time.LocalDate today = java.time.LocalDate.now();
+        if (combo.getComboId() <= 0 && combo.getPromoStartDate() != null && combo.getPromoStartDate().isBefore(today)) {
+            throw new BusinessException("Ngày bắt đầu ưu đãi không được ở trong quá khứ.");
+        }
+        if (combo.getComboId() <= 0 && combo.getPromoEndDate() != null && combo.getPromoEndDate().isBefore(today)) {
+            throw new BusinessException("Ngày kết thúc ưu đãi không được ở trong quá khứ.");
+        }
+        java.math.BigDecimal cap = new java.math.BigDecimal("100000000");
+        if (combo.getComboPrice().compareTo(cap) > 0
+                || (combo.getPromotionalPrice() != null && combo.getPromotionalPrice().compareTo(cap) > 0)) {
+            throw new BusinessException("Giá Combo tối đa 100.000.000đ.");
+        }
         combo.setComboName(combo.getComboName().trim());
         combo.setComboType(ValidationUtil.isBlank(combo.getComboType()) ? "SPECIAL" : combo.getComboType().trim().toUpperCase());
         if (combo.getTotalItemsCount() <= 0) combo.setTotalItemsCount(3);

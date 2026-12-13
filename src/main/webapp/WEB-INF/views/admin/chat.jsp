@@ -166,7 +166,7 @@
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); formEl.requestSubmit ? formEl.requestSubmit() : formEl.dispatchEvent(new Event('submit')); }
     });
     closeBtn.addEventListener('click', function () {
-        if (current && confirm('Kết thúc cuộc trò chuyện này? Khách sẽ thấy thông báo đã kết thúc.')) act('/close');
+        if (current) App.confirm('Kết thúc cuộc trò chuyện này? Khách sẽ thấy thông báo đã kết thúc.').then(function (ok) { if (ok) act('/close'); });
     });
     if (current) open(current); else poll();
     setInterval(poll, 2500);

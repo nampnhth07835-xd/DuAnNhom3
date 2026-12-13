@@ -208,7 +208,12 @@ public class RoleDAO extends BaseDAO {
     public void replaceUserRoles(int targetUserId, List<Integer> newRoleIds, int actorStaffId, String summaryNote)
             throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
-            String deleteSql = "DELETE FROM [user_roles] WHERE [user_id] = ?";
+            // Chi thay vai tro noi bo (ADMIN / STAFF). Vai tro CUSTOMER (email nhan su tu mo tai khoan khach) duoc giu nguyen.
+            String deleteSql = """
+                    DELETE ur FROM [user_roles] ur
+                    INNER JOIN [roles] r ON r.[role_id] = ur.[role_id]
+                    WHERE ur.[user_id] = ? AND r.[role_code] IN ('ADMIN', 'STAFF')
+                    """;
             try (PreparedStatement ps = conn.prepareStatement(deleteSql)) {
                 ps.setInt(1, targetUserId);
                 ps.executeUpdate();

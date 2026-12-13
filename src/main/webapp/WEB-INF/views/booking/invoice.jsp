@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -23,6 +24,16 @@
         .num { text-align: right; white-space: nowrap; }
         .totals { max-width: 360px; margin-left: auto; font-size: 0.95rem; }
         .totals-row { display: flex; justify-content: space-between; padding: 6px 0; }
+        .inv-staff { margin: -8px 0 20px; padding: 10px 14px; border-radius: 10px; background: #F6F8FB; border: 1px solid #E3E8F0; font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+        .muted { color: #8A7F7B; font-size: 0.85em; }
+        .inv-done { margin-left: auto; color: #1A7F37; font-weight: 700; font-size: 0.85rem; }
+        .inv-cancel { border: 2px solid #F5C2C7; background: #FFF7F7; border-radius: 12px; padding: 16px 18px; margin-bottom: 22px; font-size: 0.92rem; page-break-inside: avoid; }
+        .inv-cancel h4 { margin: 0 0 10px; color: #B42318; font-size: 1.02rem; }
+        .inv-cancel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; }
+        .inv-cancel-grid > div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed #F0D5D8; padding: 5px 0; }
+        .inv-cancel-grid > div.full { grid-column: 1 / -1; display: block; }
+        .inv-cancel-policy { margin-top: 10px; color: #6B5B57; font-size: 0.82rem; line-height: 1.6; }
+        .pay-detail { font-size: 0.84rem; color: #555; }
         .totals-grand { border-top: 2px solid #7B1E3B; margin-top: 6px; padding-top: 10px; font-size: 1.2rem; font-weight: 800; color: #7B1E3B; }
         .print-bar { max-width: 820px; margin: 0 auto 14px; display: flex; justify-content: space-between; }
         .btn-p { padding: 9px 16px; border-radius: 8px; border: 1px solid #7B1E3B; background: #7B1E3B; color: #FFF; font-weight: 600; cursor: pointer; text-decoration: none; font-size: 0.9rem; }
@@ -69,9 +80,10 @@
             <div style="font-size: 0.82rem; color: #666;"><c:out value="${booking.restaurantAddress}"/></div>
         </div>
         <div class="inv-meta">
-            <div style="font-size: 1.2rem; font-weight: 800; color: #3A0D1D;">${provisional ? 'PHIẾU TẠM TÍNH' : 'Hóa đơn đặt bàn'}</div>
+            <c:set var="invCancelled" value="${booking.bookingStatus == 'CANCELLED'}"/>
+            <div style="font-size: 1.2rem; font-weight: 800; color: ${invCancelled ? '#B42318' : '#3A0D1D'};">${provisional ? 'PHIẾU TẠM TÍNH' : (invCancelled ? 'HÓA ĐƠN HỦY ĐẶT BÀN' : 'Hóa đơn đặt bàn')}</div>
             <div>Mã đơn: <strong><c:out value="${booking.bookingCode}"/></strong></div>
-            <div>Trạng thái: <strong><c:out value="${booking.bookingStatus}"/></strong></div>
+            <div>Trạng thái: <strong style="${invCancelled ? 'color: #B42318;' : ''}"><c:out value="${invCancelled ? booking.cancelTypeLabel : CodeLabels.of(booking.bookingStatus)}"/></strong></div>
             <div>Ngày hẹn: <strong><c:out value="${booking.bookingDate}"/></strong></div>
             <c:set var="cashierName" value=""/>
             <c:forEach var="p" items="${payments}">
@@ -83,6 +95,23 @@
                 <div>Thu ngân: <strong><c:out value="${cashierName}"/></strong></div>
             </c:if>
         </div>
+    </div>
+
+    <%-- Nhan vien phuc vu: nhan su duoc phan cong cho don (Phu trach chinh / Ho tro) --%>
+    <div class="inv-staff">
+        <i class="fa-solid fa-user-tie"></i> <strong>Nhân viên phục vụ:</strong>
+        <c:choose>
+            <c:when test="${not empty servingStaff}">
+                <c:forEach var="sv" items="${servingStaff}" varStatus="svs">
+                    <span><c:out value="${sv.staffName}"/> <span class="muted">(<c:out value="${sv.assignedRoleLabel}"/>)</span></span><c:if test="${not svs.last}"> · </c:if>
+                </c:forEach>
+                <c:set var="allDone" value="true"/>
+                <c:forEach var="sv" items="${servingStaff}"><c:if test="${not sv.completed}"><c:set var="allDone" value="false"/></c:if></c:forEach>
+                <c:if test="${allDone and booking.bookingStatus == 'COMPLETED'}"><span class="inv-done"><i class="fa-solid fa-flag-checkered"></i> Đã hoàn tất phục vụ</span></c:if>
+            </c:when>
+            <c:when test="${not empty cashierName}"><span><c:out value="${cashierName}"/> <span class="muted">(thu ngân)</span></span></c:when>
+            <c:otherwise><span class="muted">Chưa phân công</span></c:otherwise>
+        </c:choose>
     </div>
 
     <div class="inv-grid">
@@ -103,6 +132,11 @@
             <div>Thời lượng: <c:out value="${booking.durationHours}"/> giờ</div>
         </div>
     </div>
+
+    <%@ include file="/WEB-INF/views/booking/_cancel-summary.jspf" %>
+    <c:if test="${invCancelled}">
+        <h4 style="margin: 0 0 8px; color: #5C162C;">Dịch vụ khách đã đặt <span class="muted">(đơn đã hủy, không thu tiền các dịch vụ này)</span></h4>
+    </c:if>
 
     <table>
         <thead>
@@ -211,6 +245,7 @@
         </tbody>
     </table>
 
+    <c:if test="${not invCancelled}">
     <div class="totals">
         <div class="totals-row">
             <span>Tạm tính:</span>
@@ -232,24 +267,6 @@
             <span>Còn lại cần thanh toán:</span>
             <strong><fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ</strong>
         </div>
-        <c:set var="totalCashGiven" value="${0}"/>
-        <c:set var="totalCashChange" value="${0}"/>
-        <c:forEach var="p" items="${payments}">
-            <c:if test="${p.paymentStatus == 'PAID' and not empty p.cashReceived}">
-                <c:set var="totalCashGiven" value="${totalCashGiven + p.cashReceived}"/>
-                <c:set var="totalCashChange" value="${totalCashChange + (not empty p.changeAmount ? p.changeAmount : 0)}"/>
-            </c:if>
-        </c:forEach>
-        <c:if test="${totalCashGiven > 0}">
-            <div class="totals-row" style="color: #444; border-top: 1px dashed #EAE2DE; margin-top: 6px; padding-top: 6px;">
-                <span>Tiền mặt khách đưa:</span>
-                <strong><fmt:formatNumber value="${totalCashGiven}" type="number" groupingUsed="true"/> đ</strong>
-            </div>
-            <div class="totals-row" style="color: #1A7F37;">
-                <span>Tiền thừa trả khách:</span>
-                <strong><fmt:formatNumber value="${totalCashChange}" type="number" groupingUsed="true"/> đ</strong>
-            </div>
-        </c:if>
     </div>
     <c:if test="${paySplit.deposit > 0}">
         <div class="totals" style="margin-top: 0; font-size: 0.88rem;">
@@ -257,6 +274,7 @@
         </div>
     </c:if>
     <%@ include file="/WEB-INF/views/booking/_pay-split-qr.jspf" %>
+    </c:if>
 
     <c:if test="${not empty payments}">
         <h4 style="margin-top: 26px; margin-bottom: 8px; color: #5C162C;">Lịch sử giao dịch thanh toán</h4>
@@ -267,7 +285,7 @@
                     <th>Loại</th>
                     <th>Phương thức</th>
                     <th>Trạng thái</th>
-                    <th>Thu ngân / Chi tiết</th>
+                    <th>Khách trả thế nào</th>
                     <th class="num">Số tiền (VNĐ)</th>
                 </tr>
             </thead>
@@ -278,18 +296,27 @@
                         <td><c:choose><c:when test="${p.paymentType == 'DEPOSIT'}">Tiền cọc</c:when><c:when test="${p.paymentType == 'REMAINING_AT_STORE'}">Thanh toán tại quầy</c:when><c:when test="${p.paymentType == 'FULL_PREPAY'}">Thanh toán trước toàn bộ</c:when><c:otherwise><c:out value="${p.paymentType}"/></c:otherwise></c:choose></td>
                         <td><c:choose><c:when test="${p.paymentMethod == 'CASH'}">Tiền mặt</c:when><c:when test="${p.paymentMethod == 'QR'}">Chuyển khoản QR</c:when><c:otherwise><c:out value="${p.paymentMethod}"/></c:otherwise></c:choose></td>
                         <td><c:choose><c:when test="${p.paymentStatus == 'PAID'}">Đã thanh toán</c:when><c:when test="${p.paymentStatus == 'PENDING'}">Đang chờ</c:when><c:when test="${p.paymentStatus == 'FAILED'}">Thất bại</c:when><c:when test="${p.paymentStatus == 'REFUNDED'}">Đã hoàn tiền</c:when><c:otherwise><c:out value="${p.paymentStatus}"/></c:otherwise></c:choose></td>
-                        <td style="font-size: 0.84rem; color: #555;">
-                            <c:if test="${not empty p.collectedByName}"><div><c:out value="${p.collectedByName}"/></div></c:if>
-                            <c:if test="${not empty p.cashReceived}">
-                                <div>Khách đưa: <fmt:formatNumber value="${p.cashReceived}" type="number" groupingUsed="true"/>đ · Thối: <fmt:formatNumber value="${not empty p.changeAmount ? p.changeAmount : 0}" type="number" groupingUsed="true"/>đ</div>
-                            </c:if>
-                            <c:if test="${empty p.collectedByName and empty p.cashReceived}">—</c:if>
+                        <td class="pay-detail">
+                            <div><c:out value="${p.settleNote}"/></div>
+                            <c:if test="${not empty p.collectedByName}"><div class="muted">Thu ngân: <c:out value="${p.collectedByName}"/></div></c:if>
+                            <c:if test="${p.paymentStatus == 'PAID' and not empty p.paidAtLabel}"><div class="muted"><c:out value="${p.paidAtLabel}"/></div></c:if>
                         </td>
                         <td class="num"><fmt:formatNumber value="${p.amount}" type="number" groupingUsed="true"/></td>
                     </tr>
                 </c:forEach>
             </tbody>
         </table>
+    </c:if>
+
+    <c:if test="${not empty reviewLink}">
+        <div class="inv-review" style="margin-top: 22px; display: flex; gap: 16px; align-items: center; border: 1px dashed #E5C9D3; border-radius: 12px; padding: 12px 16px; page-break-inside: avoid;">
+            <img src="${reviewQrUrl}" alt="Mã QR đánh giá" width="110" height="110" style="flex: 0 0 auto;">
+            <div style="font-size: 0.86rem; color: #444;">
+                <div style="font-weight: 700; color: #881337; font-size: 0.95rem;">Đánh giá bữa ăn của bạn</div>
+                <div>Quét mã QR, nhập số điện thoại đã dùng khi đặt bàn / gọi món để chấm sao và nhận xét. Không cần tạo tài khoản.</div>
+                <div style="margin-top: 4px; color: #777; word-break: break-all;">Hoặc mở: <c:out value="${reviewLink}"/> · Mã đơn: <strong><c:out value="${booking.bookingCode}"/></strong></div>
+            </div>
+        </div>
     </c:if>
 
     <div style="margin-top: 28px; text-align: center; color: #777; font-size: 0.82rem; border-top: 1px solid #EEE; padding-top: 14px;">

@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body class="dashboard-body">
 <%@ include file="/WEB-INF/views/layout/sidebar-admin.jspf" %>
@@ -18,31 +19,31 @@
                             <option value="">Tất cả nhân sự</option>
                             <c:forEach var="st" items="${staffMembers}">
                                 <option value="${st.userId}" ${filterStaffId == st.userId ? 'selected' : ''}>
-                                    <c:out value="${st.fullName}"/> (#${st.userId})
+                                    <c:out value="${st.fullName}"/> · <c:out value="${st.staffRoleName}"/>${st.userId == requestScope.currentUser.userId ? ' (tôi)' : ''}
                                 </option>
                             </c:forEach>
                         </select>
                     </div>
 
                     <div>
-                        <label class="form-label" for="logAction">Hành động</label>
+                        <label class="form-label" for="logAction">Loại thao tác</label>
                         <select id="logAction" name="action" class="form-select">
-                            <option value="">Tất cả hành động</option>
+                            <option value="">Tất cả thao tác</option>
                             <c:forEach var="act" items="${actions}">
                                 <option value="<c:out value='${act}'/>" ${filterAction == act ? 'selected' : ''}>
-                                    <c:out value="${act}"/>
+                                    <c:out value="${CodeLabels.auditAction(act)}"/>
                                 </option>
                             </c:forEach>
                         </select>
                     </div>
 
                     <div>
-                        <label class="form-label" for="logTable">Bảng tác động</label>
+                        <label class="form-label" for="logTable">Đối tượng</label>
                         <select id="logTable" name="targetTable" class="form-select">
-                            <option value="">Tất cả bảng</option>
+                            <option value="">Tất cả đối tượng</option>
                             <c:forEach var="tbl" items="${targetTables}">
                                 <option value="<c:out value='${tbl}'/>" ${filterTargetTable == tbl ? 'selected' : ''}>
-                                    <c:out value="${tbl}"/>
+                                    <c:out value="${CodeLabels.auditTable(tbl)}"/>
                                 </option>
                             </c:forEach>
                         </select>
@@ -64,6 +65,7 @@
                             <i class="fa-solid fa-filter"></i> Lọc nhật ký
                         </button>
                         <a href="${ctx}/admin/audit-logs" class="btn btn-ghost btn-sm">Xóa bộ lọc</a>
+                        <a href="${ctx}/admin/my-activity" class="btn btn-ghost btn-sm"><i class="fa-solid fa-user-clock"></i> Chỉ thao tác của tôi</a>
                     </div>
                 </form>
             </div>
@@ -72,51 +74,12 @@
         <!-- Audit Log Table -->
         <div class="card">
             <div class="card-header">
-                <h3 class="mb-0">Lịch sử thao tác nhân viên</h3>
+                <h3 class="mb-0"><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử thao tác của nhân sự</h3>
+                <span class="text-muted" style="font-size: 0.84rem;">Hiện ${logs.size()} thao tác mới nhất khớp bộ lọc (tối đa 200)</span>
             </div>
-            <div class="table-responsive">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Log ID</th>
-                            <th>Thời gian</th>
-                            <th>Nhân sự thực hiện</th>
-                            <th>Hành động</th>
-                            <th>Bảng &amp; đối tượng</th>
-                            <th>Mô tả chi tiết</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <c:choose>
-                            <c:when test="${empty logs}">
-                                <tr><td colspan="6" class="text-center text-muted">Không có nhật ký thao tác nào khớp bộ lọc.</td></tr>
-                            </c:when>
-                            <c:otherwise>
-                                <c:forEach var="log" items="${logs}">
-                                    <tr>
-                                        <td>#${log.logId}</td>
-                                        <td style="white-space: nowrap;"><c:out value="${log.createdAt}"/></td>
-                                        <td>
-                                            <a href="${ctx}/admin/staff/detail?id=${log.staffId}" style="font-weight: 600;">
-                                                <c:out value="${log.staffName}"/>
-                                            </a>
-                                            <div class="text-muted" style="font-size: 0.78rem;"><c:out value="${log.staffEmail}"/></div>
-                                        </td>
-                                        <td><span class="badge badge-primary"><c:out value="${log.action}"/></span></td>
-                                        <td>
-                                            <code><c:out value="${log.targetTable}"/></code>
-                                            <c:if test="${not empty log.targetId}">
-                                                <span class="text-muted">#${log.targetId}</span>
-                                            </c:if>
-                                        </td>
-                                        <td><c:out value="${log.description}"/></td>
-                                    </tr>
-                                </c:forEach>
-                            </c:otherwise>
-                        </c:choose>
-                    </tbody>
-                </table>
-            </div>
+            <c:set var="activityLogs" value="${logs}" scope="request"/>
+            <c:set var="activityShowStaff" value="${true}" scope="request"/>
+            <%@ include file="/WEB-INF/views/admin/_activity-log-table.jspf" %>
         </div>
     </main>
 </div>

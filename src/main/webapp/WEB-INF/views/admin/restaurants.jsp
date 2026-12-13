@@ -66,7 +66,7 @@
 </div>
 
 <!-- Create Restaurant Modal -->
-<div id="createRestaurantModal" class="modal-backdrop">
+<div id="createRestaurantModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog">
         <div class="modal-header">
             <h3 class="mb-0">Thêm nhà hàng mới</h3>
@@ -110,7 +110,7 @@
                     </div>
                     <div class="form-group mb-0">
                         <label class="form-label">Ngân sách TB / cặp đôi (VNĐ) <span class="required">*</span></label>
-                        <input name="avgPricePerCouple" type="number" step="50000" class="form-control" data-rules="required|positive" placeholder="1500000">
+                        <input name="avgPricePerCouple" type="number" step="1000" min="1000" max="100000000" class="form-control" data-rules="required|positive" placeholder="1500000">
                     </div>
                 </div>
             </div>

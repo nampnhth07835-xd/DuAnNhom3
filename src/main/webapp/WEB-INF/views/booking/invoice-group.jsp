@@ -38,6 +38,9 @@
         .tbl-foot { display: flex; justify-content: flex-end; gap: 22px; flex-wrap: wrap; padding: 10px 16px; background: #FCFAF9; border-top: 1px solid #EFE6E2; font-size: 0.88rem; }
         .tbl-foot strong { color: #3A0D1D; }
         .muted, .gb-muted { color: #8A7F7B; }
+        .inv-staff { margin: -8px 0 20px; padding: 10px 14px; border-radius: 10px; background: #F6F8FB; border: 1px solid #E3E8F0; font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+        .inv-staff .muted { font-size: 0.85em; }
+        .pay-detail { font-size: 0.84rem; color: #555; }
         .gb-note { font-size: 0.82em; color: #6B5B57; margin-top: 2px; }
         .gb-sub td { font-size: 0.86em; color: #555; padding-top: 6px; padding-bottom: 6px; }
         .gb-sub td:first-child { padding-left: 26px; }
@@ -109,6 +112,18 @@
             <div>Ngày hẹn: <strong><c:out value="${root.bookingDate}"/></strong></div>
             <div>Gồm <strong>${groupTotals.count} bàn</strong> · <strong>${groupTotals.guests} khách</strong></div>
         </div>
+    </div>
+
+    <div class="inv-staff">
+        <i class="fa-solid fa-user-tie"></i> <strong>Nhân viên phục vụ:</strong>
+        <c:choose>
+            <c:when test="${not empty servingStaff}">
+                <c:forEach var="sv" items="${servingStaff}" varStatus="svs">
+                    <span><c:out value="${sv.staffName}"/> <span class="muted">(<c:out value="${sv.assignedRoleLabel}"/>)</span></span><c:if test="${not svs.last}"> · </c:if>
+                </c:forEach>
+            </c:when>
+            <c:otherwise><span class="muted">Chưa phân công</span></c:otherwise>
+        </c:choose>
     </div>
 
     <div class="inv-grid">
@@ -230,6 +245,7 @@
                     <th>Loại</th>
                     <th>Phương thức</th>
                     <th>Trạng thái</th>
+                    <th>Khách trả thế nào</th>
                     <th class="num">Số tiền (VNĐ)</th>
                 </tr>
             </thead>
@@ -242,12 +258,24 @@
                             <td><c:choose><c:when test="${p.paymentType == 'DEPOSIT'}">Tiền cọc</c:when><c:when test="${p.paymentType == 'REMAINING_AT_STORE'}">Thanh toán tại quầy</c:when><c:when test="${p.paymentType == 'FULL_PREPAY'}">Thanh toán trước toàn bộ</c:when><c:otherwise><c:out value="${p.paymentType}"/></c:otherwise></c:choose></td>
                             <td><c:choose><c:when test="${p.paymentMethod == 'CASH'}">Tiền mặt</c:when><c:when test="${p.paymentMethod == 'QR'}">Chuyển khoản QR</c:when><c:otherwise><c:out value="${p.paymentMethod}"/></c:otherwise></c:choose></td>
                             <td><c:choose><c:when test="${p.paymentStatus == 'PAID'}">Đã thanh toán</c:when><c:when test="${p.paymentStatus == 'PENDING'}">Đang chờ</c:when><c:when test="${p.paymentStatus == 'FAILED'}">Thất bại</c:when><c:when test="${p.paymentStatus == 'REFUNDED'}">Đã hoàn tiền</c:when><c:otherwise><c:out value="${p.paymentStatus}"/></c:otherwise></c:choose></td>
+                            <td class="pay-detail"><div><c:out value="${p.settleNote}"/></div><c:if test="${not empty p.collectedByName}"><div class="muted">Thu ngân: <c:out value="${p.collectedByName}"/></div></c:if></td>
                             <td class="num"><fmt:formatNumber value="${p.amount}" type="number" groupingUsed="true"/></td>
                         </tr>
                     </c:forEach>
                 </c:forEach>
             </tbody>
         </table>
+    </c:if>
+
+    <c:if test="${not empty reviewLink}">
+        <div style="margin-top: 22px; display: flex; gap: 16px; align-items: center; border: 1px dashed #E5C9D3; border-radius: 12px; padding: 12px 16px; page-break-inside: avoid;">
+            <img src="${reviewQrUrl}" alt="Mã QR đánh giá" width="110" height="110" style="flex: 0 0 auto;">
+            <div style="font-size: 0.86rem; color: #444;">
+                <div style="font-weight: 700; color: #881337; font-size: 0.95rem;">Đánh giá bữa ăn của bạn</div>
+                <div>Quét mã QR, nhập số điện thoại đã dùng khi đặt bàn / gọi món để chấm sao và nhận xét. Không cần tạo tài khoản.</div>
+                <div style="margin-top: 4px; color: #777; word-break: break-all;">Hoặc mở: <c:out value="${reviewLink}"/> · Mã đơn: <strong><c:out value="${booking.bookingCode}"/></strong></div>
+            </div>
+        </div>
     </c:if>
 
     <div style="margin-top: 28px; text-align: center; color: #777; font-size: 0.82rem; border-top: 1px solid #EEE; padding-top: 14px;">

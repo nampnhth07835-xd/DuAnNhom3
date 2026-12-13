@@ -3,14 +3,26 @@
      (1) tong da thu tach Tien mat / Chuyen khoan; (2) phieu tam tinh: ma QR chuyen khoan so tien con lai --%>
 <c:if test="${not empty paySplit and paySplit.total > 0}">
     <div class="totals" style="margin-top: 4px; font-size: 0.88rem;">
-        <div class="totals-row" style="color: #555;">
-            <span><i class="fa-solid fa-money-bill-wave"></i> trong đó tiền mặt:</span>
-            <span><fmt:formatNumber value="${paySplit.cash}" type="number" groupingUsed="true"/> đ</span>
-        </div>
-        <div class="totals-row" style="color: #555;">
-            <span><i class="fa-solid fa-building-columns"></i> trong đó chuyển khoản / QR:</span>
-            <span><fmt:formatNumber value="${paySplit.transfer}" type="number" groupingUsed="true"/> đ</span>
-        </div>
+        <c:if test="${paySplit.cash > 0}">
+            <div class="totals-row" style="color: #555;">
+                <span><i class="fa-solid fa-money-bill-wave"></i> Khách trả tiền mặt:</span>
+                <span><fmt:formatNumber value="${paySplit.cash}" type="number" groupingUsed="true"/> đ</span>
+            </div>
+            <div class="totals-row" style="color: #555; padding-left: 20px;">
+                <span>Tiền khách đưa:</span>
+                <strong><fmt:formatNumber value="${paySplit.cashGiven}" type="number" groupingUsed="true"/> đ</strong>
+            </div>
+            <div class="totals-row" style="color: #555; padding-left: 20px;">
+                <span>Tiền thối lại khách:</span>
+                <strong><fmt:formatNumber value="${paySplit.cashChange}" type="number" groupingUsed="true"/> đ</strong>
+            </div>
+        </c:if>
+        <c:if test="${paySplit.transfer > 0}">
+            <div class="totals-row" style="color: #555;">
+                <span><i class="fa-solid fa-building-columns"></i> Khách chuyển khoản (QR / online):</span>
+                <span><fmt:formatNumber value="${paySplit.transfer}" type="number" groupingUsed="true"/> đ</span>
+            </div>
+        </c:if>
     </div>
 </c:if>
 <c:if test="${provisional and not empty transferAmount}">

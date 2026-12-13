@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body class="dashboard-body">
 <%@ include file="/WEB-INF/views/layout/sidebar-admin.jspf" %>
@@ -16,7 +17,7 @@
 
             <c:choose>
                 <c:when test="${customer.status == 'LOCKED'}">
-                    <form method="post" action="${ctx}/admin/customers" onsubmit="return confirm('Mở khóa tài khoản khách hàng này?');">
+                    <form method="post" action="${ctx}/admin/customers" data-confirm="Mở khóa tài khoản khách hàng này?">
                         <input type="hidden" name="action" value="unlock">
                         <input type="hidden" name="userId" value="${customer.userId}">
                         <input type="hidden" name="returnTo" value="detail">
@@ -26,14 +27,25 @@
                     </form>
                 </c:when>
                 <c:otherwise>
-                    <form method="post" action="${ctx}/admin/customers" onsubmit="return confirm('Khóa tài khoản khách hàng này?');">
-                        <input type="hidden" name="action" value="lock">
-                        <input type="hidden" name="userId" value="${customer.userId}">
-                        <input type="hidden" name="returnTo" value="detail">
-                        <button type="submit" class="btn btn-danger btn-sm">
-                            <i class="fa-solid fa-lock"></i> Khóa tài khoản
-                        </button>
-                    </form>
+                    <c:set var="openCount" value="${0}"/>
+                    <c:set var="openCount" value="${not empty openBookingCount ? openBookingCount : 0}"/>
+                    <c:choose>
+                        <c:when test="${openCount > 0}">
+                            <button type="button" class="btn btn-danger btn-sm" onclick="App.openModal('lockAccountModal')">
+                                <i class="fa-solid fa-lock"></i> Khóa tài khoản
+                            </button>
+                        </c:when>
+                        <c:otherwise>
+                            <form method="post" action="${ctx}/admin/customers" data-confirm="Khóa tài khoản khách hàng này?">
+                                <input type="hidden" name="action" value="lock">
+                                <input type="hidden" name="userId" value="${customer.userId}">
+                                <input type="hidden" name="returnTo" value="detail">
+                                <button type="submit" class="btn btn-danger btn-sm">
+                                    <i class="fa-solid fa-lock"></i> Khóa tài khoản
+                                </button>
+                            </form>
+                        </c:otherwise>
+                    </c:choose>
                 </c:otherwise>
             </c:choose>
         </div>
@@ -49,7 +61,7 @@
                     <div><strong>Ngày sinh:</strong> <c:out value="${not empty customer.dob ? customer.dob : '—'}"/></div>
                     <div>
                         <strong>Trạng thái:</strong>
-                        <span class="badge ${customer.status == 'ACTIVE' ? 'badge-success' : 'badge-danger'}"><c:out value="${customer.status}"/></span>
+                        <span class="badge ${customer.status == 'ACTIVE' ? 'badge-success' : 'badge-danger'}"><c:out value="${customer.status == 'ACTIVE' ? 'Đang hoạt động' : (customer.status == 'LOCKED' ? 'Đã khóa' : customer.status)}"/></span>
                     </div>
                 </div>
             </div>
@@ -125,7 +137,7 @@
                                         <td>Bàn <c:out value="${b.tableNumber}"/> · <c:out value="${b.slotName}"/></td>
                                         <td>${b.guestCount}</td>
                                         <td><fmt:formatNumber value="${b.totalAmount}" type="number" groupingUsed="true"/> đ</td>
-                                        <td><span class="badge badge-info"><c:out value="${b.bookingStatus}"/></span></td>
+                                        <td><span class="badge ${b.bookingStatus == 'CANCELLED' ? 'badge-danger' : 'badge-info'}"><c:out value="${CodeLabels.of(b.bookingStatus)}"/></span></td>
                                     </tr>
                                 </c:forEach>
                             </c:otherwise>
@@ -176,5 +188,48 @@
         </div>
     </main>
 </div>
+
+<%-- Khoa tai khoan khi khach con don chua xong: admin chon giu don hay huy (Nha hang huy, hoan 100%) --%>
+<c:if test="${customer.status != 'LOCKED' and openCount > 0}">
+<div id="lockAccountModal" class="modal-backdrop">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3 class="mb-0" style="color: var(--color-danger);"><i class="fa-solid fa-lock"></i> Khóa tài khoản đang có đơn chưa xong</h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+        </div>
+        <form method="post" action="${ctx}/admin/customers" data-confirm="Khóa tài khoản này và xử lý các đơn theo lựa chọn?">
+            <input type="hidden" name="action" value="lock">
+            <input type="hidden" name="userId" value="${customer.userId}">
+            <input type="hidden" name="returnTo" value="detail">
+            <div class="modal-body" style="display: grid; gap: 12px; font-size: 0.9rem;">
+                <div>Khách <strong><c:out value="${customer.fullName}"/></strong> còn <strong>${openCount} đơn</strong> chưa hoàn tất:</div>
+                <ul style="margin: 0; padding-left: 18px; display: grid; gap: 3px;">
+                    <c:forEach var="b" items="${bookings}">
+                        <c:if test="${b.bookingStatus == 'PENDING' or b.bookingStatus == 'CONFIRMED' or b.bookingStatus == 'ARRIVED'}">
+                            <li><strong><c:out value="${b.bookingCode}"/></strong> · <c:out value="${b.bookingDate}"/> · Bàn <c:out value="${b.tableNumber}"/>
+                                · <c:choose><c:when test="${b.bookingStatus == 'ARRIVED'}">đang ngồi (không hủy được)</c:when><c:when test="${b.bookingStatus == 'CONFIRMED'}">đã xác nhận</c:when><c:otherwise>chờ xác nhận / chờ cọc</c:otherwise></c:choose></li>
+                        </c:if>
+                    </c:forEach>
+                </ul>
+                <label style="display: flex; gap: 8px; align-items: flex-start;">
+                    <input type="radio" name="openBookings" value="KEEP" checked>
+                    <span><strong>Giữ các đơn</strong>: khách vẫn đến nhận bàn bằng mã đơn hoặc số điện thoại; quầy check-in sẽ thấy cảnh báo "tài khoản đã khóa". Khách không đăng nhập để sửa / hủy đơn online được nữa.</span>
+                </label>
+                <label style="display: flex; gap: 8px; align-items: flex-start;">
+                    <input type="radio" name="openBookings" value="CANCEL">
+                    <span><strong>Hủy các đơn</strong> theo kiểu <em>Nhà hàng hủy</em> và <strong>hoàn 100%</strong> tiền khách đã trả (đơn đang ngồi vẫn giữ để phục vụ, thanh toán).</span>
+                </label>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-modal-close>Đóng</button>
+                <button type="submit" class="btn btn-danger"><i class="fa-solid fa-lock"></i> Khóa tài khoản</button>
+            </div>
+        </form>
+    </div>
+</div>
+<c:if test="${param.lockAsk == '1'}">
+<script>document.addEventListener('DOMContentLoaded', function () { if (typeof App !== 'undefined') App.openModal('lockAccountModal'); });</script>
+</c:if>
+</c:if>
 
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

@@ -44,10 +44,12 @@ public class AdminStaffServlet extends BaseAdminServlet {
                 req.setAttribute("staff", detail.staff());
                 req.setAttribute("allStaffRoles", detail.allStaffRoles());
                 req.setAttribute("recentLogs", detail.recentLogs());
+                req.setAttribute("activitySummary", detail.summary());
+                req.setAttribute("isSelf", detail.staff().getUserId() == getCurrentUserId(req));
                 forwardAdminView(req, resp, "/WEB-INF/views/admin/staff-detail.jsp", "staff",
                         "Chi tiết nhân sự | L'Amour Ops",
                         "Hồ sơ nhân sự #" + staffId,
-                        detail.staff().getFullName() + " · Lịch sử thao tác và phân quyền");
+                        detail.staff().getFullName() + " · Sửa thông tin, phân quyền và lịch sử thao tác");
             } catch (Exception ex) {
                 handleWriteError(req, LOGGER, "Failed loading staff detail", ex,
                         "Không thể tải hồ sơ nhân sự.");
@@ -63,6 +65,7 @@ public class AdminStaffServlet extends BaseAdminServlet {
         try {
             req.setAttribute("staffList", adminUserService.searchStaff(keyword, roleCode, status));
             req.setAttribute("staffRoles", adminUserService.getStaffRoles());
+            req.setAttribute("lastActivity", adminUserService.getLastActivityByStaff());
         } catch (SQLException ex) {
             LOGGER.error("Failed listing staff", ex);
             FlashMessageUtil.setError(req, "Lỗi tải danh sách nhân sự nhà hàng.");
@@ -74,7 +77,7 @@ public class AdminStaffServlet extends BaseAdminServlet {
         forwardAdminView(req, resp, "/WEB-INF/views/admin/staff.jsp", "staff",
                 "Quản lý nhân sự | L'Amour Ops",
                 "Quản lý nhân sự nhà hàng",
-                "Tạo tài khoản nhân viên, cập nhật thông tin, khóa/mở khóa và theo dõi hoạt động");
+                "Tạo tài khoản, sửa thông tin và phân quyền, khóa / mở khóa, xem lịch sử thao tác của từng người");
     }
 
     @Override

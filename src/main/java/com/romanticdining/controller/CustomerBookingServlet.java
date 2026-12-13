@@ -53,6 +53,12 @@ public class CustomerBookingServlet extends HttpServlet {
                 LOGGER.error("Error listing customer bookings", ex);
                 FlashMessageUtil.setError(req, "Không thể tải danh sách đơn đặt bàn của bạn.");
             }
+            try {
+                // Don da danh gia -> nut "Xem danh gia" (+ nhan "Nha hang da phan hoi"), chua danh gia -> nut "Danh gia"
+                req.setAttribute("reviewStatus", new com.romanticdining.repository.Booking_reviewsResponsitory().reviewStatusByUser(currentUser.getUserId()));
+            } catch (RuntimeException ex) {
+                LOGGER.warn("Khong doc duoc trang thai danh gia: {}", ex.getMessage());
+            }
             req.setAttribute("keyword", keyword);
             req.setAttribute("statusFilter", status);
             req.setAttribute("pageTitle", "Đơn đặt bàn của tôi | L'Amour Dining");
@@ -86,7 +92,15 @@ public class CustomerBookingServlet extends HttpServlet {
                 provisional = false; // chi don dang phuc vu moi co phieu tam tinh
             }
             req.setAttribute("provisional", provisional);
+            if (!provisional && "COMPLETED".equalsIgnoreCase(bundle.booking().getBookingStatus())) {
+                // Ma QR danh gia in tren hoa don: khach an tai quan quet -> nhap SDT -> danh gia, khong can tai khoan
+                String reviewLink = com.romanticdining.config.AppConfig.getPublicBaseUrl(req)
+                        + "/review?code=" + bundle.booking().getBookingCode();
+                req.setAttribute("reviewLink", reviewLink);
+                req.setAttribute("reviewQrUrl", com.romanticdining.config.AppConfig.qrImageUrl(reviewLink, 150));
+            }
             req.setAttribute("paySplit", paymentSplit(bundle.payments()));
+            setServingStaff(req, java.util.List.of(bookingId));
 
             boolean wantGroup = "1".equals(req.getParameter("group")) || provisional;
             if ("/booking/invoice".equals(path) && wantGroup
@@ -115,6 +129,10 @@ public class CustomerBookingServlet extends HttpServlet {
                 } catch (Exception ignored) {
                     // khong chan in hoa don neu khong doc duoc chi tiet mon
                 }
+                if ("CANCELLED".equals(bundle.booking().getBookingStatus())) {
+                    // Hoa don huy: in kem chinh sach hoan coc cua nha hang
+                    try { req.setAttribute("restaurantPolicy", spaceService.getRestaurantPolicy(bundle.booking().getRestaurantId())); } catch (Exception ignoredPolicy) { /* dung mac dinh */ }
+                }
                 req.setAttribute("pageTitle", (provisional ? "Phiếu tạm tính " : "Hóa đơn ") + bundle.booking().getBookingCode() + " | L'Amour Dining");
                 req.getRequestDispatcher("/WEB-INF/views/booking/invoice.jsp").forward(req, resp);
                 return;
@@ -130,6 +148,14 @@ public class CustomerBookingServlet extends HttpServlet {
             req.setAttribute("todayDate", LocalDate.now());
             req.setAttribute("maxDate", LocalDate.now().plusDays(com.romanticdining.service.BookingService.maxAdvanceDays()));
             req.setAttribute("walletCoupons", paymentCouponService.getCouponsForBooking(bundle.booking(), bundle.bill()));
+            req.setAttribute("appliedCouponCode", paymentCouponService.getAppliedCouponCode(bundle.booking().getBookingId()));
+            if (bundle.booking().isReviewable()) {
+                try {
+                    req.setAttribute("myReview", new com.romanticdining.repository.Booking_reviewsResponsitory().findByBooking(bundle.booking().getBookingId()));
+                } catch (RuntimeException ex) {
+                    LOGGER.warn("Khong doc duoc danh gia cua don: {}", ex.getMessage());
+                }
+            }
             req.setAttribute("pageTitle", "Chi tiết đơn " + bundle.booking().getBookingCode() + " | L'Amour Dining");
             req.getRequestDispatcher("/WEB-INF/views/booking/detail.jsp").forward(req, resp);
         } catch (BusinessException ex) {
@@ -211,6 +237,11 @@ public class CustomerBookingServlet extends HttpServlet {
                 }
             }
             req.setAttribute("paySplit", paymentSplit(all));
+            java.util.List<Integer> ids = new java.util.ArrayList<>();
+            for (java.util.Map<String, Object> sec : g.sections()) {
+                if (sec.get("booking") instanceof com.romanticdining.entity.Booking sb) ids.add(sb.getBookingId());
+            }
+            setServingStaff(req, ids);
             return true;
         } catch (SQLException ex) {
             LOGGER.error("Cannot build group invoice for booking {}", bookingId, ex);
@@ -218,16 +249,44 @@ public class CustomerBookingServlet extends HttpServlet {
         }
     }
 
+    /**
+     * Nhan vien phuc vu in tren hoa don: nhan su duoc phan cong cho don (Phu trach chinh truoc), bo trung ten.
+     */
+    private static void setServingStaff(HttpServletRequest req, java.util.List<Integer> bookingIds) {
+        java.util.Map<Integer, com.romanticdining.entity.EventStaffAssignment> byStaff = new java.util.LinkedHashMap<>();
+        try {
+            com.romanticdining.dao.EventOperationsDAO dao = new com.romanticdining.dao.EventOperationsDAO();
+            for (Integer id : bookingIds) {
+                for (com.romanticdining.entity.EventStaffAssignment a : dao.findAssignmentsByBooking(id)) {
+                    com.romanticdining.entity.EventStaffAssignment old = byStaff.get(a.getStaffId());
+                    if (old == null || ("EVENT_LEAD".equals(a.getAssignedRole()) && !"EVENT_LEAD".equals(old.getAssignedRole()))) {
+                        byStaff.put(a.getStaffId(), a);
+                    }
+                }
+            }
+        } catch (SQLException ex) {
+            LOGGER.warn("Cannot load serving staff for invoice: {}", ex.getMessage());
+        }
+        java.util.List<com.romanticdining.entity.EventStaffAssignment> list = new java.util.ArrayList<>(byStaff.values());
+        list.sort(java.util.Comparator.comparing(a -> "EVENT_LEAD".equals(a.getAssignedRole()) ? 0 : 1));
+        req.setAttribute("servingStaff", list);
+    }
+
     /** Tong tien da thu theo phuong thuc (chi giao dich PAID): cash = tien mat, transfer = chuyen khoan / QR / cong online. */
     private static java.util.Map<String, java.math.BigDecimal> paymentSplit(
             java.util.List<com.romanticdining.entity.BookingPayment> payments) {
         java.math.BigDecimal cash = java.math.BigDecimal.ZERO, transfer = java.math.BigDecimal.ZERO, deposit = java.math.BigDecimal.ZERO;
+        java.math.BigDecimal cashGiven = java.math.BigDecimal.ZERO, cashChange = java.math.BigDecimal.ZERO;
         if (payments != null) {
             for (com.romanticdining.entity.BookingPayment p : payments) {
                 if (p == null || p.getAmount() == null || !"PAID".equalsIgnoreCase(p.getPaymentStatus())) continue;
                 if ("DEPOSIT".equalsIgnoreCase(p.getPaymentType())) deposit = deposit.add(p.getAmount());
-                if ("CASH".equalsIgnoreCase(p.getPaymentMethod())) cash = cash.add(p.getAmount());
-                else transfer = transfer.add(p.getAmount());
+                if ("CASH".equalsIgnoreCase(p.getPaymentMethod())) {
+                    cash = cash.add(p.getAmount());
+                    // Tien khach dua / tien thoi (thu ngan nhap luc thu tien mat); khong nhap -> coi nhu dua vua du
+                    cashGiven = cashGiven.add(p.getCashReceived() != null ? p.getCashReceived() : p.getAmount());
+                    if (p.getChangeAmount() != null) cashChange = cashChange.add(p.getChangeAmount());
+                } else transfer = transfer.add(p.getAmount());
             }
         }
         java.util.Map<String, java.math.BigDecimal> m = new java.util.LinkedHashMap<>();
@@ -235,6 +294,8 @@ public class CustomerBookingServlet extends HttpServlet {
         m.put("transfer", transfer);
         m.put("total", cash.add(transfer));
         m.put("deposit", deposit);
+        m.put("cashGiven", cashGiven);
+        m.put("cashChange", cashChange);
         return m;
     }
 

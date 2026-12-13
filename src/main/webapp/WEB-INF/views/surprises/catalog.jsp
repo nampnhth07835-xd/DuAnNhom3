@@ -43,7 +43,7 @@
         </div>
         <div class="sp-progress"><div class="sp-progress-bar" id="spProgressBar" style="width: 33.33%;"></div></div>
 
-        <form method="post" action="${ctx}/surprises" enctype="multipart/form-data">
+        <form id="surpriseForm" method="post" action="${ctx}/surprises" enctype="multipart/form-data" data-keep-draft>
             <input type="hidden" name="action" value="saveSurprise">
 
             <!-- Flashcard 1: Select Surprise Script -->

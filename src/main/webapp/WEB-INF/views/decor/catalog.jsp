@@ -33,8 +33,8 @@
         <!-- Unified Filter Bar -->
         <div class="card mb-3">
             <div class="card-body" style="padding: 14px 18px;">
-                <form method="get" action="${ctx}/decor" class="flex flex-wrap gap-sm" style="align-items: center;">
-                    <select name="category" class="form-select" style="width: 195px;" onchange="this.form.submit()">
+                <form id="decorFilterForm" method="get" action="${ctx}/decor" class="flex flex-wrap gap-sm" style="align-items: center;">
+                    <select name="category" class="form-select" style="width: 195px;">
                         <option value="">Tất cả nhóm dịch vụ</option>
                         <option value="FLOWER" ${categoryFilter == 'FLOWER' ? 'selected' : ''}>Hoa tươi</option>
                         <option value="CANDLE" ${categoryFilter == 'CANDLE' ? 'selected' : ''}>Nến</option>
@@ -59,15 +59,13 @@
                         <option value="price_desc" ${sortBy == 'price_desc' ? 'selected' : ''}>Giá cao đến thấp</option>
                     </select>
                     <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Lọc</button>
-                    <c:if test="${not empty categoryFilter or not empty keyword or not empty maxPrice or (not empty sortBy and sortBy != 'category')}">
-                        <a href="${ctx}/decor" class="btn btn-ghost btn-sm">Đặt lại</a>
-                    </c:if>
+                    <a href="${ctx}/decor" class="btn btn-ghost btn-sm" id="decorFilterReset" style="display: none;">Đặt lại</a>
                 </form>
             </div>
         </div>
 
         <!-- Main Decor Configurator Form -->
-        <form id="decorConfigForm" method="post" action="${ctx}/decor" enctype="multipart/form-data">
+        <form id="decorConfigForm" method="post" action="${ctx}/decor" enctype="multipart/form-data" data-keep-draft>
             <input type="hidden" id="decorFormAction" name="action" value="saveDecor">
             <input type="hidden" id="decorGoCheckout" name="goCheckout" value="0">
             <input type="hidden" id="selectedSampleImageUrl" name="selectedSampleImageUrl" value="<c:out value='${draft.selectedSampleImageUrl}'/>">
@@ -112,7 +110,7 @@
                                         <c:otherwise>
                                             <c:forEach var="s" items="${decorServices}">
                                                 <c:set var="curQty" value="${not empty draft.decorServiceQuantities[s.serviceId] ? draft.decorServiceQuantities[s.serviceId] : 0}"/>
-                                                <tr class="decor-svc-row" data-name="<c:out value='${s.serviceName}'/> <c:out value='${s.categoryLabel}'/>">
+                                                <tr class="decor-svc-row" data-name="<c:out value='${s.serviceName}'/> <c:out value='${s.categoryLabel}'/>" data-category="<c:out value='${s.category}'/>" data-price="${s.unitPrice}">
                                                     <td>
                                                         <strong><c:out value="${s.serviceName}"/></strong>
                                                     </td>
@@ -291,7 +289,7 @@
                             <label class="form-label">Giờ hoàn tất trang trí</label>
                             <input id="deadlineInput" name="setupDeadlineTime" type="time" class="form-control" min="${stayStart}" max="${stayEnd}" value="<c:out value='${draft.setupDeadlineTime}'/>">
                             <c:if test="${not empty stayStart}">
-                                <div class="form-hint">Trong khung giờ đặt bàn: ${stayStart} – ${stayEnd}</div>
+                                <div class="fe-hint">Trang trí phải xong trong khung giờ đặt bàn: ${stayStart} – ${stayEnd}</div>
                             </c:if>
                         </div>
 
@@ -374,7 +372,7 @@
         </form>
 
         <c:if test="${draft.hasDecorServicesSelection()}">
-            <form method="post" action="${ctx}/decor" class="mt-2" onsubmit="return confirm('Xóa toàn bộ dịch vụ trang trí đã chọn khỏi đơn?');">
+            <form method="post" action="${ctx}/decor" class="mt-2" data-confirm="Xóa toàn bộ dịch vụ trang trí đã chọn khỏi đơn?">
                 <input type="hidden" name="action" value="clearDecorServices">
                 <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">
                     <i class="fa-solid fa-trash"></i> Xóa toàn bộ dịch vụ trang trí đã chọn
@@ -439,9 +437,11 @@ function clearSampleImage() {
 }
 
 function removeSingleService(serviceId) {
-    if (!confirm('Xóa dịch vụ trang trí này khỏi đơn?')) return;
-    document.getElementById('removeSvcIdInput').value = serviceId;
-    document.getElementById('removeSingleSvcForm').submit();
+    App.confirm('Xóa dịch vụ trang trí này khỏi đơn?').then(function (ok) {
+        if (!ok) return;
+        document.getElementById('removeSvcIdInput').value = serviceId;
+        document.getElementById('removeSingleSvcForm').submit();
+    });
 }
 
 function computeDecorSummary() {
@@ -519,21 +519,39 @@ function stepDecorQty(btn, delta) {
     const cur = Math.floor(Number(inp.value || 0)) || 0;
     const next = Math.max(min, Math.min(max, cur + delta));
     inp.value = next;
-    computeDecorSummary();
+    inp.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 function filterDecorRows() {
     const q = (document.getElementById('decorQuickSearch')?.value || '').trim().toLowerCase();
-    const rows = document.querySelectorAll('.decor-svc-row');
+    const f = document.getElementById('decorFilterForm');
+    const cat = f ? (f.elements.category.value || '') : '';
+    const kw = f ? (f.elements.keyword.value || '').trim().toLowerCase() : '';
+    const maxPrice = f && f.elements.maxPrice ? Number(f.elements.maxPrice.value || 0) : 0;
+    const sortBy = f ? f.elements.sortBy.value : 'category';
+    const tbody = document.querySelector('#decor-services-list tbody');
+    const rows = Array.from(document.querySelectorAll('.decor-svc-row'));
+    // Sap xep ngay tren trang (khong tai lai -> khong mat so luong dang chon)
+    rows.forEach((r, i) => { if (r.dataset.order == null) r.dataset.order = i; });
+    const sorted = rows.slice().sort((a, b) => {
+        if (sortBy === 'price_asc') return Number(a.dataset.price) - Number(b.dataset.price) || a.dataset.order - b.dataset.order;
+        if (sortBy === 'price_desc') return Number(b.dataset.price) - Number(a.dataset.price) || a.dataset.order - b.dataset.order;
+        return a.dataset.order - b.dataset.order;
+    });
+    if (tbody) sorted.forEach(r => tbody.appendChild(r));
     let shown = 0;
     rows.forEach(r => {
         const hay = (r.dataset.name || '').toLowerCase();
-        const match = !q || hay.includes(q);
+        const match = (!q || hay.includes(q)) && (!kw || hay.includes(kw))
+            && (!cat || r.dataset.category === cat)
+            && (!maxPrice || Number(r.dataset.price) <= maxPrice);
         r.style.display = match ? '' : 'none';
         if (match) shown++;
     });
     const cnt = document.getElementById('decorVisibleCount');
     if (cnt && rows.length) cnt.textContent = shown + '/' + rows.length + ' dịch vụ';
+    const reset = document.getElementById('decorFilterReset');
+    if (reset) reset.style.display = (cat || kw || maxPrice || sortBy !== 'category') ? '' : 'none';
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -543,6 +561,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     const quickSearch = document.getElementById('decorQuickSearch');
     if (quickSearch) quickSearch.addEventListener('input', filterDecorRows);
+    const filterForm = document.getElementById("decorFilterForm");
+    if (filterForm) {
+        // Loc / sap xep ngay tren trang, khong tai lai de giu nguyen cac lua chon chua luu
+        filterForm.addEventListener("submit", function (e) { e.preventDefault(); filterDecorRows(); });
+        filterForm.addEventListener("change", filterDecorRows);
+        filterForm.elements.keyword.addEventListener("input", filterDecorRows);
+        const reset = document.getElementById("decorFilterReset");
+        if (reset) reset.addEventListener("click", function (e) {
+            e.preventDefault();
+            filterForm.reset();
+            Array.from(filterForm.elements).forEach(function (el) { if (el.name === "keyword" || el.name === "maxPrice") el.value = ""; else if (el.name === "category") el.value = ""; else if (el.name === "sortBy") el.value = "category"; });
+            filterDecorRows();
+        });
+    }
     filterDecorRows();
     const photoInput = document.getElementById('referencePhotoInput');
     if (photoInput) {
@@ -573,6 +605,13 @@ document.addEventListener('DOMContentLoaded', () => {
             toneSel.value = '__custom__';
             toneInp.style.display = '';
         }
+        // O tong mau duoc dien lai (giu lua chon chua luu) -> dong bo lai o chon
+        toneInp.addEventListener("change", function () {
+            const v = (toneInp.value || "").trim();
+            if (!v) { toneSel.value = ""; toneInp.style.display = "none"; }
+            else if (opts.indexOf(v) !== -1) { toneSel.value = v; toneInp.style.display = "none"; }
+            else { toneSel.value = "__custom__"; toneInp.style.display = ""; }
+        });
         toneSel.addEventListener('change', function () {
             if (toneSel.value === '__custom__') {
                 toneInp.style.display = '';

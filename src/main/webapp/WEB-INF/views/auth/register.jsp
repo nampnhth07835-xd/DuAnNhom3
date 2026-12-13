@@ -55,7 +55,7 @@
 
                         <div class="form-group mb-0">
                             <label class="form-label" for="regDob">Ngày sinh</label>
-                            <input id="regDob" name="dob" type="date" class="form-control"
+                            <input id="regDob" name="dob" type="date" data-no-future class="form-control"
                                    min="<%= java.time.LocalDate.now().minusYears(120) %>"
                                    max="<%= java.time.LocalDate.now().minusYears(18) %>"
                                    value="<c:out value='${dob}'/>">

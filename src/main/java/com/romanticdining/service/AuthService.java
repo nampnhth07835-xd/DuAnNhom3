@@ -1,6 +1,9 @@
 package com.romanticdining.service;
 
 import com.romanticdining.constant.BookingStatus;
+import com.romanticdining.constant.RoleConstants;
+import com.romanticdining.dao.RoleDAO;
+import com.romanticdining.entity.Role;
 import com.romanticdining.dao.StaffAuditLogDAO;
 import com.romanticdining.dao.UserDAO;
 import com.romanticdining.dao.UserVerificationDAO;
@@ -27,6 +30,7 @@ public class AuthService {
     private final UserVerificationDAO verificationDAO = new UserVerificationDAO();
     private final ScheduledReportEmailService emailService = new ScheduledReportEmailService();
     private final StaffAuditLogDAO auditLogDAO = new StaffAuditLogDAO();
+    private final RoleDAO roleDAO = new RoleDAO();
 
     public record RegistrationResult(User user, String otpCode) {}
 
@@ -61,12 +65,37 @@ public class AuthService {
             user.setPasswordHash(upgraded);
         }
 
-        if (user.isStaff()) {
-            auditLogDAO.recordStandalone(user.getUserId(), "LOGIN", "users", user.getUserId(),
-                    "Nhân sự đăng nhập hệ thống: " + user.getEmail());
-        }
-
+        // Nhat ky "Dang nhap" chi ghi khi vao trang noi bo thanh cong (logStaffLogin), khong ghi khi email nhan su
+        // dang nhap trang khach hang hoac bi tu choi vi chon sai trang.
         return user;
+    }
+
+    public void logStaffLogin(User user, String portalLabel) {
+        if (user != null && user.isStaff()) {
+            try {
+                auditLogDAO.recordStandalone(user.getUserId(), "LOGIN", "users", user.getUserId(),
+                        "Đăng nhập trang " + portalLabel + ": " + user.getEmail());
+            } catch (SQLException ignored) {
+                // Khong chan dang nhap neu ghi nhat ky loi tam thoi
+            }
+        }
+    }
+
+    /**
+     * Email nhan su (Quan ly / Nhan vien) muon dung them lam tai khoan khach hang: them vai tro CUSTOMER cho chinh
+     * tai khoan do (dung chung email va mat khau, ho so nhan su giu nguyen). Tra ve tai khoan da nap lai vai tro.
+     */
+    public User enableCustomerProfile(User user, String how) throws SQLException {
+        if (user == null) throw new BusinessException("Không tìm thấy tài khoản.");
+        if (user.isCustomer()) return user;
+        Role customerRole = roleDAO.findByCode(RoleConstants.CUSTOMER);
+        if (customerRole == null) throw new BusinessException("Hệ thống chưa có vai trò Khách hàng.");
+        roleDAO.assignRole(user.getUserId(), customerRole.getRoleId(), user.getUserId(),
+                "Mở thêm tài khoản khách hàng cho email " + user.getEmail() + " (" + how + ")");
+        if (!verificationDAO.isTypeVerified(user.getUserId(), "EMAIL")) {
+            verificationDAO.markTypeVerifiedInstant(user.getUserId(), "EMAIL");
+        }
+        return userDAO.findById(user.getUserId());
     }
 
     /**
@@ -87,6 +116,11 @@ public class AuthService {
             }
             if (!verificationDAO.isTypeVerified(existing.getUserId(), "EMAIL")) {
                 verificationDAO.markTypeVerifiedInstant(existing.getUserId(), "EMAIL");
+            }
+            // Google la cua trang khach: email nhan su dang nhap Google o day thi mo them ho so khach hang
+            // (Google da xac minh chu email), khong de phien khach mang tai khoan chi co quyen noi bo.
+            if (existing.isStaff() && !existing.isCustomer()) {
+                return enableCustomerProfile(existing, "đăng nhập Google ở trang khách");
             }
             return existing;
         }
@@ -140,6 +174,19 @@ public class AuthService {
             throw new BusinessException("Mật khẩu xác nhận không khớp.");
         }
         if (userDAO.existsByEmail(normalizedEmail, null)) {
+            // Email cua Quan ly / Nhan vien muon co them tai khoan khach hang: van tao duoc binh thuong,
+            // dung chung email + mat khau hien tai (nhap dung mat khau = chung minh la chu email, khong can OTP).
+            User existing = userDAO.findByEmail(normalizedEmail);
+            if (existing != null && existing.isStaff() && !existing.isCustomer()) {
+                if (!PasswordUtil.verify(password, existing.getPasswordHash())) {
+                    throw new BusinessException("Email này đã có tài khoản trên hệ thống. Nếu đây là email của bạn, hãy nhập đúng mật khẩu"
+                            + " hiện tại của email này để tạo thêm tài khoản khách hàng (dùng chung mật khẩu).");
+                }
+                if (BookingStatus.USER_LOCKED.equalsIgnoreCase(existing.getStatus())) {
+                    throw new BusinessException("Tài khoản của email này đang bị khóa. Vui lòng liên hệ quản trị viên.");
+                }
+                return new RegistrationResult(enableCustomerProfile(existing, "khách tự đăng ký bằng email đã có"), null);
+            }
             throw new BusinessException("Email này đã được đăng ký trong hệ thống.");
         }
         // SDT dang nam o ho so khach tam (tao khi dat tai quay, email @guest.lamour.local) -> cho phep dang ky:

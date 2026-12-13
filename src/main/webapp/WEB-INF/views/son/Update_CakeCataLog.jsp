@@ -80,7 +80,7 @@
                             <label class="form-label">Giá cơ bản (VNĐ) <span class="required">*</span></label>
                             <div class="son-price">
                                 <input id="fPrice" name="basePrice" type="number" class="form-control" value="${cake_cata.basePrice.longValue()}"
-                                       min="1000" step="1000" placeholder="450000" required>
+                                       min="1000" max="50000000" step="1000" placeholder="450000" required>
                                 <span>đ</span>
                             </div>
                         </div>

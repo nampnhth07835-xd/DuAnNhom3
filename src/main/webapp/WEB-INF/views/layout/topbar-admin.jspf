@@ -31,11 +31,13 @@
             </div>
             <c:if test="${not empty currentUser}">
                 <div class="topbar-user">
+                    <a href="${ctx}${portal == 'staff' ? '/staff/my-activity' : '/admin/my-activity'}" class="topbar-user-link" title="Xem lịch sử thao tác của tài khoản đang dùng">
                     <span class="avatar-circle"><c:out value="${currentUser.initials}"/></span>
                     <div class="topbar-user-text">
                         <strong><c:out value="${currentUser.fullName}"/></strong>
-                        <span><c:out value="${currentUser.primaryRoleName}"/></span>
+                        <span><c:out value="${currentUser.staffRoleName}"/></span>
                     </div>
+                    </a>
                     <a href="${ctx}${portal == 'staff' ? '/staff/logout' : '/admin/logout'}" class="topbar-logout" title="Đăng xuất"><i class="fa-solid fa-right-from-bracket"></i></a>
                 </div>
             </c:if>
@@ -114,7 +116,7 @@
         var top = items.length && !items[0].read ? items[0].id : null;
         if (lastTopId !== null && top && top > lastTopId) {
             btn.classList.remove('has-new'); void btn.offsetWidth; btn.classList.add('has-new');
-            if (window.App && App.toast) App.toast(items[0].title + (items[0].message ? ': ' + items[0].message : ''), 'info');
+            if (typeof App !== 'undefined' && App.toast) App.toast(items[0].title + (items[0].message ? ': ' + items[0].message : ''), 'info');
         }
         if (top && (lastTopId === null || top > lastTopId)) lastTopId = top;
         if (lastTopId === null) lastTopId = 0;

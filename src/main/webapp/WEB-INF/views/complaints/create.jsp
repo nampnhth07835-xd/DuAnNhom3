@@ -23,20 +23,32 @@
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-headset" style="color: var(--color-primary);"></i> Tạo phiếu khiếu nại mới</h3></div>
                 <div class="card-body">
                     <c:choose>
-                        <c:when test="${empty myBookings}">
-                            <p class="text-muted mb-0">Bạn chưa có đơn đặt bàn nào để gửi khiếu nại.</p>
+                        <c:when test="${empty selectedBooking}">
+                            <%-- Khong co o chon don: khach bam nut "Khieu nai" ngay tren don can khieu nai --%>
+                            <div class="text-center" style="padding: 10px 4px;">
+                                <i class="fa-solid fa-receipt" style="font-size: 1.8rem; color: var(--color-primary);"></i>
+                                <p style="margin: 10px 0 6px; font-weight: 600;">Bạn muốn khiếu nại đơn nào?</p>
+                                <p class="text-muted" style="font-size: 0.9rem;">Mở <strong>Đơn đặt bàn của tôi</strong> và bấm nút <strong>Khiếu nại</strong> ngay trên đơn gặp sự cố. Phiếu khiếu nại sẽ tự gắn với đúng đơn đó.</p>
+                                <a href="${ctx}/booking/my-bookings" class="btn btn-primary btn-sm"><i class="fa-solid fa-receipt"></i> Đến Đơn đặt bàn của tôi</a>
+                            </div>
                         </c:when>
                         <c:otherwise>
+                            <c:set var="sbk" value="${selectedBooking}"/>
+                            <c:set var="openForBooking" value="${false}"/>
+                            <c:forEach var="oc" items="${myComplaints}">
+                                <c:if test="${oc.bookingId == sbk.bookingId and (oc.status == 'OPEN' or oc.status == 'INVESTIGATING')}"><c:set var="openForBooking" value="${true}"/></c:if>
+                            </c:forEach>
                             <form method="post" action="${ctx}/complaints/create" data-validate="true" novalidate>
+                                <input type="hidden" name="bookingId" value="${sbk.bookingId}">
                                 <div class="form-group">
-                                    <label class="form-label" for="cpBooking">Đơn đặt bàn gặp sự cố <span class="required">*</span></label>
-                                    <select id="cpBooking" name="bookingId" class="form-select" required>
-                                        <c:forEach var="b" items="${myBookings}">
-                                            <option value="${b.bookingId}" ${selectedBookingId == b.bookingId ? 'selected' : ''}>
-                                                <c:out value="${b.bookingCode}"/> · <c:out value="${b.restaurantName}"/> (<c:out value="${b.bookingDate}"/>)
-                                            </option>
-                                        </c:forEach>
-                                    </select>
+                                    <label class="form-label">Đơn đặt bàn gặp sự cố</label>
+                                    <div style="padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 10px; background: #FBF8F6;">
+                                        <strong style="color: var(--color-primary);"><c:out value="${sbk.bookingCode}"/></strong>
+                                        <div class="text-muted" style="font-size: 0.85rem;"><c:out value="${sbk.restaurantName}"/><c:if test="${not empty sbk.tableNumber}"> · Bàn <c:out value="${sbk.tableNumber}"/></c:if> · <c:out value="${sbk.bookingDate}"/></div>
+                                    </div>
+                                    <c:if test="${openForBooking}">
+                                        <div class="text-muted mt-1" style="font-size: 0.82rem; color: #8A5A00;"><i class="fa-solid fa-circle-info"></i> Đơn này đã có khiếu nại đang được xử lý (xem bên phải). Bạn vẫn có thể gửi thêm nếu có sự cố khác.</div>
+                                    </c:if>
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label" for="cpType">Loại sự cố <span class="required">*</span></label>
@@ -63,7 +75,7 @@
             </div>
 
             <!-- Existing Complaints & Compensations History -->
-            <div class="card">
+            <div class="card" id="history">
                 <div class="card-header"><h3 class="mb-0">Lịch sử khiếu nại &amp; bồi hoàn của tôi</h3></div>
                 <div class="card-body" style="display: grid; gap: 14px;">
                     <c:choose>
@@ -72,7 +84,7 @@
                         </c:when>
                         <c:otherwise>
                             <c:forEach var="c" items="${myComplaints}">
-                                <div style="padding: 14px; border: 1px solid var(--color-border); border-radius: 10px;">
+                                <div style="padding: 14px; border: 1px solid ${not empty selectedBooking and c.bookingId == selectedBooking.bookingId ? 'var(--color-primary)' : 'var(--color-border)'}; border-radius: 10px;">
                                     <div class="flex-between flex-wrap gap-sm mb-1">
                                         <div>
                                             <strong>#<c:out value="${c.complaintId}"/> · <c:out value="${c.bookingCode}"/></strong>
@@ -80,7 +92,7 @@
                                         </div>
                                         <c:choose>
                                             <c:when test="${c.status == 'RESOLVED'}"><span class="badge badge-success">Đã giải quyết</span></c:when>
-                                            <c:when test="${c.status == 'INVESTIGATING'}"><span class="badge badge-info">Đang xác minh</span></c:when>
+                                            <c:when test="${c.status == 'INVESTIGATING'}"><span class="badge badge-info">Đã xác minh · đang xử lý bồi hoàn</span></c:when>
                                             <c:when test="${c.status == 'REJECTED'}"><span class="badge badge-danger">Từ chối</span></c:when>
                                             <c:otherwise><span class="badge badge-warning">Đã tiếp nhận</span></c:otherwise>
                                         </c:choose>

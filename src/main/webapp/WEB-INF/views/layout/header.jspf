@@ -65,7 +65,7 @@
                             <div class="dropdown-header">
                                 <div style="font-weight: 700; font-size: 0.92rem;"><c:out value="${currentUser.fullName}"/></div>
                                 <div class="text-muted" style="font-size: 0.78rem;"><c:out value="${currentUser.email}"/></div>
-                                <span class="badge badge-gold mt-1"><c:out value="${currentUser.primaryRoleName}"/></span>
+                                <span class="badge badge-gold mt-1">Khách hàng</span>
                             </div>
                             <a href="${ctx}/account/profile" class="dropdown-item">
                                 <i class="fa-regular fa-user"></i> Hồ sơ &amp; ngày kỷ niệm

@@ -1,4 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
@@ -21,7 +22,7 @@
             </div>
             <div class="flex flex-wrap gap-sm">
                 <a href="${ctx}/booking/invoice?id=${booking.bookingId}" target="_blank" class="btn btn-outline btn-sm">
-                    <i class="fa-solid fa-print"></i> In hóa đơn
+                    <i class="fa-solid fa-print"></i> ${booking.bookingStatus == 'CANCELLED' ? 'In hóa đơn hủy' : 'In hóa đơn'}
                 </a>
                 <a href="${ctx}/booking/invoice?id=${booking.bookingId}&download=pdf" target="_blank" class="btn btn-outline btn-sm">
                     <i class="fa-solid fa-file-pdf"></i> Tải PDF
@@ -34,9 +35,9 @@
                         <i class="fa-solid fa-ban"></i> Hủy đặt bàn
                     </button>
                 </c:if>
-                <c:if test="${booking.reviewable}">
+                <c:if test="${booking.reviewable and empty myReview}">
                     <a href="${ctx}/booking_reviews_client/hien-thi?bookingId=${booking.bookingId}" class="btn btn-primary btn-sm">
-                        <i class="fa-solid fa-star"></i> Viết đánh giá
+                        <i class="fa-solid fa-star"></i> Đánh giá đơn này
                     </a>
                 </c:if>
                 <c:if test="${booking.bookingStatus == 'PENDING' or booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED'}">
@@ -53,6 +54,31 @@
             </div>
         </div>
 
+        <c:if test="${not empty myReview}">
+            <!-- Danh gia cua khach cho don nay + phan hoi cua nha hang -->
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="flex-between flex-wrap gap-sm">
+                        <h3 class="mb-0" style="font-size: 1.05rem;"><i class="fa-solid fa-star" style="color: #C9A227;"></i> Đánh giá của bạn</h3>
+                        <strong style="color: #881337;"><fmt:formatNumber value="${myReview.averageRating}" maxFractionDigits="1"/> / 5</strong>
+                    </div>
+                    <div class="text-muted" style="font-size: 0.8rem; margin-top: 4px;">
+                        Tổng thể ${myReview.overallRating} · Riêng tư ${myReview.privacyRating} · Món ăn ${myReview.foodRating} · Trang trí ${myReview.decorRating} · Phục vụ ${myReview.serviceRating}
+                    </div>
+                    <c:if test="${not empty myReview.comment}"><p style="margin: 8px 0 0; white-space: pre-wrap;"><c:out value="${myReview.comment}"/></p></c:if>
+                    <c:choose>
+                        <c:when test="${not empty myReview.reviewResponse}">
+                            <div style="margin-top: 10px; padding: 10px 12px; border-left: 3px solid #881337; background: #FFF5F7; border-radius: 8px; font-size: 0.9rem;">
+                                <strong><i class="fa-solid fa-reply"></i> Phản hồi từ nhà hàng:</strong>
+                                <div style="white-space: pre-wrap; margin-top: 4px;"><c:out value="${myReview.reviewResponse}"/></div>
+                            </div>
+                        </c:when>
+                        <c:otherwise><div class="text-muted" style="font-size: 0.82rem; margin-top: 8px;"><i class="fa-regular fa-clock"></i> Nhà hàng chưa phản hồi, phản hồi sẽ hiện tại đây.</div></c:otherwise>
+                    </c:choose>
+                </div>
+            </div>
+        </c:if>
+
         <!-- Status Stepper -->
         <div class="card mb-3">
             <div class="card-body">
@@ -63,7 +89,7 @@
                             <c:when test="${booking.bookingStatus == 'CONFIRMED'}"><span class="badge badge-info">Đã xác nhận giữ bàn</span></c:when>
                             <c:when test="${booking.bookingStatus == 'ARRIVED'}"><span class="badge badge-gold">Đã check-in</span></c:when>
                             <c:when test="${booking.bookingStatus == 'COMPLETED'}"><span class="badge badge-success">Hoàn tất</span></c:when>
-                            <c:when test="${booking.bookingStatus == 'CANCELLED'}"><span class="badge badge-danger">Đã hủy</span></c:when>
+                            <c:when test="${booking.bookingStatus == 'CANCELLED'}"><span class="badge badge-danger"><c:out value="${booking.cancelTypeLabel}"/></span></c:when>
                             <c:otherwise><span class="badge badge-warning">Chờ xác nhận</span></c:otherwise>
                         </c:choose>
                     </div>
@@ -149,7 +175,7 @@
                                     <strong><fmt:formatNumber value="${gf.price}" type="number" groupingUsed="true"/> đ</strong>
                                 </div>
                                 <div class="text-muted">
-                                    Danh mục: <c:out value="${gf.category}"/>
+                                    Danh mục: <c:out value="${CodeLabels.of(gf.category)}"/>
                                     <c:if test="${not empty gf.deliveryTime}"> · Trao lúc: <c:out value="${gf.deliveryTime}"/></c:if>
                                 </div>
                                 <c:if test="${not empty gf.cardMessage}">
@@ -190,7 +216,7 @@
                                     <div class="text-muted"><i class="fa-solid fa-music"></i> <c:out value="${sp.songTitle}"/> (<c:out value="${sp.artistName}"/>) · Giờ phát: <c:out value="${sp.playTimeSpot}"/></div>
                                 </c:if>
                                 <c:if test="${not empty sp.photoServiceType}">
-                                    <div class="text-muted"><i class="fa-solid fa-camera"></i> Dịch vụ ảnh/phim: <strong><c:out value="${sp.photoServiceType}"/></strong> (${sp.photoDuration} phút) · <fmt:formatNumber value="${sp.photoFee}" type="number" groupingUsed="true"/> đ</div>
+                                    <div class="text-muted"><i class="fa-solid fa-camera"></i> Dịch vụ ảnh/phim: <strong><c:out value="${CodeLabels.of(sp.photoServiceType)}"/></strong> (${sp.photoDuration} phút) · <fmt:formatNumber value="${sp.photoFee}" type="number" groupingUsed="true"/> đ</div>
                                 </c:if>
                             </div>
                         </c:if>
@@ -229,7 +255,7 @@
                             <div class="flex-between"><span class="text-muted">Hoa &amp; quà tặng</span><strong><fmt:formatNumber value="${bill.giftCost}" type="number" groupingUsed="true"/> đ</strong></div>
                             <div class="flex-between"><span class="text-muted">Thực đơn &amp; combo</span><strong><fmt:formatNumber value="${bill.menuCost}" type="number" groupingUsed="true"/> đ</strong></div>
                             <div class="flex-between"><span class="text-muted">Chụp ảnh / quay phim</span><strong><fmt:formatNumber value="${bill.photographyCost}" type="number" groupingUsed="true"/> đ</strong></div>
-                            <div class="flex-between" style="color: var(--color-success);"><span>Giảm giá coupon</span><strong>-<fmt:formatNumber value="${bill.discountAmount}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between" style="color: var(--color-success);"><span>Giảm giá<c:if test="${not empty appliedCouponCode}"> (mã <c:out value="${appliedCouponCode}"/>)</c:if></span><strong>-<fmt:formatNumber value="${bill.discountAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                             <hr style="border: 0; border-top: 1px dashed var(--color-border); margin: 6px 0;">
                             <div class="flex-between" style="font-size: 1.15rem;"><strong>Tổng cộng</strong><strong style="color: var(--color-primary);"><fmt:formatNumber value="${bill.totalAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                             <div class="flex-between"><span class="text-muted">Tiền cọc quy định</span><strong><fmt:formatNumber value="${bill.depositAmount}" type="number" groupingUsed="true"/> đ</strong></div>
@@ -255,6 +281,9 @@
                                         <option value="FULL_PREPAY">Thanh toán toàn bộ phần còn lại (<fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ)</option>
                                     </select>
                                 </div>
+                                <c:if test="${bill.discountAmount > 0 and not empty appliedCouponCode}">
+                                    <div class="text-muted mb-2" style="font-size: 0.82rem;"><i class="fa-solid fa-ticket"></i> Đơn đang dùng mã <strong><c:out value="${appliedCouponCode}"/></strong>. Muốn đổi sang mã khác (vd. gọi thêm món), hãy báo nhân viên khi thanh toán tại quán.</div>
+                                </c:if>
                                 <c:if test="${bill.discountAmount <= 0}">
                                     <div id="payCouponBox" class="form-group" style="padding: 10px 12px; border: 1px dashed var(--color-border); border-radius: 10px; background: var(--color-bg);">
                                         <label class="form-label mb-1" for="onlineCouponCode"><i class="fa-solid fa-ticket"></i> Mã giảm giá (chỉ áp dụng khi thanh toán toàn bộ)</label>
@@ -263,14 +292,19 @@
                                         <c:choose>
                                             <c:when test="${not empty walletCoupons}">
                                                 <div class="flex flex-wrap gap-sm">
-                                                    <c:forEach var="cp" items="${walletCoupons}">
+                                                    <c:forEach var="cp" items="${walletCoupons}" end="5">
                                                         <button type="button" class="badge ${cp.estimatedDiscount > 0 ? 'badge-gold' : 'badge-neutral'}"
+                                                                title="<c:out value='${cp.discountLabel}'/> · HSD ${cp.endDateText} · bạn còn dùng ${cp.userRemainingUses} lần${cp.estimatedDiscount > 0 ? '' : ' · đơn chưa đủ mức tối thiểu'}"
                                                                 style="cursor: pointer; border: 1px dashed var(--color-accent);"
                                                                 onclick="document.getElementById('onlineCouponCode').value='<c:out value='${cp.code}'/>';">
                                                             <i class="fa-solid fa-ticket"></i> <c:out value="${cp.code}"/>
                                                             <c:if test="${cp.estimatedDiscount > 0}"> (-<fmt:formatNumber value="${cp.estimatedDiscount}" type="number" groupingUsed="true"/>đ)</c:if>
                                                         </button>
                                                     </c:forEach>
+                                                </div>
+                                                <div class="text-muted mt-1" style="font-size: 0.76rem;">
+                                                    <c:if test="${walletCoupons.size() > 6}">Hiện 6 mã giảm nhiều nhất · </c:if>
+                                                    Mỗi đơn dùng 1 mã, trừ vào khoản trả toàn bộ (không trừ tiền cọc). <a href="${ctx}/account/vouchers">Xem kho voucher</a>
                                                 </div>
                                             </c:when>
                                             <c:otherwise>
@@ -350,19 +384,22 @@
                 <!-- Refunds (if cancelled) -->
                 <c:if test="${not empty refunds}">
                     <div class="card">
-                        <div class="card-header"><h3 class="mb-0">Thông tin hủy &amp; hoàn cọc</h3></div>
-                        <div class="card-body" style="display: grid; gap: 10px; font-size: 0.88rem;">
+                        <div class="card-header"><h3 class="mb-0">Thông tin hủy &amp; hoàn cọc</h3>
+                            <c:if test="${booking.bookingStatus == 'CANCELLED'}"><span class="badge badge-danger"><c:out value="${booking.cancelTypeLabel}"/></span></c:if></div>
+                        <div class="card-body" style="display: grid; gap: 10px; font-size: 0.88rem; align-content: start;">
                             <c:forEach var="rf" items="${refunds}">
-                                <div style="padding: 10px; background: #FFF5F5; border: 1px solid #F5C2C7; border-radius: 8px;">
+                                <div style="padding: 10px; background: #FFF5F5; border: 1px solid #F5C2C7; border-radius: 8px; display: grid; gap: 3px;">
                                     <div class="flex-between mb-1">
                                         <strong>Phiếu hoàn #${rf.refundId}</strong>
-                                        <span class="badge ${rf.refundStatus == 'PROCESSED' ? 'badge-success' : (rf.refundStatus == 'REJECTED' ? 'badge-danger' : 'badge-warning')}"><c:out value="${rf.refundStatus}"/></span>
+                                        <span class="badge ${rf.refundAmount <= 0 ? 'badge-danger' : (rf.refundStatus == 'PROCESSED' ? 'badge-success' : 'badge-warning')}"><c:choose><c:when test="${rf.refundAmount <= 0}">Không hoàn tiền</c:when><c:when test="${rf.refundStatus == 'PROCESSED'}">Đã hoàn tiền</c:when><c:when test="${rf.refundStatus == 'REJECTED'}">Từ chối hoàn</c:when><c:otherwise>Chờ hoàn tiền</c:otherwise></c:choose></span>
                                     </div>
+                                    <c:if test="${not empty booking.cancelledAtLabel}"><div>Thời điểm hủy: <strong><c:out value="${booking.cancelledAtLabel}"/></strong></div></c:if>
                                     <div>Lý do hủy: <c:out value="${rf.cancellationReason}"/></div>
-                                    <div>Phí hủy: <strong><fmt:formatNumber value="${rf.cancellationFee}" type="number" groupingUsed="true"/> đ</strong></div>
+                                    <div>Đã thanh toán: <strong><fmt:formatNumber value="${booking.totalPaid}" type="number" groupingUsed="true"/> đ</strong> · Nhà hàng giữ lại: <strong><fmt:formatNumber value="${rf.cancellationFee}" type="number" groupingUsed="true"/> đ</strong></div>
                                     <div>Số tiền hoàn lại: <strong style="color: var(--color-success);"><fmt:formatNumber value="${rf.refundAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                                 </div>
                             </c:forEach>
+                            <a href="${ctx}/booking/invoice?id=${booking.bookingId}" target="_blank" class="btn btn-outline btn-sm"><i class="fa-solid fa-file-invoice"></i> Xem hóa đơn hủy</a>
                         </div>
                     </div>
                 </c:if>

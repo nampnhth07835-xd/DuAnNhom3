@@ -1,0 +1,42 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Thong tin huy don & hoan coc (bien: booking, refunds, restaurantPolicy). Dung cho hoa don huy va trang chi tiet don.
+     4 loai huy: Khach huy (hoan theo quy dinh) | Nha hang huy (hoan 100%) | Khach khong den (giu coc) | Het han dat coc (tu huy). --%>
+<c:if test="${booking.bookingStatus == 'CANCELLED' and booking.cancelType != 'MERGED'}">
+    <c:set var="csRefund" value="${null}"/>
+    <c:forEach var="rfx" items="${refunds}"><c:set var="csRefund" value="${rfx}"/></c:forEach>
+    <c:set var="csLead" value="${not empty restaurantPolicy ? restaurantPolicy.cancellationLeadHours : 24}"/>
+    <c:set var="csPct" value="${not empty restaurantPolicy ? restaurantPolicy.refundPercentage : 100}"/>
+    <div class="inv-cancel">
+        <h4><i class="fa-solid fa-ban"></i> Thông tin hủy đơn: <c:out value="${booking.cancelTypeLabel}"/></h4>
+        <div class="inv-cancel-grid">
+            <div><span>Loại hủy</span><strong><c:out value="${booking.cancelTypeLabel}"/></strong></div>
+            <div><span>Thời điểm hủy</span><strong><c:out value="${not empty booking.cancelledAtLabel ? booking.cancelledAtLabel : '—'}"/></strong></div>
+            <div><span>Bên hủy</span><strong><c:choose>
+                <c:when test="${booking.cancelType == 'RESTAURANT'}">Nhà hàng</c:when>
+                <c:when test="${booking.cancelType == 'NO_SHOW' or booking.cancelType == 'DEPOSIT_EXPIRED'}">Hệ thống tự động</c:when>
+                <c:otherwise>Khách hàng</c:otherwise>
+            </c:choose></strong></div>
+            <div><span>Khách đã thanh toán</span><strong><fmt:formatNumber value="${booking.totalPaid}" type="number" groupingUsed="true"/> đ</strong></div>
+            <div><span>Nhà hàng giữ lại (phí hủy)</span><strong style="color: #B42318;"><fmt:formatNumber value="${not empty csRefund ? csRefund.cancellationFee : 0}" type="number" groupingUsed="true"/> đ</strong></div>
+            <div><span>Số tiền hoàn lại khách</span><strong style="color: #1A7F37;"><fmt:formatNumber value="${not empty csRefund ? csRefund.refundAmount : 0}" type="number" groupingUsed="true"/> đ</strong></div>
+            <div><span>Trạng thái hoàn tiền</span><strong><c:choose>
+                <c:when test="${empty csRefund or csRefund.refundAmount <= 0}">Không hoàn tiền</c:when>
+                <c:when test="${csRefund.refundStatus == 'PROCESSED'}">Đã hoàn tiền</c:when>
+                <c:when test="${csRefund.refundStatus == 'REJECTED'}">Từ chối hoàn</c:when>
+                <c:otherwise>Chờ hoàn tiền</c:otherwise>
+            </c:choose></strong></div>
+            <div><span>Thời điểm hoàn</span><strong><c:out value="${not empty csRefund and csRefund.refundAmount > 0 and not empty csRefund.processedAtLabel ? csRefund.processedAtLabel : '—'}"/></strong></div>
+            <div class="full"><span>Lý do hủy: </span><strong><c:choose>
+                <c:when test="${not empty csRefund and not empty csRefund.cancellationReason}"><c:out value="${csRefund.cancellationReason}"/></c:when>
+                <c:when test="${booking.cancelType == 'DEPOSIT_EXPIRED'}">Quá hạn chuyển khoản tiền cọc, hệ thống tự hủy đơn và trả bàn.</c:when>
+                <c:otherwise>Không ghi lý do.</c:otherwise>
+            </c:choose></strong></div>
+        </div>
+        <div class="inv-cancel-policy">
+            <strong>Quy định hoàn cọc:</strong>
+            Khách hủy trước giờ hẹn ít nhất ${csLead} giờ: hoàn <fmt:formatNumber value="${csPct}" maxFractionDigits="0"/>% số tiền đã trả.
+            Khách hủy muộn hơn: không hoàn. Khách không đến: nhà hàng giữ tiền cọc.
+            Nhà hàng hủy: hoàn 100%. Hết hạn đặt cọc: đơn tự hủy, khách chưa trả tiền nên không phát sinh hoàn.
+        </div>
+    </div>
+</c:if>

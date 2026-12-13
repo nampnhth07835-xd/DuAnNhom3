@@ -210,7 +210,8 @@ hr { border: 0; border-top: 1px solid var(--color-border); }
 }
 .ux-time-cell:hover:not(:disabled):not(.is-selected) { background: #F8EEF1; color: var(--color-primary-dark); }
 .ux-time-cell.is-selected { background: linear-gradient(135deg, var(--color-primary-light), var(--color-primary)); color: #FFF; font-weight: 700; }
-.ux-time-cell:disabled { color: #D8CFD2; cursor: not-allowed; }
+.ux-time-cell:disabled { display: none; } /* an han gio / phut khong hop le */
+.ux-time-empty { padding: 14px 16px; font-size: 0.85rem; color: var(--color-text-muted); max-width: 240px; }
 
 @media (max-width: 680px) {
     body { font-size: 15px; }
@@ -435,3 +436,48 @@ input[type="date"].form-control, input[type="date"]:not([class]) {
 }
 input[type="time"].form-control, input[type="time"]:not([class]) { min-width: 132px; }
 input[type="date"].form-control, input[type="date"]:not([class]) { min-width: 150px; }
+
+/* ===== O nhap dung chung (form-enhance.js) ===== */
+/* O so luong: nut - / + to, de bam tren ca may tinh va dien thoai */
+.fe-step { display: flex; align-items: stretch; width: 100%; max-width: 100%; border: 1px solid var(--color-border, #E8DDD6); border-radius: 12px; background: #FFF; overflow: hidden; }
+.fe-step:focus-within { border-color: var(--color-primary, #7B1E3B); box-shadow: 0 0 0 3px rgba(123, 30, 59, 0.12); }
+.fe-step .fe-step-input { flex: 1 1 auto; min-width: 44px; width: auto !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; text-align: center; font-weight: 700; padding-left: 4px !important; padding-right: 4px !important; -moz-appearance: textfield; appearance: textfield; background: transparent; }
+.fe-step .fe-step-input::-webkit-outer-spin-button, .fe-step .fe-step-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.fe-step-btn { flex: none; width: 46px; min-height: 44px; border: 0; background: var(--color-primary-soft, #F8E8EE); color: var(--color-primary, #7B1E3B); font-size: 1.45rem; font-weight: 700; line-height: 1; cursor: pointer; user-select: none; touch-action: manipulation; transition: background .12s ease, color .12s ease; }
+.fe-step-btn:hover:not(:disabled) { background: var(--color-primary, #7B1E3B); color: #FFF; }
+.fe-step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.fe-step-sm { display: inline-flex; width: auto; min-width: 128px; }
+.fe-step-sm .fe-step-btn { width: 38px; min-height: 38px; font-size: 1.25rem; }
+.fe-step-sm .fe-step-input { min-height: 38px !important; height: 38px; }
+/* Nut tang / giam co san trong thuc don cung to hon */
+.mp-step { width: 38px; height: 38px; font-size: 0.9rem; }
+.mp-qty .js-qty { height: 38px; min-height: 38px !important; }
+
+/* O tien: chu so can phai, de so sanh */
+input.fe-money { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.fe-hint { display: block; margin-top: 4px; font-size: 0.76rem; color: var(--color-text-muted, #7C6E74); }
+.fe-hint.fe-hint-error { color: var(--color-danger, #B92B38); font-weight: 600; }
+input.is-invalid, select.is-invalid, textarea.is-invalid { border-color: var(--color-danger, #B92B38) !important; }
+
+/* Dau * o bat buoc */
+.required { color: var(--color-danger, #B92B38); font-weight: 700; margin-left: 2px; }
+
+/* Chan o nut cua hop thoai bi tran ra ngoai */
+.modal-footer { flex-wrap: wrap; row-gap: 8px; }
+.modal-footer .btn { white-space: normal; }
+@media (max-width: 560px) { .modal-footer .btn { flex: 1 1 100%; } }
+
+/* ===== Hop xac nhan / thong bao (App.confirm, App.alert) ===== */
+.fe-dialog-backdrop { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(31, 25, 28, 0.55); backdrop-filter: blur(3px); animation: feFade .15s ease; }
+.fe-dialog { width: 100%; max-width: 440px; background: #FFF; border-radius: 20px; box-shadow: 0 24px 60px rgba(31, 25, 28, 0.28); overflow: hidden; animation: fePop .18s ease; }
+.fe-dialog-body { display: flex; gap: 14px; padding: 22px 22px 16px; align-items: flex-start; }
+.fe-dialog-icon { flex: none; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; background: var(--color-primary-soft, #F8E8EE); color: var(--color-primary, #7B1E3B); }
+.fe-dialog.is-danger .fe-dialog-icon { background: #FDECEE; color: var(--color-danger, #B92B38); }
+.fe-dialog-title { font-weight: 800; font-size: 1.05rem; margin: 2px 0 6px; color: var(--color-text, #2B2226); }
+.fe-dialog-msg { margin: 0; font-size: 0.93rem; line-height: 1.55; color: var(--color-text-muted, #5E5258); white-space: pre-line; overflow-wrap: anywhere; }
+.fe-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 14px 22px 20px; }
+.fe-dialog-actions .btn { min-width: 110px; }
+.fe-dialog.is-danger .fe-dialog-ok { background: var(--color-danger, #B92B38); border-color: var(--color-danger, #B92B38); color: #FFF; }
+@media (max-width: 480px) { .fe-dialog-actions .btn { flex: 1 1 100%; } }
+@keyframes feFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fePop { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }

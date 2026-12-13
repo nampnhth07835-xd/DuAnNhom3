@@ -24,7 +24,7 @@ import java.util.Set;
 /**
  * Multi-portal AuthFilter:
  *   - Cong Quan ly (/admin/*, dang nhap tai /admin/login): chi ADMIN duoc phep truy cap (Staff bi chan 403).
- *   - Cong Nhan vien (/staff/*, dang nhap tai /staff/login): STAFF va ADMIN deu co the truy cap.
+ * - Cong Nhan vien (/staff/*, dang nhap chung tai /admin/login, chon "Nhan vien"): STAFF va ADMIN deu co the truy cap.
  *   - Cong Khach hang (cac URL con lai, dang nhap tai /auth/login): tach biet phien CUSTOMER de mo song song voi tab Admin.
  */
 public class AuthFilter implements Filter {
@@ -48,7 +48,7 @@ public class AuthFilter implements Filter {
         String kickedMessage = enforceActiveAccounts(req, SessionKeys.resolvePortal(path));
         if (kickedMessage != null) {
             String portalNow = SessionKeys.resolvePortal(path);
-            String loginPath = "admin".equals(portalNow) ? "/admin/login" : ("staff".equals(portalNow) ? "/staff/login" : "/auth/login");
+            String loginPath = "admin".equals(portalNow) ? "/admin/login" : ("staff".equals(portalNow) ? "/admin/login?portal=staff" : "/auth/login");
             if (isAjaxOrApiRequest(req, path)) {
                 JsonResponseUtil.sendError(resp, HttpServletResponse.SC_UNAUTHORIZED, kickedMessage);
             } else {
@@ -198,6 +198,8 @@ public class AuthFilter implements Filter {
                 || path.equals("/table-qr") || path.equals("/table-qr/status")
                 // Phieu cho ban: khach quet QR tren phieu de goi mon truoc (ma rieng tung phieu)
                 || path.equals("/wait-order")
+                // Danh gia khong can tai khoan cho khach an tai quan (quet QR tren hoa don, xac minh bang SDT)
+                || path.equals("/review") || path.startsWith("/review/")
                 // Tra cuu don cong khai (thong tin ca nhan da che) + widget chat cua khach vang lai
                 || path.equals("/booking/lookup") || path.startsWith("/api/chat/");
     }

@@ -1,4 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
@@ -76,7 +77,7 @@
                                                 <c:out value="${ev.bookingDate}"/> · <c:out value="${ev.slotName}"/> (<c:out value="${ev.slotStartTime}"/>)
                                             </div>
                                             <span class="badge ${ev.bookingStatus == 'CONFIRMED' ? 'badge-info' : (ev.bookingStatus == 'ARRIVED' ? 'badge-gold' : (ev.bookingStatus == 'COMPLETED' ? 'badge-success' : 'badge-warning'))}">
-                                                <c:out value="${ev.bookingStatus}"/>
+                                                <c:out value="${CodeLabels.of(ev.bookingStatus)}"/>
                                             </span>
                                         </td>
                                         <td>
@@ -103,7 +104,7 @@
                                         <td style="font-size: 0.82rem;">
                                             <div><i class="fa-solid fa-camera"></i> ${ev.photoCount} ảnh nghiệm thu</div>
                                             <c:if test="${not empty ev.latestStep}">
-                                                <span class="badge badge-neutral mt-1"><c:out value="${ev.latestStep}"/></span>
+                                                <span class="badge badge-neutral mt-1"><c:out value="${CodeLabels.of(ev.latestStep)}"/></span>
                                             </c:if>
                                         </td>
                                         <td style="text-align: right;">

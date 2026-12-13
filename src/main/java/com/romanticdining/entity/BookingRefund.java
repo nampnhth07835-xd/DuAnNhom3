@@ -48,4 +48,8 @@ public class BookingRefund implements Serializable {
     public void setBookerPhone(String bookerPhone) { this.bookerPhone = bookerPhone; }
     public String getRestaurantName() { return restaurantName; }
     public void setRestaurantName(String restaurantName) { this.restaurantName = restaurantName; }
+
+    public String getProcessedAtLabel() {
+        return processedAt == null ? "" : processedAt.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
+    }
 }

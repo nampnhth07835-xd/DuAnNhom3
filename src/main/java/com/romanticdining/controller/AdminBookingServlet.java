@@ -522,6 +522,19 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 String channel = walkInMode ? "WALK_IN" : "ADMIN";
                 boolean skipDeposit = "NONE".equals(getStr(req, "depositMode"));
 
+                // Khach vang lai vao ngoi ngay: ton trong hang cho (khach lay so truoc duoc xep truoc)
+                java.util.Map<String, Object> ownTicket = null;
+                if (walkInMode) {
+                    StringBuilder block = new StringBuilder();
+                    ownTicket = checkWalkInQueue(draft, getStr(req, "customerPhone"), "1".equals(getStr(req, "waitlistOverride")), block);
+                    if (block.length() > 0) {
+                        FlashMessageUtil.setWarning(req, block.toString());
+                        redirectTo(req, resp, base + "/bookings/new?mode=walkin"
+                                + (draft.getTableId() != null ? "&tableId=" + draft.getTableId() : ""));
+                        return;
+                    }
+                }
+
                 BookingService.CounterBookingResult r = bookingService.createCounterBooking(channel,
                         getStr(req, "customerName"), getStr(req, "customerPhone"), getStr(req, "customerEmail"),
                         draft, getStr(req, "partnerName"), getStr(req, "specialNotes"), skipDeposit,
@@ -529,6 +542,14 @@ public class AdminBookingServlet extends BaseAdminServlet {
 
                 if (r.walkIn()) {
                     com.romanticdining.dao.TableQrDAO.ensureTokensQuietly();
+                    // Khach nay dang cam so trong hang cho -> dong phieu cho (da vao ban)
+                    if (ownTicket != null && draft.getTableId() != null) {
+                        try {
+                            new com.romanticdining.dao.WaitlistDAO().markSeated((Integer) ownTicket.get("id"), draft.getTableId(), r.bookingId());
+                        } catch (SQLException wlEx) {
+                            LOGGER.warn("Mark waitlist seated failed: {}", wlEx.getMessage());
+                        }
+                    }
                     // Dat nhanh tai quay: khach vao an ngay, khong coc -> mo thang hoa don de thanh toan
                     FlashMessageUtil.setSuccess(req, "Đã đặt bàn và check-in cho khách. Lên món, dịch vụ rồi thanh toán.");
                     redirectTo(req, resp, base + "/bookings/checkout?id=" + r.bookingId());
@@ -752,6 +773,10 @@ public class AdminBookingServlet extends BaseAdminServlet {
             } else if ("applyCoupon".equals(action)) {
                 BigDecimal discount = paymentCouponService.applyCouponToBooking(bookingId, getStr(req, "couponCode"), actorId);
                 FlashMessageUtil.setSuccess(req, "Đã áp mã giảm " + String.format("%,d", discount.longValue()).replace(',', '.') + "đ.");
+
+            } else if ("removeCoupon".equals(action)) {
+                paymentCouponService.removeCouponFromBooking(bookingId, actorId);
+                FlashMessageUtil.setSuccess(req, "Đã bỏ mã giảm giá khỏi đơn, mã được trả lại lượt cho khách.");
 
             } else if ("counterPay".equals(action)) {
                 try { bookingDAO.ensureAllServedBeforePayment(bookingId); }
@@ -1066,6 +1091,7 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 // khong co nhom ban -> chi thanh toan rieng
             }
             req.setAttribute("coupons", paymentCouponService.getCouponsForBooking(bundle.booking(), bundle.bill()));
+            req.setAttribute("appliedCouponCode", paymentCouponService.getAppliedCouponCode(id));
             req.setAttribute("pendingChecklist", bookingDAO.countIncompleteChecklist(id, false));
             req.setAttribute("unservedCount", "ARRIVED".equalsIgnoreCase(bundle.booking().getBookingStatus())
                     ? bookingDAO.countUnservedForPayment(id) : 0);
@@ -1220,9 +1246,68 @@ public class AdminBookingServlet extends BaseAdminServlet {
         // Ca Quan ly va Nhan vien deu dung duoc 2 che do: dat ban cho khach (hen truoc) va dat nhanh tai quay (vao ngoi ngay)
         boolean walkIn = isWalkInMode(getStr(req, "mode"), staffPortal);
         req.setAttribute("walkInMode", walkIn);
+        // Khach vang lai den sau phai xep sau hang cho: hien danh sach dang cho de nhan vien biet
+        if (walkIn) {
+            try {
+                req.setAttribute("waitingQueue", waitingEntries());
+            } catch (SQLException wlEx) {
+                LOGGER.warn("Load waitlist for walk-in failed: {}", wlEx.getMessage());
+            }
+        }
         forwardAdminView(req, resp, "/WEB-INF/views/admin/booking-new.jsp", "checkin",
                 (walkIn ? "Đặt bàn nhanh tại quầy" : "Đặt bàn cho khách") + (staffPortal ? " | L'Amour Staff" : " | L'Amour Ops"),
                 walkIn ? "Đặt bàn nhanh tại quầy" : "Đặt bàn cho khách", null);
+    }
+
+    /** Phieu dang cho trong hang cho hom nay (uu tien truoc, den truoc). */
+    private static java.util.List<java.util.Map<String, Object>> waitingEntries() throws SQLException {
+        java.util.List<java.util.Map<String, Object>> list = new java.util.ArrayList<>();
+        for (java.util.Map<String, Object> e : new com.romanticdining.dao.WaitlistDAO().findToday()) {
+            if (com.romanticdining.dao.WaitlistDAO.ST_WAITING.equals(e.get("status"))) list.add(e);
+        }
+        return list;
+    }
+
+    private static String digitsOnly(String s) { return s == null ? "" : s.replaceAll("[^0-9]", ""); }
+
+    /**
+     * Khach vang lai dat nhanh tai quay khi hang cho con khach: ban nay vua cho khach dang cho nao thi phai uu tien ho
+     * (tra ve thong bao loi), tru khi nhan vien xac nhan van xep ngay. Khach chinh la nguoi dang cho -> tra ve phieu cua ho.
+     */
+    private static java.util.Map<String, Object> checkWalkInQueue(BookingDraft draft, String phone, boolean override,
+                                                                   StringBuilder blockMessage) throws SQLException {
+        java.util.List<java.util.Map<String, Object>> waiting = waitingEntries();
+        if (waiting.isEmpty()) return null;
+        String ph = digitsOnly(phone);
+        for (java.util.Map<String, Object> e : waiting) {
+            if (!ph.isEmpty() && ph.equals(digitsOnly((String) e.get("phone")))) return e;
+        }
+        if (override) return null;
+        int capacity = 0;
+        com.romanticdining.dao.AreaTableDAO tables = new com.romanticdining.dao.AreaTableDAO();
+        java.util.List<Integer> ids = new java.util.ArrayList<>();
+        if (draft.getTableId() != null) ids.add(draft.getTableId());
+        if (draft.getExtraTableIds() != null) ids.addAll(draft.getExtraTableIds());
+        for (Integer id : ids) {
+            com.romanticdining.entity.DiningTable t = tables.findTableById(id);
+            if (t != null) capacity += t.getCapacity();
+        }
+        StringBuilder who = new StringBuilder();
+        int fit = 0;
+        for (java.util.Map<String, Object> e : waiting) {
+            int g = (Integer) e.get("guestCount");
+            if (capacity > 0 && g > capacity) continue;
+            fit++;
+            if (fit <= 3) {
+                if (who.length() > 0) who.append(", ");
+                who.append(e.get("ticketCode")).append(" · ").append(g).append(" khách · chờ ").append(e.get("waitedMin")).append(" phút");
+            }
+        }
+        if (fit == 0) return null;
+        blockMessage.append("Đang có ").append(fit).append(" khách trong hàng chờ vừa bàn này (").append(who)
+                .append(fit > 3 ? ", ..." : "").append("). Khách vãng lai đến sau cần lấy số chờ sau họ. ")
+                .append("Bấm \"Cấp số chờ cho khách này\", hoặc tích \"Vẫn xếp bàn ngay\" nếu có lý do (khách đang chờ đã đồng ý, bàn không phù hợp với họ...).");
+        return null;
     }
 
     /** mode=walkin: khach vao ngoi ngay; mode=customer: dat truoc cho khach; khong chon thi theo cong (Nhan vien = tai quay). */

@@ -47,6 +47,9 @@ public class Booking implements Serializable {
     private LocalTime arrivalTime;
     private LocalDateTime paymentDeadline;
     private String bookingChannel;
+    private String cancelType; // CUSTOMER | RESTAURANT | NO_SHOW | DEPOSIT_EXPIRED | MERGED (chi khi CANCELLED)
+    private LocalDateTime cancelledAt;
+    private String customerAccountStatus; // trang thai tai khoan chu don (ACTIVE / LOCKED)
 
     public int getBookingId() { return bookingId; }
     public void setBookingId(int bookingId) { this.bookingId = bookingId; }
@@ -137,5 +140,32 @@ public class Booking implements Serializable {
     public long getPaymentDeadlineEpochMs() {
         return paymentDeadline == null ? 0
                 : paymentDeadline.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+    }
+
+    public String getCancelType() { return cancelType; }
+    public void setCancelType(String cancelType) { this.cancelType = cancelType; }
+    public LocalDateTime getCancelledAt() { return cancelledAt; }
+    public void setCancelledAt(LocalDateTime cancelledAt) { this.cancelledAt = cancelledAt; }
+    public String getCustomerAccountStatus() { return customerAccountStatus; }
+    public void setCustomerAccountStatus(String s) { this.customerAccountStatus = s; }
+    /** Tai khoan cua khach dat don da bi khoa: quay van check-in theo ma don / SDT, nhung hien canh bao. */
+    public boolean isCustomerLocked() { return "LOCKED".equalsIgnoreCase(customerAccountStatus); }
+
+    public String getCancelledAtLabel() {
+        return cancelledAt == null ? "" : cancelledAt.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
+    }
+
+    /** Ten loai huy de hien thi: Khach huy / Nha hang huy / Khach khong den / Het han dat coc / Da gop vao don khac. */
+    public String getCancelTypeLabel() {
+        if (!"CANCELLED".equals(bookingStatus)) return "";
+        if (cancelType == null || cancelType.isBlank()) return "Đã hủy";
+        return switch (cancelType) {
+            case "CUSTOMER" -> "Khách hủy";
+            case "RESTAURANT" -> "Nhà hàng hủy";
+            case "NO_SHOW" -> "Khách không đến";
+            case "DEPOSIT_EXPIRED" -> "Hết hạn đặt cọc";
+            case "MERGED" -> "Đã gộp vào đơn khác";
+            default -> "Đã hủy";
+        };
     }
 }

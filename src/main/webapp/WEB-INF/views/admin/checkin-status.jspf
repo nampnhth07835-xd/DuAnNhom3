@@ -7,6 +7,7 @@
     <c:when test="${b.bookingStatus == 'PENDING' and b.depositAmount > 0 and b.totalPaid < b.depositAmount}"><span class="badge badge-danger">Chưa cọc</span></c:when>
     <c:when test="${b.bookingStatus == 'PENDING'}"><span class="badge badge-warning">Chờ xác nhận</span></c:when>
     <c:when test="${b.bookingStatus == 'COMPLETED'}"><span class="badge badge-success">Hoàn tất</span></c:when>
-    <c:otherwise><span class="badge badge-danger">Đã hủy</span></c:otherwise>
+    <c:otherwise><span class="badge badge-danger"><c:out value="${not empty b.cancelTypeLabel ? b.cancelTypeLabel : 'Đã hủy'}"/></span></c:otherwise>
 </c:choose>
 <div class="cell-sub" style="margin-top: 2px;"><c:out value="${b.bookingChannelLabel}"/></div>
+<c:if test="${b.customerLocked and b.bookingStatus != 'CANCELLED'}"><div style="margin-top: 3px;"><span class="badge badge-danger" title="Tài khoản khách đã bị khóa: vẫn nhận bàn theo mã đơn / SĐT"><i class="fa-solid fa-user-lock"></i> Tài khoản đã khóa</span></div></c:if>

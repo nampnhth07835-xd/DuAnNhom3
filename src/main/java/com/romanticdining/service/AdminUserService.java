@@ -46,7 +46,8 @@ public class AdminUserService {
     public record StaffDetailView(
             User staff,
             List<Role> allStaffRoles,
-            List<StaffAuditLog> recentLogs
+            List<StaffAuditLog> recentLogs,
+            StaffAuditLogDAO.ActivitySummary summary
     ) {}
 
     // ---------- Dashboard ----------
@@ -112,7 +113,8 @@ public class AdminUserService {
         return new StaffDetailView(
                 staff,
                 roleDAO.findStaffRoles(),
-                auditLogDAO.findByStaffId(staffId, 50)
+                auditLogDAO.findByStaffId(staffId, 100),
+                auditLogDAO.summarize(staffId)
         );
     }
 
@@ -131,7 +133,11 @@ public class AdminUserService {
         }
         String normalizedEmail = email.trim().toLowerCase();
         String normalizedPhone = ValidationUtil.trimOrNull(phoneNumber);
-        if (normalizedPhone != null && !ValidationUtil.isValidPhone(normalizedPhone)) {
+        // Cot phone_number co rang buoc UNIQUE: SQL Server chi cho MOT dong de trong, nen nhan su moi phai co SDT.
+        if (normalizedPhone == null) {
+            throw new BusinessException("Vui lòng nhập số điện thoại của nhân viên.");
+        }
+        if (!ValidationUtil.isValidPhone(normalizedPhone)) {
             throw new BusinessException("Số điện thoại không hợp lệ.");
         }
         if (!ValidationUtil.isStrongPassword(password)) {
@@ -257,6 +263,19 @@ public class AdminUserService {
                                                LocalDate fromDate,
                                                LocalDate toDate) throws SQLException {
         return auditLogDAO.searchLogs(staffId, action, targetTable, fromDate, toDate, 200);
+    }
+
+    public StaffAuditLogDAO.ActivitySummary getActivitySummary(int staffId) throws SQLException {
+        return auditLogDAO.summarize(staffId);
+    }
+
+    public List<String> getAuditActionsByStaff(int staffId) throws SQLException {
+        return auditLogDAO.findDistinctActionsByStaff(staffId);
+    }
+
+    /** key = staff_id, value = [lan dang nhap gan nhat, thao tac gan nhat]. */
+    public Map<Integer, java.time.LocalDateTime[]> getLastActivityByStaff() throws SQLException {
+        return auditLogDAO.lastActivityByStaff();
     }
 
     public List<String> getAuditTargetTables() throws SQLException {

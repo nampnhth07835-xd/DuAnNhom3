@@ -83,6 +83,12 @@ public class User implements Serializable {
     public String getPrimaryRoleName() {
         return (roles != null && !roles.isEmpty()) ? roles.get(0).getRoleName() : "Khách hàng";
     }
+    /** Vai tro noi bo de hien o cong Quan ly / Nhan vien (bo qua vai tro Khach hang neu email nay co ca ho so khach). */
+    public String getStaffRoleName() {
+        if (isAdmin()) return "Quản trị viên";
+        if (hasRole(RoleConstants.STAFF)) return "Nhân viên";
+        return getPrimaryRoleName();
+    }
     public String getInitials() {
         if (fullName == null || fullName.isBlank()) return "U";
         String[] parts = fullName.trim().split("\\s+");

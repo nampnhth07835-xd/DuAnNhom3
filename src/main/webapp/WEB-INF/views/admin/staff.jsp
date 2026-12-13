@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body class="dashboard-body">
 <%@ include file="/WEB-INF/views/layout/sidebar-admin.jspf" %>
@@ -60,6 +61,7 @@
                             <th>Nhân sự</th>
                             <th>SĐT</th>
                             <th>Vai trò được cấp</th>
+                            <th>Hoạt động gần nhất</th>
                             <th>Trạng thái</th>
                             <th style="text-align: right;">Thao tác</th>
                         </tr>
@@ -67,7 +69,7 @@
                     <tbody>
                         <c:choose>
                             <c:when test="${empty staffList}">
-                                <tr><td colspan="6" class="text-center text-muted">Không có nhân sự phù hợp bộ lọc.</td></tr>
+                                <tr><td colspan="7" class="text-center text-muted">Không có nhân sự phù hợp bộ lọc.</td></tr>
                             </c:when>
                             <c:otherwise>
                                 <c:forEach var="st" items="${staffList}">
@@ -85,27 +87,34 @@
                                         <td><c:out value="${not empty st.phoneNumber ? st.phoneNumber : '—'}"/></td>
                                         <td>
                                             <div class="flex flex-wrap gap-sm">
-                                                <c:forEach var="r" items="${st.roles}">
-                                                    <span class="badge ${r.roleCode == 'ADMIN' ? 'badge-primary' : 'badge-gold'}">
-                                                        <c:out value="${r.roleName}"/>
-                                                    </span>
-                                                </c:forEach>
+                                                <span class="badge ${st.admin ? 'badge-primary' : 'badge-gold'}"><c:out value="${st.staffRoleName}"/></span>
+                                                <c:if test="${st.customer}"><span class="badge badge-neutral" title="Email này cũng có tài khoản khách hàng">+ Khách hàng</span></c:if>
                                             </div>
+                                        </td>
+                                        <td style="font-size: 0.84rem; white-space: nowrap;">
+                                            <c:set var="la" value="${lastActivity[st.userId]}"/>
+                                            <c:choose>
+                                                <c:when test="${empty la}"><span class="text-muted">Chưa có</span></c:when>
+                                                <c:otherwise>
+                                                    <div><i class="fa-solid fa-right-to-bracket text-muted"></i> <c:out value="${empty la[0] ? '—' : CodeLabels.time(la[0])}"/></div>
+                                                    <div class="text-muted"><i class="fa-solid fa-pen"></i> <c:out value="${empty la[1] ? '—' : CodeLabels.time(la[1])}"/></div>
+                                                </c:otherwise>
+                                            </c:choose>
                                         </td>
                                         <td>
                                             <span class="badge ${st.status == 'ACTIVE' ? 'badge-success' : 'badge-danger'}">
-                                                <c:out value="${st.status}"/>
+                                                ${st.status == 'ACTIVE' ? 'Đang hoạt động' : 'Đã khóa'}
                                             </span>
                                         </td>
                                         <td style="text-align: right; white-space: nowrap;">
                                             <a href="${ctx}/admin/staff/detail?id=${st.userId}" class="btn btn-ghost btn-sm">
-                                                <i class="fa-solid fa-sliders"></i> Hồ sơ &amp; logs
+                                                <i class="fa-solid fa-pen-to-square"></i> Sửa, phân quyền &amp; lịch sử
                                             </a>
                                             <c:if test="${st.userId != requestScope.currentUser.userId}">
                                                 <c:choose>
                                                     <c:when test="${st.status == 'LOCKED'}">
                                                         <form method="post" action="${ctx}/admin/staff" style="display: inline;"
-                                                              onsubmit="return confirm('Mở khóa tài khoản nhân viên này?');">
+                                                              data-confirm="Mở khóa tài khoản nhân viên này?">
                                                             <input type="hidden" name="action" value="unlock">
                                                             <input type="hidden" name="userId" value="${st.userId}">
                                                             <button type="submit" class="btn btn-success btn-sm">
@@ -115,7 +124,7 @@
                                                     </c:when>
                                                     <c:otherwise>
                                                         <form method="post" action="${ctx}/admin/staff" style="display: inline;"
-                                                              onsubmit="return confirm('Khóa tài khoản nhân viên này?');">
+                                                              data-confirm="Khóa tài khoản nhân viên này?">
                                                             <input type="hidden" name="action" value="lock">
                                                             <input type="hidden" name="userId" value="${st.userId}">
                                                             <button type="submit" class="btn btn-danger btn-sm">
@@ -138,7 +147,7 @@
 </div>
 
 <!-- Create Staff Modal -->
-<div id="createStaffModal" class="modal-backdrop">
+<div id="createStaffModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog">
         <div class="modal-header">
             <h3 class="mb-0">Tạo tài khoản nhân sự mới</h3>
@@ -153,8 +162,8 @@
                         <input id="newStaffName" name="fullName" type="text" class="form-control" data-rules="required|min:2">
                     </div>
                     <div class="form-group mb-0">
-                        <label class="form-label" for="newStaffPhone">Số điện thoại</label>
-                        <input id="newStaffPhone" name="phoneNumber" type="tel" class="form-control" data-rules="phone" placeholder="0901234567">
+                        <label class="form-label" for="newStaffPhone">Số điện thoại <span class="required">*</span></label>
+                        <input id="newStaffPhone" name="phoneNumber" type="tel" class="form-control" data-rules="required|phone" placeholder="0901234567">
                     </div>
                 </div>
 
@@ -165,7 +174,7 @@
                     </div>
                     <div class="form-group mb-0">
                         <label class="form-label" for="newStaffDob">Ngày sinh</label>
-                        <input id="newStaffDob" name="dob" type="date" class="form-control">
+                        <input id="newStaffDob" name="dob" type="date" data-no-future class="form-control">
                     </div>
                 </div>
 
@@ -175,12 +184,15 @@
                 </div>
 
                 <div class="form-group mb-0">
-                    <label class="form-label">Vai trò phân công <span class="required">*</span></label>
-                    <div class="grid grid-2" style="gap: 8px; padding: 12px; border: 1px solid var(--color-border); border-radius: 10px;">
+                    <label class="form-label">Phân quyền <span class="required">*</span></label>
+                    <div class="grid grid-2" style="gap: 10px;">
                         <c:forEach var="r" items="${staffRoles}">
-                            <label style="display: flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer;">
-                                <input type="checkbox" name="roleIds" value="${r.roleId}">
-                                <span><strong><c:out value="${r.roleName}"/></strong></span>
+                            <label style="display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--color-border); border-radius: 10px; cursor: pointer;">
+                                <input type="radio" name="roleIds" value="${r.roleId}" style="margin-top: 4px;" ${r.roleCode == 'STAFF' ? 'checked' : ''}>
+                                <span>
+                                    <strong>${r.roleCode == 'ADMIN' ? 'Quản trị viên' : 'Nhân viên'}</strong>
+                                    <small class="text-muted" style="display: block; font-size: 0.78rem;">${r.roleCode == 'ADMIN' ? 'Vào trang Quản lý và trang Nhân viên' : 'Chỉ vào trang Nhân viên (quầy, phục vụ, thu ngân)'}</small>
+                                </span>
                             </label>
                         </c:forEach>
                     </div>

@@ -197,7 +197,7 @@
                         <td style="text-align: right; white-space: nowrap;">
                             <a href="${ctx}/admin/review_photo/detail?reviewId=${rv.reviewId}" class="btn btn-ghost btn-sm"><i class="fa-regular fa-eye"></i> Chi tiết</a>
                             <a href="${ctx}/admin/review_photo/view-update?reviewId=${rv.reviewId}" class="btn btn-outline btn-sm"><i class="fa-solid fa-reply"></i> Phản hồi</a>
-                            <form method="post" action="${ctx}/admin/review_photo/delete" style="display: inline;" onsubmit="return confirm('Xóa đánh giá #${rv.reviewId} (kèm ảnh)? Điểm nhà hàng sẽ được tính lại.');">
+                            <form method="post" action="${ctx}/admin/review_photo/delete" style="display: inline;" data-confirm="Xóa đánh giá #${rv.reviewId} (kèm ảnh)? Điểm nhà hàng sẽ được tính lại.">
                                 <input type="hidden" name="reviewId" value="${rv.reviewId}">
                                 <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" title="Xóa đánh giá vi phạm"><i class="fa-solid fa-trash"></i></button>
                             </form>

@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body class="dashboard-body">
 <%@ include file="/WEB-INF/views/layout/sidebar-admin.jspf" %>
@@ -42,7 +43,7 @@
                                 <td>
                                     <c:choose>
                                         <c:when test="${p.type == 'NUMBER'}">
-                                            <input type="number" class="form-control" id="param_${p.key}" name="param_${p.key}"
+                                            <input type="number" class="form-control" id="param_${p.key}" name="param_${p.key}"<c:if test="${fn:contains(p.label, '(đ)')}"> data-money step="1000"</c:if>
                                                    value="<c:out value='${p.value}'/>"
                                                    <c:if test="${p.min != null}">min="${p.min}"</c:if>
                                                    <c:if test="${p.max != null}">max="${p.max}"</c:if>>
@@ -142,7 +143,7 @@
                                             data-surcharge="${s.slotSurcharge}" onclick="fillSlot(this)">
                                         <i class="fa-solid fa-pen"></i>
                                     </button>
-                                    <form method="post" action="${ctx}/admin/parameters" style="display:inline;" onsubmit="return confirm('Xóa khung giờ này?');">
+                                    <form method="post" action="${ctx}/admin/parameters" style="display:inline;" data-confirm="Xóa khung giờ này?">
                                         <input type="hidden" name="action" value="deleteSlot">
                                         <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
                                         <input type="hidden" name="slotId" value="${s.slotId}">

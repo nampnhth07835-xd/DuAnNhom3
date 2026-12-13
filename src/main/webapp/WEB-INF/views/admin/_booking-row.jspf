@@ -40,9 +40,10 @@
             <c:when test="${b.bookingStatus == 'CONFIRMED'}"><span class="badge badge-info">Đã xác nhận</span></c:when>
             <c:when test="${b.bookingStatus == 'ARRIVED'}"><span class="badge badge-gold">Đang phục vụ</span></c:when>
             <c:when test="${b.bookingStatus == 'COMPLETED'}"><span class="badge badge-success">Hoàn tất</span></c:when>
-            <c:when test="${isCancelled}"><span class="badge badge-danger">Đã hủy</span></c:when>
+            <c:when test="${isCancelled}"><span class="badge badge-danger"><c:out value="${b.cancelTypeLabel}"/></span></c:when>
             <c:otherwise><span class="badge badge-warning">Chờ xử lý</span></c:otherwise>
         </c:choose>
+        <c:if test="${b.customerLocked and not isCancelled}"><div style="margin-top: 3px;"><span class="badge badge-danger" title="Tài khoản khách đã bị khóa"><i class="fa-solid fa-user-lock"></i> TK đã khóa</span></div></c:if>
     </td>
     <td style="text-align: right;">
         <a href="${detailUrl}?id=${b.bookingId}" class="btn btn-outline btn-sm btn-detail" title="Mở chi tiết đơn"><i class="fa-regular fa-file-lines"></i> Chi tiết</a>

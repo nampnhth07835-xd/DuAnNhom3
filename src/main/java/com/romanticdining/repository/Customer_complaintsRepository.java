@@ -22,7 +22,9 @@ public class Customer_complaintsRepository {
             StringBuilder hql = new StringBuilder("FROM Customer_complaints c LEFT JOIN FETCH c.compensation WHERE 1=1");
             if (notBlank(status)) hql.append(" AND c.status = :status");
             if (notBlank(type)) hql.append(" AND c.complaint_type = :type");
-            hql.append(" ORDER BY CASE c.status WHEN 'OPEN' THEN 0 WHEN 'INVESTIGATING' THEN 1 ELSE 2 END, c.complaint_id DESC");
+            // Phieu chua xong luon o tren: da xac minh nhung chua boi hoan (INVESTIGATING) dau tien, roi phieu moi (OPEN).
+            // Chi khi da boi hoan (RESOLVED, da gui email cho khach) hoac tu choi (REJECTED) moi xuong duoi.
+            hql.append(" ORDER BY CASE c.status WHEN 'INVESTIGATING' THEN 0 WHEN 'OPEN' THEN 1 ELSE 2 END, c.complaint_id DESC");
             var q = s.createQuery(hql.toString(), Customer_complaints.class);
             if (notBlank(status)) q.setParameter("status", status.trim().toUpperCase());
             if (notBlank(type)) q.setParameter("type", type.trim().toUpperCase());

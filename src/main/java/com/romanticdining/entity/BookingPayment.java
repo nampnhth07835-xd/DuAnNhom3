@@ -72,4 +72,30 @@ public class BookingPayment implements Serializable {
         if ("FULL_PREPAY".equalsIgnoreCase(paymentType)) return "Trả trước toàn bộ";
         return "Thanh toán tại quán";
     }
+
+    /** Mo ta cach khach tra cho giao dich nay: tien mat (khach dua / tien thoi) hay chuyen khoan. */
+    public String getSettleNote() {
+        String st = paymentStatus == null ? "" : paymentStatus.toUpperCase();
+        boolean cash = "CASH".equalsIgnoreCase(paymentMethod);
+        switch (st) {
+            case "FAILED": return "Mã thanh toán đã hủy, không thu tiền";
+            case "REFUNDED": return "Đã hoàn lại cho khách";
+            case "PENDING": return cash ? "Chờ thu tiền mặt" : "Chờ khách chuyển khoản";
+            default: break;
+        }
+        if (cash) {
+            if (cashReceived == null) return "Khách trả tiền mặt vừa đủ";
+            return "Khách đưa " + vnd(cashReceived) + " · Tiền thối lại " + vnd(changeAmount == null ? BigDecimal.ZERO : changeAmount);
+        }
+        if ("QR".equalsIgnoreCase(paymentMethod)) return "Khách đã chuyển khoản qua mã QR";
+        return "Khách đã chuyển khoản / thanh toán online" + (paymentMethod == null ? "" : " (" + paymentMethod + ")");
+    }
+
+    public String getPaidAtLabel() {
+        return paidAt == null ? "" : paidAt.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
+    }
+
+    private static String vnd(BigDecimal v) {
+        return String.format(java.util.Locale.US, "%,d", v.setScale(0, java.math.RoundingMode.HALF_UP).longValue()).replace(',', '.') + "đ";
+    }
 }

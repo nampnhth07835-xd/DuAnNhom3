@@ -1,0 +1,57 @@
+<%@ page pageEncoding="UTF-8" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
+<%--
+  Bang nhat ky thao tac dung chung (Lich su cua toi, Ho so nhan su, Nhat ky toan he thong).
+  Dau vao (request scope): activityLogs = danh sach StaffAuditLog; activityShowStaff = true thi hien cot "Người thực hiện".
+--%>
+<div class="table-responsive">
+    <table class="data-table al-table">
+        <thead>
+            <tr>
+                <th style="width: 140px;">Thời gian</th>
+                <c:if test="${activityShowStaff}"><th>Người thực hiện</th></c:if>
+                <th style="width: 170px;">Thao tác</th>
+                <th style="width: 170px;">Đối tượng</th>
+                <th>Chi tiết</th>
+            </tr>
+        </thead>
+        <tbody>
+            <c:choose>
+                <c:when test="${empty activityLogs}">
+                    <tr><td colspan="${activityShowStaff ? 5 : 4}" class="text-center text-muted" style="padding: 26px;">
+                        <i class="fa-regular fa-folder-open"></i> Chưa có thao tác nào khớp bộ lọc.
+                    </td></tr>
+                </c:when>
+                <c:otherwise>
+                    <c:forEach var="log" items="${activityLogs}">
+                        <tr>
+                            <td style="white-space: nowrap;">
+                                <strong><c:out value="${CodeLabels.time(log.createdAt)}"/></strong>
+                            </td>
+                            <c:if test="${activityShowStaff}">
+                                <td>
+                                    <a href="${ctx}/admin/staff/detail?id=${log.staffId}" style="font-weight: 600;"><c:out value="${log.staffName}"/></a>
+                                    <div class="text-muted" style="font-size: 0.78rem;"><c:out value="${log.staffEmail}"/></div>
+                                </td>
+                            </c:if>
+                            <td><span class="badge ${CodeLabels.auditTone(log.action)}"><c:out value="${CodeLabels.auditAction(log.action)}"/></span></td>
+                            <td>
+                                <c:out value="${CodeLabels.auditTable(log.targetTable)}"/>
+                                <c:if test="${not empty log.targetId}"><span class="text-muted">#${log.targetId}</span></c:if>
+                            </td>
+                            <td class="al-desc"><c:out value="${log.description}"/></td>
+                        </tr>
+                    </c:forEach>
+                </c:otherwise>
+            </c:choose>
+        </tbody>
+    </table>
+</div>
+<style>
+.al-table td { vertical-align: top; }
+.al-desc { font-size: 0.86rem; line-height: 1.45; word-break: break-word; }
+.al-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.al-stat { background: var(--color-surface, #FFF); border: 1px solid var(--color-border); border-radius: 12px; padding: 12px 14px; }
+.al-stat span { display: block; font-size: 0.78rem; color: var(--color-text-muted, #7A6A70); }
+.al-stat strong { font-size: 1.15rem; }
+</style>

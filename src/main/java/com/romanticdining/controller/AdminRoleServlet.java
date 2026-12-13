@@ -12,14 +12,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * RBAC Role Assignment Controller (ADMIN only via AuthFilter):
- *   - GET  /admin/roles   (lists all system [roles] with user counts + user-role assignment matrix)
- *   - POST /admin/roles   (atomically updates a user's roles in [user_roles] + logs [staff_audit_logs])
+ * Phan quyen tai khoan noi bo (ADMIN only via AuthFilter).
+ * Trang phan quyen rieng da gop vao trang Nhan vien: phan quyen ngay trong ho so tung nhan su (/admin/staff/detail).
+ *   - GET  /admin/roles   -> chuyen ve trang Nhan vien (giu link cu khong bi loi)
+ *   - POST /admin/roles   -> doi vai tro Nhan vien / Quan tri vien cua mot tai khoan + ghi [staff_audit_logs]
  */
 @WebServlet(name = "AdminRoleServlet", urlPatterns = {"/admin/roles"})
 public class AdminRoleServlet extends BaseAdminServlet {
@@ -29,23 +29,8 @@ public class AdminRoleServlet extends BaseAdminServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        prepareFlash(req);
-        String keyword = getStr(req, "keyword");
-
-        try {
-            req.setAttribute("roles", adminUserService.getStaffRoles());
-            req.setAttribute("roleCounts", adminUserService.getUserCountsPerRole());
-            req.setAttribute("allUsers", adminUserService.searchStaff(keyword, null, null));
-        } catch (SQLException ex) {
-            LOGGER.error("Failed loading RBAC roles view", ex);
-            FlashMessageUtil.setError(req, "Không thể tải danh sách phân quyền hệ thống.");
-        }
-
-        req.setAttribute("keyword", keyword);
-        forwardAdminView(req, resp, "/WEB-INF/views/admin/roles.jsp", "roles",
-                "Phân quyền hệ thống | L'Amour Ops",
-                "Quản lý phân quyền",
-                "Danh sách vai trò hệ thống và gán / thay đổi quyền truy cập cho từng tài khoản");
+        Integer id = getIntOrNull(req, "userId");
+        redirectTo(req, resp, id != null ? "/admin/staff/detail?id=" + id : "/admin/staff");
     }
 
     @Override
@@ -53,7 +38,6 @@ public class AdminRoleServlet extends BaseAdminServlet {
         int actorId = getCurrentUserId(req);
         Integer targetUserId = getIntOrNull(req, "userId");
         String[] roleIdStrings = req.getParameterValues("roleIds");
-        String returnTo = getStr(req, "returnTo");
 
         List<Integer> roleIds = new ArrayList<>();
         if (roleIdStrings != null) {
@@ -68,20 +52,12 @@ public class AdminRoleServlet extends BaseAdminServlet {
                 throw new BusinessException("Thiếu mã tài khoản cần phân quyền.");
             }
             adminUserService.updateUserRoles(targetUserId, roleIds, actorId);
-            FlashMessageUtil.setSuccess(req, "Đã cập nhật phân quyền cho tài khoản #" + targetUserId + " và ghi nhận Audit Log.");
+            FlashMessageUtil.setSuccess(req, "Đã cập nhật phân quyền cho tài khoản #" + targetUserId + ".");
         } catch (Exception ex) {
             handleWriteError(req, LOGGER, "RBAC role update error", ex,
                     "Lỗi cập nhật phân quyền trong cơ sở dữ liệu.");
         }
 
-        if ("staffDetail".equals(returnTo) && targetUserId != null) {
-            redirectTo(req, resp, "/admin/staff/detail?id=" + targetIdParam(targetUserId));
-        } else {
-            redirectTo(req, resp, "/admin/roles");
-        }
-    }
-
-    private int targetIdParam(Integer id) {
-        return id != null ? id : 0;
+        redirectTo(req, resp, targetUserId != null ? "/admin/staff/detail?id=" + targetUserId : "/admin/staff");
     }
 }

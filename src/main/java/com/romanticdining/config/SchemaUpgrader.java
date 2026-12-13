@@ -48,8 +48,40 @@ public final class SchemaUpgrader {
             // Admin bat / tat hieu luc ma giam gia (thay cho xoa)
             "IF COL_LENGTH('dbo.coupons', 'is_active') IS NULL ALTER TABLE dbo.[coupons] ADD [is_active] BIT NOT NULL CONSTRAINT [DF_coupons_is_active] DEFAULT 1",
             "IF COL_LENGTH('dbo.coupons', 'source_complaint_id') IS NULL ALTER TABLE dbo.[coupons] ADD [source_complaint_id] INT NULL",
+            // Pham vi ap dung ma: NULL = ca don, 'DECOR' = chi tru tien trang tri (voucher "Mien phi trang tri lan sau")
+            "IF COL_LENGTH('dbo.coupons', 'applies_to') IS NULL ALTER TABLE dbo.[coupons] ADD [applies_to] VARCHAR(20) NULL",
+            // Voucher "Mien phi trang tri" da cap truoc do: chuyen ve pham vi chi tru tien trang tri
+            "IF COL_LENGTH('dbo.coupons', 'applies_to') IS NOT NULL AND OBJECT_ID('dbo.complaint_compensations', 'U') IS NOT NULL "
+                    + "EXEC('UPDATE c SET c.[applies_to] = ''DECOR'' FROM dbo.[coupons] c INNER JOIN dbo.[complaint_compensations] cc "
+                    + "ON cc.[complaint_id] = c.[source_complaint_id] WHERE c.[applies_to] IS NULL AND cc.[compensation_type] = ''FREE_DECOR_NEXT_TIME''')",
+            // So lan toi da MOI TAI KHOAN duoc dung 1 ma (mac dinh 1)
+            "IF COL_LENGTH('dbo.coupons', 'per_user_limit') IS NULL ALTER TABLE dbo.[coupons] ADD [per_user_limit] INT NOT NULL CONSTRAINT [DF_coupons_per_user_limit] DEFAULT 1",
             // Ma giam gia da ap cho don -> hoan lai luot dung khi don bi huy / tu huy do qua han coc
             "IF COL_LENGTH('dbo.bookings', 'applied_coupon_code') IS NULL ALTER TABLE dbo.[bookings] ADD [applied_coupon_code] VARCHAR(50) NULL",
+            // Loai huy don (booking_status van la CANCELLED): CUSTOMER khach huy | RESTAURANT nha hang huy |
+            // NO_SHOW khach khong den | DEPOSIT_EXPIRED het han dat coc | MERGED da gop vao don khac
+            "IF COL_LENGTH('dbo.bookings', 'cancel_type') IS NULL ALTER TABLE dbo.[bookings] ADD [cancel_type] VARCHAR(30) NULL",
+            "IF COL_LENGTH('dbo.bookings', 'cancelled_at') IS NULL ALTER TABLE dbo.[bookings] ADD [cancelled_at] DATETIME2 NULL",
+            // Phan cong nhan su ket thuc khi don hoan tat (thanh toan du + dich vu xong)
+            "IF COL_LENGTH('dbo.event_staff_assignments', 'completed_at') IS NULL ALTER TABLE dbo.[event_staff_assignments] ADD [completed_at] DATETIME2 NULL",
+            """
+            UPDATE a SET a.[completed_at] = COALESCE(b.[checked_out_at], SYSDATETIME())
+            FROM dbo.[event_staff_assignments] a INNER JOIN dbo.[bookings] b ON b.[booking_id] = a.[booking_id]
+            WHERE a.[completed_at] IS NULL AND b.[booking_status] = 'COMPLETED'
+            """,
+            // Don da huy truoc khi co cot cancel_type: suy ra loai tu nhat ky / phieu hoan (chay lai nhieu lan khong sao)
+            """
+            UPDATE b SET b.[cancel_type] = CASE
+                    WHEN b.[merged_into_booking_id] IS NOT NULL THEN 'MERGED'
+                    WHEN EXISTS (SELECT 1 FROM dbo.[event_progress_logs] l WHERE l.[booking_id] = b.[booking_id] AND l.[status_step] = N'NO_SHOW') THEN 'NO_SHOW'
+                    WHEN EXISTS (SELECT 1 FROM dbo.[event_progress_logs] l WHERE l.[booking_id] = b.[booking_id] AND l.[note] LIKE N'%quá hạn chuyển khoản%') THEN 'DEPOSIT_EXPIRED'
+                    WHEN EXISTS (SELECT 1 FROM dbo.[booking_refunds] r WHERE r.[booking_id] = b.[booking_id] AND r.[cancellation_reason] LIKE N'\\[Nhà hàng hủy%' ESCAPE '\\') THEN 'RESTAURANT'
+                    ELSE 'CUSTOMER' END,
+                b.[cancelled_at] = COALESCE(b.[cancelled_at],
+                    (SELECT MAX(l.[logged_at]) FROM dbo.[event_progress_logs] l WHERE l.[booking_id] = b.[booking_id] AND l.[status_step] IN (N'CANCELLED', N'NO_SHOW')))
+            FROM dbo.[bookings] b
+            WHERE b.[booking_status] = 'CANCELLED' AND b.[cancel_type] IS NULL
+            """,
             // Ghi nhan khach dua tien mat & tien thoi lai tren tung giao dich + nhan vien thu tien
             "IF COL_LENGTH('dbo.booking_payments', 'cash_received') IS NULL ALTER TABLE dbo.[booking_payments] ADD [cash_received] DECIMAL(18,2) NULL",
             "IF COL_LENGTH('dbo.booking_payments', 'change_amount') IS NULL ALTER TABLE dbo.[booking_payments] ADD [change_amount] DECIMAL(18,2) NULL",

@@ -474,6 +474,7 @@ public class TableOpsDAO extends BaseDAO {
             try (PreparedStatement ps = conn.prepareStatement("""
                     UPDATE [bookings]
                     SET [booking_status] = 'CANCELLED', [merged_into_booking_id] = ?, [payment_deadline] = NULL,
+                        [cancel_type] = 'MERGED', [cancelled_at] = SYSDATETIME(),
                         [special_notes] = LEFT(CONCAT(ISNULL([special_notes], N''), N' [Đã gộp vào đơn ', ?, N']'), 1000)
                     WHERE [booking_id] = ?
                     """)) {

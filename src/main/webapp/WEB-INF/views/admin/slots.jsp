@@ -125,7 +125,7 @@
                                                 onclick="editSlotFromBtn(this)">
                                             <i class="fa-solid fa-pen"></i>
                                         </button>
-                                        <form method="post" action="${ctx}/admin/slots" style="display: inline;" onsubmit="return confirm('Xóa khung giờ này?');">
+                                        <form method="post" action="${ctx}/admin/slots" style="display: inline;" data-confirm="Xóa khung giờ này?">
                                             <input type="hidden" name="action" value="deleteSlot">
                                             <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
                                             <input type="hidden" name="bookingDate" value="<c:out value='${bookingDate}'/>">
@@ -210,7 +210,7 @@
 </div>
 
 <!-- Time Slot CRUD Modal -->
-<div id="slotModal" class="modal-backdrop">
+<div id="slotModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog" style="max-width: 480px;">
         <div class="modal-header">
             <h3 id="slotModalTitle" class="mb-0">Thêm khung giờ phục vụ</h3>
