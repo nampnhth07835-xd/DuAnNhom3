@@ -7,19 +7,41 @@
 
 <main class="section-sm">
     <div class="container">
-        <div class="section-header" style="margin-bottom: 20px;">
-            <div>
-                <div class="section-eyebrow"><i class="fa-solid fa-palette"></i> Không gian theo chủ đề</div>
-                <h1 class="section-title mb-0">Danh sách chủ đề hẹn hò</h1>
-                <p class="section-subtitle">Chọn chủ đề yêu thích cho buổi hẹn của bạn.</p>
-            </div>
-            <div class="flex flex-wrap gap-sm" style="align-items: center;">
-                <a href="${ctx}/themes" class="btn btn-primary btn-sm"><i class="fa-solid fa-palette"></i> Chủ đề</a>
-                <a href="${ctx}/decor" class="btn btn-outline btn-sm"><i class="fa-solid fa-wand-magic-sparkles"></i> Dịch vụ trang trí</a>
+        <div class="section-header" style="margin-bottom: 20px; display: block;">
+            <div class="flex-between flex-wrap gap-sm">
+                <div>
+                    <div class="section-eyebrow"><i class="fa-solid fa-palette"></i> Không gian theo chủ đề</div>
+                    <h1 class="section-title mb-0">Danh sách chủ đề hẹn hò</h1>
+                    <p class="section-subtitle">Chọn chủ đề yêu thích cho buổi hẹn của bạn.</p>
+                </div>
                 <button type="button" class="btn btn-gold btn-sm" onclick="App.openModal('customThemeModal')">
                     <i class="fa-solid fa-sparkles"></i> Yêu cầu thiết kế riêng
                 </button>
             </div>
+            <form method="get" action="${ctx}/themes" class="flex flex-wrap gap-sm"
+                  style="align-items: center; border-top: 1px dashed rgba(123,30,59,0.16); padding-top: 14px; margin-top: 14px;">
+                <select name="themeCategory" class="form-select" style="width: 210px;" onchange="this.form.submit()">
+                    <option value="">Tất cả loại chủ đề</option>
+                    <option value="CLASSIC" ${themeCategory == 'CLASSIC' ? 'selected' : ''}>Phong cách cổ điển</option>
+                    <option value="LUXURY_ROMANTIC" ${themeCategory == 'LUXURY_ROMANTIC' ? 'selected' : ''}>Lãng mạn sang trọng</option>
+                    <option value="LOVE_ANNIVERSARY" ${themeCategory == 'LOVE_ANNIVERSARY' ? 'selected' : ''}>Kỷ niệm ngày yêu nhau</option>
+                    <option value="WEDDING_ANNIVERSARY" ${themeCategory == 'WEDDING_ANNIVERSARY' ? 'selected' : ''}>Kỷ niệm ngày cưới</option>
+                    <option value="CONFESSION" ${themeCategory == 'CONFESSION' ? 'selected' : ''}>Tỏ tình</option>
+                    <option value="VALENTINE" ${themeCategory == 'VALENTINE' ? 'selected' : ''}>Valentine</option>
+                    <option value="LOVER_BIRTHDAY" ${themeCategory == 'LOVER_BIRTHDAY' ? 'selected' : ''}>Sinh nhật người yêu</option>
+                </select>
+                <input name="keyword" type="text" class="form-control" style="flex: 1; min-width: 200px;"
+                       value="<c:out value='${keyword}'/>"
+                       placeholder="Tìm tên chủ đề (Cổ điển, Valentine, Tỏ tình...)...">
+                <select name="sortBy" class="form-select" style="width: 175px;">
+                    <option value="price_asc" ${sortBy == 'price_asc' ? 'selected' : ''}>Giá thấp đến cao</option>
+                    <option value="price_desc" ${sortBy == 'price_desc' ? 'selected' : ''}>Giá cao đến thấp</option>
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Lọc</button>
+                <c:if test="${not empty themeCategory or not empty keyword or (not empty sortBy and sortBy != 'price_asc')}">
+                    <a href="${ctx}/themes" class="btn btn-ghost btn-sm">Đặt lại</a>
+                </c:if>
+            </form>
         </div>
 
         <!-- Selected Theme Banner -->
@@ -55,35 +77,6 @@
                 </div>
             </div>
         </c:if>
-
-        <!-- Unified Compact Filter Bar -->
-        <div class="card mb-3">
-            <div class="card-body" style="padding: 14px 18px;">
-                <form method="get" action="${ctx}/themes" class="flex flex-wrap gap-sm" style="align-items: center;">
-                    <select name="themeCategory" class="form-select" style="width: 210px;" onchange="this.form.submit()">
-                        <option value="">Tất cả loại chủ đề</option>
-                        <option value="CLASSIC" ${themeCategory == 'CLASSIC' ? 'selected' : ''}>Phong cách cổ điển</option>
-                        <option value="LUXURY_ROMANTIC" ${themeCategory == 'LUXURY_ROMANTIC' ? 'selected' : ''}>Lãng mạn sang trọng</option>
-                        <option value="LOVE_ANNIVERSARY" ${themeCategory == 'LOVE_ANNIVERSARY' ? 'selected' : ''}>Kỷ niệm ngày yêu nhau</option>
-                        <option value="WEDDING_ANNIVERSARY" ${themeCategory == 'WEDDING_ANNIVERSARY' ? 'selected' : ''}>Kỷ niệm ngày cưới</option>
-                        <option value="CONFESSION" ${themeCategory == 'CONFESSION' ? 'selected' : ''}>Tỏ tình</option>
-                        <option value="VALENTINE" ${themeCategory == 'VALENTINE' ? 'selected' : ''}>Valentine</option>
-                        <option value="LOVER_BIRTHDAY" ${themeCategory == 'LOVER_BIRTHDAY' ? 'selected' : ''}>Sinh nhật người yêu</option>
-                    </select>
-                    <input name="keyword" type="text" class="form-control" style="flex: 1; min-width: 200px;"
-                           value="<c:out value='${keyword}'/>"
-                           placeholder="Tìm tên chủ đề (Cổ điển, Valentine, Tỏ tình...)...">
-                    <select name="sortBy" class="form-select" style="width: 175px;">
-                        <option value="price_asc" ${sortBy == 'price_asc' ? 'selected' : ''}>Giá thấp đến cao</option>
-                        <option value="price_desc" ${sortBy == 'price_desc' ? 'selected' : ''}>Giá cao đến thấp</option>
-                    </select>
-                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Lọc</button>
-                    <c:if test="${not empty themeCategory or not empty keyword or (not empty sortBy and sortBy != 'price_asc')}">
-                        <a href="${ctx}/themes" class="btn btn-ghost btn-sm">Đặt lại</a>
-                    </c:if>
-                </form>
-            </div>
-        </div>
 
         <!-- Themes Grid -->
         <c:choose>

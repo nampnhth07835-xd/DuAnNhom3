@@ -233,7 +233,11 @@
         if (!stepperEligible(el)) return;
         var wrap = document.createElement('span');
         wrap.className = 'fe-step';
-        if (el.style.width) { wrap.style.width = el.style.width; el.style.width = ''; }
+        if (el.style.width) {
+            var wNum = parseFloat(el.style.width);
+            wrap.style.width = (!isNaN(wNum) && el.style.width.trim().endsWith('px') && wNum < 126) ? '126px' : el.style.width;
+            el.style.width = '';
+        }
         if (el.style.maxWidth) { wrap.style.maxWidth = el.style.maxWidth; el.style.maxWidth = ''; }
         if (el.classList.contains('form-control-sm') || el.closest('table')) wrap.classList.add('fe-step-sm');
         el.parentNode.insertBefore(wrap, el);
@@ -260,7 +264,7 @@
         });
         syncStepButtons(el);
         var min = el.getAttribute('min'), max = el.getAttribute('max');
-        if (min !== null && min !== '' && max !== null && max !== '') addHint(el, 'Từ ' + vnd(min) + ' đến ' + vnd(max) + '.');
+        if (!el.hasAttribute('data-no-hint') && min !== null && min !== '' && max !== null && max !== '') addHint(el, 'Từ ' + vnd(min) + ' đến ' + vnd(max) + '.');
     }
 
     function unwrapStepper(el) {
