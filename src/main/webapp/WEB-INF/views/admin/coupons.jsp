@@ -32,12 +32,6 @@
             </a>
         </div>
 
-        <div class="alert alert-info mb-3" style="font-size: 0.86rem;">
-            <i class="fa-solid fa-circle-info"></i>
-            <div><strong>Khách dùng mã khi nào?</strong> Mã chỉ trừ vào <strong>hóa đơn cuối</strong> (thanh toán tại quầy hoặc trả trước toàn bộ online), không trừ vào tiền cọc giữ bàn.
-                Mỗi đơn dùng 1 mã; trước khi thanh toán xong có thể đổi sang mã tốt hơn (vd. khách gọi thêm món). Khách phải nhập mã vào kho voucher (hoặc được tặng voucher riêng) mới thấy mã khi thanh toán.
-                <strong>Lượt còn lại</strong> là tổng lượt chung cho mọi khách; <strong>mỗi khách</strong> dùng được tối đa số lần đặt riêng cho từng mã. Đơn bị hủy được trả lại lượt.</div>
-        </div>
 
         <div class="card">
             <div class="card-header cp-head">

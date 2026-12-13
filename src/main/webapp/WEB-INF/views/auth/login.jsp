@@ -4,11 +4,30 @@
 <body>
 <%@ include file="/WEB-INF/views/layout/header.jspf" %>
 
-<main class="section">
+<%-- Anh banner / anh nen doi o Admin > Cau hinh nha hang > "Anh trang dang nhap" (AuthFilter dat loginBannerUrl / loginBackgroundUrl) --%>
+<c:set var="lgBanner" value="${empty loginBannerUrl ? '' : (loginBannerUrl.startsWith('http') ? loginBannerUrl : ctx.concat(loginBannerUrl))}"/>
+<c:set var="lgBg" value="${empty loginBackgroundUrl ? '' : (loginBackgroundUrl.startsWith('http') ? loginBackgroundUrl : ctx.concat(loginBackgroundUrl))}"/>
+<style>
+    .auth-login-main {
+        min-height: calc(100vh - 76px);
+        display: flex;
+        align-items: center;
+        background: linear-gradient(135deg, rgba(32, 8, 17, 0.72), rgba(54, 14, 29, 0.8))<c:if test="${not empty lgBg}">,
+                    url('<c:out value="${lgBg}"/>') center / cover no-repeat fixed</c:if>, #360E1D;
+    }
+    .auth-login-card {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+        border: 1px solid rgba(240, 207, 160, 0.28);
+    }
+</style>
+
+<main class="section auth-login-main">
     <div class="container" style="max-width: 960px;">
-        <div class="card" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
+        <div class="card auth-login-card">
             <!-- Left Visual Story Panel -->
-            <div style="background: #360E1D; color: #FFF; padding: 40px 32px; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="background: rgba(54, 14, 29, 0.96); color: #FFF; padding: 40px 32px; display: flex; flex-direction: column; justify-content: space-between;">
                 <div>
                     <div class="section-eyebrow" style="color: #F0CFA0;">
                         <i class="fa-solid fa-champagne-glasses"></i> <c:choose><c:when test="${not empty brandName}"><c:out value="${brandName}"/></c:when><c:otherwise>L'Amour Dining</c:otherwise></c:choose>
@@ -19,14 +38,14 @@
                     </p>
                 </div>
 
-                <c:if test="${not empty brandImageUrl}">
-                    <div style="margin: 18px 0; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,0.22); box-shadow: 0 10px 26px rgba(0,0,0,0.28);">
-                        <img src="${ctx}${brandImageUrl}" alt="Không gian nhà hàng"
-                             style="width: 100%; height: 210px; object-fit: cover; display: block;">
-                    </div>
+                <c:if test="${not empty lgBanner}">
+                <div style="margin: 18px 0; border-radius: 14px; overflow: hidden; border: 1px solid rgba(240, 207, 160, 0.28); box-shadow: 0 10px 26px rgba(0,0,0,0.28);">
+                    <img src="<c:out value='${lgBanner}'/>" alt="Không gian nhà hàng"
+                         style="width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block;">
+                </div>
                 </c:if>
 
-                <div style="margin-top: 28px; padding: 16px; border-radius: 12px; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.16); font-size: 0.84rem; color: rgba(255,245,240,0.9);">
+                <div style="margin-top: 12px; padding: 16px; border-radius: 12px; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.16); font-size: 0.84rem; color: rgba(255,245,240,0.9);">
                     <div style="font-weight: 700; color: #F0CFA0; margin-bottom: 6px;">
                         <i class="fa-solid fa-champagne-glasses"></i> Đặc quyền thành viên <c:choose><c:when test="${not empty brandName}"><c:out value="${brandName}"/></c:when><c:otherwise>L'Amour</c:otherwise></c:choose>
                     </div>

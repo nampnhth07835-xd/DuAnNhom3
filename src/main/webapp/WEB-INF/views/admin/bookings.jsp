@@ -35,28 +35,58 @@
         </c:when>
         <c:otherwise>
 
-        <!-- So lieu hom nay -->
-        <div class="bk-stats">
-            <a class="bk-stat is-total" href="${ctx}${bookingListPath}?bookingDate=${todayDate}">
-                <span class="bk-stat-icon"><i class="fa-regular fa-calendar-check"></i></span>
-                <span><span class="bk-stat-label">Đơn hôm nay</span><strong>${todayStats['total']}</strong></span>
+        <!-- So lieu theo ngay dang xem: hom nay / ngay toi -> du cac trang thai; ngay da qua -> gon (Hoan tat, Da huy) -->
+        <c:choose>
+        <c:when test="${statsPast}">
+        <div class="bk-stats-past">
+            <a class="bk-past-total" href="${ctx}${bookingListPath}?bookingDate=${statsDate}">
+                <i class="fa-regular fa-calendar-check"></i> Đơn ngày ${statsDateLabel}: <strong>${todayStats['total']}</strong>
             </a>
-            <a class="bk-stat is-warning" href="${ctx}${bookingListPath}?bookingDate=${todayDate}&status=PENDING">
+            <a class="bk-past-chip is-success" href="${ctx}${bookingListPath}?bookingDate=${statsDate}&status=COMPLETED"><i class="fa-solid fa-check"></i> Hoàn tất <strong>${todayStats['COMPLETED']}</strong></a>
+            <a class="bk-past-chip is-danger" href="${ctx}${bookingListPath}?bookingDate=${statsDate}&status=CANCELLED"><i class="fa-solid fa-xmark"></i> Đã hủy <strong>${todayStats['CANCELLED']}</strong></a>
+            <c:set var="pastOpen" value="${todayStats['PENDING'] + todayStats['CONFIRMED'] + todayStats['ARRIVED']}"/>
+            <c:if test="${pastOpen > 0}">
+                <span class="bk-past-chip is-warning" title="Đơn của ngày đã qua nhưng chưa đóng (chưa hoàn tất / hủy)"><i class="fa-solid fa-triangle-exclamation"></i> Chưa đóng <strong>${pastOpen}</strong></span>
+            </c:if>
+            <a class="bk-past-today" href="${ctx}${bookingListPath}"><i class="fa-solid fa-rotate-left"></i> Về hôm nay</a>
+        </div>
+        <style>
+            .bk-stats-past { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; }
+            .bk-past-total { padding: 8px 14px; border-radius: 10px; background: #7B1E3B; color: #fff; text-decoration: none; font-size: .88rem; }
+            .bk-past-total strong { font-size: 1rem; margin-left: 2px; }
+            .bk-past-chip { padding: 5px 11px; border-radius: 999px; font-size: .8rem; text-decoration: none; border: 1px solid; background: #fff; }
+            .bk-past-chip strong { margin-left: 3px; }
+            .bk-past-chip.is-success { color: #15803D; border-color: #BBF7D0; background: #F0FDF4; }
+            .bk-past-chip.is-danger { color: #B91C1C; border-color: #FECACA; background: #FEF2F2; }
+            .bk-past-chip.is-warning { color: #B45309; border-color: #FDE68A; background: #FFFBEB; }
+            .bk-past-today { margin-left: auto; font-size: .82rem; color: #7B1E3B; text-decoration: none; }
+        </style>
+        </c:when>
+        <c:otherwise>
+        <c:set var="dayLabel" value="${statsIsToday ? 'Đơn hôm nay' : 'Đơn ngày '.concat(statsDateLabel)}"/>
+        <div class="bk-stats">
+            <a class="bk-stat is-total" href="${ctx}${bookingListPath}?bookingDate=${statsDate}">
+                <span class="bk-stat-icon"><i class="fa-regular fa-calendar-check"></i></span>
+                <span><span class="bk-stat-label">${dayLabel}</span><strong>${todayStats['total']}</strong></span>
+            </a>
+            <a class="bk-stat is-warning" href="${ctx}${bookingListPath}?bookingDate=${statsDate}&status=PENDING">
                 <span class="bk-stat-label">Chờ xử lý</span><strong>${todayStats['PENDING']}</strong>
             </a>
-            <a class="bk-stat is-info" href="${ctx}${bookingListPath}?bookingDate=${todayDate}&status=CONFIRMED">
+            <a class="bk-stat is-info" href="${ctx}${bookingListPath}?bookingDate=${statsDate}&status=CONFIRMED">
                 <span class="bk-stat-label">Đã xác nhận</span><strong>${todayStats['CONFIRMED']}</strong>
             </a>
-            <a class="bk-stat is-gold" href="${ctx}${bookingListPath}?bookingDate=${todayDate}&status=ARRIVED">
+            <a class="bk-stat is-gold" href="${ctx}${bookingListPath}?bookingDate=${statsDate}&status=ARRIVED">
                 <span class="bk-stat-label">Đang phục vụ</span><strong>${todayStats['ARRIVED']}</strong>
             </a>
-            <a class="bk-stat is-success" href="${ctx}${bookingListPath}?bookingDate=${todayDate}&status=COMPLETED">
+            <a class="bk-stat is-success" href="${ctx}${bookingListPath}?bookingDate=${statsDate}&status=COMPLETED">
                 <span class="bk-stat-label">Hoàn tất</span><strong>${todayStats['COMPLETED']}</strong>
             </a>
-            <a class="bk-stat is-danger" href="${ctx}${bookingListPath}?bookingDate=${todayDate}&status=CANCELLED">
+            <a class="bk-stat is-danger" href="${ctx}${bookingListPath}?bookingDate=${statsDate}&status=CANCELLED">
                 <span class="bk-stat-label">Đã hủy</span><strong>${todayStats['CANCELLED']}</strong>
             </a>
         </div>
+        </c:otherwise>
+        </c:choose>
 
         <!-- Bo loc: chon la loc ngay -->
         <div class="card bk-filter-card">

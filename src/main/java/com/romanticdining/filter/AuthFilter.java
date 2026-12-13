@@ -59,7 +59,15 @@ public class AuthFilter implements Filter {
         }
 
         req.setAttribute("brandName", com.romanticdining.service.RestaurantSpaceService.getPrimaryRestaurantName());
-        req.setAttribute("brandImageUrl", com.romanticdining.service.RestaurantSpaceService.getPrimaryRestaurantFeaturedImage());
+        String brandImage = com.romanticdining.service.RestaurantSpaceService.getPrimaryRestaurantFeaturedImage();
+        req.setAttribute("brandImageUrl", brandImage);
+        // Anh chinh co the la video (.mp4...) -> khong dung lam anh dang nhap
+        String brandStill = brandImage != null && brandImage.toLowerCase().matches(".*\\.(mp4|webm|mov|m4v|ogg)(\\?.*)?$") ? null : brandImage;
+        // Anh trang dang nhap (doi o Cau hinh nha hang): banner trong the + anh nen; chua dat -> dung anh dai dien nha hang
+        String loginBanner = com.romanticdining.dao.SystemParameterDAO.get("login_banner_url");
+        String loginBg = com.romanticdining.dao.SystemParameterDAO.get("login_background_url");
+        req.setAttribute("loginBannerUrl", loginBanner != null ? loginBanner : brandStill);
+        req.setAttribute("loginBackgroundUrl", loginBg != null ? loginBg : (loginBanner != null ? loginBanner : brandStill));
 
         User portalUser = SessionKeys.resolvePortalUser(req);
         req.setAttribute(SessionKeys.CURRENT_USER, portalUser);

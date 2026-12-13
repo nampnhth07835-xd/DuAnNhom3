@@ -118,6 +118,47 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Anh trang dang nhap cua khach: banner trong the + anh nen ca trang -->
+            <div class="card">
+                <div class="card-header"><h3 class="mb-0">Ảnh trang đăng nhập</h3></div>
+                <div class="card-body">
+                    <p class="text-muted" style="font-size: 0.84rem; margin-top: 0;">Banner là ảnh trong thẻ bên trái khung đăng nhập; ảnh nền phủ toàn trang (có lớp màu tối để chữ dễ đọc). Chưa đặt riêng thì dùng ảnh đại diện nhà hàng.</p>
+                    <div class="grid grid-2" style="gap: 14px;">
+                        <c:forEach var="kind" items="banner,background">
+                            <c:set var="cur" value="${kind == 'banner' ? loginBannerCustom : loginBgCustom}"/>
+                            <c:set var="shown" value="${not empty cur ? cur : (empty restaurant.featuredImageUrl or restaurant.featuredImageUrl.toLowerCase().matches('.*[.](mp4|webm|mov|m4v|ogg)$') ? '' : restaurant.featuredImageUrl)}"/>
+                            <div style="border: 1px solid var(--color-border); border-radius: 12px; padding: 10px; display: grid; gap: 8px; align-content: start;">
+                                <strong style="font-size: 0.88rem;">${kind == 'banner' ? 'Banner (ảnh trong thẻ)' : 'Ảnh nền trang'}
+                                    <span class="badge ${not empty cur ? 'badge-gold' : 'badge-neutral'}" style="margin-left: 4px;">${not empty cur ? 'Ảnh riêng' : 'Theo ảnh đại diện'}</span></strong>
+                                <div style="border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; background: #360E1D;">
+                                    <c:if test="${not empty shown}">
+                                        <img src="${shown.startsWith('http') ? shown : ctx.concat(shown)}" alt="${kind == 'banner' ? 'Banner đăng nhập' : 'Ảnh nền đăng nhập'}"
+                                             style="width: 100%; height: 100%; object-fit: cover; display: block;${kind == 'background' ? ' filter: brightness(.55);' : ''}">
+                                    </c:if>
+                                </div>
+                                <form method="post" action="${ctx}/admin/restaurants/detail" enctype="multipart/form-data" style="display: grid; gap: 6px;">
+                                    <input type="hidden" name="action" value="setLoginImage">
+                                    <input type="hidden" name="kind" value="${kind}">
+                                    <input type="hidden" name="restaurantId" value="${restaurant.restaurantId}">
+                                    <input name="mediaFile" type="file" accept="image/*" class="form-control" style="padding: 6px;">
+                                    <input name="mediaUrl" type="text" class="form-control" placeholder="Hoặc nhập URL ảnh...">
+                                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-upload"></i> Đổi ${kind == 'banner' ? 'banner' : 'ảnh nền'}</button>
+                                </form>
+                                <c:if test="${not empty cur}">
+                                    <form method="post" action="${ctx}/admin/restaurants/detail" data-confirm="Bỏ ảnh riêng và dùng lại ảnh đại diện nhà hàng?">
+                                        <input type="hidden" name="action" value="setLoginImage">
+                                        <input type="hidden" name="kind" value="${kind}">
+                                        <input type="hidden" name="reset" value="1">
+                                        <input type="hidden" name="restaurantId" value="${restaurant.restaurantId}">
+                                        <button type="submit" class="btn btn-ghost btn-sm" style="width: 100%;"><i class="fa-solid fa-rotate-left"></i> Dùng ảnh đại diện</button>
+                                    </form>
+                                </c:if>
+                            </div>
+                        </c:forEach>
+                    </div>
+                </div>
+            </div>
         </div>
     </main>
 </div>

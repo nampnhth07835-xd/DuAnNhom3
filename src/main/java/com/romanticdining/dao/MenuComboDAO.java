@@ -709,6 +709,17 @@ public class MenuComboDAO extends BaseDAO {
         });
     }
 
+    /** Tong so luong mon dang khai bao trong combo (SUM quantity cua combo_details). */
+    public int sumComboDetailQuantity(int comboId) throws SQLException {
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT ISNULL(SUM([quantity]), 0) FROM [combo_details] WHERE [combo_id] = ?")) {
+            ps.setInt(1, comboId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
     public void addComboDetail(int comboId, int itemId, int quantity, boolean optionalSwap, int actorStaffId)
             throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
@@ -723,6 +734,33 @@ public class MenuComboDAO extends BaseDAO {
             syncComboItemsCount(conn, comboId);
             logStaffAudit(conn, actorStaffId, "UPDATE", "combo_details", comboId,
                     "Thêm món #" + itemId + " (x" + quantity + ") vào Combo #" + comboId);
+        });
+    }
+
+    /**
+     * Thay toan bo chi tiet mon cua combo bang danh sach moi (tu form Sua combo: moi o = 1 mon {itemId, quantity, swap}),
+     * roi dong bo total_items_count = tong so luong. combo_details khong bi bang nao tham chieu (FK) nen xoa / chen lai an toan.
+     */
+    public void replaceComboDetails(int comboId, List<int[]> rows, int actorStaffId) throws SQLException {
+        DBContext.executeInTransactionVoid(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [combo_details] WHERE [combo_id] = ?")) {
+                ps.setInt(1, comboId);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "INSERT INTO [combo_details] ([combo_id], [item_id], [quantity], [is_optional_swap]) VALUES (?, ?, ?, ?)")) {
+                for (int[] r : rows) {
+                    ps.setInt(1, comboId);
+                    ps.setInt(2, r[0]);
+                    ps.setInt(3, r[1]);
+                    ps.setBoolean(4, r[2] == 1);
+                    ps.addBatch();
+                }
+                if (!rows.isEmpty()) ps.executeBatch();
+            }
+            syncComboItemsCount(conn, comboId);
+            logStaffAudit(conn, actorStaffId, "UPDATE", "combo_details", comboId,
+                    "Cập nhật danh sách món của Combo #" + comboId + " (" + rows.size() + " dòng)");
         });
     }
 

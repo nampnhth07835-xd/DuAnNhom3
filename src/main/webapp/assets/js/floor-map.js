@@ -822,8 +822,17 @@
             scroller.appendChild(grid);
             wrap.appendChild(scroller);
             // Cuon toi gio hien tai / gio dang xem
+            // Ngay khac hom nay: cuon toi don som nhat trong ngay (khong de don buoi sang bi khuat ben trai)
+            var firstMin = null;
+            list.forEach(function (t) {
+                (t.schedule || []).forEach(function (s) {
+                    if (s.startMin == null || s.status === 'CANCELLED') return;
+                    if (firstMin == null || s.startMin < firstMin) firstMin = s.startMin;
+                });
+            });
             setTimeout(function () {
-                var focus = nowMin != null ? nowMin : toMin(options.mapTime || data.mapTime, openMin);
+                var focus = nowMin != null ? nowMin
+                    : (firstMin != null ? Math.max(openMin, firstMin) : toMin(options.mapTime || data.mapTime, openMin));
                 if (focus < openMin) focus += 1440;
                 scroller.scrollLeft = Math.max(0, (focus - openMin) * pxPerMin - 160);
             }, 0);

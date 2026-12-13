@@ -71,6 +71,8 @@
                             <div class="form-group">
                                 <label class="form-label" for="wlPhone">Số điện thoại <span class="required">*</span></label>
                                 <input id="wlPhone" name="phone" class="form-control" maxlength="15" required pattern="0[0-9]{9}" title="Nhập 10 chữ số bắt đầu bằng 0 (VD: 0901234567)" value="${fn:escapeXml(param.phone)}" placeholder="0901234567" inputmode="tel">
+                                <%-- SDT trung tai khoan khach -> tu chon tai khoan (ten theo tai khoan); SDT dang giu so cho -> bao trung --%>
+                                <div id="wlAccount" style="display: none; margin-top: 6px; font-size: .8rem; padding: 7px 10px; border-radius: 8px;"></div>
                             </div>
                             <div class="form-group">
                                 <label class="form-label" for="wlGuests">Số khách <span class="required">*</span></label>
@@ -144,7 +146,7 @@
                             <c:if test="${e.status == 'WAITING'}">
                                 <c:set var="anyWaiting" value="true"/>
                                 <div class="wl-ticket ${e.priority ? 'prio' : ''} ${e.callCount > 0 ? 'called' : ''}" data-id="${e.id}"
-                                     data-code="<c:out value='${e.ticketCode}'/>" data-name="<c:out value='${e.customerName}'/>" data-guests="${e.guestCount}">
+                                     data-code="<c:out value='${e.ticketCode}'/>" data-name="<c:out value='${e.customerName}'/>" data-guests="${e.guestCount}" data-phone="<c:out value='${e.phone}'/>">
                                     <div class="wl-code">
                                         <c:if test="${e.priority}">★</c:if><c:out value="${e.ticketCode}"/>
                                         <small>#${e.position} · ${e.waitedMin}'</small>
@@ -430,8 +432,71 @@
             if (typeof App !== 'undefined' && App.toast) App.toast('Số điện thoại không hợp lệ (10 chữ số, VD: 0901234567).', 'error');
             return false;
         }
+        var dup = waitingByPhone(phone);
+        if (dup) {
+            if (typeof App !== 'undefined' && App.toast) App.toast('SĐT ' + phone + ' đang giữ số ' + dup.code + ' (khách ' + dup.name + '). Mỗi số điện thoại chỉ lấy 1 số chờ.', 'error');
+            return false;
+        }
         return true;
     };
+
+    /** Phieu dang cho cua SDT nay tren trang (moi SDT chi giu 1 so). */
+    function waitingByPhone(phone) {
+        var cards = document.querySelectorAll('.wl-ticket[data-phone]');
+        for (var i = 0; i < cards.length; i++) {
+            if ((cards[i].getAttribute('data-phone') || '').replace(/\s+/g, '') === phone) {
+                return { code: cards[i].getAttribute('data-code'), name: cards[i].getAttribute('data-name') };
+            }
+        }
+        return null;
+    }
+
+    // Nhap SDT: trung so dang cho -> bao ngay; trung tai khoan khach -> chon tai khoan do (ten lay theo tai khoan)
+    (function () {
+        var pn = document.getElementById('wlPhone'), nm = document.getElementById('wlName'), box = document.getElementById('wlAccount');
+        if (!pn || !nm || !box) return;
+        var seq = 0, autoName = false;
+        function show(html, bg, color) {
+            box.innerHTML = html; box.style.background = bg; box.style.color = color; box.style.display = '';
+        }
+        function hide() { box.style.display = 'none'; box.innerHTML = ''; }
+        function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+        function releaseName() {
+            if (autoName) { nm.readOnly = false; nm.value = ''; autoName = false; }
+        }
+        async function check() {
+            var phone = pn.value.replace(/\s+/g, '');
+            if (!/^0\d{9}$/.test(phone)) { hide(); releaseName(); return; }
+            var dup = waitingByPhone(phone);
+            if (dup) {
+                show('<i class="fa-solid fa-triangle-exclamation"></i> SĐT này đang giữ số <strong>' + esc(dup.code) + '</strong> (khách ' + esc(dup.name)
+                    + '). Mỗi số điện thoại chỉ lấy 1 số chờ.', '#FEF2F2', '#B91C1C');
+                return;
+            }
+            var my = ++seq;
+            try {
+                var res = await fetch('${ctx}${portalBase}/bookings/customer-lookup?check=1&email=&phone=' + encodeURIComponent(phone), { headers: { 'Accept': 'application/json' } });
+                var json = await res.json();
+                if (my !== seq || !json.success) return;
+                var d = json.data || {};
+                if (d.registered && d.fullName) {
+                    nm.value = d.fullName; nm.readOnly = true; autoName = true;
+                    var html = '<i class="fa-solid fa-user-check"></i> Đã có tài khoản khách: <strong>' + esc(d.fullName) + '</strong>. Phiếu chờ và đơn khi vào bàn sẽ gắn vào tài khoản này.';
+                    if (d.openBooking) html += '<br><i class="fa-solid fa-circle-exclamation"></i> Khách đang có đơn <strong>' + esc(d.openBooking.bookingCode) + '</strong>: nếu đến theo đơn đó, cấp số ưu tiên ở mục bên dưới.';
+                    show(html, '#F0FDF4', '#166534');
+                } else if (d.staffAccount) {
+                    releaseName();
+                    show('<i class="fa-solid fa-circle-exclamation"></i> SĐT này thuộc tài khoản nhân viên, vui lòng dùng SĐT của khách.', '#FFFBEB', '#B45309');
+                } else {
+                    releaseName();
+                    hide();
+                }
+            } catch (e) { /* may chu se kiem tra lai khi cap so */ }
+        }
+        pn.addEventListener('input', check);
+        pn.addEventListener('change', check);
+        if (pn.value) check();
+    })();
 
     // Chi hien bàn du cho cho so khach cua tung phieu
     document.querySelectorAll('.wl-ticket').forEach(function (card) {

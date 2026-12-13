@@ -234,8 +234,22 @@ public class AdminMenuComboServlet extends HttpServlet {
                 c.setPromoEndDate(ValidationUtil.parseDateOrNull(req.getParameter("promoEndDate")));
                 c.setDescription(req.getParameter("description"));
                 c.setStatus(req.getParameter("status"));
-                menuService.saveCombo(c, actor.getUserId());
-                FlashMessageUtil.setSuccess(req, "Đã lưu Combo cặp đôi & cấu hình ưu đãi thành công.");
+                // Danh sach mon trong form (moi o: detailItemId / detailQty / detailSwap cung thu tu); syncDetails=1 khi da chon mon
+                java.util.List<int[]> rows = null;
+                if ("1".equals(req.getParameter("syncDetails"))) {
+                    String[] ids = req.getParameterValues("detailItemId");
+                    String[] qtys = req.getParameterValues("detailQty");
+                    String[] swaps = req.getParameterValues("detailSwap");
+                    rows = new java.util.ArrayList<>();
+                    for (int i = 0; ids != null && i < ids.length; i++) {
+                        rows.add(new int[]{
+                                ValidationUtil.parseIntOrDefault(ids[i], 0),
+                                qtys != null && i < qtys.length ? ValidationUtil.parseIntOrDefault(qtys[i], 1) : 1,
+                                swaps != null && i < swaps.length && "1".equals(swaps[i]) ? 1 : 0});
+                    }
+                }
+                menuService.saveComboWithDetails(c, rows, actor.getUserId());
+                FlashMessageUtil.setSuccess(req, "Đã lưu Combo cặp đôi, danh sách món & cấu hình ưu đãi thành công.");
 
             // [VŨ - R208] Xóa Combo cặp đôi (chặn nếu đã có booking_menu_orders tham chiếu)
             } else if ("deleteCombo".equals(action)) {

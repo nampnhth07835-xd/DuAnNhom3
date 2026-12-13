@@ -5,6 +5,7 @@ import com.romanticdining.entity.RestaurantPolicy;
 import com.romanticdining.service.BusinessException;
 import com.romanticdining.service.RestaurantSpaceService;
 import com.romanticdining.util.FlashMessageUtil;
+import com.romanticdining.util.ValidationUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
@@ -42,6 +43,8 @@ public class AdminRestaurantServlet extends BaseAdminServlet {
             try {
                 Restaurant r = spaceService.getRestaurantById(id, null);
                 req.setAttribute("restaurant", r);
+                req.setAttribute("loginBannerCustom", com.romanticdining.dao.SystemParameterDAO.get("login_banner_url"));
+                req.setAttribute("loginBgCustom", com.romanticdining.dao.SystemParameterDAO.get("login_background_url"));
                 req.setAttribute("mediaList", spaceService.getRestaurantMedia(id));
                 req.setAttribute("policy", spaceService.getRestaurantPolicy(id));
                 forwardAdminView(req, resp, "/WEB-INF/views/admin/restaurant-detail.jsp", "restaurants",
@@ -115,6 +118,20 @@ public class AdminRestaurantServlet extends BaseAdminServlet {
                         actorId
                 );
                 FlashMessageUtil.setSuccess(req, "Đã thêm hình ảnh/video không gian nhà hàng.");
+
+            } else if ("setLoginImage".equals(action)) {
+                // Anh trang dang nhap cua khach: banner (anh trong the ben trai) hoac anh nen ca trang
+                boolean bg = "background".equals(req.getParameter("kind"));
+                String key = bg ? "login_background_url" : "login_banner_url";
+                String label = bg ? "Ảnh nền trang đăng nhập" : "Ảnh banner trang đăng nhập";
+                String url = "1".equals(req.getParameter("reset")) ? "" : uploadMedia(req, "mediaFile", "media", "mediaUrl");
+                if (!"1".equals(req.getParameter("reset")) && ValidationUtil.isBlank(url)) {
+                    throw new BusinessException("Vui lòng chọn ảnh hoặc nhập URL ảnh.");
+                }
+                new com.romanticdining.dao.SystemParameterDAO().saveRaw(key, url, "Giao diện", label, actorId);
+                FlashMessageUtil.setSuccess(req, ValidationUtil.isBlank(url)
+                        ? "Đã bỏ " + label.toLowerCase() + " riêng (dùng lại ảnh đại diện nhà hàng)."
+                        : "Đã cập nhật " + label.toLowerCase() + ".");
 
             } else if ("deleteMedia".equals(action)) {
                 Integer mediaId = getIntOrNull(req, "mediaId");

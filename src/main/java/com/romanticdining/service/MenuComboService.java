@@ -530,7 +530,7 @@ public class MenuComboService {
     }
 
     // [VŨ - R208 & R213] Kiểm tra hợp lệ giá gốc, giá khuyến mãi (< giá gốc), khoảng ngày KM -> lưu couple_combos
-    public void saveCombo(CoupleCombo combo, int actorStaffId) throws SQLException {
+    public int saveCombo(CoupleCombo combo, int actorStaffId) throws SQLException {
         if (combo.getRestaurantId() <= 0 || ValidationUtil.isBlank(combo.getComboName())) {
             throw new BusinessException("Vui lòng chọn nhà hàng và nhập tên Combo.");
         }
@@ -565,7 +565,35 @@ public class MenuComboService {
         combo.setComboType(ValidationUtil.isBlank(combo.getComboType()) ? "SPECIAL" : combo.getComboType().trim().toUpperCase());
         if (combo.getTotalItemsCount() <= 0) combo.setTotalItemsCount(3);
         if (ValidationUtil.isBlank(combo.getStatus())) combo.setStatus("ACTIVE");
-        dao.saveCombo(combo, actorStaffId);
+        return dao.saveCombo(combo, actorStaffId);
+    }
+
+    /** Tong so mon toi da cua 1 combo (moi o trong danh sach chi tiet = 1 mon). */
+    public static final int MAX_COMBO_ITEMS = 10;
+
+    /**
+     * Luu combo + danh sach mon tu form Sua combo (1 giao dich cho phan chi tiet).
+     * rows: {itemId, quantity, swap(0/1)}; null = form khong gui danh sach (giu nguyen chi tiet cu).
+     */
+    public int saveComboWithDetails(CoupleCombo combo, List<int[]> rows, int actorStaffId) throws SQLException {
+        if (rows != null) {
+            int total = 0;
+            for (int[] r : rows) {
+                if (r[0] <= 0 || r[1] <= 0) throw new BusinessException("Mỗi ô trong danh sách món phải chọn món và số lượng ≥ 1.");
+                MenuItem mi = dao.findMenuItemById(r[0]);
+                if (mi == null || mi.getRestaurantId() != combo.getRestaurantId()) {
+                    throw new BusinessException("Món #" + r[0] + " không thuộc thực đơn của nhà hàng.");
+                }
+                total += r[1];
+            }
+            if (total > MAX_COMBO_ITEMS) throw new BusinessException("Combo tối đa " + MAX_COMBO_ITEMS + " món (đang chọn " + total + ").");
+            if (total > 0) combo.setTotalItemsCount(total);
+        } else if (combo.getTotalItemsCount() > MAX_COMBO_ITEMS) {
+            throw new BusinessException("Combo tối đa " + MAX_COMBO_ITEMS + " món.");
+        }
+        int id = saveCombo(combo, actorStaffId);
+        if (rows != null && !rows.isEmpty()) dao.replaceComboDetails(id, rows, actorStaffId);
+        return id;
     }
 
     public void deleteCombo(int comboId, int actorStaffId) throws SQLException {
@@ -587,6 +615,10 @@ public class MenuComboService {
             throws SQLException {
         if (comboId <= 0 || itemId <= 0 || quantity <= 0) {
             throw new BusinessException("Thông tin món trong Combo không hợp lệ.");
+        }
+        int current = dao.sumComboDetailQuantity(comboId);
+        if (current + quantity > MAX_COMBO_ITEMS) {
+            throw new BusinessException("Combo tối đa " + MAX_COMBO_ITEMS + " món (đang có " + current + ").");
         }
         dao.addComboDetail(comboId, itemId, quantity, optionalSwap, actorStaffId);
     }

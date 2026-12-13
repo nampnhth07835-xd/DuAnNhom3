@@ -183,8 +183,19 @@ public class WaitlistServlet extends BaseAdminServlet {
                 throw new BusinessException("Số điện thoại khách không hợp lệ (VD: 0901234567) - cần để tạo đơn khi khách vào bàn.");
             }
             if (guests < 1 || guests > 30) throw new BusinessException("Số khách phải từ 1 đến 30.");
+            // Moi SDT chi giu 1 so dang cho (tranh cap trung phieu cho cung 1 khach)
+            Map<String, Object> dup = waitlistDAO.findWaitingByPhone(phone.trim());
+            if (dup != null) {
+                throw new BusinessException("SĐT " + phone.trim() + " đang giữ số " + dup.get("ticketCode")
+                        + " (khách " + dup.get("customerName") + ") chưa vào bàn. Mỗi số điện thoại chỉ lấy 1 số chờ; "
+                        + "muốn đổi số khách / ghi chú hãy bỏ phiếu cũ rồi cấp lại.");
+            }
             // Moi tai khoan chi giu 1 don dang hoat dong: SDT da co don mo thi luc xep ban se loi -> bao ngay khi lay so
             com.romanticdining.entity.User owner = new com.romanticdining.dao.UserDAO().findByPhone(phone.trim());
+            if (owner != null && owner.isCustomer() && !ValidationUtil.isBlank(owner.getFullName())) {
+                // SDT trung tai khoan khach -> phieu (va don khi vao ban) gan vao tai khoan do, dung ten trong tai khoan
+                name = owner.getFullName().trim();
+            }
             if (owner != null) {
                 Map<String, Object> open = bookingDAO.findOpenBookingSummary(owner.getUserId());
                 if (open != null) {

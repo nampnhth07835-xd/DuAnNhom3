@@ -200,14 +200,20 @@ public class AdminBookingServlet extends BaseAdminServlet {
             } catch (SQLException linkEx) {
                 LOGGER.warn("Load booking link codes failed: {}", linkEx.getMessage());
             }
-            // So lieu nhanh cua hom nay (khong phu thuoc bo loc)
-            java.util.List<com.romanticdining.entity.Booking> todayAll = bookingService.findAllAdminBookings(null, null, today);
+            // So lieu nhanh theo ngay dang xem (mac dinh hom nay; bam ngay tu Lich thang -> so lieu cua ngay do).
+            // Ngay da qua chi con y nghia Hoan tat / Da huy -> trang hien dang gon (statsPast).
+            LocalDate statsDate = bookingDate != null ? bookingDate : today;
+            java.util.List<com.romanticdining.entity.Booking> dayAll = bookingService.findAllAdminBookings(null, null, statsDate);
             java.util.Map<String, Long> todayStats = new java.util.LinkedHashMap<>();
-            todayStats.put("total", (long) todayAll.size());
+            todayStats.put("total", (long) dayAll.size());
             for (String st : new String[]{"PENDING", "CONFIRMED", "ARRIVED", "COMPLETED", "CANCELLED"}) {
-                todayStats.put(st, todayAll.stream().filter(b -> st.equalsIgnoreCase(b.getBookingStatus())).count());
+                todayStats.put(st, dayAll.stream().filter(b -> st.equalsIgnoreCase(b.getBookingStatus())).count());
             }
             req.setAttribute("todayStats", todayStats);
+            req.setAttribute("statsDate", statsDate);
+            req.setAttribute("statsIsToday", statsDate.equals(today));
+            req.setAttribute("statsPast", statsDate.isBefore(today));
+            req.setAttribute("statsDateLabel", statsDate.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
         } catch (SQLException ex) {
             LOGGER.error("Admin booking list error", ex);
             FlashMessageUtil.setError(req, "Không thể tải danh sách đơn đặt bàn.");

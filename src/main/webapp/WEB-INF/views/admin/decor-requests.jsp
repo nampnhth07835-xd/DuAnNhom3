@@ -17,7 +17,6 @@
                 <a href="${ctx}/admin/decor/requests?status=REJECTED" class="btn btn-sm ${statusFilter == 'REJECTED' ? 'btn-primary' : 'btn-ghost'}">Từ chối</a>
             </div>
             <div class="flex gap-sm">
-                <a href="${ctx}/admin/themes" class="btn btn-ghost btn-sm">&larr; Quản lý chủ đề</a>
                 <a href="${ctx}/admin/decor" class="btn btn-outline btn-sm">&larr; Dịch vụ &amp; phong cách</a>
             </div>
         </div>

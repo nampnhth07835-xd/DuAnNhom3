@@ -210,6 +210,35 @@ public class SystemParameterDAO extends BaseDAO {
         invalidate();
     }
 
+    /**
+     * Luu 1 gia tri khong nam trong DEFINITIONS (vd. anh trang dang nhap - doi o trang Cau hinh nha hang,
+     * khong hien tren trang Tham so). Gia tri rong = xoa (quay ve mac dinh).
+     */
+    public void saveRaw(String key, String value, String group, String label, int actorStaffId) throws SQLException {
+        String v = value == null ? "" : value.trim();
+        if (v.length() > 500) throw new IllegalArgumentException("Đường dẫn quá dài (tối đa 500 ký tự).");
+        DBContext.executeInTransactionVoid(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    MERGE [system_parameters] AS t
+                    USING (SELECT ? AS k) AS s ON t.[param_key] = s.k
+                    WHEN MATCHED THEN UPDATE SET [param_value] = ?, [updated_at] = SYSDATETIME()
+                    WHEN NOT MATCHED THEN INSERT ([param_key], [param_value], [param_group], [label], [value_type], [updated_at])
+                         VALUES (?, ?, ?, ?, 'STRING', SYSDATETIME());
+                    """)) {
+                ps.setString(1, key);
+                ps.setNString(2, v);
+                ps.setString(3, key);
+                ps.setNString(4, v);
+                ps.setNString(5, group);
+                ps.setNString(6, label);
+                ps.executeUpdate();
+            }
+            logStaffAudit(conn, actorStaffId, "UPDATE", "system_parameters", 0,
+                    (v.isEmpty() ? "Bỏ " : "Cập nhật ") + label);
+        });
+        invalidate();
+    }
+
     // ------------------------------------------------------------------ Doc nhanh co cache
 
     public static void invalidate() {

@@ -60,7 +60,7 @@
     @media (max-width: 1100px) { .fm-layout { grid-template-columns: 1fr; } .fm-panel { position: static; } }
 </style>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261213c"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261213d"></script>
 <script>
 (function () {
     const CTX = '${ctx}';

@@ -85,6 +85,22 @@ public class WaitlistDAO extends BaseDAO {
         }
     }
 
+    /** Phieu dang cho (WAITING) hom nay cua SDT nay, null neu khong co - moi SDT chi giu 1 so cho. */
+    public Map<String, Object> findWaitingByPhone(String phone) throws SQLException {
+        if (phone == null || phone.isBlank()) return null;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(SELECT_BASE + """
+                     WHERE w.[status] = 'WAITING' AND w.[phone_number] = ?
+                       AND CAST(w.[created_at] AS DATE) = CAST(GETDATE() AS DATE)
+                     ORDER BY w.[created_at] ASC
+                     """)) {
+            ps.setString(1, phone.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? map(rs) : null;
+            }
+        }
+    }
+
     /** Lay so moi. Tra ve {id, ticketCode}. So danh rieng cho hang thuong (W) va hang uu tien (P), lai tu 01 moi ngay. */
     public Map<String, Object> create(String name, String phone, int guests, String note, Integer priorityBookingId)
             throws SQLException {

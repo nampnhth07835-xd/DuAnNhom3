@@ -50,6 +50,7 @@
         </div>
     </div>
 </footer>
+<script src="${ctx}/assets/js/image-lightbox.js?v=20261214c" defer></script>
 <script src="${ctx}/assets/js/app.js?v=20261213s"></script>
 <script src="${ctx}/assets/js/validation.js?v=20261206f"></script>
 <script src="${ctx}/assets/js/ui-controls.js?v=20261213c"></script>

@@ -128,7 +128,7 @@
         </c:if>
 
         <%-- [VŨ - R207, R208, R210, R211, R212, R213, R215] Thanh lọc tổng hợp & các nút thao tác nhanh (Thêm món, Tạo Combo, Thêm khung giờ, Reset đầu ngày, Job Combo, Xuất Excel/PDF, Import Excel) --%>
-        <div class="card mb-3">
+        <div class="card mb-3" style="overflow: visible;"><%-- visible: menu tha xuong "Xuat / nhap file" khong bi cat --%>
             <div class="card-body">
                 <form method="get" action="${ctx}/admin/menu" class="flex flex-wrap gap-sm mb-2" style="align-items: center;">
                     <span class="badge badge-primary" style="padding: 8px 12px; font-size: 0.82rem;">
@@ -161,7 +161,6 @@
                 <div class="flex flex-wrap gap-sm" style="padding-top: 10px; border-top: 1px solid var(--color-border);">
                     <button type="button" class="btn btn-primary btn-sm" onclick="openMenuModal()"><i class="fa-solid fa-plus"></i> Thêm món ăn</button>
                     <button type="button" class="btn btn-gold btn-sm" onclick="openComboModal()"><i class="fa-solid fa-plus"></i> Tạo combo &amp; ưu đãi</button>
-                    <button type="button" class="btn btn-outline btn-sm" onclick="openSlotModal()"><i class="fa-regular fa-clock"></i> Thêm khung giờ</button>
 
                     <!-- R211: Daily Bulk Availability Reset -->
                     <form method="post" action="${ctx}/admin/menu" style="display: inline;" data-confirm="Bật phục vụ lại cho toàn bộ món đang tạm ngưng vào đầu ngày mới?">
@@ -176,21 +175,29 @@
                         <button type="submit" class="btn btn-outline btn-sm" title="Gỡ ưu đãi quá hạn & kiểm tra trạng thái món trong Combo"><i class="fa-solid fa-robot"></i> Chạy job combo</button>
                     </form>
 
-                    <!-- R212: Export Excel / PDF / Print -->
-                    <a href="${ctx}/admin/menu?action=exportExcel" class="btn btn-success btn-sm">
-                        <i class="fa-solid fa-file-excel"></i> Xuất Excel
-                    </a>
-                    <a href="${ctx}/admin/menu?action=exportPdf" class="btn btn-outline btn-sm">
-                        <i class="fa-solid fa-file-pdf"></i> Xuất PDF (.pdf)
-                    </a>
-                    <a href="${ctx}/admin/menu?action=printMenu" target="_blank" class="btn btn-ghost btn-sm">
-                        <i class="fa-solid fa-print"></i> Bản in PDF
-                    </a>
-
-                    <!-- R215: Import Excel + Template -->
-                    <button type="button" class="btn btn-outline btn-sm" onclick="App.openModal('importExcelModal')">
-                        <i class="fa-solid fa-file-import"></i> Nhập Excel (món + combo)
-                    </button>
+                    <!-- R212 + R215: Xuat Excel / PDF / Ban in + Nhap Excel gom vao 1 nut tha xuong cho gon -->
+                    <details class="mc-file-menu" style="position: relative; display: inline-block;">
+                        <summary class="btn btn-outline btn-sm" style="list-style: none; cursor: pointer;">
+                            <i class="fa-solid fa-file-arrow-down"></i> Xuất / nhập file <i class="fa-solid fa-chevron-down" style="font-size: .7rem;"></i>
+                        </summary>
+                        <div class="dropdown-panel open" style="left: 0; right: auto; top: calc(100% + 6px);">
+                            <a class="dropdown-item" href="${ctx}/admin/menu?action=exportExcel"><i class="fa-solid fa-file-excel" style="color: #15803D;"></i> Xuất Excel (.xlsx)</a>
+                            <a class="dropdown-item" href="${ctx}/admin/menu?action=exportPdf"><i class="fa-solid fa-file-pdf" style="color: #B91C1C;"></i> Xuất PDF (.pdf)</a>
+                            <a class="dropdown-item" href="${ctx}/admin/menu?action=printMenu" target="_blank"><i class="fa-solid fa-print"></i> Bản in PDF</a>
+                            <div class="dropdown-divider"></div>
+                            <button type="button" class="dropdown-item" style="width: 100%; border: 0; background: none; cursor: pointer; text-align: left;"
+                                    onclick="this.closest('details').open = false; App.openModal('importExcelModal')"><i class="fa-solid fa-file-import"></i> Nhập Excel (món + combo)</button>
+                        </div>
+                    </details>
+                    <style>
+                        .mc-file-menu summary::-webkit-details-marker { display: none; }
+                        .mc-file-menu:not([open]) .dropdown-panel { display: none; }
+                    </style>
+                    <script>
+                        document.addEventListener('click', function (e) {
+                            document.querySelectorAll('details.mc-file-menu[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
+                        });
+                    </script>
                 </div>
             </div>
         </div>
@@ -340,6 +347,7 @@
                                                 data-name="<c:out value='${cb.comboName}'/>"
                                                 data-type="<c:out value='${cb.comboType}'/>"
                                                 data-count="${cb.totalItemsCount}"
+                                                data-details="<c:forEach var="cd" items="${cb.details}" varStatus="ds">${cd.itemId}:${cd.quantity}:${cd.optionalSwap ? 1 : 0}${ds.last ? '' : ';'}</c:forEach>"
                                                 data-price="${cb.comboPrice}"
                                                 data-promo="${cb.promotionalPrice}"
                                                 data-occasion="<c:out value='${cb.occasionTag}'/>"
@@ -623,9 +631,49 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">Tổng số món</label>
-                        <input id="cItemsCount" name="totalItemsCount" type="number" min="1" value="4" class="form-control">
+                        <input id="cItemsCount" name="totalItemsCount" type="number" min="1" max="10" value="4" class="form-control" title="Mỗi món là 1 ô trong danh sách chi tiết bên dưới (tối đa 10)">
                     </div>
                 </div>
+                <%-- Chi tiet mon: moi o = 1 mon (so o theo "Tong so mon", toi da 10); bam "Chon mon" -> danh sach mon le --%>
+                <div class="form-group" id="cDetailBox">
+                    <label class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
+                        <span>Danh sách chi tiết món</span>
+                        <small class="text-muted" id="cDetailHint">Tăng "Tổng số món" để thêm ô · tối đa 10 món</small>
+                    </label>
+                    <input type="hidden" id="cSyncDetails" name="syncDetails" value="0">
+                    <div id="cDetailRows" class="cd-rows"></div>
+                    <div id="cPicker" class="cd-picker" hidden>
+                        <div style="display: flex; gap: 6px; margin-bottom: 6px;">
+                            <input id="cPickerSearch" type="search" class="form-control" placeholder="Tìm món lẻ..." style="min-height: 32px; padding: 4px 10px; font-size: .84rem;" data-no-hint>
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="comboPickerClose()">Đóng</button>
+                        </div>
+                        <div id="cPickerList" class="cd-picker-list">
+                            <c:forEach var="mi" items="${allMenuItems}">
+                                <button type="button" class="cd-pick" data-id="${mi.itemId}" data-rest="${mi.restaurantId}"
+                                        data-name="<c:out value='${mi.itemName}'/>" data-status="<c:out value='${mi.status}'/>">
+                                    <span class="cd-pick-name"><c:out value="${mi.itemName}"/></span>
+                                    <span class="cd-pick-meta"><c:out value="${CodeLabels.of(mi.category)}"/> · <fmt:formatNumber value="${mi.unitPrice}" type="number" groupingUsed="true"/> đ<c:if test="${mi.status == 'OUT_OF_STOCK'}"> · <span style="color: var(--color-danger);">Tạm ngưng</span></c:if></span>
+                                </button>
+                            </c:forEach>
+                        </div>
+                    </div>
+                </div>
+                <style>
+                    .cd-rows { display: grid; gap: 6px; }
+                    .cd-row { display: grid; grid-template-columns: 26px 1fr 62px auto 28px; gap: 6px; align-items: center; padding: 6px 8px; border: 1px dashed var(--color-border); border-radius: 10px; }
+                    .cd-row.filled { border-style: solid; background: var(--color-surface-alt, #FBF7F4); }
+                    .cd-row .cd-no { font-size: .78rem; color: var(--color-text-muted, #888); text-align: center; }
+                    .cd-row .cd-choose { justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+                    .cd-row input[type=number] { min-height: 32px; padding: 4px 6px; }
+                    .cd-row label { font-size: .74rem; white-space: nowrap; margin: 0; }
+                    .cd-row .cd-del { border: 0; background: none; color: var(--color-danger); cursor: pointer; font-size: 1.1rem; }
+                    .cd-picker { margin-top: 8px; padding: 8px; border: 1px solid var(--color-border); border-radius: 10px; box-shadow: 0 8px 22px rgba(0,0,0,.08); background: var(--color-surface, #fff); }
+                    .cd-picker-list { max-height: 220px; overflow-y: auto; display: grid; gap: 4px; }
+                    .cd-pick { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; border: 1px solid transparent; border-radius: 8px; background: none; cursor: pointer; text-align: left; font-size: .84rem; }
+                    .cd-pick:hover { background: var(--color-surface-alt, #FBF7F4); border-color: var(--color-border); }
+                    .cd-pick[disabled] { opacity: .45; cursor: not-allowed; }
+                    .cd-pick-meta { color: var(--color-text-muted, #888); font-size: .76rem; white-space: nowrap; }
+                </style>
                 <div class="grid grid-2" style="gap: 10px;">
                     <div class="form-group">
                         <label class="form-label">Dịp đặc biệt</label>
@@ -779,6 +827,7 @@ function openComboModal() {
     document.getElementById('cStartDate').value = '';
     document.getElementById('cEndDate').value = '';
     document.getElementById('cDesc').value = '';
+    comboDetailsLoad('', 4);
     App.openModal('comboModal');
 }
 function editComboFromBtn(btn) {
@@ -798,8 +847,164 @@ function editComboFromBtn(btn) {
     document.getElementById('cStartDate').value = d.start || '';
     document.getElementById('cEndDate').value = d.end || '';
     document.getElementById('cDesc').value = d.desc || '';
+    comboDetailsLoad(d.details || '', Number(d.count) || 3);
     App.openModal('comboModal');
 }
+// ---- Danh sach chi tiet mon trong combo: moi o = 1 mon; "Tong so mon" = tong so luong cac o (toi da 10)
+var COMBO_MAX_ITEMS = 10;
+var comboRows = [];      // [{id, name, qty, swap}]  id = 0: o chua chon mon
+var comboPickRow = -1;
+function comboMenuItem(id) {
+    return document.querySelector('#cPickerList .cd-pick[data-id="' + id + '"]');
+}
+function comboTotal() {
+    return comboRows.reduce(function (s, r) { return s + (Number(r.qty) || 1); }, 0);
+}
+function comboDetailsLoad(spec, count) {
+    comboRows = [];
+    (spec || '').split(';').forEach(function (part) {
+        var p = part.split(':');
+        if (p.length < 2 || !Number(p[0])) return;
+        var b = comboMenuItem(p[0]);
+        comboRows.push({ id: Number(p[0]), name: b ? b.getAttribute('data-name') : ('Món #' + p[0]), qty: Number(p[1]) || 1, swap: p[2] === '1' });
+    });
+    if (!comboRows.length) {
+        var n = Math.max(1, Math.min(COMBO_MAX_ITEMS, Number(count) || 1));
+        for (var i = 0; i < n; i++) comboRows.push({ id: 0, name: '', qty: 1, swap: false });
+    }
+    comboPickerClose();
+    comboRender();
+}
+function comboRender() {
+    var box = document.getElementById('cDetailRows');
+    var pk = document.getElementById('cPicker');
+    if (pk && pk.parentNode === box) { pk.hidden = true; document.getElementById('cDetailBox').appendChild(pk); comboPickRow = -1; }
+    box.innerHTML = '';
+    comboRows.forEach(function (r, i) {
+        var row = document.createElement('div');
+        row.className = 'cd-row' + (r.id ? ' filled' : '');
+        var no = document.createElement('span'); no.className = 'cd-no'; no.textContent = (i + 1) + '.';
+        var choose = document.createElement('button');
+        choose.type = 'button'; choose.className = 'btn btn-sm cd-choose ' + (r.id ? 'btn-ghost' : 'btn-outline');
+        choose.innerHTML = r.id ? '' : '<i class="fa-solid fa-utensils"></i> Chọn món';
+        if (r.id) choose.textContent = r.name;
+        choose.title = r.id ? 'Bấm để đổi món' : 'Chọn món lẻ';
+        choose.addEventListener('click', function () { comboPickerOpen(i); });
+        var qty = document.createElement('input');
+        qty.type = 'number'; qty.min = '1'; qty.max = String(COMBO_MAX_ITEMS); qty.value = r.qty; qty.className = 'form-control';
+        qty.name = 'detailQty'; qty.setAttribute('data-no-hint', ''); qty.title = 'Số lượng';
+        qty.addEventListener('change', function () {
+            var v = Math.max(1, Number(qty.value) || 1);
+            var others = comboTotal() - r.qty;
+            if (others + v > COMBO_MAX_ITEMS) {
+                v = Math.max(1, COMBO_MAX_ITEMS - others);
+                if (typeof App !== 'undefined' && App.toast) App.toast('Combo tối đa ' + COMBO_MAX_ITEMS + ' món.', 'warning');
+            }
+            r.qty = v; comboRender();
+        });
+        var swapLbl = document.createElement('label');
+        var swap = document.createElement('input'); swap.type = 'checkbox'; swap.checked = r.swap;
+        swap.addEventListener('change', function () { r.swap = swap.checked; comboRender(); });
+        swapLbl.appendChild(swap); swapLbl.appendChild(document.createTextNode(' Đổi được'));
+        var del = document.createElement('button');
+        del.type = 'button'; del.className = 'cd-del'; del.title = 'Bỏ ô này'; del.innerHTML = '&times;';
+        del.addEventListener('click', function () {
+            comboRows.splice(i, 1);
+            if (!comboRows.length) comboRows.push({ id: 0, name: '', qty: 1, swap: false });
+            comboPickerClose(); comboRender();
+        });
+        var hid = document.createElement('input'); hid.type = 'hidden'; hid.name = 'detailItemId'; hid.value = r.id || '';
+        var hidSwap = document.createElement('input'); hidSwap.type = 'hidden'; hidSwap.name = 'detailSwap'; hidSwap.value = r.swap ? '1' : '0';
+        [no, choose, qty, swapLbl, del, hid, hidSwap].forEach(function (el) { row.appendChild(el); });
+        box.appendChild(row);
+    });
+    document.getElementById('cItemsCount').value = comboTotal();
+    var empty = comboRows.filter(function (r) { return !r.id; }).length;
+    document.getElementById('cDetailHint').textContent = empty
+        ? ('Còn ' + empty + ' ô chưa chọn món · tối đa ' + COMBO_MAX_ITEMS + ' món')
+        : ('Đủ ' + comboTotal() + ' món · tăng "Tổng số món" để thêm ô (tối đa ' + COMBO_MAX_ITEMS + ')');
+}
+// Doi "Tong so mon": tang -> them o trong; giam -> bo o trong cuoi / giam so luong o cuoi
+function comboCountChanged() {
+    var inp = document.getElementById('cItemsCount');
+    var target = Math.max(1, Math.min(COMBO_MAX_ITEMS, Number(inp.value) || 1));
+    if (Number(inp.value) > COMBO_MAX_ITEMS && typeof App !== 'undefined' && App.toast) App.toast('Combo tối đa ' + COMBO_MAX_ITEMS + ' món.', 'warning');
+    while (comboTotal() < target) comboRows.push({ id: 0, name: '', qty: 1, swap: false });
+    while (comboTotal() > target && comboRows.length) {
+        var emptyIdx = -1;
+        for (var i = comboRows.length - 1; i >= 0; i--) { if (!comboRows[i].id) { emptyIdx = i; break; } }
+        if (emptyIdx >= 0) { comboRows.splice(emptyIdx, 1); continue; }
+        var last = comboRows[comboRows.length - 1];
+        if (last.qty > 1) last.qty--; else comboRows.pop();
+    }
+    if (!comboRows.length) comboRows.push({ id: 0, name: '', qty: 1, swap: false });
+    comboPickerClose();
+    comboRender();
+}
+function comboPickerOpen(i) {
+    comboPickRow = i;
+    var picker = document.getElementById('cPicker');
+    var rest = document.getElementById('cRestId').value;
+    var taken = {};
+    comboRows.forEach(function (r, k) { if (r.id && k !== i) taken[r.id] = true; });
+    document.querySelectorAll('#cPickerList .cd-pick').forEach(function (b) {
+        var id = b.getAttribute('data-id');
+        b.hidden = rest && b.getAttribute('data-rest') !== String(rest);
+        b.disabled = !!taken[id];
+        b.title = taken[id] ? 'Món đã có trong combo (tăng số lượng ở ô đó)' : '';
+    });
+    var search = document.getElementById('cPickerSearch');
+    search.value = '';
+    comboPickerFilter();
+    var rowEl = document.getElementById('cDetailRows').children[i];
+    if (rowEl) rowEl.after(picker);
+    picker.hidden = false;
+    search.focus();
+}
+function comboPickerClose() {
+    var picker = document.getElementById('cPicker');
+    if (!picker) return;
+    picker.hidden = true;
+    document.getElementById('cDetailBox').appendChild(picker);
+    comboPickRow = -1;
+}
+function comboPickerFilter() {
+    var q = (document.getElementById('cPickerSearch').value || '').trim().toLowerCase();
+    var rest = document.getElementById('cRestId').value;
+    document.querySelectorAll('#cPickerList .cd-pick').forEach(function (b) {
+        var okRest = !rest || b.getAttribute('data-rest') === String(rest);
+        b.hidden = !okRest || (q && (b.getAttribute('data-name') || '').toLowerCase().indexOf(q) < 0);
+    });
+}
+document.addEventListener('DOMContentLoaded', function () {
+    var cnt = document.getElementById('cItemsCount');
+    if (!cnt) return;
+    cnt.addEventListener('change', comboCountChanged);
+    document.getElementById('cPickerSearch').addEventListener('input', comboPickerFilter);
+    document.getElementById('cPickerSearch').addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    document.querySelectorAll('#cPickerList .cd-pick').forEach(function (b) {
+        b.addEventListener('click', function () {
+            if (b.disabled || comboPickRow < 0 || !comboRows[comboPickRow]) return;
+            comboRows[comboPickRow].id = Number(b.getAttribute('data-id'));
+            comboRows[comboPickRow].name = b.getAttribute('data-name');
+            comboPickerClose();
+            comboRender();
+        });
+    });
+    // Luu: da chon it nhat 1 mon thi moi o phai co mon; chua chon o nao (combo cu chua khai bao mon) -> giu nguyen chi tiet cu
+    var form = cnt.closest('form');
+    form.addEventListener('submit', function (e) {
+        var empty = comboRows.filter(function (r) { return !r.id; }).length;
+        var filled = comboRows.length - empty;
+        if (filled > 0 && empty > 0) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (typeof App !== 'undefined' && App.toast) App.toast('Còn ' + empty + ' ô chưa chọn món. Bấm "Chọn món" hoặc bỏ ô đó (×).', 'error');
+            return;
+        }
+        document.getElementById('cSyncDetails').value = filled > 0 ? '1' : '0';
+    }, true);
+});
 // Tao combo moi: ngay uu dai khong duoc o qua khu. Sua combo cu: giu nguyen ngay da luu.
 function setComboNoPast(on) {
     ['cStartDate', 'cEndDate'].forEach(function (id) {

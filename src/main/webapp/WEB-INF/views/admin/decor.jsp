@@ -19,7 +19,6 @@
                 </button>
             </div>
             <div class="flex gap-sm">
-                <a href="${ctx}/admin/themes" class="btn btn-ghost btn-sm">&larr; Quản lý chủ đề</a>
                 <a href="${ctx}/admin/decor/requests" class="btn btn-outline btn-sm">
                     <i class="fa-solid fa-wand-sparkles"></i> Duyệt yêu cầu trang trí &rarr;
                 </a>

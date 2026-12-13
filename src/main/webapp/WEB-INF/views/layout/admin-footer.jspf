@@ -3,5 +3,6 @@
 <script src="${ctx}/assets/js/validation.js?v=20261206f"></script>
 <script src="${ctx}/assets/js/ui-controls.js?v=20261213c"></script>
 <script src="${ctx}/assets/js/form-enhance.js?v=20261213c"></script>
+<script src="${ctx}/assets/js/image-lightbox.js?v=20261214c" defer></script>
 </body>
 </html>

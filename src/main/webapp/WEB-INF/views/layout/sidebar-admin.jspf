@@ -91,20 +91,13 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
                 <a href="${ctx}/admin/themes" class="sidebar-link ${activeSidebar == 'themes' ? 'active' : ''}">
                     <i class="fa-solid fa-palette"></i> Chủ đề &amp; ảnh mẫu
                 </a>
-                <a href="${ctx}/admin/decor" class="sidebar-link ${activeSidebar == 'decor' ? 'active' : ''}">
+                <%-- Duyet mau trang tri nam trong trang Dich vu & trang tri (nut "Duyet yeu cau trang tri") --%>
+                <a href="${ctx}/admin/decor" class="sidebar-link ${activeSidebar == 'decor' or activeSidebar == 'decor-requests' ? 'active' : ''}">
                     <i class="fa-solid fa-wand-magic-sparkles"></i> Dịch vụ &amp; trang trí
                 </a>
-                <a href="${ctx}/admin/decor/requests" class="sidebar-link ${activeSidebar == 'decor-requests' ? 'active' : ''}">
-                    <i class="fa-solid fa-clipboard-check"></i> Duyệt mẫu trang trí
-                </a>
-                <a href="${ctx}/admin/cake_catalog/hien-thi" class="sidebar-link ${activeSidebar == 'cakes' ? 'active' : ''}">
-                    <i class="fa-solid fa-cake-candles"></i> Bánh kem
-                </a>
-                <a href="${ctx}/admin/custom_cake_management/hien-thi" class="sidebar-link ${activeSidebar == 'custom-cakes' ? 'active' : ''}">
-                    <i class="fa-solid fa-pen-ruler"></i> Đơn bánh thiết kế riêng
-                </a>
-                <a href="${ctx}/admin/gift_catalog/hien-thi" class="sidebar-link ${activeSidebar == 'gifts' ? 'active' : ''}">
-                    <i class="fa-solid fa-spa"></i> Hoa &amp; quà tặng
+                <%-- Banh kem, don banh thiet ke rieng, hoa & qua: 1 muc; trang Banh kem co tab sang 2 trang con lai --%>
+                <a href="${ctx}/admin/cake_catalog/hien-thi" class="sidebar-link ${activeSidebar == 'cakes' or activeSidebar == 'custom-cakes' or activeSidebar == 'gifts' ? 'active' : ''}">
+                    <i class="fa-solid fa-cake-candles"></i> Bánh, hoa &amp; quà
                 </a>
                 <a href="${ctx}/admin/menu" class="sidebar-link ${activeSidebar == 'menu' ? 'active' : ''}">
                     <i class="fa-solid fa-utensils"></i> Thực đơn &amp; combo
