@@ -28,6 +28,9 @@ public class SystemParameterDAO extends BaseDAO {
             new ParamDef("min_lead_minutes", "Đặt bàn & Thời gian", "Khách đặt online phải đặt trước giờ đến ít nhất (phút)",
                     "NUMBER", "30", 0, 1440, "Giờ đến sớm nhất khách chọn được = bây giờ + số phút này (để bếp, trang trí kịp chuẩn bị). "
                     + "0 = chỉ cần sau giờ hiện tại. Không áp dụng cho đặt nhanh tại quầy."),
+            new ParamDef("decor_lead_hours", "Đặt bàn & Thời gian", "Đơn có trang trí (chủ đề / bày trí bàn / phụ kiện) phải đặt trước giờ đến ít nhất (giờ)",
+                    "NUMBER", "3", 0, 72, "Thời gian đội trang trí cần để chuẩn bị bóng bay, hoa, set bàn. Áp dụng cho khách đặt online và Quản lý đặt hộ, "
+                    + "không áp dụng cho đặt nhanh tại quầy. 0 = chỉ theo thời gian đặt trước chung."),
             new ParamDef("max_advance_days", "Đặt bàn & Thời gian", "Số ngày tối đa khách được đặt trước",
                     "NUMBER", "10", 1, 365, "Giới hạn ngày xa nhất trên lịch đặt bàn."),
             new ParamDef("default_stay_hours", "Đặt bàn & Thời gian", "Thời lượng ngồi mặc định khi đặt tại quầy (giờ)",

@@ -22,6 +22,22 @@ import java.util.List;
 public class PaymentRefundDAO extends BaseDAO {
 
     /**
+     * Don vua duoc tu xac nhan (PENDING -> CONFIRMED vi da tra du coc) trong giao dich dang chay tren luong nay.
+     * Email xac nhan chi gui SAU khi giao dich commit (gui ben trong giao dich se doc phai du lieu chua commit / bi khoa).
+     */
+    private static final ThreadLocal<List<Integer>> JUST_CONFIRMED = ThreadLocal.withInitial(ArrayList::new);
+
+    private static void beginConfirmTracking() { JUST_CONFIRMED.get().clear(); }
+
+    /** Goi sau khi giao dich commit: gui email "dat ban thanh cong / da nhan coc" cho tung don vua duoc xac nhan. */
+    private static void flushConfirmedEmails(boolean committed) {
+        List<Integer> ids = new ArrayList<>(JUST_CONFIRMED.get());
+        JUST_CONFIRMED.get().clear();
+        if (!committed) return;
+        for (Integer id : ids) com.romanticdining.service.CustomerEmailService.depositConfirmed(id);
+    }
+
+    /**
      * Atomically inserts a payment into [booking_payments], recalculates remaining_amount in
      * [booking_bill_summaries], and auto-confirms a PENDING booking once payment is PAID.
      */
@@ -32,6 +48,19 @@ public class PaymentRefundDAO extends BaseDAO {
                              BigDecimal amount,
                              String paymentStatus,
                              Integer actorStaffId) throws SQLException {
+        beginConfirmTracking();
+        boolean committed = false;
+        try {
+            int id = recordPaymentTx(bookingId, paymentType, paymentMethod, transactionCode, amount, paymentStatus, actorStaffId);
+            committed = true;
+            return id;
+        } finally {
+            flushConfirmedEmails(committed);
+        }
+    }
+
+    private int recordPaymentTx(int bookingId, String paymentType, String paymentMethod, String transactionCode,
+                                BigDecimal amount, String paymentStatus, Integer actorStaffId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
             String insSql = """
                     INSERT INTO [booking_payments]
@@ -98,6 +127,17 @@ public class PaymentRefundDAO extends BaseDAO {
      * Updates an existing payment's status (PENDING -> PAID / FAILED) and syncs bill + booking status.
      */
     public void updatePaymentStatus(int paymentId, String newStatus, int actorStaffId) throws SQLException {
+        beginConfirmTracking();
+        boolean committed = false;
+        try {
+            updatePaymentStatusTx(paymentId, newStatus, actorStaffId);
+            committed = true;
+        } finally {
+            flushConfirmedEmails(committed);
+        }
+    }
+
+    private void updatePaymentStatusTx(int paymentId, String newStatus, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
             Integer bookingId = null;
             String oldStatus = null;
@@ -214,7 +254,21 @@ public class PaymentRefundDAO extends BaseDAO {
     }
 
     public BookingPayment confirmQrPaymentByCode(String txnCode) throws SQLException {
-        Integer confirmedId = DBContext.executeInTransaction(conn -> {
+        beginConfirmTracking();
+        boolean committed = false;
+        Integer confirmedId;
+        try {
+            confirmedId = confirmQrPaymentTx(txnCode);
+            committed = true;
+        } finally {
+            flushConfirmedEmails(committed);
+        }
+        // Doc lai sau khi commit (doc bang ket noi khac ben trong giao dich se bi khoa cho)
+        return confirmedId != null ? findPaymentById(confirmedId) : null;
+    }
+
+    private Integer confirmQrPaymentTx(String txnCode) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
             Integer paymentId = null;
             Integer bookingId = null;
             String currentStatus = null;
@@ -267,8 +321,6 @@ public class PaymentRefundDAO extends BaseDAO {
             }
             return paymentId;
         });
-        // Doc lai sau khi commit (doc bang ket noi khac ben trong giao dich se bi khoa cho)
-        return confirmedId != null ? findPaymentById(confirmedId) : null;
     }
 
     public List<BookingPayment> findPaymentsByBookingId(int bookingId) throws SQLException {
@@ -468,6 +520,7 @@ public class PaymentRefundDAO extends BaseDAO {
                 updated = ps.executeUpdate();
             }
             if (updated > 0) {
+                JUST_CONFIRMED.get().add(bookingId);
                 try (PreparedStatement ps = conn.prepareStatement(
                         "INSERT INTO [event_progress_logs] ([booking_id], [status_step], [note]) VALUES (?, N'DEPOSIT_PAID_CONFIRMED', N'Đã thanh toán đủ tiền cọc — Đơn tự động xác nhận.')")) {
                     ps.setInt(1, bookingId);

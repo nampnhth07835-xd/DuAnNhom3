@@ -156,7 +156,12 @@
                 <td><strong>Chủ đề &amp; trang trí</strong></td>
                 <td>
                     <c:choose>
-                        <c:when test="${not empty linkedServices.decor}"><c:out value="${linkedServices.decor.themeName}"/></c:when>
+                        <c:when test="${not empty linkedServices.decor}">
+                            <c:set var="ivd" value="${linkedServices.decor}"/>
+                            <c:out value="${ivd.themeName}"/> (<fmt:formatNumber value="${ivd.themePrice}" type="number" groupingUsed="true"/>)
+                            <c:if test="${ivd.styleFee > 0}"><br>+ Phong cách <c:out value="${ivd.styleName}"/> (<fmt:formatNumber value="${ivd.styleFee}" type="number" groupingUsed="true"/>)</c:if>
+                            <c:forEach var="it" items="${ivd.items}"><br>+ <c:out value="${it.name}"/> × ${it.quantity} (<fmt:formatNumber value="${it.lineTotal}" type="number" groupingUsed="true"/>)</c:forEach>
+                        </c:when>
                         <c:otherwise>Không sử dụng</c:otherwise>
                     </c:choose>
                 </td>

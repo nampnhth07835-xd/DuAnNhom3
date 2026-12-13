@@ -64,6 +64,8 @@ public class BookingDraft implements Serializable {
     private String candleType;
     private LocalTime cakeSurpriseServingTime;
     private BigDecimal cakePrice = BigDecimal.ZERO;
+    // Loai mau banh (CUSTOM = banh thiet ke rieng, can dat truoc lau hon)
+    private String cakeCategory;
     // Tuy chinh banh co san (null = giu nguyen theo mau)
     private String cakeSize;
     private String cakeFlavor;
@@ -156,6 +158,26 @@ public class BookingDraft implements Serializable {
     public boolean hasDecorSelection() {
         return hasThemeSelection() || hasDecorServicesSelection();
     }
+
+    public String getCakeCategory() { return cakeCategory; }
+    public void setCakeCategory(String cakeCategory) { this.cakeCategory = cakeCategory; }
+
+    /** Banh thiet ke rieng (mau CUSTOM trong danh muc). */
+    public boolean isCustomDesignCake() {
+        return cakeId != null && "CUSTOM".equalsIgnoreCase(cakeCategory);
+    }
+
+    /** Banh co san nhung khach doi co / vi / mau kem / yeu cau rieng. */
+    public boolean isModifiedCake() {
+        return cakeId != null && (notBlank(cakeSize) || notBlank(cakeFlavor) || notBlank(cakeColor) || notBlank(cakeSpecialRequest));
+    }
+
+    /** Hoa / qua doi co / tong mau / yeu cau rieng so voi mau. */
+    public boolean isModifiedGift() {
+        return giftId != null && (notBlank(giftSize) || notBlank(giftColorTone) || notBlank(giftSpecialRequest));
+    }
+
+    private static boolean notBlank(String v) { return v != null && !v.isBlank(); }
 
     public int getTotalDecorServiceCount() {
         if (decorServiceQuantities == null) return 0;

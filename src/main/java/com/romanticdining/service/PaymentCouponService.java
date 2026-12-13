@@ -315,6 +315,19 @@ public class PaymentCouponService {
         return couponDAO.findWalletForUser(booking.getUserId(), subtotal, bill != null ? bill.getDecorCost() : null);
     }
 
+    /**
+     * Trang thu tien cua nhan vien: moi ma khach dung duoc cho don nay (ma cong khai con han + voucher rieng cua khach),
+     * ma giam nhieu nhat dau tien. Truoc day chi lay "kho voucher" (ma rieng / ma khach da luu) nen don cua khach chua
+     * luu ma nao bao "Khach chua co voucher phu hop" du van co ma cong khai giam duoc. Khach vang lai (khong tai khoan)
+     * van thay ma cong khai.
+     */
+    public List<Coupon> getCouponsForCheckout(Booking booking, BookingBillSummary bill) throws SQLException {
+        if (booking == null) return List.of();
+        BigDecimal subtotal = bill != null ? bill.getSubtotalBeforeDiscount() : BigDecimal.ZERO;
+        Integer userId = booking.getUserId() > 0 ? booking.getUserId() : null;
+        return couponDAO.findAvailableForUser(userId, subtotal, bill != null ? bill.getDecorCost() : null);
+    }
+
     /** Voucher trong kho cua khach, ma ngon nhat dau tien. */
     public List<Coupon> getCouponsForCustomer(int userId) throws SQLException {
         return couponDAO.findWalletForUser(userId, null);

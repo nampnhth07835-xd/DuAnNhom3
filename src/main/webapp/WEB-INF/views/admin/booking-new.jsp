@@ -167,13 +167,16 @@
                                 <div class="form-group mb-0">
                                     <label class="form-label" for="nbEmail">Email${isStaffPortal ? ' (không bắt buộc)' : ' <span class="required" id="nbEmailReq" hidden>*</span>'}</label>
                                     <input id="nbEmail" name="customerEmail" type="email" class="form-control" autocomplete="off" ${isStaffPortal ? '' : 'readonly placeholder="Tự điền sau khi tìm"'}>
+                                    <%-- Canh bao go nham ten mien (vd gmial.com): Gmail se tra thu "Khong tim thay dia chi" --%>
+                                    <div id="nbEmailHint" class="mt-1" style="font-size: 0.8rem; color: #9A5B00;" hidden></div>
                                 </div>
                             </div>
                             <%-- Kiem tra SDT / email khach ngay khi go: co tai khoan web chua, co dang giu don nao khong --%>
                             <div id="nbAccountMsg" class="nb-account-msg" ${isStaffPortal ? '' : 'hidden'}>
                                 <i class="fa-solid fa-circle-info"></i>
                                 <span>Khách <strong>chưa có tài khoản web</strong> vẫn đặt bình thường: chỉ cần họ tên và số điện thoại.
-                                    Nếu số điện thoại trùng một tài khoản web, đơn tự vào lịch sử của khách đó.</span>
+                                    Nếu số điện thoại trùng một tài khoản web, đơn tự vào lịch sử của khách đó.
+                                    Nên xin <strong>email</strong>: khách nhận email xác nhận, rồi email cảm ơn kèm link đánh giá sau khi thanh toán (không có email thì khách quét QR đánh giá in trên hóa đơn).</span>
                             </div>
                         </div>
                     </div>
@@ -196,7 +199,15 @@
                                         </div>
                                         <div class="form-group mb-0">
                                             <label class="form-label" for="nbTime">Giờ đến <span class="required">*</span></label>
-                                            <input id="nbTime" name="arrivalTime" type="time" step="300" class="form-control" data-no-past data-date-input="nbDate">
+                                            <input id="nbTime" name="arrivalTime" type="time" step="300" class="form-control" data-no-past data-date-input="nbDate" data-lead="<c:out value='${minLeadMinutes}'/>">
+                                            <c:if test="${minLeadMinutes > 0}">
+                                                <div class="text-muted" style="font-size: 0.78rem; margin-top: 4px;"><i class="fa-regular fa-clock"></i> <span id="nbLeadHint">Đặt trước ít nhất <strong>${minLeadMinutes} phút</strong> như khách đặt online.</span> Khách muốn vào bàn ngay: dùng "Đặt nhanh tại quầy".</div>
+                                                <%-- Khach goi dien va se toi ngay (VD 10 phut nua): bo moc dat truoc chung, giu ban tu bay gio --%>
+                                                <label style="display: flex; gap: 6px; align-items: flex-start; margin-top: 6px; font-size: 0.8rem; cursor: pointer;">
+                                                    <input type="checkbox" id="nbArriveSoon" name="arriveSoon" value="1" style="margin-top: 2px;">
+                                                    <span><strong>Khách đang trên đường tới</strong> (đến trong vòng ${minLeadMinutes} phút): chỉ cần giờ đến sau hiện tại. Trang trí / bánh / quà cần làm trước vẫn theo thời gian chuẩn bị.</span>
+                                                </label>
+                                            </c:if>
                                         </div>
                                     </c:otherwise>
                                 </c:choose>
@@ -376,7 +387,7 @@
                                     <select id="nbCake" name="cakeId" class="form-select js-price">
                                         <option value="" data-price="0">Không chọn</option>
                                         <c:forEach var="ck" items="${cakes}">
-                                            <option value="${ck.cakeId}" data-price="${ck.basePrice}" data-size="<c:out value='${ck.size}'/>" data-flavor="<c:out value='${ck.flavor}'/>">
+                                            <option value="${ck.cakeId}" data-price="${ck.basePrice}" data-size="<c:out value='${ck.size}'/>" data-flavor="<c:out value='${ck.flavor}'/>" data-category="<c:out value='${ck.category}'/>">
                                                 <c:out value="${ck.cakeName}"/> (<c:out value="${ck.size}"/>, <c:out value="${ck.flavor}"/>) · <fmt:formatNumber value="${ck.basePrice}" type="number" groupingUsed="true"/>đ
                                             </option>
                                         </c:forEach>
@@ -589,6 +600,13 @@
     const CTX = '${ctx}';
     const PORTAL_BASE = '${portalBase}';
     const DEPOSIT_MIN = ${depositMinutes};
+    // Quan ly dat ho: dat truoc toi thieu nhu khach online (Tham so he thong min_lead_minutes)
+    const MIN_LEAD = Math.max(0, Number('${minLeadMinutes}') || 0);
+    // Dich vu can chuan bi truoc (gio) - giong BookingService.leadRequirement o may chu
+    const DECOR_LEAD_H = Math.max(0, Number('${decorLeadHours}') || 0);
+    const CAKE_CUSTOM_LEAD_H = Math.max(0, Number('${cakeCustomLeadHours}') || 0);
+    const CAKE_MOD_LEAD_H = Math.max(0, Number('${cakeModifyLeadHours}') || 0);
+    const GIFT_MOD_LEAD_H = Math.max(0, Number('${giftModifyLeadHours}') || 0);
     const el = (id) => document.getElementById(id);
     const pad = (n) => String(n).padStart(2, '0');
     const fmt = (n) => Math.round(n).toLocaleString('vi-VN') + ' đ';
@@ -889,7 +907,7 @@
     function todayStr() { const t = new Date(); return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()); }
     /** Gio den mac dinh khi Quan ly dat ho: moc 5 phut ke tiep sau hien tai. */
     function nextTime() {
-        const d = new Date(); let m = d.getHours() * 60 + d.getMinutes() + 5;
+        const d = new Date(); let m = d.getHours() * 60 + d.getMinutes() + Math.max(5, MIN_LEAD);
         m = Math.ceil(m / 5) * 5;
         if (m >= 1440) return '23:59';
         return pad(Math.floor(m / 60)) + ':' + pad(m % 60);
@@ -901,7 +919,70 @@
         if (!d || !t) return 'Chọn ngày và giờ đến để xem bàn trống.';
         if (d < todayStr()) return 'Ngày đã chọn đã qua.';
         if (d === todayStr() && t <= nowTime()) return 'Giờ đến ' + t + ' đã qua. Vui lòng chọn giờ sau ' + nowTime() + '.';
+        const lead = requiredLead();
+        if (lead.minutes > 0) {
+            const at = new Date(d + 'T' + t);
+            const e = new Date(); e.setSeconds(0, 0);
+            e.setMinutes(e.getMinutes() + lead.minutes);
+            if (at < e) {
+                const mod = e.getMinutes() % 5;
+                if (mod) e.setMinutes(e.getMinutes() + 5 - mod);
+                const eIso = e.getFullYear() + '-' + pad(e.getMonth() + 1) + '-' + pad(e.getDate());
+                const when = pad(e.getHours()) + ':' + pad(e.getMinutes())
+                    + (eIso === todayStr() ? ' hôm nay' : ' ngày ' + pad(e.getDate()) + '/' + pad(e.getMonth() + 1));
+                return (lead.reason ? lead.reason + ' cần đặt trước giờ đến ít nhất ' + leadLabel(lead.minutes) + '.'
+                        : 'Vui lòng đặt trước ít nhất ' + leadLabel(lead.minutes) + '.')
+                    + ' Giờ đến sớm nhất có thể chọn là ' + when + ' (hoặc bỏ / giữ nguyên mẫu dịch vụ đó).';
+            }
+        }
         return '';
+    }
+
+    function leadLabel(m) {
+        return m < 60 ? m + ' phút' : Math.floor(m / 60) + ' giờ' + (m % 60 ? ' ' + (m % 60) + ' phút' : '');
+    }
+    /** Thoi gian dat truoc toi thieu theo dich vu dang chon = lau nhat trong: quy dinh chung, trang tri, banh, hoa/qua. */
+    /** Quan ly tich "Khach dang tren duong toi" -> bo moc dat truoc chung (chi con thoi gian chuan bi dich vu). */
+    function arriveSoon() { return !!(el('nbArriveSoon') && el('nbArriveSoon').checked); }
+    function requiredLead() {
+        let best = arriveSoon() ? 0 : MIN_LEAD, reason = '';
+        const filled = (id) => { const x = el(id); return !!(x && !x.disabled && x.value && x.value.trim()); };
+        if ((filled('nbTheme') || filled('nbStyle')) && DECOR_LEAD_H * 60 > best) {
+            best = DECOR_LEAD_H * 60; reason = 'Đơn có trang trí';
+        }
+        const ck = el('nbCake') && el('nbCake').value ? el('nbCake').selectedOptions[0] : null;
+        if (ck) {
+            const custom = (ck.dataset.category || '').toUpperCase() === 'CUSTOM';
+            const sz = el('nbCakeSize'), fl = el('nbCakeFlavor');
+            const modified = (sz && !sz.disabled && sz.value && sz.value !== cakeSizeKey(ck.dataset.size))
+                || (fl && !fl.disabled && fl.value && fl.value.toLowerCase() !== (ck.dataset.flavor || '').toLowerCase())
+                || filled('nbCakeColor') || filled('nbCakeReq');
+            const m = custom ? CAKE_CUSTOM_LEAD_H * 60 : (modified ? CAKE_MOD_LEAD_H * 60 : 0);
+            if (m > best) { best = m; reason = custom ? 'Bánh thiết kế riêng' : 'Bánh có chỉnh sửa (cỡ / vị / màu kem / yêu cầu riêng)'; }
+        }
+        if (el('nbGift') && el('nbGift').value) {
+            const gs = el('nbGiftSize');
+            const modified = (gs && !gs.disabled && gs.value && gs.value !== 'Tiêu chuẩn') || filled('nbGiftTone') || filled('nbGiftReq');
+            if (modified && GIFT_MOD_LEAD_H * 60 > best) { best = GIFT_MOD_LEAD_H * 60; reason = 'Hoa / quà có chỉnh sửa (cỡ / tông màu / yêu cầu riêng)'; }
+        }
+        return { minutes: best, reason: reason };
+    }
+    /** Cap nhat dong nhac duoi o gio den theo dich vu dang chon; gio dang chon khong con hop le -> tai lai ban. */
+    let lastLeadKey = '';
+    function syncLeadHint() {
+        const box = el('nbLeadHint');
+        if (!box || IS_STAFF) return;
+        const lead = requiredLead();
+        const key = lead.minutes + '|' + lead.reason + '|' + arriveSoon();
+        if (key === lastLeadKey) return;
+        lastLeadKey = key;
+        el('nbTime').dataset.lead = String(Math.max(1, lead.minutes));
+        box.textContent = lead.reason
+            ? lead.reason + ': đặt trước ít nhất ' + leadLabel(lead.minutes) + ' để nhà hàng kịp chuẩn bị.'
+            : (arriveSoon() ? 'Khách đang trên đường tới: giữ bàn từ giờ đến đã chọn (sau thời điểm hiện tại).'
+                : 'Đặt trước ít nhất ' + leadLabel(lead.minutes) + ' như khách đặt online.');
+        box.style.color = lead.reason ? '#9A3412' : '';
+        if (el('nbTable').value && arrivalIssue()) loadTables();
     }
 
     // ---- Doan dong hon ban lon nhat con trong: chon 1 ban chinh + tich them ban ghep cung tang ----
@@ -1004,7 +1085,7 @@
         if (!date || !time) { recalc(); return; }
         try {
             const res = await fetch(CTX + '/api/tables/availability?bookingDate=' + encodeURIComponent(date)
-                + (IS_STAFF ? '&counter=1' : '') + '&arrivalTime=' + encodeURIComponent(time)
+                + (IS_STAFF ? '&counter=1' : (arriveSoon() ? '' : '&online=1')) + '&arrivalTime=' + encodeURIComponent(time)
                 + '&durationHours=' + encodeURIComponent(el('nbDuration') ? el('nbDuration').value : ''));
             const json = await res.json();
             const prev = sel.value;
@@ -1123,6 +1204,34 @@
         clearTimeout(accountTimer);
         accountTimer = setTimeout(checkAccount, 400);
     }));
+
+    // ---- Email go nham ten mien pho bien -> goi y sua (tranh Gmail tra thu "Khong tim thay dia chi") ----
+    const EMAIL_TYPOS = {
+        'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gamil.com': 'gmail.com',
+        'gnail.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.cm': 'gmail.com',
+        'gmail.vn': 'gmail.com', 'gmaill.com': 'gmail.com', 'gmail.comm': 'gmail.com', 'gmailcom': 'gmail.com',
+        'yaho.com': 'yahoo.com', 'yahoo.co': 'yahoo.com', 'yahoo.con': 'yahoo.com',
+        'hotmial.com': 'hotmail.com', 'hotmail.co': 'hotmail.com', 'outlook.co': 'outlook.com', 'icloud.co': 'icloud.com'
+    };
+    function checkEmailTypo() {
+        const hint = el('nbEmailHint');
+        if (!hint) return;
+        const v = el('nbEmail').value.trim().toLowerCase();
+        const at = v.lastIndexOf('@');
+        const domain = at > 0 ? v.substring(at + 1) : '';
+        const fix = EMAIL_TYPOS[domain];
+        if (!fix) { hint.hidden = true; hint.innerHTML = ''; return; }
+        const suggested = v.substring(0, at + 1) + fix;
+        hint.hidden = false;
+        hint.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Có phải <strong>' + esc(suggested) + '</strong>? '
+            + '<a href="#" id="nbEmailFix">Sửa lại</a>. Email sai tên miền sẽ bị trả về "Không tìm thấy địa chỉ".';
+        el('nbEmailFix').addEventListener('click', (ev) => {
+            ev.preventDefault();
+            el('nbEmail').value = suggested;
+            el('nbEmail').dispatchEvent(new Event('input', { bubbles: true }));
+        });
+    }
+    el('nbEmail').addEventListener('input', checkEmailTypo);
 
     /** Dien thong tin tai khoan da chon vao form. */
     function selectCustomer(c) {
@@ -1337,6 +1446,21 @@
     // Ten, SDT, ngay gio, so nguoi, chu tren banh, loi nhan, ghi chu... -> cap nhat khung Tam tinh ngay
     el('newBookingForm').addEventListener('input', recalc);
     el('newBookingForm').addEventListener('change', recalc);
+    // Chon / chinh trang tri, banh, qua -> cap nhat thoi gian dat truoc toi thieu
+    el('newBookingForm').addEventListener('change', syncLeadHint);
+    el('newBookingForm').addEventListener('input', syncLeadHint);
+    // Tich "Khach dang tren duong toi": goi y gio den = 10 phut nua; bo tich ma gio qua sat -> ve gio som nhat theo quy dinh
+    if (el('nbArriveSoon')) el('nbArriveSoon').addEventListener('change', e => {
+        if (e.target.checked) {
+            const d = new Date(); let m = d.getHours() * 60 + d.getMinutes() + 10;
+            m = Math.ceil(m / 5) * 5;
+            if (m < 1440) { el('nbDate').value = todayStr(); el('nbTime').value = pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+        } else if (arrivalIssue()) {
+            el('nbTime').value = nextTime();
+        }
+        syncLeadHint();
+        loadTables();
+    });
 
     // Nut submit nao duoc bam -> che do coc tuong ung
     let submitter = null;

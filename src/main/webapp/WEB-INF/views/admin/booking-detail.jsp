@@ -257,7 +257,7 @@
 
                 <div class="card">
                     <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-gift"></i> Dịch vụ khách đã đặt</h3></div>
-                    <div class="card-body" style="display: grid; gap: 10px; font-size: 0.88rem;">
+                    <div class="card-body" style="display: grid; gap: 10px; font-size: 0.88rem; align-content: start;">
                         <c:if test="${not empty linkedServices.decor}">
                             <c:set var="dc" value="${linkedServices.decor}"/>
                             <div style="padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 8px;">
@@ -281,6 +281,13 @@
                                         <button type="submit" class="btn btn-outline btn-sm" style="padding: 2px 10px;"><i class="fa-solid fa-check"></i> Duyệt mẫu</button>
                                     </form>
                                 </c:if>
+                                </div>
+                                <%-- Bang ke tien trang tri: chu de + phong cach + tung mon trang tri them --%>
+                                <div class="text-muted" style="margin-top: 4px; font-size: 0.82rem;">
+                                    Chủ đề <fmt:formatNumber value="${dc.themePrice}" type="number" groupingUsed="true"/> đ
+                                    <c:if test="${dc.styleFee > 0}"> · Phong cách <c:out value="${dc.styleName}"/> <fmt:formatNumber value="${dc.styleFee}" type="number" groupingUsed="true"/> đ</c:if>
+                                    <c:forEach var="it" items="${dc.items}"> · <c:out value="${it.name}"/> × ${it.quantity} = <fmt:formatNumber value="${it.lineTotal}" type="number" groupingUsed="true"/> đ</c:forEach>
+                                    · <strong>Tổng <fmt:formatNumber value="${dc.decorTotal}" type="number" groupingUsed="true"/> đ</strong>
                                 </div>
                                 <c:if test="${not empty dc.customText}"><div class="text-muted">Lời chúc: <c:out value="${dc.customText}"/></div></c:if>
                             </div>

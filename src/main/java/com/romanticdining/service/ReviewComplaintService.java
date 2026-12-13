@@ -134,6 +134,8 @@ public class ReviewComplaintService {
                                                  BigDecimal amount, String voucherCode,
                                                  String resolutionNote, int actorStaffId) throws SQLException {
         String type = compensationType != null ? compensationType.trim().toUpperCase() : "";
+        // Bo hinh thuc "Mien phi trang tri lan sau" (phieu chi tru tien trang tri): moi phieu boi hoan tru vao tong hoa don
+        if ("FREE_DECOR_NEXT_TIME".equals(type)) type = "VOUCHER";
         if (!VALID_COMPENSATION_TYPES.contains(type)) {
             throw new BusinessException("Hình thức bồi hoàn không hợp lệ.");
         }
@@ -184,7 +186,7 @@ public class ReviewComplaintService {
         if (complainantId != null) {
             if (issuesCoupon(type) && comp.getVoucherCode() != null) {
                 CustomerEmailService.voucherGranted(complainantId, comp.getVoucherCode(), amount, comp.getResolutionNote(),
-                        "FREE_DECOR_NEXT_TIME".equals(type));
+                        false);
             } else {
                 CustomerEmailService.complaintResolved(complainantId,
                         "REFUND_PARTIAL".equals(type) ? "Hoàn tiền một phần" : type, amount, comp.getResolutionNote());

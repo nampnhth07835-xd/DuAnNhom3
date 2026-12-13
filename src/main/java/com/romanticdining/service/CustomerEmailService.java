@@ -187,34 +187,46 @@ public final class CustomerEmailService {
     public static void thankYou(int bookingId) {
         ScheduledReportEmailService.runInBackground(() -> {
             try {
-                BookingDAO dao = new BookingDAO();
-                Booking b = dao.findBookingById(bookingId);
+                com.romanticdining.service.BookingService bs = new com.romanticdining.service.BookingService();
+                com.romanticdining.service.BookingService.BookingDetailBundle bundle = bs.getBookingDetail(bookingId, null);
+                Booking b = bundle.booking();
                 if (b == null || !realEmail(b.getCustomerEmail())) return;
-                BookingBillSummary bill = dao.findBillByBookingId(bookingId);
-                List<BookingPayment> payments = new PaymentRefundDAO().findPaymentsByBookingId(bookingId);
                 BigDecimal cash = BigDecimal.ZERO, transfer = BigDecimal.ZERO;
-                for (BookingPayment p : payments) {
-                    if (p.getAmount() == null || !"PAID".equalsIgnoreCase(p.getPaymentStatus())) continue;
-                    if ("CASH".equalsIgnoreCase(p.getPaymentMethod())) cash = cash.add(p.getAmount());
-                    else transfer = transfer.add(p.getAmount());
+                if (bundle.payments() != null) {
+                    for (BookingPayment p : bundle.payments()) {
+                        if (p.getAmount() == null || !"PAID".equalsIgnoreCase(p.getPaymentStatus())) continue;
+                        if ("CASH".equalsIgnoreCase(p.getPaymentMethod())) cash = cash.add(p.getAmount());
+                        else transfer = transfer.add(p.getAmount());
+                    }
                 }
                 List<String[]> rows = new ArrayList<>();
                 rows.add(new String[]{"Mã đơn", b.getBookingCode()});
-                rows.add(new String[]{"Buổi hẹn", time(b.getDisplayTime()) + " · " + date(b.getBookingDate()) + " · Bàn " + b.getTableNumber()});
-                if (bill != null) {
-                    rows.add(new String[]{"Tạm tính", vnd(bill.getSubtotalBeforeDiscount())});
-                    if (bill.getDiscountAmount() != null && bill.getDiscountAmount().signum() > 0) {
-                        rows.add(new String[]{"Giảm giá", "-" + vnd(bill.getDiscountAmount())});
-                    }
-                    rows.add(new String[]{"Tổng thanh toán", vnd(bill.getTotalAmount())});
+                rows.add(new String[]{"Buổi hẹn", time(b.getDisplayTime()) + " · " + date(b.getBookingDate()) + " · Bàn " + b.getTableNumber()
+                        + (b.getRestaurantName() != null ? " · " + b.getRestaurantName() : "")});
+                rows.add(new String[]{"Hình thức thanh toán", cash.signum() > 0 && transfer.signum() > 0
+                        ? "Tiền mặt " + vnd(cash) + " + chuyển khoản " + vnd(transfer)
+                        : (cash.signum() > 0 ? "Tiền mặt" : "Chuyển khoản")});
+
+                // Nut danh gia: khach dat tai quay / khong co tai khoan van danh gia duoc (xac minh ma don + SDT)
+                StringBuilder note = new StringBuilder();
+                String base = com.romanticdining.config.AppConfig.getPublicBaseUrl();
+                note.append(EmailLayout.sectionTitle("Hai bạn thấy buổi hẹn thế nào?"));
+                if (base != null) {
+                    String link = base + "/review?code=" + b.getBookingCode();
+                    note.append(EmailLayout.para("Chỉ mất 1 phút: chấm sao 5 tiêu chí và để lại vài dòng cảm nhận. "
+                            + "<strong>Không cần tài khoản</strong>, chỉ cần nhập số điện thoại đã dùng khi đặt bàn để xác minh."));
+                    note.append(EmailLayout.button(link, "★ Đánh giá bữa ăn"));
+                    note.append(EmailLayout.smallNote("Nếu nút không mở được, sao chép đường dẫn: " + EmailLayout.esc(link)));
+                } else {
+                    note.append(EmailLayout.para("Vào trang <strong>Đánh giá bữa ăn</strong> trên website L'Amour, nhập mã đơn <strong>"
+                            + EmailLayout.esc(b.getBookingCode()) + "</strong> và số điện thoại đã dùng khi đặt bàn."));
                 }
-                rows.add(new String[]{"Đã thanh toán", vnd(cash.add(transfer))
-                        + (cash.signum() > 0 && transfer.signum() > 0 ? " (tiền mặt " + vnd(cash) + " · chuyển khoản " + vnd(transfer) + ")"
-                        : (cash.signum() > 0 ? " (tiền mặt)" : " (chuyển khoản)"))});
+                // Hoa don day du (tung hang muc, tung mon, lich su thanh toan)
+                note.append(EmailLayout.invoice(b, bundle.bill(), bs.buildEmailServices(bookingId, bundle)));
+                note.append(EmailLayout.para("<br>Hẹn gặp lại hai bạn ở những dịp đặc biệt tiếp theo!"));
                 mail().sendNotificationEmail(b.getCustomerEmail(), b.getBookerName(),
-                        "Cảm ơn bạn đã dùng bữa - đơn " + b.getBookingCode(), "Cảm ơn bạn đã chọn L'Amour Dining",
-                        "Hy vọng hai bạn đã có một buổi hẹn thật đáng nhớ. Tóm tắt hóa đơn của bạn:", rows,
-                        "<p>Bạn có thể xem / tải hóa đơn chi tiết và để lại đánh giá trong mục <strong>Đơn đặt bàn của tôi</strong>. Hẹn gặp lại!</p>");
+                        "Cảm ơn bạn đã dùng bữa - đơn " + b.getBookingCode(), "Cảm ơn hai bạn đã đến L'Amour",
+                        "Hy vọng hai bạn đã có một buổi hẹn thật đáng nhớ. Hóa đơn cuối của bạn ở bên dưới.", rows, note.toString());
             } catch (Exception ex) {
                 LOGGER.warn("Thank-you email failed for booking {}: {}", bookingId, ex.getMessage());
             }
@@ -265,7 +277,7 @@ public final class CustomerEmailService {
                 mail().sendNotificationEmail(b.getCustomerEmail(), b.getBookerName(),
                         "Nhà hàng đã phản hồi đánh giá của bạn - đơn " + b.getBookingCode(), "Cảm ơn bạn đã đánh giá",
                         "L'Amour Dining đã đọc và phản hồi đánh giá của bạn:", rows,
-                        viewLink != null ? "<p>Xem lại đánh giá và phản hồi tại: <a href=\"" + viewLink + "\">" + viewLink + "</a></p>" : null);
+                        viewLink != null ? EmailLayout.button(viewLink, "Xem đánh giá & phản hồi") : null);
             } catch (Exception ex) {
                 LOGGER.warn("Review response email failed for booking {}: {}", bookingId, ex.getMessage());
             }
@@ -315,19 +327,161 @@ public final class CustomerEmailService {
             try {
                 User u = new UserDAO().findById(userId);
                 if (u == null || !realEmail(u.getEmail())) return;
+                boolean staff = u.isStaff();
                 List<String[]> rows = new ArrayList<>();
                 rows.add(new String[]{"Tài khoản", u.getEmail()});
+                if (staff) rows.add(new String[]{"Vai trò", u.getStaffRoleName()});
                 rows.add(new String[]{"Trạng thái mới", locked ? "Đã bị khóa" : "Đã mở khóa - đăng nhập bình thường"});
                 rows.add(new String[]{"Thời điểm", java.time.LocalDateTime.now().format(DMY_HM)});
+                String intro;
+                String note;
+                if (staff) {
+                    intro = locked
+                            ? "Quản trị viên đã khóa tài khoản nội bộ L'Amour Dining của bạn. Bạn sẽ không đăng nhập được cổng Nhân viên / Quản lý cho tới khi được mở khóa."
+                            : "Tài khoản nội bộ L'Amour Dining của bạn đã được mở khóa, bạn có thể đăng nhập cổng Nhân viên / Quản lý và làm việc như bình thường.";
+                    note = locked ? "<p>Nếu cho rằng đây là nhầm lẫn, vui lòng liên hệ quản lý nhà hàng.</p>" : null;
+                } else {
+                    intro = locked
+                            ? "Quản trị viên đã khóa tài khoản L'Amour Dining của bạn. Bạn sẽ không đăng nhập được cho tới khi được mở khóa."
+                            : "Tài khoản L'Amour Dining của bạn đã được mở khóa, bạn có thể đăng nhập và đặt bàn như bình thường.";
+                    note = locked ? "<p>Nếu cho rằng đây là nhầm lẫn, vui lòng liên hệ nhà hàng để được hỗ trợ.</p>" : null;
+                }
                 mail().sendNotificationEmail(u.getEmail(), u.getFullName(),
                         locked ? "Tài khoản của bạn đã bị khóa" : "Tài khoản của bạn đã được mở khóa",
                         locked ? "Tài khoản tạm thời bị khóa" : "Tài khoản đã được mở khóa",
-                        locked ? "Quản trị viên đã khóa tài khoản L'Amour Dining của bạn. Bạn sẽ không đăng nhập được cho tới khi được mở khóa."
-                                : "Tài khoản L'Amour Dining của bạn đã được mở khóa, bạn có thể đăng nhập và đặt bàn như bình thường.",
-                        rows, locked ? "<p>Nếu cho rằng đây là nhầm lẫn, vui lòng liên hệ nhà hàng để được hỗ trợ.</p>" : null);
+                        intro, rows, note);
             } catch (Exception ex) {
                 LOGGER.warn("Account status email failed for user {}: {}", userId, ex.getMessage());
             }
         });
     }
+
+    // ------------------------------------------------------------------ (g) da nhan coc -> don duoc xac nhan
+    /**
+     * Khach chuyen khoan / thu ngan thu du tien coc -> don tu PENDING thanh CONFIRMED.
+     * Goi SAU khi giao dich commit (xem PaymentRefundDAO); gui lai email xac nhan dat ban day du (da thanh toan, con lai).
+     */
+    public static void depositConfirmed(int bookingId) {
+        ScheduledReportEmailService.runInBackground(() -> {
+            try {
+                new BookingService().sendConfirmationEmailQuietly(bookingId);
+            } catch (Exception ex) {
+                LOGGER.warn("Deposit confirmed email failed for booking {}: {}", bookingId, ex.getMessage());
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ (h) he thong tu huy don
+    /**
+     * Don bi he thong tu huy (qua han chuyen khoan coc, hoac khach khong den - no-show).
+     * @param paid  so tien khach da tra (no-show: nha hang giu lai toan bo), null / 0 neu chua tra gi
+     */
+    public static void autoCancelled(int bookingId, String reason, BigDecimal paid) {
+        ScheduledReportEmailService.runInBackground(() -> {
+            try {
+                Booking b = new BookingDAO().findBookingById(bookingId);
+                if (b == null || !realEmail(b.getCustomerEmail())) return;
+                BigDecimal p = paid != null ? paid : BigDecimal.ZERO;
+                mail().sendBookingCancellationEmail(b, reason, "Hệ thống tự động (L'Amour Dining)", p, BigDecimal.ZERO, p);
+            } catch (Exception ex) {
+                LOGGER.warn("Auto-cancel email failed for booking {}: {}", bookingId, ex.getMessage());
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ (i) bao cho quan tri vien
+    /** Email tat ca ADMIN dang hoat dong (hoac dia chi mail.override.recipient neu da cau hinh). */
+    private static void notifyAdmins(String subject, String heading, String intro, List<String[]> rows, String link, String linkLabel) {
+        ScheduledReportEmailService.runInBackground(() -> {
+            try {
+                java.util.Map<String, String> to = new java.util.LinkedHashMap<>();
+                String override = com.romanticdining.config.AppConfig.getMail("mail.override.recipient", "MAIL_OVERRIDE_RECIPIENT", "");
+                if (!override.isBlank()) {
+                    for (String part : override.split("[,;\\s]+")) {
+                        if (part.contains("@") && part.contains(".")) to.put(part.trim(), "Quản trị viên");
+                    }
+                } else {
+                    for (java.util.Map<String, Object> a : new com.romanticdining.dao.AnalyticsDAO().findAdminEmailRecipients()) {
+                        String em = (String) a.get("email");
+                        if (realEmail(em)) to.putIfAbsent(em.trim(), (String) a.get("fullName"));
+                    }
+                }
+                String note = link != null ? EmailLayout.button(link, linkLabel) : null;
+                for (java.util.Map.Entry<String, String> e : to.entrySet()) {
+                    mail().sendNotificationEmail(e.getKey(), e.getValue(), subject, heading, intro, rows, note);
+                }
+            } catch (Exception ex) {
+                LOGGER.warn("Admin notification email failed ({}): {}", subject, ex.getMessage());
+            }
+        });
+    }
+
+    private static String complaintTypeLabel(String type) {
+        if (type == null) return "Khác";
+        return switch (type) {
+            case "WRONG_DECOR" -> "Trang trí không đúng mẫu đã duyệt";
+            case "LATE_CAKE" -> "Bánh / hoa / quà mang ra trễ giờ";
+            case "NO_PRIVACY" -> "Không đảm bảo riêng tư / ồn ào";
+            case "BAD_SERVICE" -> "Chất lượng phục vụ / món ăn kém";
+            default -> "Sự cố khác";
+        };
+    }
+
+    private static String shorten(String s, int max) {
+        if (s == null) return "";
+        String t = s.trim().replaceAll("\\s+", " ");
+        return t.length() > max ? t.substring(0, max - 1) + "…" : t;
+    }
+
+    /** Khach vua gui khieu nai moi -> bao quan tri vien vao xu ly. */
+    public static void newComplaintToAdmins(int complaintId, int bookingId, String type, String content, String adminLink) {
+        try {
+            Booking b = new BookingDAO().findBookingById(bookingId);
+            List<String[]> rows = new ArrayList<>();
+            rows.add(new String[]{"Mã khiếu nại", "#" + complaintId});
+            if (b != null) {
+                rows.add(new String[]{"Đơn đặt bàn", b.getBookingCode()});
+                rows.add(new String[]{"Khách hàng", b.getBookerName() + (b.getBookerPhone() != null ? " · " + b.getBookerPhone() : "")});
+                rows.add(new String[]{"Ngày dùng bữa", date(b.getBookingDate()) + (b.getTableNumber() != null ? " · Bàn " + b.getTableNumber() : "")});
+            }
+            rows.add(new String[]{"Loại sự cố", complaintTypeLabel(type)});
+            rows.add(new String[]{"Nội dung", shorten(content, 400)});
+            notifyAdmins("Khiếu nại mới #" + complaintId + (b != null ? " · " + b.getBookingCode() : ""),
+                    "Có khiếu nại mới cần xử lý",
+                    "Khách hàng vừa gửi khiếu nại. Vui lòng xác minh và phản hồi sớm để giữ trải nghiệm của khách.",
+                    rows, adminLink, "Mở trang Khiếu nại & bồi hoàn");
+        } catch (Exception ex) {
+            LOGGER.warn("New complaint email failed for complaint {}: {}", complaintId, ex.getMessage());
+        }
+    }
+
+    /** Khach vua gui danh gia (co tai khoan hoac khach an tai quan) -> bao quan tri vien de phan hoi. */
+    public static void newReviewToAdmins(int bookingId, Integer overall, Integer privacy, Integer food, Integer decor,
+                                         Integer service, String comment, boolean guest, String adminLink) {
+        try {
+            Booking b = new BookingDAO().findBookingById(bookingId);
+            int[] all = {n(overall), n(privacy), n(food), n(decor), n(service)};
+            int min = 5;
+            for (int v : all) if (v > 0) min = Math.min(min, v);
+            boolean low = min <= 3;
+            List<String[]> rows = new ArrayList<>();
+            if (b != null) {
+                rows.add(new String[]{"Đơn đặt bàn", b.getBookingCode()});
+                rows.add(new String[]{"Khách hàng", b.getBookerName() + (guest ? " (khách ăn tại quán, không tài khoản)" : "")});
+                rows.add(new String[]{"Ngày dùng bữa", date(b.getBookingDate()) + (b.getTableNumber() != null ? " · Bàn " + b.getTableNumber() : "")});
+            }
+            rows.add(new String[]{"Điểm", "Tổng thể " + n(overall) + " · Riêng tư " + n(privacy) + " · Món ăn " + n(food)
+                    + " · Trang trí " + n(decor) + " · Phục vụ " + n(service)});
+            if (comment != null && !comment.isBlank()) rows.add(new String[]{"Nhận xét", shorten(comment, 400)});
+            notifyAdmins((low ? "⚠ Đánh giá thấp" : "Đánh giá mới") + (b != null ? " · " + b.getBookingCode() : ""),
+                    low ? "Có đánh giá thấp cần chú ý" : "Khách vừa gửi đánh giá mới",
+                    low ? "Khách chấm từ 3 sao trở xuống ở ít nhất một tiêu chí. Nên phản hồi và liên hệ khách sớm."
+                        : "Khách vừa đánh giá buổi hẹn. Phản hồi của nhà hàng sẽ được gửi email lại cho khách.",
+                    rows, adminLink, "Mở trang Đánh giá");
+        } catch (Exception ex) {
+            LOGGER.warn("New review email failed for booking {}: {}", bookingId, ex.getMessage());
+        }
+    }
+
+    private static int n(Integer v) { return v != null ? v : 0; }
 }

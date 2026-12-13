@@ -52,6 +52,10 @@ public class CouponDAO extends BaseDAO {
      * Sap xep theo so tien giam uoc tinh cho don {@code subtotal} giam dan (ma "ngon nhat" len dau).
      */
     public List<Coupon> findAvailableForUser(Integer userId, BigDecimal subtotal) throws SQLException {
+        return findAvailableForUser(userId, subtotal, null);
+    }
+
+    public List<Coupon> findAvailableForUser(Integer userId, BigDecimal subtotal, BigDecimal decorCost) throws SQLException {
         String sql = """
                 SELECT * FROM (
                     SELECT c.*, (SELECT COUNT(*) FROM [bookings] ub WHERE ub.[user_id] = ? AND ub.[applied_coupon_code] = c.[code]
@@ -76,7 +80,7 @@ public class CouponDAO extends BaseDAO {
         BigDecimal base = subtotal != null && subtotal.signum() > 0 ? subtotal : new BigDecimal("1000000");
         for (Coupon c : list) {
             boolean eligible = base.compareTo(c.getMinOrderValue()) >= 0;
-            c.setEstimatedDiscount(eligible ? calculateDiscountAmount(c, base) : BigDecimal.ZERO);
+            c.setEstimatedDiscount(eligible ? calculateDiscountAmount(c, base, decorCost) : BigDecimal.ZERO);
         }
         list.sort((a, b) -> {
             int cmp = b.getEstimatedDiscount().compareTo(a.getEstimatedDiscount());
@@ -354,6 +358,32 @@ public class CouponDAO extends BaseDAO {
      * ma % tinh theo gia tri moi (co tran muc giam toi da). Don da nhan don khac gop vao (giam gia cong don) giu nguyen.
      * Cap nhat discount_amount, total_amount, remaining_amount. Dung trong transaction dang mo.
      */
+    /**
+     * Tinh lai tien coc quy dinh sau khi tong hoa don doi vi ap / doi / bo ma giam gia.
+     * Truoc day coc giu nguyen muc tinh tren gia truoc giam (vd tong 1.660.000 sau giam ma coc van 948.000 = 30% x 3.160.000).
+     * - Chua thanh toan dong nao: coc = tong moi x % coc cua nha hang (chi khi don co coc).
+     * - Da thanh toan: giu nguyen coc da thu, chi khong de coc vuot tong moi.
+     */
+    public void refreshDepositInTransaction(Connection conn, int bookingId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("""
+                UPDATE s
+                SET s.[deposit_amount] = CASE
+                        WHEN x.paid = 0 THEN ROUND(s.[total_amount] * x.pct / 100.0, 0)
+                        WHEN s.[deposit_amount] > s.[total_amount] THEN s.[total_amount]
+                        ELSE s.[deposit_amount] END
+                FROM [booking_bill_summaries] s
+                INNER JOIN [bookings] b ON b.[booking_id] = s.[booking_id]
+                CROSS APPLY (SELECT ISNULL((SELECT TOP 1 rp.[deposit_requirement_percent] FROM [restaurant_policies] rp
+                                            WHERE rp.[restaurant_id] = b.[restaurant_id]), 30.00) AS pct,
+                                    ISNULL((SELECT SUM(p.[amount]) FROM [booking_payments] p
+                                            WHERE p.[booking_id] = s.[booking_id] AND p.[payment_status] = 'PAID'), 0) AS paid) x
+                WHERE s.[booking_id] = ? AND s.[deposit_amount] > 0
+                """)) {
+            ps.setInt(1, bookingId);
+            ps.executeUpdate();
+        }
+    }
+
     public void resyncDiscountInTransaction(Connection conn, int bookingId) throws SQLException {
         String code = null;
         try (PreparedStatement ps = conn.prepareStatement(
@@ -417,6 +447,7 @@ public class CouponDAO extends BaseDAO {
             ps.setInt(6, bookingId);
             ps.executeUpdate();
         }
+        refreshDepositInTransaction(conn, bookingId);
     }
 
     public static BigDecimal calculateDiscountAmount(Coupon coupon, BigDecimal subtotal) {
