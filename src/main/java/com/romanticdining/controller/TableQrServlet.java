@@ -93,7 +93,57 @@ public class TableQrServlet extends BaseServlet {
             Integer tableId = (Integer) b.get("tableId");
             String table = (String) b.get("tableNumber");
             String action = getStr(req, "action");
-            if ("order".equals(action)) {
+            if ("orderBatch".equals(action)) {
+                String[] itemIds = req.getParameterValues("itemId");
+                String[] qtys = req.getParameterValues("quantity");
+                String note = cut(getStr(req, "note"), 200);
+                if (itemIds == null || qtys == null || itemIds.length == 0) {
+                    FlashMessageUtil.setError(req, "Vui lòng chọn ít nhất 1 món để gọi.");
+                } else {
+                    int existingWait = tableQrDAO.countWaiting(bookingId, TableQrDAO.TYPE_ORDER);
+                    java.util.List<String> orderedLabels = new java.util.ArrayList<>();
+                    java.util.List<String> skippedLabels = new java.util.ArrayList<>();
+                    int addedCount = 0;
+                    for (int i = 0; i < itemIds.length && i < qtys.length; i++) {
+                        int iid, q;
+                        try {
+                            iid = Integer.parseInt(itemIds[i].trim());
+                            q = Integer.parseInt(qtys[i].trim());
+                        } catch (NumberFormatException ex) {
+                            continue;
+                        }
+                        if (q <= 0) continue;
+                        if (q > 20) q = 20;
+                        if (existingWait + addedCount >= 30) {
+                            skippedLabels.add("vượt giới hạn số món chờ xác nhận");
+                            break;
+                        }
+                        MenuItem mi = menuComboDAO.findMenuItemById(iid);
+                        if (mi == null || !"AVAILABLE".equalsIgnoreCase(mi.getStatus())) {
+                            if (mi != null) skippedLabels.add(mi.getItemName() + " (hết món)");
+                            continue;
+                        }
+                        tableQrDAO.createRequest(bookingId, tableId, TableQrDAO.TYPE_ORDER, iid, q, note);
+                        orderedLabels.add(q + " × " + mi.getItemName());
+                        addedCount++;
+                    }
+                    if (addedCount == 0) {
+                        FlashMessageUtil.setError(req, skippedLabels.isEmpty()
+                                ? "Vui lòng chọn số lượng ít nhất 1 món để gọi."
+                                : "Không gọi được món đã chọn: " + String.join(", ", skippedLabels) + ".");
+                    } else {
+                        String summary = String.join(", ", orderedLabels);
+                        StaffNotificationDAO.notifyQuietly(bookingId, table, StaffNotificationDAO.TYPE_QR_ORDER,
+                                "Bàn " + table + " gọi thêm " + addedCount + " món",
+                                summary + (note != null ? " (" + note + ")" : "") + " · chờ xác nhận", null);
+                        FlashMessageUtil.setSuccess(req, "Đã gửi gọi " + addedCount + " món (" + summary
+                                + "). Nhân viên sẽ xác nhận trong giây lát.");
+                        if (!skippedLabels.isEmpty()) {
+                            FlashMessageUtil.setWarning(req, "Một số món không gửi được: " + String.join(", ", skippedLabels) + ".");
+                        }
+                    }
+                }
+            } else if ("order".equals(action)) {
                 Integer itemId = getIntOrNull(req, "itemId");
                 int qty = getInt(req, "quantity", 1);
                 String note = cut(getStr(req, "note"), 200);

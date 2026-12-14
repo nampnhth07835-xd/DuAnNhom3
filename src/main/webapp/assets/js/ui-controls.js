@@ -649,8 +649,17 @@
         const form = el.form;
         clearTimeout(form._uxAuto);
         form._uxAuto = setTimeout(() => {
-            form.classList.add('is-filtering');
-            if (form.requestSubmit) form.requestSubmit(); else form.submit();
+            if (form.requestSubmit) {
+                let prevented = false;
+                const checkPrevent = ev => { prevented = ev.defaultPrevented; };
+                form.addEventListener('submit', checkPrevent, { once: true });
+                form.classList.add('is-filtering');
+                form.requestSubmit();
+                if (prevented) form.classList.remove('is-filtering');
+            } else {
+                form.classList.add('is-filtering');
+                form.submit();
+            }
         }, 120);
     });
     function tidyFilterForms() {

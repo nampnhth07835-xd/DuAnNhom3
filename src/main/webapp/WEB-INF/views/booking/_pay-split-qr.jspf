@@ -36,7 +36,7 @@
             <div>Ngân hàng: <strong><c:out value="${bankName}"/></strong> · STK: <strong><c:out value="${bankAccount}"/></strong></div>
             <div>Chủ tài khoản: <strong><c:out value="${bankOwner}"/></strong></div>
             <div>Nội dung: <strong><c:out value="${transferContent}"/></strong></div>
-            <div style="color: #8A7F7B; font-size: 0.8rem;">Đây là phiếu tạm tính, chưa phải hóa đơn thanh toán. Số tiền có thể thay đổi nếu gọi thêm món hoặc ngồi quá giờ.</div>
+            <div style="color: #8A7F7B; font-size: 0.8rem;">Đây là phiếu tạm tính, chưa phải hóa đơn thanh toán. Số tiền có thể thay đổi nếu gọi thêm món.</div>
         </div>
     </div>
 </c:if>

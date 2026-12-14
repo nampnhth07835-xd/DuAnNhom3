@@ -21,11 +21,8 @@
                 </div>
             </div>
             <div class="flex flex-wrap gap-sm">
-                <a href="${ctx}/booking/invoice?id=${booking.bookingId}" target="_blank" class="btn btn-outline btn-sm">
-                    <i class="fa-solid fa-print"></i> ${booking.bookingStatus == 'CANCELLED' ? 'In hóa đơn hủy' : 'In hóa đơn'}
-                </a>
                 <a href="${ctx}/booking/invoice?id=${booking.bookingId}&download=pdf" target="_blank" class="btn btn-outline btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> Tải PDF
+                    <i class="fa-solid fa-print"></i> ${booking.bookingStatus == 'CANCELLED' ? 'In hóa đơn hủy' : 'In hóa đơn'}
                 </a>
                 <c:if test="${booking.modifiable}">
                     <button type="button" class="btn btn-outline btn-sm" onclick="App.openModal('rescheduleModal')">

@@ -47,8 +47,8 @@
                 </c:choose>
 
                 <div class="flex-center flex-wrap gap-sm mt-3">
-                    <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}" target="_blank" class="btn btn-primary">
-                        <i class="fa-solid fa-file-invoice"></i> Xem chi tiết &amp; in hóa đơn
+                    <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}&download=pdf" target="_blank" class="btn btn-primary">
+                        <i class="fa-solid fa-print"></i> In hóa đơn
                     </a>
                     <a href="${opsDetailUrl}?id=${booking.bookingId}" class="btn btn-outline">Xem đơn</a>
                     <a href="${ctx}${portalBase == '/staff' ? '/staff/bookings' : '/admin/bookings'}" class="btn btn-ghost">Về danh sách</a>

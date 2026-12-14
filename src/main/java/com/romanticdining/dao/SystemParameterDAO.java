@@ -35,19 +35,13 @@ public class SystemParameterDAO extends BaseDAO {
                     "NUMBER", "10", 1, 365, "Giới hạn ngày xa nhất trên lịch đặt bàn."),
             new ParamDef("default_stay_hours", "Đặt bàn & Thời gian", "Thời lượng ngồi mặc định khi đặt tại quầy (giờ)",
                     "NUMBER", "2", 1, 8, "Dùng cho Đặt bàn nhanh / Đặt bàn cho khách khi không chọn thời lượng."),
-            new ParamDef("free_stay_hours", "Đặt bàn & Thời gian", "Thời gian dùng bữa miễn phí bàn (giờ)",
-                    "NUMBER", "2", 1, 12, "Ngồi trong thời gian này không thu phụ phí giờ và không bắt buộc cọc. Ngồi lâu hơn sẽ thu phụ phí và bắt buộc đặt cọc."),
-            new ParamDef("extra_hour_fee", "Đặt bàn & Thời gian", "Phụ phí mỗi giờ ngồi thêm (đ)",
-                    "NUMBER", "100000", 0, 10000000, "Tính theo từng 30 phút vượt quá thời gian miễn phí (nửa giờ = một nửa mức phí)."),
-            new ParamDef("overtime_grace_minutes", "Đặt bàn & Thời gian", "Thời gian ân hạn trước khi tính phí ngồi quá giờ (phút)",
-                    "NUMBER", "10", 0, 120, "Khách ngồi quá giờ đã đặt trong số phút này thì chưa tính phí. Quá mức này tính phụ phí theo từng 30 phút (theo Phụ phí mỗi giờ ngồi thêm)."),
             new ParamDef("max_stay_hours", "Đặt bàn & Thời gian", "Thời lượng dùng bữa tối đa (giờ)",
                     "NUMBER", "4", 1, 12, "Khách không được chọn thời gian ngồi dài hơn mức này."),
             new ParamDef("checkin_early_minutes", "Đặt bàn & Thời gian", "Cho phép check-in sớm trước giờ hẹn tối đa (phút)",
                     "NUMBER", "15", 0, 240, "VD: hẹn 19:00, đặt 15 thì từ 18:45 mới check-in được; đến sớm hơn hệ thống sẽ chặn."),
             new ParamDef("no_show_minutes", "Đặt bàn & Thời gian", "Tính khách không đến sau giờ hẹn (phút)",
                     "NUMBER", "60", 15, 720, "Quá giờ hẹn số phút này mà khách chưa check-in (và không cầm số chờ ưu tiên) thì hệ thống tự hủy đơn, giữ tiền cọc và trả bàn."),
-            new ParamDef("max_extra_chairs", "Đặt bàn & Thời gian", "Số ghế kê thêm tối đa khi hết bàn phù hợp", "NUMBER", "2", 0, 2,
+            new ParamDef("max_extra_chairs", "Đặt bàn & Thời gian", "Số ghế kê thêm tối đa khi hết bàn phù hợp", "NUMBER", "2", 0, 10,
                     "Khi đoàn đông hơn sức chứa bàn mà không còn bàn / không ghép thêm được, nhân viên được kê thêm tối đa số ghế này, không thu phí."),
             new ParamDef("split_min_guests", "Đặt bàn & Thời gian", "Chỉ cho tách bàn khi đơn có NHIỀU HƠN số khách này", "NUMBER", "4", 1, 20,
                     "VD: đặt 4 thì đơn từ 4 khách trở xuống không được tách bàn, từ 5 khách trở lên mới tách được. Đặt 1 = đơn 2 khách cũng tách được."),
@@ -88,7 +82,8 @@ public class SystemParameterDAO extends BaseDAO {
      * Xoa khi khoi dong de trang Tham so khong con 2 key trung nghia. Ngan hang tren ma QR van lay tu bank_* hoac app.bank.* (db.properties).
      */
     static final List<String> LEGACY_KEYS = List.of(
-            "deposit_timeout_minutes", "max_stay_minutes", "qr_bank_code", "qr_account_number", "qr_account_name");
+            "deposit_timeout_minutes", "max_stay_minutes", "qr_bank_code", "qr_account_number", "qr_account_name",
+            "free_stay_hours", "extra_hour_fee", "overtime_grace_minutes");
 
     private static final long CACHE_TTL_MS = 30_000L;
     private static final Map<String, String> CACHE = new ConcurrentHashMap<>();

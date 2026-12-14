@@ -32,7 +32,7 @@ public class Cake_catalogServlet extends BaseAdminServlet {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Cake_catalogServlet.class);
     private static final String LIST_URL = "/admin/cake_catalog/hien-thi";
-    private static final int PAGE_SIZE = 5;
+    private static final int PAGE_SIZE = 10;
 
     private final Cake_catalogRepository cakeCataRepo = new Cake_catalogRepository();
 

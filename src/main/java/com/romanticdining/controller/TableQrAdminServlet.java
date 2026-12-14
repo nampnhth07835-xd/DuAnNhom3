@@ -68,6 +68,43 @@ public class TableQrAdminServlet extends BaseAdminServlet {
         Integer bookingId = getIntOrNull(req, "bookingId");
         String decision = getStr(req, "decision");
         try {
+            if ("serveAll".equals(decision) && bookingId != null) {
+                // Duyet nhan toan bo mon khach goi qua QR dang cho + len tat ca mon cua ban trong 1 lan bam
+                java.util.List<Map<String, Object>> reqs = tableQrDAO.findRequestsByBooking(bookingId, 100);
+                MenuComboDAO menuDao = new MenuComboDAO();
+                int accepted = 0;
+                for (Map<String, Object> qr : reqs) {
+                    if (!TableQrDAO.ST_WAIT.equals(qr.get("status"))) continue;
+                    if (!TableQrDAO.TYPE_ORDER.equals(qr.get("type"))) continue;
+                    if (!Boolean.TRUE.equals(qr.get("itemAvailable"))) continue;
+                    int rid = (Integer) qr.get("requestId");
+                    if (tableQrDAO.resolveRequest(rid, TableQrDAO.ST_ACCEPTED, actorId)) {
+                        try {
+                            menuDao.addExtraItemByStaff(bookingId, (Integer) qr.get("itemId"),
+                                    (Integer) qr.get("quantity"), (String) qr.get("note"), actorId);
+                            accepted++;
+                        } catch (Exception addEx) {
+                            reopen(rid);
+                        }
+                    }
+                }
+                int served = menuDao.markAllMenuItemsServed(bookingId, actorId);
+                new EventOperationsDAO().syncMenuChecklist(bookingId, actorId);
+                boolean stillWaiting = tableQrDAO.findRequestsByBooking(bookingId, 50).stream()
+                        .anyMatch(x -> TableQrDAO.ST_WAIT.equals(x.get("status")));
+                if (!stillWaiting) {
+                    StaffNotificationDAO dao = new StaffNotificationDAO();
+                    dao.markReadForBooking(bookingId, StaffNotificationDAO.TYPE_QR_ORDER);
+                }
+                if (accepted == 0 && served == 0) {
+                    FlashMessageUtil.setInfo(req, "Tất cả món của bàn đều đã được lên rồi.");
+                } else {
+                    FlashMessageUtil.setSuccess(req, "Đã lên tất cả món nhanh"
+                            + (accepted > 0 ? " (duyệt " + accepted + " yêu cầu QR" : "")
+                            + (served > 0 ? (accepted > 0 ? ", lên " : " (lên ") + served + " món)" : (accepted > 0 ? ")" : ""))
+                            + ". Hóa đơn đã cập nhật.");
+                }
+            } else {
             Map<String, Object> r = requestId != null ? tableQrDAO.findRequest(requestId) : null;
             if (r == null) throw new BusinessException("Không tìm thấy yêu cầu.");
             bookingId = (Integer) r.get("bookingId");
@@ -108,6 +145,7 @@ public class TableQrAdminServlet extends BaseAdminServlet {
                 dao.markReadForBooking(bookingId, StaffNotificationDAO.TYPE_QR_ORDER);
                 dao.markReadForBooking(bookingId, StaffNotificationDAO.TYPE_QR_CALL);
                 dao.markReadForBooking(bookingId, StaffNotificationDAO.TYPE_QR_PAYMENT);
+            }
             }
         } catch (Exception ex) {
             handleWriteError(req, LOGGER, "Handle table QR request failed", ex, "Lỗi xử lý yêu cầu từ QR tại bàn.");

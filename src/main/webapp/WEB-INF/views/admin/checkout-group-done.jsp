@@ -14,8 +14,8 @@
             <div class="card-body" style="padding: 28px;">
                 <div class="text-center mb-3">
                     <div style="font-size: 2.6rem; color: var(--color-success);"><i class="fa-solid fa-circle-check"></i></div>
-                    <h2 class="mb-1">Đã thu tiền cả nhóm</h2>
-                    <div class="text-muted">Nhóm của <c:out value="${groupTotals.rootBooker}"/> · ${groupTotals.count} bàn: <c:out value="${groupTotals.tables}"/></div>
+                    <h2 class="mb-1">Đã thanh toán hóa đơn</h2>
+                    <div class="text-muted">Khách <c:out value="${groupTotals.rootBooker}"/> · ${groupTotals.count} bàn: <c:out value="${groupTotals.tables}"/></div>
                 </div>
 
                 <div style="display: grid; gap: 8px; font-size: 0.95rem;">
@@ -63,11 +63,8 @@
                 </c:choose>
 
                 <div class="flex-center flex-wrap gap-sm mt-3">
-                    <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}&group=1" target="_blank" class="btn btn-primary">
-                        <i class="fa-solid fa-print"></i> In hóa đơn gộp cả nhóm
-                    </a>
-                    <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}&group=1&download=pdf" target="_blank" class="btn btn-outline">
-                        <i class="fa-solid fa-file-pdf"></i> PDF
+                    <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}&download=pdf" target="_blank" class="btn btn-primary">
+                        <i class="fa-solid fa-print"></i> In hóa đơn
                     </a>
                     <a href="${ctx}${portalBase == '/staff' ? '/staff/bookings' : '/admin/bookings'}" class="btn btn-ghost">Về danh sách</a>
                 </div>

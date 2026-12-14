@@ -2179,6 +2179,37 @@ public class MenuComboDAO extends BaseDAO {
         });
     }
 
+    /** Len tat ca cac mon chua len cua don (chi ap dung khi khach dang ngoi ARRIVED). */
+    public int markAllMenuItemsServed(int bookingId, int actorStaffId) throws SQLException {
+        return DBContext.executeInTransaction(conn -> {
+            int updated;
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    UPDATE d SET d.[prep_status] = 'COMPLETED'
+                    FROM [booking_menu_item_details] d
+                    INNER JOIN [booking_menu_orders] o ON o.[menu_order_id] = d.[menu_order_id]
+                    INNER JOIN [booking_service_links] l ON l.[menu_order_id] = o.[menu_order_id]
+                    INNER JOIN [bookings] b ON b.[booking_id] = l.[booking_id]
+                    WHERE b.[booking_id] = ? AND b.[booking_status] = 'ARRIVED'
+                      AND ISNULL(d.[prep_status], 'PENDING') <> 'COMPLETED'
+                    """)) {
+                ps.setInt(1, bookingId);
+                updated = ps.executeUpdate();
+            }
+            if (updated > 0) {
+                EventOperationsDAO.syncMenuChecklist(conn, bookingId, actorStaffId);
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "INSERT INTO [event_progress_logs] ([booking_id], [status_step], [note]) VALUES (?, N'MENU_SERVED', ?)")) {
+                    ps.setInt(1, bookingId);
+                    ps.setNString(2, "Đã lên tất cả " + updated + " món");
+                    ps.executeUpdate();
+                }
+                logStaffAudit(conn, actorStaffId, "UPDATE", "booking_menu_item_details", bookingId,
+                        "Lên tất cả " + updated + " món (đơn #" + bookingId + ")");
+            }
+            return updated;
+        });
+    }
+
     // ---------- Hàm dùng chung khi tạo đơn đặt bàn mới ([VŨ - R219..R223]) ----------
 
     public record PersistedMenu(int menuOrderId, BigDecimal totalMenuPrice) {}

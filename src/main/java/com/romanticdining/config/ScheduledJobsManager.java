@@ -66,13 +66,24 @@ public final class ScheduledJobsManager {
 
         // 4. Tu huy don qua han chuyen khoan tien coc (10 phut) va tra ban ve trang thai trong (moi 30 giay)
         executor.scheduleAtFixedRate(ScheduledJobsManager::runExpireUnpaidBookingsJob, 20, 30, TimeUnit.SECONDS);
+        // Tu dong giai phong ban & chuyen don dep khi khach het gio quy dinh (moi 60 giay)
+        executor.scheduleAtFixedRate(ScheduledJobsManager::runAutoReleaseExpiredStaysJob, 30, 60, TimeUnit.SECONDS);
         // Don khach khong den (qua gio hen) tu huy, giu coc, tra ban: moi 5 phut
         executor.scheduleAtFixedRate(ScheduledJobsManager::runNoShowJob, 75, 300, TimeUnit.SECONDS);
 
         // 5. Email nhac lich truoc gio hen (tham so remind_before_minutes, 0 = tat): quet moi 10 phut
         executor.scheduleAtFixedRate(ScheduledJobsManager::runBookingReminderJob, 60, 600, TimeUnit.SECONDS);
 
-        LOGGER.info("ScheduledJobsManager started with 5 background jobs.");
+        LOGGER.info("ScheduledJobsManager started with 6 background jobs.");
+    }
+
+    public static void runAutoReleaseExpiredStaysJob() {
+        try {
+            int n = new com.romanticdining.dao.BookingDAO().autoReleaseExpiredStays();
+            if (n > 0) LOGGER.info("Da tu dong giai phong va chuyen don dep {} ban het gio quy dinh.", n);
+        } catch (Exception ex) {
+            LOGGER.warn("Auto-release expired stays job failed: {}", ex.getMessage());
+        }
     }
 
     public static void runBookingReminderJob() {

@@ -105,10 +105,26 @@ public class ThemeDecorService {
                                                String customThemeIdea,
                                                String preferredColorTone,
                                                String uploadedPhotoUrl) {
+        applyCustomThemeRequestToDraft(draft, customThemeTitle, customThemeIdea, preferredColorTone,
+                uploadedPhotoUrl, null, null, null, false);
+    }
+
+    /**
+     * Gop luon Yeu cau thiet ke chu de rieng + Yeu cau thiet ke trang tri rieng vao BookingDraft.
+     */
+    public void applyCustomThemeRequestToDraft(BookingDraft draft,
+                                               String customThemeTitle,
+                                               String customThemeIdea,
+                                               String preferredColorTone,
+                                               String uploadedPhotoUrl,
+                                               String customTableStyle,
+                                               String customTextContent,
+                                               LocalTime setupDeadlineTime,
+                                               boolean keepSecret) {
         String title = ValidationUtil.trimOrNull(customThemeTitle);
         String idea = ValidationUtil.trimOrNull(customThemeIdea);
         if (title == null) {
-            throw new BusinessException("Vui lòng nhập tên hoặc ý tưởng chủ đề thiết kế riêng.");
+            throw new BusinessException("Vui lòng nhập tên hoặc ý tưởng thiết kế chủ đề & trang trí riêng.");
         }
         draft.setThemeId(null);
         draft.setThemeName("Thiết kế riêng: " + title);
@@ -126,6 +142,22 @@ public class ThemeDecorService {
         if (uploadedPhotoUrl != null && !uploadedPhotoUrl.isBlank()) {
             draft.setCustomUploadedPhotoUrl(uploadedPhotoUrl);
         }
+        String styleTxt = ValidationUtil.trimOrNull(customTableStyle);
+        if (styleTxt != null) {
+            draft.setDecorStyleId(null);
+            draft.setTableStyle(styleTxt);
+            draft.setDecorStyleFee(BigDecimal.ZERO);
+        }
+        String textTxt = ValidationUtil.trimOrNull(customTextContent);
+        if (textTxt != null) {
+            draft.setCustomTextContent(textTxt);
+        }
+        if (setupDeadlineTime != null) {
+            com.romanticdining.util.StayWindow.require(draft, setupDeadlineTime, "Giờ hoàn tất trang trí");
+            draft.setSetupDeadlineTime(setupDeadlineTime);
+        }
+        draft.setKeepSecret(keepSecret);
+        draft.setDecorConfirmed(true);
         draft.recalculateEstimatedDecorCost();
     }
 

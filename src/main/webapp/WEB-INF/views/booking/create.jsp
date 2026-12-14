@@ -308,34 +308,16 @@
                         <div class="card">
                             <div class="card-header"><h3 class="mb-0"><i class="fa-regular fa-address-card" style="color: var(--color-primary);"></i> Thông tin liên hệ</h3></div>
                             <div class="card-body">
-                                <c:if test="${not empty openBookings}">
-                                    <div class="alert ${fn:length(openBookings) >= maxOpenBookings ? 'alert-danger' : 'alert-info'} mb-3" style="display: block; font-size: 0.86rem;">
-                                        <i class="fa-solid fa-user-group"></i>
-                                        Tài khoản của bạn đang có ${fn:length(openBookings)} đơn chưa hoàn tất:
-                                        <c:forEach var="ob" items="${openBookings}" varStatus="st"><a href="${ctx}/booking/detail?id=${ob.bookingId}"><strong><c:out value="${ob.bookingCode}"/></strong></a> (<c:out value="${ob.bookerName}"/>)<c:if test="${!st.last}">, </c:if></c:forEach>.
-                                        <c:choose>
-                                            <c:when test="${fn:length(openBookings) >= maxOpenBookings}">
-                                                <div class="mt-1">Mỗi tài khoản giữ tối đa <strong>${maxOpenBookings} đơn</strong> cùng lúc. Hãy hoàn tất hoặc hủy bớt một đơn trước khi đặt thêm.</div>
-                                            </c:when>
-                                            <c:otherwise>
-                                                <div class="mt-1">Đơn này sẽ là <strong>đặt hộ</strong>: nhập <strong>họ tên và số điện thoại của người dùng bữa</strong> (khác các đơn trên).
-                                                    Đơn đặt hộ không được trùng giờ với đơn đứng tên bạn. Tối đa ${maxOpenBookings} đơn cùng lúc.</div>
-                                            </c:otherwise>
-                                        </c:choose>
-                                    </div>
-                                </c:if>
-                                <c:set var="ownPhoneUsed" value="false"/>
-                                <c:forEach var="ob" items="${openBookings}"><c:if test="${not empty currentUser.phoneNumber and ob.bookerPhone == currentUser.phoneNumber}"><c:set var="ownPhoneUsed" value="true"/></c:if></c:forEach>
                                 <div class="grid grid-2" style="gap: 14px;">
                                     <div class="form-group">
                                         <label class="form-label" for="bookerName">Họ tên <span class="required">*</span></label>
                                         <input id="bookerName" name="bookerName" type="text" class="form-control js-remember"
-                                               value="<c:if test='${not ownPhoneUsed}'><c:out value='${currentUser.fullName}'/></c:if>" placeholder="${ownPhoneUsed ? 'Họ tên người dùng bữa' : 'Nguyễn Văn A'}">
+                                               value="<c:out value='${currentUser.fullName}'/>" placeholder="Nguyễn Văn A">
                                     </div>
                                     <div class="form-group">
                                         <label class="form-label" for="bookerPhone">Số điện thoại <span class="required">*</span></label>
                                         <input id="bookerPhone" name="bookerPhone" type="tel" class="form-control js-remember"
-                                               value="<c:if test='${not ownPhoneUsed}'><c:out value='${currentUser.phoneNumber}'/></c:if>" placeholder="${ownPhoneUsed ? 'SĐT người dùng bữa' : '090xxxxxxx'}">
+                                               value="<c:out value='${currentUser.phoneNumber}'/>" placeholder="090xxxxxxx">
                                     </div>
                                 </div>
                                 <div class="form-group mb-0">
@@ -1240,14 +1222,10 @@ function renderGuestFloorMap(data) {
 }
 
 /* ---------- Tien coc ---------- */
-/* ---------- Thoi gian dung bua: mien phi ban trong FREE_STAY_HOURS gio, qua gio thu phu phi + bat buoc coc ---------- */
-function durationHours() { return Number($('bkDuration').value) || FREE_STAY_HOURS; }
-function isOvertime() { return durationHours() > FREE_STAY_HOURS; }
-function overtimeFee() {
-    if (!isOvertime()) return 0;
-    const halfHours = Math.ceil((durationHours() - FREE_STAY_HOURS) * 2);
-    return Math.round(EXTRA_HOUR_FEE * halfHours / 2);
-}
+/* ---------- Thoi gian dung bua (khong thu phu phi ngoi them gio) ---------- */
+function durationHours() { return Number($('bkDuration').value) || 2; }
+function isOvertime() { return false; }
+function overtimeFee() { return 0; }
 function durationLabel(h) {
     const whole = Math.floor(h), mins = Math.round((h - whole) * 60);
     return (whole ? whole + ' giờ' : '') + (mins ? (whole ? ' ' : '') + mins + ' phút' : '');
@@ -1257,21 +1235,12 @@ function renderDurationNote() {
     if (!sel) return;
     Array.from(sel.options).forEach(o => {
         const h = Number(o.value);
-        o.textContent = durationLabel(h) + (h <= FREE_STAY_HOURS ? ' · miễn phí bàn' : ' · có phụ phí');
+        o.textContent = durationLabel(h);
     });
     const note = $('durationNote');
     if (!note) return;
-    if (isOvertime()) {
-        note.className = 'bk-duration-note is-warn';
-        note.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Bạn chọn ' + durationLabel(durationHours())
-            + ', vượt ' + durationLabel(durationHours() - FREE_STAY_HOURS) + ' so với thời gian miễn phí. Phụ phí <strong>'
-            + fmtVnd(overtimeFee()) + '</strong> và <strong>bắt buộc đặt cọc</strong>.';
-    } else {
-        note.className = 'bk-duration-note';
-        note.innerHTML = '<i class="fa-regular fa-clock"></i> Dùng bữa từ <strong>' + durationLabel(FREE_STAY_HOURS)
-            + ' trở xuống</strong> không tính phí giờ ngồi. Ngồi lâu hơn thu thêm '
-            + fmtVnd(EXTRA_HOUR_FEE) + ' mỗi giờ và phải đặt cọc.';
-    }
+    note.className = 'bk-duration-note';
+    note.innerHTML = '<i class="fa-regular fa-clock"></i> Thời lượng dùng bữa tối đa <strong>' + durationLabel(MAX_STAY_HOURS) + '</strong>. Hết giờ hệ thống tự động giải phóng bàn để dọn dẹp.';
 }
 
 function selectedTableSurcharge() {
@@ -1279,20 +1248,20 @@ function selectedTableSurcharge() {
     return tableOpt ? Number(tableOpt.dataset.surcharge || 0) : 0;
 }
 function depositRequired() {
-    // Bat buoc coc khi co dich vu, ngoi qua gio mien phi hoac ban co phu thu
-    return HAS_SERVICES || isOvertime() || selectedTableSurcharge() > 0;
+    // Bat buoc coc khi co dich vu hoac ban co phu thu
+    return HAS_SERVICES || selectedTableSurcharge() > 0;
 }
 function getSubtotal() {
     const slot = findSlot($('bkTime').value);
     const tableOpt = $('bkTable').selectedOptions[0];
     const tableFee = tableOpt ? Number(tableOpt.dataset.surcharge || 0) : 0;
-    return (slot ? slot.surcharge : 0) + tableFee + overtimeFee() + SERVICES_TOTAL;
+    return (slot ? slot.surcharge : 0) + tableFee + SERVICES_TOTAL;
 }
 function recalcBillSummary() {
     renderDurationNote();
     const slot = findSlot($('bkTime').value);
     const tableOpt = $('bkTable').selectedOptions[0];
-    const fees = (slot ? slot.surcharge : 0) + (tableOpt ? Number(tableOpt.dataset.surcharge || 0) : 0) + overtimeFee();
+    const fees = (slot ? slot.surcharge : 0) + (tableOpt ? Number(tableOpt.dataset.surcharge || 0) : 0);
     const total = Math.max(0, getSubtotal());
     const deposit = depositRequired() ? Math.round(total * DEPOSIT_PERCENT / 100) : 0;
     $('billTableSurcharge').textContent = fmtVnd(fees);
@@ -1307,11 +1276,8 @@ function recalcBillSummary() {
         const why = [];
         if (HAS_SERVICES) why.push('có chọn dịch vụ đi kèm');
         if (selectedTableSurcharge() > 0) why.push('bàn có phụ thu');
-        if (isOvertime()) why.push('ngồi lâu hơn ' + durationLabel(FREE_STAY_HOURS) + ' miễn phí');
-        // Tach tong tam tinh thanh tung khoan de khach thay vi sao tien coc lon hon phu thu ban
         const parts = [];
         if (selectedTableSurcharge() > 0) parts.push('phụ thu bàn ' + fmtVnd(selectedTableSurcharge()));
-        if (overtimeFee() > 0) parts.push('phí giờ ngồi thêm ' + fmtVnd(overtimeFee()));
         if (SERVICES_TOTAL > 0) parts.push('dịch vụ đi kèm ' + fmtVnd(SERVICES_TOTAL));
         notice.innerHTML = '<div><i class="fa-solid fa-qrcode"></i> <strong>Tiền cọc ' + fmtVnd(deposit) + '</strong> = '
             + DEPOSIT_PERCENT + '% của tổng tạm tính <strong>' + fmtVnd(total) + '</strong>'
@@ -1323,8 +1289,7 @@ function recalcBillSummary() {
     } else {
         notice.className = 'alert alert-success mt-3 mb-0';
         notice.innerHTML = '<i class="fa-solid fa-circle-check"></i> Không cần đặt cọc. '
-            + 'Bạn đặt bàn không phụ thu trong ' + durationLabel(FREE_STAY_HOURS) + ' và không chọn dịch vụ nên '
-            + 'chỉ cần thanh toán tại nhà hàng.';
+            + 'Bạn đặt bàn không phụ thu và không chọn dịch vụ nên chỉ cần thanh toán tại nhà hàng.';
         $('submitBookingLabel').textContent = 'Xác nhận đặt bàn';
     }
 }

@@ -2,12 +2,29 @@
 <%-- Khoi "Yeu cau tu QR tai ban" trong chi tiet don: duyet nhan mon / tu choi (het mon) / da ho tro --%>
 <c:if test="${isArrived or not empty qrRequests}">
     <c:set var="qrWaitCount" value="0"/>
-    <c:forEach var="qr" items="${qrRequests}"><c:if test="${qr.status == 'WAIT_CONFIRM'}"><c:set var="qrWaitCount" value="${qrWaitCount + 1}"/></c:if></c:forEach>
+    <c:set var="qrOrderWaitCount" value="0"/>
+    <c:forEach var="qr" items="${qrRequests}">
+        <c:if test="${qr.status == 'WAIT_CONFIRM'}">
+            <c:set var="qrWaitCount" value="${qrWaitCount + 1}"/>
+            <c:if test="${qr.type == 'ORDER_ITEM' and qr.itemAvailable}"><c:set var="qrOrderWaitCount" value="${qrOrderWaitCount + 1}"/></c:if>
+        </c:if>
+    </c:forEach>
     <div class="card" id="qr-requests" style="${qrWaitCount > 0 ? 'border: 2px solid #4F46E5;' : ''}">
-        <div class="card-header flex-between">
+        <div class="card-header flex-between" style="flex-wrap: wrap; gap: 8px;">
             <h3 class="mb-0"><i class="fa-solid fa-qrcode"></i> Yêu cầu từ QR tại bàn</h3>
-            <span class="flex gap-sm" style="align-items: center;">
+            <span class="flex gap-sm" style="align-items: center; flex-wrap: wrap;">
                 <c:if test="${qrWaitCount > 0}"><span class="badge badge-warning">${qrWaitCount} đang chờ</span></c:if>
+                <c:if test="${isArrived}">
+                    <form method="post" action="${ctx}${portalBase}/table-qr/handle" style="display: inline;"
+                          data-confirm="Duyệt nhận tất cả món khách gọi qua QR và đánh dấu ĐÃ LÊN toàn bộ món cho bàn ${fn:escapeXml(booking.tableNumber)}?">
+                        <input type="hidden" name="bookingId" value="${booking.bookingId}">
+                        <input type="hidden" name="decision" value="serveAll">
+                        <input type="hidden" name="back" value="${rt}">
+                        <button type="submit" class="btn btn-success btn-sm" title="Duyệt nhanh các món khách gọi qua QR và đánh dấu đã lên toàn bộ món của bàn">
+                            <i class="fa-solid fa-check-double"></i> Lên tất cả<c:if test="${qrOrderWaitCount > 0}"> (${qrOrderWaitCount})</c:if>
+                        </button>
+                    </form>
+                </c:if>
                 <c:if test="${isArrived and not empty tableQrToken}">
                     <a href="${ctx}${portalBase}/table-qr/print?id=${booking.bookingId}" target="_blank" class="btn btn-outline btn-sm" title="Mở / in mã QR đặt trên bàn">
                         <i class="fa-solid fa-print"></i> Mã QR tại bàn

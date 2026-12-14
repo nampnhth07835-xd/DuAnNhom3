@@ -53,7 +53,9 @@ public class ThemeServlet extends HttpServlet {
         req.setAttribute("keyword", keyword);
         req.setAttribute("themeCategory", themeCategory);
         req.setAttribute("sortBy", sortBy);
-        req.setAttribute("draft", getOrCreateDraft(req));
+        BookingDraft draft = getOrCreateDraft(req);
+        com.romanticdining.util.StayWindow.exposeTo(req, draft);
+        req.setAttribute("draft", draft);
         req.setAttribute("pageTitle", "Chủ đề hẹn hò | L'Amour Dining");
         req.getRequestDispatcher("/WEB-INF/views/themes/catalog.jsp").forward(req, resp);
     }
@@ -74,13 +76,18 @@ public class ThemeServlet extends HttpServlet {
                 String title = req.getParameter("customThemeTitle");
                 String idea = req.getParameter("customThemeIdea");
                 String preferredColor = req.getParameter("preferredColorTone");
+                String customTableStyle = req.getParameter("customTableStyle");
+                String customTextContent = req.getParameter("customTextContent");
+                java.time.LocalTime setupDeadline = ValidationUtil.parseTimeOrNull(req.getParameter("setupDeadlineTime"));
+                boolean keepSecret = "1".equals(req.getParameter("keepSecret")) || "on".equals(req.getParameter("keepSecret"));
                 String uploadedUrl = null;
                 if (req.getContentType() != null && req.getContentType().toLowerCase().startsWith("multipart/")) {
                     Part part = req.getPart("customThemePhoto");
                     uploadedUrl = FileUploadUtil.saveImage(part, getServletContext(), "decor");
                 }
-                service.applyCustomThemeRequestToDraft(draft, title, idea, preferredColor, uploadedUrl);
-                FlashMessageUtil.setSuccess(req, "Đã ghi nhận yêu cầu thiết kế chủ đề riêng vào đơn đặt bàn!");
+                service.applyCustomThemeRequestToDraft(draft, title, idea, preferredColor, uploadedUrl,
+                        customTableStyle, customTextContent, setupDeadline, keepSecret);
+                FlashMessageUtil.setSuccess(req, "Đã ghi nhận yêu cầu thiết kế chủ đề & trang trí riêng vào đơn đặt bàn!");
 
             } else if ("clearTheme".equals(action)) {
                 service.clearThemeFromDraft(draft);
