@@ -500,6 +500,7 @@
                         <label class="form-label" for="bkSetupTime">Giờ hoàn tất trang trí</label>
                         <input id="bkSetupTime" name="setupDeadlineTime" type="time" class="form-control"
                                value="<c:out value='${draft.setupDeadlineTime}'/>">
+                        <div id="bkSetupTimeHint" class="nb-live-hint"></div>
                     </div>
                     <div>
                         <label class="form-label" for="bkDecorText">Lời chúc / chữ bảng tên</label>
@@ -570,7 +571,7 @@
                     </select>
                 </div>
                 <div class="grid grid-3" style="gap: 10px;">
-                    <div>
+                    <div id="bkCakeSizeGroup">
                         <label class="form-label" for="bkCakeSize">Kích cỡ</label>
                         <select id="bkCakeSize" name="cakeSize" class="form-select">
                             <option value="">Giữ cỡ mẫu</option>
@@ -578,6 +579,7 @@
                                 <option value="${sz.key}" ${draft.cakeSize == sz.key ? 'selected' : ''}><c:out value="${cakeSizeLabels[sz.key]}"/></option>
                             </c:forEach>
                         </select>
+                        <div id="bkCakeSizeHint" class="nb-live-hint"></div>
                     </div>
                     <div>
                         <label class="form-label" for="bkCakeFlavor">Vị bánh</label>
@@ -606,6 +608,7 @@
                     <div>
                         <label class="form-label" for="bkCakeTime">Giờ mang bánh ra</label>
                         <input id="bkCakeTime" name="cakeServingTime" type="time" class="form-control" value="<c:out value='${draft.cakeSurpriseServingTime}'/>">
+                        <div id="bkCakeTimeHint" class="nb-live-hint"></div>
                     </div>
                     <div>
                         <label class="form-label" for="bkCakeColor">Màu kem</label>
@@ -653,7 +656,7 @@
                     </select>
                 </div>
                 <div class="grid grid-3" style="gap: 10px;">
-                    <div>
+                    <div id="bkGiftSizeGroup">
                         <label class="form-label" for="bkGiftSize">Cỡ bó hoa</label>
                         <select id="bkGiftSize" name="giftSize" class="form-select">
                             <c:forEach var="gs" items="${giftSizeFactors}">
@@ -673,6 +676,7 @@
                     <div>
                         <label class="form-label" for="bkGiftTime">Giờ trao hoa / quà</label>
                         <input id="bkGiftTime" name="giftDeliveryTime" type="time" class="form-control" value="<c:out value='${draft.giftDeliveryTimeSpot}'/>">
+                        <div id="bkGiftTimeHint" class="nb-live-hint"></div>
                     </div>
                 </div>
                 <div class="grid grid-2" style="gap: 10px;">
@@ -953,6 +957,7 @@
                     <div>
                         <label class="form-label" for="bkPlayTime">Thời điểm thực hiện</label>
                         <input id="bkPlayTime" name="playTimeSpot" type="time" class="form-control" value="<c:out value='${draft.playTimeSpot}'/>">
+                        <div id="bkPlayTimeHint" class="nb-live-hint"></div>
                     </div>
                     <div>
                         <label class="form-label" for="bkVideoUrl">Link video / ảnh kỷ niệm</label>
@@ -1433,6 +1438,8 @@ document.addEventListener('DOMContentLoaded', function () {
             MenuPicker.init();
             if (MenuPicker.syncPickers) MenuPicker.syncPickers();
         }
+        syncPopupCakeGiftOpts();
+        if (window.syncPopupStayBounds) syncPopupStayBounds();
         App.openModal(modalId);
     };
     window.stepBkSvcQty = function (btn, delta) {
@@ -1618,6 +1625,84 @@ document.addEventListener('DOMContentLoaded', function () {
     if ($('bkGiftForm')) $('bkGiftForm').addEventListener('submit', e => { e.preventDefault(); submitPopupForm('saveGiftPopup', e.target, 'bkGiftModal'); });
     if ($('bkMenuForm')) $('bkMenuForm').addEventListener('submit', e => { e.preventDefault(); submitPopupForm('saveMenuPopup', e.target, 'bkMenuModal'); });
     if ($('bkSurpriseForm')) $('bkSurpriseForm').addEventListener('submit', e => { e.preventDefault(); submitPopupForm('saveSurprisePopup', e.target, 'bkSurpriseModal'); });
+
+    /* An/hien tuy chon co bo hoa (chi ap dung cho FLOWER_BOUQUET / ROSE_BOX) va kiem tra co banh */
+    function popupCakeSizeKey(s) {
+        if (!s) return null;
+        const v = s.toLowerCase().replace(/ /g, '');
+        if (v.indexOf('2tầng') >= 0 || v.indexOf('2tang') >= 0) return '2 tầng';
+        const keys = ['14cm', '16cm', '18cm'];
+        for (let i = 0; i < keys.length; i++) if (v.indexOf(keys[i]) >= 0) return keys[i];
+        return null;
+    }
+    function syncPopupCakeGiftOpts() {
+        const gSel = $('bkGiftId'), gGrp = $('bkGiftSizeGroup'), gSz = $('bkGiftSize');
+        if (gSel && gGrp && gSz) {
+            const gOpt = gSel.selectedOptions[0];
+            const cat = gOpt && gOpt.value ? (gOpt.dataset.category || '').toUpperCase() : '';
+            const resizable = cat === 'FLOWER_BOUQUET' || cat === 'ROSE_BOX';
+            gGrp.style.display = resizable ? '' : 'none';
+            gSz.disabled = !resizable;
+            if (!resizable) gSz.selectedIndex = 0;
+        }
+        const cSel = $('bkCakeId'), cSz = $('bkCakeSize'), cHint = $('bkCakeSizeHint');
+        if (cSel && cSz) {
+            const cOpt = cSel.selectedOptions[0];
+            const key = cOpt && cOpt.value ? popupCakeSizeKey(cOpt.dataset.size) : 'ok';
+            const canResize = !!key;
+            cSz.disabled = !canResize;
+            if (!canResize) cSz.value = '';
+            if (cHint) cHint.textContent = !canResize ? ('Mẫu cỡ "' + (cOpt.dataset.size || '') + '" không đổi cỡ được.') : '';
+        }
+    }
+    if ($('bkGiftId')) $('bkGiftId').addEventListener('change', syncPopupCakeGiftOpts);
+    if ($('bkCakeId')) $('bkCakeId').addEventListener('change', syncPopupCakeGiftOpts);
+    syncPopupCakeGiftOpts();
+
+    /* Gio len banh, trao hoa/qua, hoan tat trang tri, phat nhac phai nam trong khung gio dat ban */
+    (function () {
+        const fields = [
+            { el: $('bkSetupTime'), hint: $('bkSetupTimeHint'), label: 'Giờ hoàn tất trang trí' },
+            { el: $('bkCakeTime'), hint: $('bkCakeTimeHint'), label: 'Giờ mang bánh' },
+            { el: $('bkGiftTime'), hint: $('bkGiftTimeHint'), label: 'Giờ trao hoa / quà' },
+            { el: $('bkPlayTime'), hint: $('bkPlayTimeHint'), label: 'Giờ thực hiện' }
+        ].filter(f => f.el);
+        const pad = n => (n < 10 ? '0' : '') + n;
+        const hm = m => { m = ((m % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); };
+        function syncStayBounds() {
+            const t = $('bkTime') ? $('bkTime').value : '';
+            if (!/^[0-2][0-9]:[0-5][0-9]/.test(t || '')) {
+                fields.forEach(f => {
+                    f.el.removeAttribute('min');
+                    f.el.removeAttribute('max');
+                    if (f.hint) f.hint.textContent = 'Phải nằm trong khung giờ ngồi tại bàn.';
+                });
+                return;
+            }
+            const start = parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3, 5), 10);
+            const mins = Math.round((parseFloat($('bkDuration') && $('bkDuration').value) || FREE_STAY_HOURS || 2) * 60);
+            const lo = hm(start), hi = hm(start + mins);
+            const a = start % 1440, b = (start + mins) % 1440;
+            fields.forEach(f => {
+                f.el.min = lo;
+                f.el.max = hi;
+                if (f.hint) f.hint.textContent = 'Trong khung giờ đặt bàn: ' + lo + ' – ' + hi;
+                if (f.el.value) {
+                    const v = parseInt(f.el.value.slice(0, 2), 10) * 60 + parseInt(f.el.value.slice(3, 5), 10);
+                    const ok = a <= b ? (v >= a && v <= b) : (v >= a || v <= b);
+                    if (!ok) {
+                        f.el.value = '';
+                        if (typeof App !== 'undefined' && App.toast) App.toast(f.label + ' phải nằm trong khung ' + lo + ' – ' + hi + '.', 'warning');
+                    }
+                }
+            });
+        }
+        window.syncPopupStayBounds = syncStayBounds;
+        if ($('bkTime')) { $('bkTime').addEventListener('change', syncStayBounds); $('bkTime').addEventListener('input', syncStayBounds); }
+        if ($('bkDuration')) $('bkDuration').addEventListener('change', syncStayBounds);
+        fields.forEach(f => f.el.addEventListener('change', syncStayBounds));
+        syncStayBounds();
+    })();
 
     $('masterBookingForm').addEventListener('submit', function (e) {
         if (!validateStep(4)) { e.preventDefault(); return; }

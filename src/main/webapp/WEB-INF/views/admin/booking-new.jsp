@@ -870,6 +870,7 @@
         if (gift) {
             const cat = (gift.dataset.category || '').toUpperCase();
             const resizable = cat === 'FLOWER_BOUQUET' || cat === 'ROSE_BOX';
+            if (el('nbGiftSize').closest('div')) el('nbGiftSize').closest('div').style.display = resizable ? '' : 'none';
             el('nbGiftSize').disabled = !resizable;
             if (!resizable) el('nbGiftSize').selectedIndex = 0;
             el('nbGiftNote').textContent = resizable
