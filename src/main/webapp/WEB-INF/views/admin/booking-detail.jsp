@@ -332,6 +332,73 @@
                 <c:set var="canAddDecor" value="${empty linkedServices.decor and (not empty addThemes or not empty addDecorStyles)}"/>
                 <c:set var="hasExtraServicesModal" value="${isServiceOpen and (canAddCake or canAddGift or canAddDecor)}"/>
 
+                <c:if test="${booking.bookingStatus != 'CANCELLED'}">
+                    <div class="card" id="staff-assign">
+                        <div class="card-header flex-between flex-wrap gap-sm">
+                            <h3 class="mb-0"><i class="fa-solid fa-user-check"></i> Phân công nhân viên phụ trách</h3>
+                            <span class="badge ${not empty assignments ? 'badge-success' : 'badge-neutral'}">
+                                ${not empty assignments ? fn:length(assignments) : 0} nhân sự
+                            </span>
+                        </div>
+                        <div class="card-body" style="display: grid; gap: 10px; font-size: 0.86rem;">
+                            <c:if test="${not canAssignStaff and not empty assignmentBlockReason and booking.bookingStatus != 'COMPLETED'}">
+                                <div class="text-muted"><i class="fa-solid fa-lock"></i> <c:out value="${assignmentBlockReason}"/></div>
+                            </c:if>
+                            <c:if test="${portal == 'admin' and canAssignStaff}">
+                                <form method="post" action="${ctx}${portalBase}/bookings" class="flex flex-wrap gap-sm" style="align-items: flex-end;">
+                                    <input type="hidden" name="action" value="assignStaff">
+                                    <input type="hidden" name="returnTo" value="${rt}">
+                                    <input type="hidden" name="bookingId" value="${booking.bookingId}">
+                                    <div style="flex: 1; min-width: 190px;">
+                                        <label class="form-label" style="font-size: 0.78rem;">Nhân viên</label>
+                                        <select name="staffId" class="form-select" required>
+                                            <option value="">-- Chọn nhân viên --</option>
+                                            <c:forEach var="st" items="${staffList}">
+                                                <option value="${st.userId}"><c:out value="${st.fullName}"/> (<c:out value="${st.email}"/>)</option>
+                                            </c:forEach>
+                                        </select>
+                                    </div>
+                                    <div style="width: 175px;">
+                                        <label class="form-label" style="font-size: 0.78rem;">Vai trò</label>
+                                        <select name="assignedRole" class="form-select" required>
+                                            <option value="EVENT_LEAD">Phụ trách chính</option>
+                                            <option value="TABLE_SERVER">Nhân viên hỗ trợ</option>
+                                        </select>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-plus"></i> Phân công</button>
+                                </form>
+                            </c:if>
+                            <c:choose>
+                                <c:when test="${empty assignments}">
+                                    <div class="text-muted">Chưa phân công nhân viên cho đơn này.</div>
+                                </c:when>
+                                <c:otherwise>
+                                    <div style="display: grid; gap: 6px;">
+                                        <c:forEach var="a" items="${assignments}">
+                                            <div class="flex-between" style="padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 8px;">
+                                                <div>
+                                                    <strong><c:out value="${a.staffName}"/></strong>
+                                                    <span class="badge badge-info"><c:out value="${a.assignedRoleLabel}"/></span>
+                                                    <c:if test="${a.completed}"><span class="badge badge-success"><i class="fa-solid fa-flag-checkered"></i> Hoàn tất</span></c:if>
+                                                </div>
+                                                <c:if test="${portal == 'admin'}">
+                                                    <form method="post" action="${ctx}${portalBase}/bookings" style="display: inline;" data-confirm="Gỡ phân công <c:out value='${a.staffName}'/>?">
+                                                        <input type="hidden" name="action" value="removeAssignment">
+                                                        <input type="hidden" name="returnTo" value="${rt}">
+                                                        <input type="hidden" name="bookingId" value="${booking.bookingId}">
+                                                        <input type="hidden" name="assignmentId" value="${a.assignmentId}">
+                                                        <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" title="Gỡ phân công"><i class="fa-solid fa-xmark"></i></button>
+                                                    </form>
+                                                </c:if>
+                                            </div>
+                                        </c:forEach>
+                                    </div>
+                                </c:otherwise>
+                            </c:choose>
+                        </div>
+                    </div>
+                </c:if>
+
                 <c:if test="${not empty checklists and booking.bookingStatus != 'CANCELLED'}">
                     <div class="card" id="service-checklist" style="${pendingChecklist > 0 and booking.remainingAmount <= 0 ? 'border: 2px solid var(--color-danger);' : ''}">
                         <c:set var="svcTotal" value="${fn:length(checklists)}"/>

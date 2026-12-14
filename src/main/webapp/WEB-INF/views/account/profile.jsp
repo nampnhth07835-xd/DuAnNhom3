@@ -14,7 +14,9 @@
                     <div class="avatar-circle" style="width: 72px; height: 72px; font-size: 1.5rem;">
                         <c:choose>
                             <c:when test="${not empty profileUser.avatarUrl}">
-                                <img src="${ctx}${profileUser.avatarUrl}" alt="<c:out value='${profileUser.fullName}'/>">
+                                <c:set var="pfAv" value="${fn:startsWith(profileUser.avatarUrl, 'http') or fn:startsWith(profileUser.avatarUrl, '//') ? profileUser.avatarUrl : (fn:startsWith(profileUser.avatarUrl, '/') ? ctx.concat(profileUser.avatarUrl) : ctx.concat('/').concat(profileUser.avatarUrl))}"/>
+                                <img src="<c:out value='${pfAv}'/>" alt="<c:out value='${profileUser.fullName}'/>"
+                                     onerror="this.parentElement.textContent='<c:out value="${profileUser.initials}"/>';">
                             </c:when>
                             <c:otherwise>
                                 <c:out value="${profileUser.initials}"/>

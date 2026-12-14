@@ -191,11 +191,11 @@
 /* ---------- Che do khach: o khu vuc + the ban hen ho ---------- */
 .live-floor-map.lfm-guest { gap: 14px; }
 .live-floor-map .lfm-area-tiles {
-    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(168px, 1fr); gap: 10px;
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(175px, 228px); gap: 10px;
     overflow-x: auto; padding: 5px; margin: -5px; scrollbar-width: thin;
 }
 .live-floor-map .lfm-atile {
-    position: relative; height: 92px; border: 0; padding: 0; border-radius: 14px; overflow: hidden; cursor: pointer;
+    position: relative; height: 118px; border: 0; padding: 0; border-radius: 14px; overflow: hidden; cursor: pointer;
     text-align: left; color: #FFF; background: #3B1220; box-shadow: 0 1px 3px rgba(50, 18, 28, .12);
     transition: transform .12s ease, box-shadow .12s ease;
 }

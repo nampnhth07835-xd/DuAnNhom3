@@ -101,18 +101,19 @@
                     <div style="width: 220px;">
                         <label class="form-label">Nhóm dịch vụ</label>
                         <select name="category" class="form-select">
-                            <option value="">Tất cả nhóm (11 nhóm)</option>
+                            <option value="">Tất cả nhóm dịch vụ</option>
                             <option value="FLOWER" ${categoryFilter == 'FLOWER' ? 'selected' : ''}>Hoa tươi</option>
                             <option value="CANDLE" ${categoryFilter == 'CANDLE' ? 'selected' : ''}>Nến</option>
-                            <option value="BALLOON" ${categoryFilter == 'BALLOON' ? 'selected' : ''}>Bóng bay</option>
                             <option value="STRING_LIGHT" ${categoryFilter == 'STRING_LIGHT' ? 'selected' : ''}>Đèn dây</option>
                             <option value="LED_LIGHT" ${categoryFilter == 'LED_LIGHT' ? 'selected' : ''}>Đèn LED</option>
+                            <option value="LIGHTING" ${categoryFilter == 'LIGHTING' ? 'selected' : ''}>Đèn &amp; Ánh sáng</option>
+                            <option value="BALLOON" ${categoryFilter == 'BALLOON' ? 'selected' : ''}>Bóng bay</option>
+                            <option value="BANNER" ${categoryFilter == 'BANNER' ? 'selected' : ''}>Banner / bảng tên</option>
                             <option value="PHOTO_FRAME" ${categoryFilter == 'PHOTO_FRAME' ? 'selected' : ''}>Khung ảnh</option>
                             <option value="MEMORY_PHOTO" ${categoryFilter == 'MEMORY_PHOTO' ? 'selected' : ''}>Ảnh kỷ niệm</option>
                             <option value="WALKWAY" ${categoryFilter == 'WALKWAY' ? 'selected' : ''}>Lối đi</option>
                             <option value="PRIVATE_ROOM" ${categoryFilter == 'PRIVATE_ROOM' ? 'selected' : ''}>Phòng riêng</option>
                             <option value="COLOR_TONE" ${categoryFilter == 'COLOR_TONE' ? 'selected' : ''}>Theo tông màu</option>
-                            <option value="BANNER" ${categoryFilter == 'BANNER' ? 'selected' : ''}>Banner / bảng tên</option>
                         </select>
                     </div>
                     <div class="flex gap-sm">
@@ -123,47 +124,87 @@
             </div>
         </div>
 
-        <!-- 2. Danh mục Dịch vụ Trang trí -->
+        <!-- 2. Danh mục Dịch vụ Trang trí (Chia Nhóm cha -> Dịch vụ con theo mẫu DuAnNhom2) -->
         <div class="card">
-            <div class="card-header">
-                <h3 class="mb-0">Danh mục dịch vụ trang trí</h3>
+            <div class="card-header flex-between flex-wrap gap-sm">
+                <h3 class="mb-0">Danh mục dịch vụ trang trí (theo nhóm cha &rarr; dịch vụ con)</h3>
+                <span class="text-muted" style="font-size: 0.82rem;">Tổng ${fn:length(decorServices)} dịch vụ</span>
             </div>
-            <div class="table-responsive">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Tên dịch vụ trang trí</th>
-                            <th>Nhóm</th>
-                            <th>Đơn giá</th>
-                            <th style="text-align: right;">Thao tác</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <c:forEach var="s" items="${decorServices}">
-                            <tr>
-                                <td><strong><c:out value="${s.serviceName}"/></strong></td>
-                                <td><span class="badge badge-info"><c:out value="${s.categoryLabel}"/></span></td>
-                                <td style="white-space: nowrap;"><strong><fmt:formatNumber value="${s.unitPrice}" type="number" groupingUsed="true"/> đ</strong></td>
-                                <td style="text-align: right; white-space: nowrap;">
-                                    <button type="button" class="btn btn-ghost btn-sm"
-                                            data-id="${s.serviceId}"
-                                            data-code="<c:out value='${s.serviceCode}'/>"
-                                            data-name="<c:out value='${s.serviceName}'/>"
-                                            data-cat="<c:out value='${s.category}'/>"
-                                            data-price="${s.unitPrice}"
-                                            onclick="editServiceFromBtn(this)"><i class="fa-solid fa-pen"></i></button>
-                                    <form method="post" action="${ctx}/admin/decor" style="display: inline;" data-confirm="Xóa dịch vụ trang trí này?">
-                                        <input type="hidden" name="action" value="deleteService">
-                                        <input type="hidden" name="serviceId" value="${s.serviceId}">
-                                        <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" title="Xóa dịch vụ trang trí">
-                                            <i class="fa-solid fa-trash"></i>
-                                        </button>
-                                    </form>
-                                </td>
-                            </tr>
-                        </c:forEach>
-                    </tbody>
-                </table>
+            <div class="card-body" style="display: grid; gap: 14px;">
+                <c:if test="${empty decorServices}">
+                    <div class="text-muted" style="text-align: center; padding: 20px;">Chưa có dịch vụ trang trí nào khớp bộ lọc.</div>
+                </c:if>
+                <c:forTokens var="grpSpec" items="GROUP_FLOWER|Hoa tươi trang trí|FLOWER,GROUP_LIGHT|Nến & Ánh sáng|CANDLE,GROUP_DECOR|Bóng bay & Banner|BALLOON,GROUP_MEMORY|Ảnh kỷ niệm & Khung ảnh|MEMORY_PHOTO,GROUP_SPACE|Không gian & Phong cách|WALKWAY" delims=",">
+                    <c:set var="gp" value="${fn:split(grpSpec, '|')}"/>
+                    <c:set var="gCode" value="${gp[0]}"/>
+                    <c:set var="gName" value="${gp[1]}"/>
+                    <c:set var="gDefCat" value="${gp[2]}"/>
+                    <c:set var="gCount" value="0"/>
+                    <c:forEach var="cs" items="${decorServices}">
+                        <c:if test="${cs.parentGroupCode == gCode}"><c:set var="gCount" value="${gCount + 1}"/></c:if>
+                    </c:forEach>
+                    <c:if test="${gCount > 0 or empty categoryFilter}">
+                        <details class="card" open style="border: 1px solid var(--color-border); box-shadow: none;">
+                            <summary class="flex-between flex-wrap gap-sm" style="padding: 12px 16px; background: #FDF7F9; cursor: pointer; list-style: none;">
+                                <div class="flex gap-sm" style="align-items: center;">
+                                    <i class="fa-solid fa-folder-open" style="color: var(--color-primary);"></i>
+                                    <strong><c:out value="${gName}"/></strong>
+                                    <span class="badge badge-neutral">${gCount} dịch vụ</span>
+                                </div>
+                                <button type="button" class="btn btn-primary btn-sm"
+                                        onclick="event.stopPropagation(); openServiceModal('${gDefCat}')">
+                                    <i class="fa-solid fa-plus"></i> Thêm vào nhóm
+                                </button>
+                            </summary>
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Tên dịch vụ con</th>
+                                            <th>Loại chi tiết</th>
+                                            <th>Đơn giá</th>
+                                            <th style="text-align: right;">Thao tác</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <c:choose>
+                                            <c:when test="${gCount == 0}">
+                                                <tr><td colspan="4" class="text-muted" style="text-align: center; padding: 14px;">Nhóm này chưa có dịch vụ nào.</td></tr>
+                                            </c:when>
+                                            <c:otherwise>
+                                                <c:forEach var="s" items="${decorServices}">
+                                                    <c:if test="${s.parentGroupCode == gCode}">
+                                                        <tr>
+                                                            <td><strong><c:out value="${s.serviceName}"/></strong></td>
+                                                            <td><span class="badge badge-info"><c:out value="${s.categoryLabel}"/></span></td>
+                                                            <td style="white-space: nowrap;"><strong><fmt:formatNumber value="${s.unitPrice}" type="number" groupingUsed="true"/> đ</strong></td>
+                                                            <td style="text-align: right; white-space: nowrap;">
+                                                                <button type="button" class="btn btn-ghost btn-sm"
+                                                                        data-id="${s.serviceId}"
+                                                                        data-code="<c:out value='${s.serviceCode}'/>"
+                                                                        data-name="<c:out value='${s.serviceName}'/>"
+                                                                        data-cat="<c:out value='${s.category}'/>"
+                                                                        data-price="${s.unitPrice}"
+                                                                        onclick="editServiceFromBtn(this)"><i class="fa-solid fa-pen"></i></button>
+                                                                <form method="post" action="${ctx}/admin/decor" style="display: inline;" data-confirm="Xóa dịch vụ trang trí này?">
+                                                                    <input type="hidden" name="action" value="deleteService">
+                                                                    <input type="hidden" name="serviceId" value="${s.serviceId}">
+                                                                    <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" title="Xóa dịch vụ trang trí">
+                                                                        <i class="fa-solid fa-trash"></i>
+                                                                    </button>
+                                                                </form>
+                                                            </td>
+                                                        </tr>
+                                                    </c:if>
+                                                </c:forEach>
+                                            </c:otherwise>
+                                        </c:choose>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </details>
+                    </c:if>
+                </c:forTokens>
             </div>
         </div>
     </main>
@@ -188,17 +229,28 @@
                     <div class="form-group">
                         <label class="form-label">Nhóm dịch vụ <span class="required">*</span></label>
                         <select id="mSvcCat" name="category" class="form-select">
-                            <option value="FLOWER">Hoa tươi</option>
-                            <option value="CANDLE">Nến</option>
-                            <option value="BALLOON">Bóng bay</option>
-                            <option value="STRING_LIGHT">Đèn dây</option>
-                            <option value="LED_LIGHT">Đèn LED</option>
-                            <option value="PHOTO_FRAME">Khung ảnh</option>
-                            <option value="MEMORY_PHOTO">Ảnh kỷ niệm</option>
-                            <option value="WALKWAY">Lối đi</option>
-                            <option value="PRIVATE_ROOM">Phòng riêng</option>
-                            <option value="COLOR_TONE">Theo tông màu</option>
-                            <option value="BANNER">Banner / bảng tên</option>
+                            <optgroup label="■ Hoa tươi trang trí">
+                                <option value="FLOWER">Hoa tươi</option>
+                            </optgroup>
+                            <optgroup label="■ Nến & Ánh sáng">
+                                <option value="CANDLE">Nến</option>
+                                <option value="STRING_LIGHT">Đèn dây</option>
+                                <option value="LED_LIGHT">Đèn LED</option>
+                                <option value="LIGHTING">Đèn &amp; Ánh sáng</option>
+                            </optgroup>
+                            <optgroup label="■ Bóng bay & Banner">
+                                <option value="BALLOON">Bóng bay</option>
+                                <option value="BANNER">Banner / bảng tên</option>
+                            </optgroup>
+                            <optgroup label="■ Ảnh kỷ niệm & Khung ảnh">
+                                <option value="PHOTO_FRAME">Khung ảnh</option>
+                                <option value="MEMORY_PHOTO">Ảnh kỷ niệm</option>
+                            </optgroup>
+                            <optgroup label="■ Không gian & Phong cách">
+                                <option value="WALKWAY">Lối đi</option>
+                                <option value="PRIVATE_ROOM">Phòng riêng</option>
+                                <option value="COLOR_TONE">Theo tông màu</option>
+                            </optgroup>
                         </select>
                     </div>
                 </div>
@@ -276,12 +328,12 @@
 </div>
 
 <script>
-function openServiceModal() {
+function openServiceModal(defaultCat) {
     document.getElementById('serviceModalTitle').textContent = 'Thêm Dịch vụ Trang trí';
     document.getElementById('mSvcId').value = '0';
     document.getElementById('mSvcCode').value = '';
     document.getElementById('mSvcName').value = '';
-    document.getElementById('mSvcCat').value = 'FLOWER';
+    document.getElementById('mSvcCat').value = defaultCat || 'FLOWER';
     document.getElementById('mSvcPrice').value = '200000';
     App.openModal('serviceModal');
 }

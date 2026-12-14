@@ -308,80 +308,102 @@
                                 <button type="button" class="btn btn-outline btn-sm" data-cat="WINE">Rượu vang</button>
                             </div>
                             <div class="card-body" style="padding: 14px 16px;">
-                                <div id="dishCatalogGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px;">
-                                    <c:forEach var="m" items="${menuItems}">
-                                        <c:set var="exQty" value="${not empty draft.extraMenuItemQuantities[m.itemId] ? draft.extraMenuItemQuantities[m.itemId] : 0}"/>
-                                        <div class="card hover-pick-card menu-item-row dish-card"
-                                             data-item-id="${m.itemId}"
-                                             data-item-name="<c:out value='${m.itemName}'/>"
-                                             data-item-price="${m.unitPrice}"
-                                             data-allergens="<c:out value='${m.allergenIngredients}'/>"
-                                             data-category="<c:out value='${m.category}'/>"
-                                             style="overflow: hidden; margin: 0; border-color: ${exQty > 0 ? 'var(--color-primary)' : 'var(--color-border)'};">
-                                            <div style="height: 126px; position: relative; overflow: hidden; background: #FAF5F6; border-bottom: 1px solid var(--color-border);">
-                                                <c:choose>
-                                                    <c:when test="${not empty m.imageUrl}">
-                                                        <c:set var="mImg" value="${fn:startsWith(m.imageUrl, 'http') or fn:startsWith(m.imageUrl, ctx) ? m.imageUrl : (fn:startsWith(m.imageUrl, '/') ? ctx.concat(m.imageUrl) : ctx.concat('/').concat(m.imageUrl))}"/>
-                                                        <img src="${mImg}" alt="<c:out value='${m.itemName}'/>" style="width: 100%; height: 100%; object-fit: cover; display: block;"
-                                                             onerror="this.parentElement.innerHTML='<div class=\'img-placeholder\'><i class=\'fa-solid fa-utensils\'></i><span>Chưa có ảnh món</span></div>';">
-                                                    </c:when>
-                                                    <c:otherwise>
-                                                        <div class="img-placeholder"><i class="fa-solid fa-utensils"></i><span>Chưa có ảnh món</span></div>
-                                                    </c:otherwise>
-                                                </c:choose>
-                                                <span class="badge badge-neutral" style="position: absolute; top: 8px; left: 8px; background: rgba(255,255,255,0.92);"><c:out value="${CodeLabels.of(m.category)}"/></span>
-                                                <button type="button" class="fav-menu-btn btn btn-ghost btn-sm" data-item-id="${m.itemId}"
-                                                        style="position: absolute; top: 6px; right: 6px; padding: 4px 7px; background: rgba(255,255,255,0.92); border-radius: 999px; color: ${m.favorited ? '#B92B38' : '#665B60'};" title="Lưu yêu thích">
-                                                    <i class="${m.favorited ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
-                                                </button>
-                                            </div>
-                                            <div class="card-body" style="padding: 12px; display: flex; flex-direction: column; gap: 6px;">
-                                                <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 6px;">
-                                                    <strong style="font-size: 0.94rem; line-height: 1.3;"><c:out value="${m.itemName}"/></strong>
-                                                    <c:if test="${m.vegetarian}"><span class="badge badge-success" style="font-size: 0.68rem;">Chay</span></c:if>
+                                <div id="dishCatalogGrid" style="display: grid; gap: 16px;">
+                                    <c:forTokens var="courseSpec" items="APPETIZER|Khai vị|fa-leaf,MAIN_COURSE|Món chính|fa-utensils,DESSERT|Tráng miệng|fa-ice-cream,DRINK|Đồ uống|fa-martini-glass-citrus,WINE|Rượu vang|fa-wine-glass" delims=",">
+                                        <c:set var="cp" value="${fn:split(courseSpec, '|')}"/>
+                                        <c:set var="cCode" value="${cp[0]}"/>
+                                        <c:set var="cName" value="${cp[1]}"/>
+                                        <c:set var="cIcon" value="${cp[2]}"/>
+                                        <c:set var="cCount" value="0"/>
+                                        <c:forEach var="cm" items="${menuItems}">
+                                            <c:if test="${cm.category == cCode}"><c:set var="cCount" value="${cCount + 1}"/></c:if>
+                                        </c:forEach>
+                                        <c:if test="${cCount > 0}">
+                                            <details class="dc-svc-group dish-course-group" open data-course-cat="${cCode}">
+                                                <summary class="dc-svc-group-head" style="cursor: pointer; list-style: none;">
+                                                    <span><i class="fa-solid ${cIcon}"></i> <c:out value="${cName}"/></span>
+                                                    <span class="badge badge-neutral dish-grp-count">${cCount} món</span>
+                                                </summary>
+                                                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px;">
+                                                    <c:forEach var="m" items="${menuItems}">
+                                                        <c:if test="${m.category == cCode}">
+                                                            <c:set var="exQty" value="${not empty draft.extraMenuItemQuantities[m.itemId] ? draft.extraMenuItemQuantities[m.itemId] : 0}"/>
+                                                            <div class="card hover-pick-card menu-item-row dish-card"
+                                                                 data-item-id="${m.itemId}"
+                                                                 data-item-name="<c:out value='${m.itemName}'/>"
+                                                                 data-item-price="${m.unitPrice}"
+                                                                 data-allergens="<c:out value='${m.allergenIngredients}'/>"
+                                                                 data-category="<c:out value='${m.category}'/>"
+                                                                 style="overflow: hidden; margin: 0; border-color: ${exQty > 0 ? 'var(--color-primary)' : 'var(--color-border)'};">
+                                                                <div style="height: 126px; position: relative; overflow: hidden; background: #FAF5F6; border-bottom: 1px solid var(--color-border);">
+                                                                    <c:choose>
+                                                                        <c:when test="${not empty m.imageUrl}">
+                                                                            <c:set var="mImg" value="${fn:startsWith(m.imageUrl, 'http') or fn:startsWith(m.imageUrl, ctx) ? m.imageUrl : (fn:startsWith(m.imageUrl, '/') ? ctx.concat(m.imageUrl) : ctx.concat('/').concat(m.imageUrl))}"/>
+                                                                            <img src="${mImg}" alt="<c:out value='${m.itemName}'/>" style="width: 100%; height: 100%; object-fit: cover; display: block;"
+                                                                                 onerror="this.parentElement.innerHTML='<div class=\'img-placeholder\'><i class=\'fa-solid fa-utensils\'></i><span>Chưa có ảnh món</span></div>';">
+                                                                        </c:when>
+                                                                        <c:otherwise>
+                                                                            <div class="img-placeholder"><i class="fa-solid fa-utensils"></i><span>Chưa có ảnh món</span></div>
+                                                                        </c:otherwise>
+                                                                    </c:choose>
+                                                                    <span class="badge badge-neutral" style="position: absolute; top: 8px; left: 8px; background: rgba(255,255,255,0.92);"><c:out value="${CodeLabels.of(m.category)}"/></span>
+                                                                    <button type="button" class="fav-menu-btn btn btn-ghost btn-sm" data-item-id="${m.itemId}"
+                                                                            style="position: absolute; top: 6px; right: 6px; padding: 4px 7px; background: rgba(255,255,255,0.92); border-radius: 999px; color: ${m.favorited ? '#B92B38' : '#665B60'};" title="Lưu yêu thích">
+                                                                        <i class="${m.favorited ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
+                                                                    </button>
+                                                                </div>
+                                                                <div class="card-body" style="padding: 12px; display: flex; flex-direction: column; gap: 6px;">
+                                                                    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 6px;">
+                                                                        <strong style="font-size: 0.94rem; line-height: 1.3;"><c:out value="${m.itemName}"/></strong>
+                                                                        <c:if test="${m.vegetarian}"><span class="badge badge-success" style="font-size: 0.68rem;">Chay</span></c:if>
+                                                                    </div>
+                                                                    <c:if test="${not empty m.allergenIngredients}">
+                                                                        <div class="allergen-note" style="font-size: 0.72rem; color: ${m.allergenWarning ? 'var(--color-danger)' : 'var(--color-text-muted)'}; font-weight: ${m.allergenWarning ? '700' : '400'};">
+                                                                            <i class="fa-solid fa-triangle-exclamation"></i> Dị ứng: <c:out value="${m.allergenIngredients}"/>
+                                                                        </div>
+                                                                    </c:if>
+                                                                    <div class="live-item-allergen badge badge-danger" style="display: none; font-size: 0.7rem;"></div>
+                                                                    <div class="flex-between mt-auto" style="padding-top: 6px; border-top: 1px dashed var(--color-border); gap: 8px;">
+                                                                        <strong style="color: var(--color-primary); font-size: 0.95rem; white-space: nowrap;">
+                                                                            <fmt:formatNumber value="${m.unitPrice}" type="number" groupingUsed="true"/> đ
+                                                                        </strong>
+                                                                        <div class="fe-step fe-step-sm" style="min-width: 106px;">
+                                                                            <button type="button" class="fe-step-btn" onclick="stepDishQty(this, -1)">&minus;</button>
+                                                                            <input type="number" min="0" max="20" name="extraQty_${m.itemId}" value="${exQty}"
+                                                                                   class="form-control fe-step-input extra-qty-input"
+                                                                                   data-item-name="<c:out value='${m.itemName}'/>"
+                                                                                   data-item-price="${m.unitPrice}" data-no-hint>
+                                                                            <button type="button" class="fe-step-btn" onclick="stepDishQty(this, 1)">+</button>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="dish-opts-box" style="display: ${exQty > 0 ? 'flex' : 'none'}; flex-wrap: wrap; gap: 4px; padding-top: 4px;">
+                                                                        <c:choose>
+                                                                            <c:when test="${m.category == 'DRINK' or m.category == 'WINE'}">
+                                                                                <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Ít đá')">Ít đá</button>
+                                                                                <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Ướp lạnh')">Ướp lạnh</button>
+                                                                                <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Ít ngọt')">Ít ngọt</button>
+                                                                            </c:when>
+                                                                            <c:when test="${m.category == 'DESSERT'}">
+                                                                                <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Ít ngọt')">Ít ngọt</button>
+                                                                                <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Lên sau cùng')">Lên sau cùng</button>
+                                                                            </c:when>
+                                                                            <c:otherwise>
+                                                                                <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Ít cay')">Ít cay</button>
+                                                                                <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Không hành')">Không hành</button>
+                                                                                <c:if test="${m.category == 'MAIN_COURSE'}">
+                                                                                    <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Chín vừa')">Chín vừa</button>
+                                                                                </c:if>
+                                                                            </c:otherwise>
+                                                                        </c:choose>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </c:if>
+                                                    </c:forEach>
                                                 </div>
-                                                <c:if test="${not empty m.allergenIngredients}">
-                                                    <div class="allergen-note" style="font-size: 0.72rem; color: ${m.allergenWarning ? 'var(--color-danger)' : 'var(--color-text-muted)'}; font-weight: ${m.allergenWarning ? '700' : '400'};">
-                                                        <i class="fa-solid fa-triangle-exclamation"></i> Dị ứng: <c:out value="${m.allergenIngredients}"/>
-                                                    </div>
-                                                </c:if>
-                                                <div class="live-item-allergen badge badge-danger" style="display: none; font-size: 0.7rem;"></div>
-                                                <div class="flex-between mt-auto" style="padding-top: 6px; border-top: 1px dashed var(--color-border); gap: 8px;">
-                                                    <strong style="color: var(--color-primary); font-size: 0.95rem; white-space: nowrap;">
-                                                        <fmt:formatNumber value="${m.unitPrice}" type="number" groupingUsed="true"/> đ
-                                                    </strong>
-                                                    <div class="fe-step fe-step-sm" style="min-width: 106px;">
-                                                        <button type="button" class="fe-step-btn" onclick="stepDishQty(this, -1)">&minus;</button>
-                                                        <input type="number" min="0" max="20" name="extraQty_${m.itemId}" value="${exQty}"
-                                                               class="form-control fe-step-input extra-qty-input"
-                                                               data-item-name="<c:out value='${m.itemName}'/>"
-                                                               data-item-price="${m.unitPrice}" data-no-hint>
-                                                        <button type="button" class="fe-step-btn" onclick="stepDishQty(this, 1)">+</button>
-                                                    </div>
-                                                </div>
-                                                <div class="dish-opts-box" style="display: ${exQty > 0 ? 'flex' : 'none'}; flex-wrap: wrap; gap: 4px; padding-top: 4px;">
-                                                    <c:choose>
-                                                        <c:when test="${m.category == 'DRINK' or m.category == 'WINE'}">
-                                                            <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Ít đá')">Ít đá</button>
-                                                            <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Ướp lạnh')">Ướp lạnh</button>
-                                                            <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Ít ngọt')">Ít ngọt</button>
-                                                        </c:when>
-                                                        <c:when test="${m.category == 'DESSERT'}">
-                                                            <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Ít ngọt')">Ít ngọt</button>
-                                                            <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Lên sau cùng')">Lên sau cùng</button>
-                                                        </c:when>
-                                                        <c:otherwise>
-                                                            <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Ít cay')">Ít cay</button>
-                                                            <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Không hành')">Không hành</button>
-                                                            <c:if test="${m.category == 'MAIN_COURSE'}">
-                                                                <button type="button" class="badge badge-neutral dish-opt-chip" style="border: 1px solid var(--color-border); cursor: pointer;" onclick="toggleDishOpt(this, '${fn:escapeXml(m.itemName)}', 'Chín vừa')">Chín vừa</button>
-                                                            </c:if>
-                                                        </c:otherwise>
-                                                    </c:choose>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </c:forEach>
+                                            </details>
+                                        </c:if>
+                                    </c:forTokens>
                                 </div>
                                 <div id="dishEmptyNote" class="text-center text-muted py-3" style="display: none; font-size: 0.88rem;">Không tìm thấy món phù hợp.</div>
                             </div>
@@ -917,12 +939,18 @@ function filterDishCards() {
     const activeTab = document.querySelector('#itemCatTabs .btn-primary');
     const cat = activeTab ? (activeTab.dataset.cat || '') : '';
     let shown = 0;
-    document.querySelectorAll('#dishCatalogGrid .dish-card').forEach(function (card) {
-        const name = (card.dataset.itemName || '').toLowerCase();
-        const cCat = (card.dataset.category || '');
-        const ok = (!cat || cCat === cat) && (!q || name.indexOf(q) !== -1);
-        card.style.display = ok ? '' : 'none';
-        if (ok) shown++;
+    document.querySelectorAll('#dishCatalogGrid .dish-course-group').forEach(function (grp) {
+        let gShown = 0;
+        grp.querySelectorAll('.dish-card').forEach(function (card) {
+            const name = (card.dataset.itemName || '').toLowerCase();
+            const cCat = (card.dataset.category || '');
+            const ok = (!cat || cCat === cat) && (!q || name.indexOf(q) !== -1);
+            card.style.display = ok ? '' : 'none';
+            if (ok) { gShown++; shown++; }
+        });
+        grp.style.display = gShown > 0 ? '' : 'none';
+        const cBadge = grp.querySelector('.dish-grp-count');
+        if (cBadge) cBadge.textContent = gShown + ' món';
     });
     const note = document.getElementById('dishEmptyNote');
     if (note) note.style.display = shown === 0 ? 'block' : 'none';

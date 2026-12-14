@@ -20,7 +20,7 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
         <a href="${ctx}/admin/analytics" class="brand-logo">
             <span class="brand-mark"><i class="fa-solid fa-champagne-glasses"></i></span>
             <span class="brand-text">
-                <span class="brand-name">L'Amour Ops</span>
+                <span class="brand-name"><c:out value="${brandName}" default="L'Amour Ops"/></span>
                 <span class="brand-tagline">Cổng quản lý</span>
             </span>
         </a>
@@ -125,9 +125,6 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
                 </a>
                 <a href="${ctx}/admin/my-activity" class="sidebar-link ${activeSidebar == 'my-activity' ? 'active' : ''}">
                     <i class="fa-solid fa-user-clock"></i> Lịch sử của tôi
-                </a>
-                <a href="${ctx}/admin/events" class="sidebar-link ${activeSidebar == 'events' ? 'active' : ''}">
-                    <i class="fa-solid fa-champagne-glasses"></i> Tiến độ dịch vụ
                 </a>
                 <a href="${ctx}/admin/review_photo/hien-thi" class="sidebar-link ${activeSidebar == 'reviews' ? 'active' : ''}">
                     <i class="fa-solid fa-star"></i> Đánh giá

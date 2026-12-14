@@ -150,8 +150,10 @@
                         <article class="card card-hover hover-pick-card" style="display: flex; flex-direction: column;">
                             <!-- Cover Area with Romantic Fallback Gradient -->
                             <div style="position: relative; height: 210px; background: linear-gradient(135deg, #4B1225 0%, #8E2546 55%, #C8A26A 100%); overflow: hidden;">
-                                <c:if test="${not empty r.featuredImageUrl}">
-                                    <img src="${ctx}${r.featuredImageUrl}" alt="<c:out value='${r.restaurantName}'/>"
+                                <c:set var="rFeatLow" value="${fn:toLowerCase(r.featuredImageUrl)}"/>
+                                <c:if test="${not empty r.featuredImageUrl and not fn:endsWith(rFeatLow, '.mp4') and not fn:endsWith(rFeatLow, '.webm') and not fn:endsWith(rFeatLow, '.mov') and not fn:endsWith(rFeatLow, '.m4v') and not fn:endsWith(rFeatLow, '.ogg')}">
+                                    <c:set var="rFeatImg" value="${fn:startsWith(r.featuredImageUrl, 'http') or fn:startsWith(r.featuredImageUrl, '//') ? r.featuredImageUrl : (fn:startsWith(r.featuredImageUrl, '/') ? ctx.concat(r.featuredImageUrl) : ctx.concat('/').concat(r.featuredImageUrl))}"/>
+                                    <img src="<c:out value='${rFeatImg}'/>" alt="<c:out value='${r.restaurantName}'/>"
                                          style="width: 100%; height: 100%; object-fit: cover;"
                                          onerror="this.style.display='none';">
                                 </c:if>

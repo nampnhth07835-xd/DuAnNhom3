@@ -14,20 +14,22 @@ public class AppContextListener implements ServletContextListener {
     @Override
     public void contextInitialized(ServletContextEvent sce) {
         ServletContext ctx = sce.getServletContext();
+        String[] subNames = {
+                "avatars", "tables", "themes", "decor", "decor-styles",
+                "combos", "menu", "cakes", "proof", "proofs", "reviews", "media"
+        };
+        java.nio.file.Path persistentBase = AppConfig.getPersistentUploadBasePath();
+        for (String sub : subNames) {
+            try {
+                java.nio.file.Files.createDirectories(persistentBase.resolve(sub));
+            } catch (Exception ex) {
+                LOGGER.warn("Cannot create persistent upload folder {}: {}", sub, ex.getMessage());
+            }
+        }
         String realPath = ctx.getRealPath("/");
         if (realPath != null) {
-            String[] subDirs = {
-                    AppConfig.getUploadDir() + File.separator + "avatars",
-                    AppConfig.getUploadDir() + File.separator + "tables",
-                    AppConfig.getUploadDir() + File.separator + "themes",
-                    AppConfig.getUploadDir() + File.separator + "decor",
-                    AppConfig.getUploadDir() + File.separator + "cakes",
-                    AppConfig.getUploadDir() + File.separator + "proofs",
-                    AppConfig.getUploadDir() + File.separator + "reviews",
-                    AppConfig.getUploadDir() + File.separator + "media"
-            };
-            for (String dir : subDirs) {
-                File folder = new File(realPath, dir);
+            for (String sub : subNames) {
+                File folder = new File(realPath, AppConfig.getUploadDir() + File.separator + sub);
                 if (!folder.exists()) folder.mkdirs();
             }
         }

@@ -13,7 +13,7 @@
         display: flex;
         align-items: center;
         background: linear-gradient(135deg, rgba(32, 8, 17, 0.72), rgba(54, 14, 29, 0.8))<c:if test="${not empty lgBg}">,
-                    url('<c:out value="${lgBg}"/>') center / cover no-repeat fixed</c:if>, #360E1D;
+                    url('${fn:replace(fn:replace(lgBg, "'", ""), ")", "")}') center / cover no-repeat fixed</c:if>, #360E1D;
     }
     .auth-login-card {
         display: grid;

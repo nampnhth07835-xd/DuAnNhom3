@@ -42,14 +42,22 @@ public final class FileUploadUtil {
             throw new IllegalArgumentException("Định dạng tệp không được hỗ trợ: " + ext);
         }
         String safeSubFolder = subFolder.replaceAll("[^a-zA-Z0-9_-]", "");
-        String realRoot = servletContext.getRealPath("/");
-        if (realRoot == null) realRoot = System.getProperty("java.io.tmpdir");
-        Path uploadDir = Path.of(realRoot, AppConfig.getUploadDir(), safeSubFolder);
-        Files.createDirectories(uploadDir);
+        Path persistentDir = AppConfig.getPersistentUploadBasePath().resolve(safeSubFolder);
+        Files.createDirectories(persistentDir);
         String fileName = UUID.randomUUID().toString().replace("-", "") + ext;
-        Path target = uploadDir.resolve(fileName);
+        Path target = persistentDir.resolve(fileName);
         try (InputStream in = part.getInputStream()) {
             Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+        String realRoot = servletContext != null ? servletContext.getRealPath("/") : null;
+        if (realRoot != null) {
+            try {
+                Path webMirror = Path.of(realRoot, AppConfig.getUploadDir(), safeSubFolder);
+                Files.createDirectories(webMirror);
+                Files.copy(target, webMirror.resolve(fileName), StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException ignored) {
+                // Best-effort mirror into exploded webapp; persistent storage remains primary
+            }
         }
         return "/" + AppConfig.getUploadDir() + "/" + safeSubFolder + "/" + fileName;
     }

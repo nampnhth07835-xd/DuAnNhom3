@@ -638,6 +638,13 @@ public class BookingService {
     public OnlineBookingResult createOnlineBooking(int userId, BookingDraft draft, String bookerName, String bookerPhone,
                                                    String partnerName, String specialNotes, String couponCode)
             throws SQLException {
+        return createOnlineBooking(userId, draft, bookerName, bookerPhone, partnerName, specialNotes, couponCode, false);
+    }
+
+    public OnlineBookingResult createOnlineBooking(int userId, BookingDraft draft, String bookerName, String bookerPhone,
+                                                   String partnerName, String specialNotes, String couponCode,
+                                                   boolean proxyBooking)
+            throws SQLException {
         validateDraftBasics(draft);
         com.romanticdining.entity.Restaurant rest = new RestaurantSpaceService()
                 .getRestaurantById(draft.getRestaurantId(), null);
@@ -653,14 +660,34 @@ public class BookingService {
         bindSlotAndValidateTable(draft);
         com.romanticdining.util.StayWindow.requireAll(draft);
 
+        String resolvedNotes = ValidationUtil.trimOrNull(specialNotes);
+        if (proxyBooking) {
+            User accountUser = userDAO.findById(userId);
+            if (accountUser != null && !ValidationUtil.isBlank(accountUser.getPhoneNumber())
+                    && normalizePhone(accountUser.getPhoneNumber()).equals(normalizePhone(bookerPhone))) {
+                throw new BusinessException("Bạn đang chọn \"Đặt hộ người khác\" — vui lòng nhập số điện thoại của người trực tiếp đến dùng bữa (khác SĐT tài khoản của bạn).");
+            }
+            String byLabel = accountUser != null && !ValidationUtil.isBlank(accountUser.getFullName())
+                    ? accountUser.getFullName().trim()
+                    : "Khách hàng";
+            String byPhone = accountUser != null && !ValidationUtil.isBlank(accountUser.getPhoneNumber())
+                    ? (" - " + accountUser.getPhoneNumber().trim()) : "";
+            String tag = "[Đặt hộ bởi: " + byLabel + byPhone + "]";
+            if (resolvedNotes == null || !resolvedNotes.contains("[Đặt hộ")) {
+                resolvedNotes = resolvedNotes == null ? tag : (tag + " " + resolvedNotes);
+                if (resolvedNotes.length() > 500) resolvedNotes = resolvedNotes.substring(0, 500);
+            }
+        }
+
         boolean deposit = isDepositRequired(draft.getBookingDate(), draft);
         BookingDAO.CreateOptions opt = new BookingDAO.CreateOptions(
                 "ONLINE",
                 deposit,
                 deposit ? LocalDateTime.now().plusMinutes(depositPaymentMinutes()) : null,
-                deposit ? BookingStatus.PENDING : BookingStatus.CONFIRMED);
+                deposit ? BookingStatus.PENDING : BookingStatus.CONFIRMED,
+                proxyBooking);
         int bookingId = createMasterBookingWithOptions(userId, draft, bookerName, bookerPhone,
-                partnerName, specialNotes, couponCode, opt, false);
+                partnerName, resolvedNotes, couponCode, opt, false);
         if (deposit) {
             // Tien coc tinh ra = 0 (ma giam 100%, chinh sach coc 0%) -> khong bat chuyen khoan, xac nhan don ngay
             BookingBillSummary bill = bookingDAO.findBillByBookingId(bookingId);
@@ -673,13 +700,22 @@ public class BookingService {
         try {
             Booking nb = bookingDAO.findBookingById(bookingId);
             if (nb != null) {
-                com.romanticdining.dao.StaffNotificationDAO.notifyQuietly(bookingId, nb.getTableNumber(),
-                        com.romanticdining.dao.StaffNotificationDAO.TYPE_NEW_BOOKING,
-                        "Đơn mới đặt online " + nb.getBookingCode(),
-                        nb.getBookerName() + " · " + nb.getGuestCount() + " khách · Bàn " + nb.getTableNumber() + " · "
-                                + (nb.getBookingDate() != null ? nb.getBookingDate().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM")) : "")
-                                + (nb.getDisplayTime() != null ? " " + nb.getDisplayTime().toString().substring(0, 5) : "")
-                                + (deposit ? " · chờ cọc" : ""), null);
+                String slotInfo = nb.getBookerName() + " · " + nb.getGuestCount() + " khách · Bàn " + nb.getTableNumber() + " · "
+                        + (nb.getBookingDate() != null ? nb.getBookingDate().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM")) : "")
+                        + (nb.getDisplayTime() != null ? " " + nb.getDisplayTime().toString().substring(0, 5) : "");
+                if (deposit) {
+                    com.romanticdining.dao.StaffNotificationDAO.notifyQuietly(bookingId, nb.getTableNumber(),
+                            com.romanticdining.dao.StaffNotificationDAO.TYPE_NEW_BOOKING,
+                            "Đơn mới đặt online " + nb.getBookingCode(),
+                            slotInfo + " · chờ cọc",
+                            "/bookings/detail?id=" + bookingId);
+                } else {
+                    com.romanticdining.dao.StaffNotificationDAO.notifyQuietly(bookingId, nb.getTableNumber(),
+                            com.romanticdining.dao.StaffNotificationDAO.TYPE_ASSIGN_STAFF,
+                            "Đơn mới " + nb.getBookingCode() + " — Cần phân công nhân viên",
+                            slotInfo + " · Đã xác nhận, bấm để phân công nhân sự phụ trách",
+                            "/bookings/detail?id=" + bookingId + "#staff-assign");
+                }
             }
         } catch (SQLException ignored) {
             // thong bao khong chan dat ban
@@ -817,6 +853,21 @@ public class BookingService {
             if (bill == null || bill.getDepositAmount() == null || bill.getDepositAmount().signum() <= 0) {
                 bookingDAO.clearDepositRequirement(bookingId);
                 deposit = false;
+            }
+        }
+        if (!deposit) {
+            try {
+                Booking nb = bookingDAO.findBookingById(bookingId);
+                if (nb != null) {
+                    String slotInfo = nb.getBookerName() + " · " + nb.getGuestCount() + " khách · Bàn " + nb.getTableNumber();
+                    com.romanticdining.dao.StaffNotificationDAO.notifyQuietly(bookingId, nb.getTableNumber(),
+                            com.romanticdining.dao.StaffNotificationDAO.TYPE_ASSIGN_STAFF,
+                            "Đơn " + nb.getBookingCode() + " — Phân công nhân viên",
+                            slotInfo + (walkIn ? " · Khách vừa vào bàn" : " · Đã xác nhận, bấm để phân công nhân sự"),
+                            "/bookings/detail?id=" + bookingId + "#staff-assign");
+                }
+            } catch (SQLException ignored) {
+                // thong bao khong chan dat ban
             }
         }
         String emailTo = (cleanEmail != null && !cleanEmail.endsWith("@guest.lamour.local")) ? cleanEmail : null;

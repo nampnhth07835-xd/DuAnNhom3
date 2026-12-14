@@ -14,7 +14,7 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
         <a href="${ctx}/staff/checkin" class="brand-logo">
             <span class="brand-mark"><i class="fa-solid fa-bell-concierge"></i></span>
             <span class="brand-text">
-                <span class="brand-name">L'Amour Staff</span>
+                <span class="brand-name"><c:out value="${brandName}" default="L'Amour Staff"/></span>
                 <span class="brand-tagline">Quầy đón tiếp &amp; phục vụ</span>
             </span>
         </a>

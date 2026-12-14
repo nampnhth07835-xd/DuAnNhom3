@@ -27,6 +27,7 @@ public class StaffNotificationDAO extends BaseDAO {
     public static final String TYPE_QR_CALL = "QR_CALL";
     public static final String TYPE_QR_PAYMENT = "QR_PAYMENT";
     public static final String TYPE_NEW_BOOKING = "NEW_BOOKING";
+    public static final String TYPE_ASSIGN_STAFF = "ASSIGN_STAFF";
     public static final String TYPE_CHAT = "CHAT";
     public static final String TYPE_WAITLIST = "WAITLIST";
 

@@ -31,6 +31,27 @@ public class DecorServiceItem implements Serializable {
         return resolveCategoryLabel(category);
     }
 
+    public String getParentGroupCode() {
+        if (category == null) return "GROUP_SPACE";
+        return switch (category.toUpperCase()) {
+            case "FLOWER" -> "GROUP_FLOWER";
+            case "CANDLE", "STRING_LIGHT", "LED_LIGHT", "LIGHTING" -> "GROUP_LIGHT";
+            case "BALLOON", "BANNER" -> "GROUP_DECOR";
+            case "PHOTO_FRAME", "MEMORY_PHOTO" -> "GROUP_MEMORY";
+            default -> "GROUP_SPACE";
+        };
+    }
+
+    public String getParentGroupLabel() {
+        return switch (getParentGroupCode()) {
+            case "GROUP_FLOWER" -> "Hoa tươi trang trí";
+            case "GROUP_LIGHT" -> "Nến & Ánh sáng";
+            case "GROUP_DECOR" -> "Bóng bay & Banner";
+            case "GROUP_MEMORY" -> "Ảnh kỷ niệm & Khung ảnh";
+            default -> "Không gian & Phong cách";
+        };
+    }
+
     public static String resolveCategoryLabel(String category) {
         if (category == null) return "Khác";
         return switch (category.toUpperCase()) {

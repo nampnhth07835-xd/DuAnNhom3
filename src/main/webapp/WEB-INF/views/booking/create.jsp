@@ -306,8 +306,41 @@
                         </div>
 
                         <div class="card">
-                            <div class="card-header"><h3 class="mb-0"><i class="fa-regular fa-address-card" style="color: var(--color-primary);"></i> Thông tin liên hệ</h3></div>
+                            <div class="card-header flex-between flex-wrap gap-sm">
+                                <h3 class="mb-0"><i class="fa-regular fa-address-card" style="color: var(--color-primary);"></i> Thông tin liên hệ</h3>
+                                <div class="flex gap-sm" style="align-items: center;">
+                                    <label class="fc-chip is-picked" id="chipModeSelf" data-own-name="<c:out value='${currentUser.fullName}'/>" data-own-phone="<c:out value='${currentUser.phoneNumber}'/>" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;">
+                                        <input type="radio" name="bookingMode" value="SELF" checked style="accent-color: #fff;"> Đặt cho tôi
+                                    </label>
+                                    <label class="fc-chip" id="chipModeProxy" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;">
+                                        <input type="radio" name="bookingMode" value="PROXY" style="accent-color: #fff;"> Đặt hộ người khác
+                                    </label>
+                                </div>
+                            </div>
                             <div class="card-body">
+                                <c:if test="${not empty openBookings}">
+                                    <c:set var="atMaxOpen" value="${fn:length(openBookings) >= maxOpenBookings}"/>
+                                    <div class="alert ${atMaxOpen ? 'alert-danger' : 'alert-info'} mb-3" style="display: block; font-size: 0.85rem;">
+                                        <i class="fa-solid ${atMaxOpen ? 'fa-ban' : 'fa-circle-info'}"></i>
+                                        Tài khoản đang có <strong>${fn:length(openBookings)}/${maxOpenBookings}</strong> đơn chưa hoàn tất:
+                                        <c:forEach var="ob" items="${openBookings}" varStatus="st">
+                                            <a href="${ctx}/booking/detail?id=${ob.bookingId}"><strong><c:out value="${ob.bookingCode}"/></strong></a>
+                                            (<c:if test="${not empty ob.bookingDate}"><fmt:parseDate value="${ob.bookingDate}" pattern="yyyy-MM-dd" var="obD"/><fmt:formatDate value="${obD}" pattern="dd/MM"/></c:if><c:if test="${not empty ob.displayTime}"> ${fn:substring(ob.displayTime, 0, 5)}</c:if> · <c:out value="${ob.bookerName}"/>)<c:if test="${!st.last}">, </c:if>
+                                        </c:forEach>.
+                                        <c:if test="${atMaxOpen}">
+                                            <div class="mt-1">Đã đạt giới hạn <strong>${maxOpenBookings} đơn</strong> giữ cùng lúc. Vui lòng hoàn tất hoặc hủy bớt một đơn trước khi đặt thêm.</div>
+                                        </c:if>
+                                    </div>
+                                </c:if>
+                                <div id="bkSelfHint" class="text-muted mb-2" style="font-size: 0.82rem;">
+                                    <i class="fa-regular fa-calendar-check"></i> Có thể đặt nhiều đơn cho chính mình miễn <strong>khác ngày hoặc không trùng khung giờ</strong>. Nếu đi đoàn đông cần nhiều bàn cùng giờ, liên hệ quán để ghép bàn.
+                                </div>
+                                <div id="bkProxyHint" class="alert alert-warning mb-2" style="display: none; font-size: 0.84rem; align-items: flex-start;">
+                                    <i class="fa-solid fa-user-check" style="margin-top: 3px; flex-shrink: 0;"></i>
+                                    <div style="flex: 1; min-width: 0;">
+                                        <strong>Đặt hộ người khác:</strong> nhập tên &amp; SĐT người trực tiếp dùng bữa (<em>khác SĐT tài khoản của bạn</em>). Được đặt trùng giờ với đơn của bạn; tiền cọc &amp; quyền theo dõi đơn vẫn thuộc tài khoản của bạn, và không áp hồ sơ dị ứng cá nhân của bạn.
+                                    </div>
+                                </div>
                                 <div class="grid grid-2" style="gap: 14px;">
                                     <div class="form-group">
                                         <label class="form-label" for="bookerName">Họ tên <span class="required">*</span></label>
@@ -354,6 +387,7 @@
                                         <c:otherwise>Không chọn</c:otherwise>
                                     </c:choose>
                                 </strong></div>
+                                <div class="bk-review-row"><span>Hình thức đặt</span><strong id="rvMode">Đặt cho chủ tài khoản</strong></div>
                                 <div class="bk-review-row"><span>Người đặt</span><strong id="rvName"></strong></div>
                                 <div class="bk-review-row"><span>Số điện thoại</span><strong id="rvPhone"></strong></div>
                                 <div class="bk-review-row" id="rvNotesRow" style="border-bottom: 0;"><span>Ghi chú</span><strong id="rvNotes" style="text-align: right;"></strong></div>
@@ -443,8 +477,12 @@
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
         <form id="bkDecorForm">
-            <div class="modal-body" style="padding: 16px 20px; max-height: 75vh; overflow-y: auto; display: grid; gap: 14px;">
-                <div class="grid grid-2" style="gap: 14px;">
+            <div class="modal-body" style="padding: 16px 20px; max-height: 76vh; overflow-y: auto; display: grid; gap: 14px;">
+                <div class="flex flex-wrap gap-sm" style="border-bottom: 1px solid var(--color-border); padding-bottom: 10px;">
+                    <button type="button" class="btn btn-primary btn-sm bk-decor-tab" data-tab="1" onclick="switchBkDecorTab(1)"><i class="fa-solid fa-palette"></i> 1. Chủ đề &amp; kiểu bàn</button>
+                    <button type="button" class="btn btn-outline btn-sm bk-decor-tab" data-tab="2" onclick="switchBkDecorTab(2)"><i class="fa-solid fa-wand-magic-sparkles"></i> 2. Phụ kiện trang trí</button>
+                </div>
+                <div id="bkDecorPanel1" style="display: grid; gap: 14px;">
                     <div>
                         <label class="form-label" for="bkThemeId">Chủ đề trang trí</label>
                         <select id="bkThemeId" name="themeId" class="form-select" data-card-picker data-ctx="${ctx}" data-icon="fa-wand-magic-sparkles" data-none="Không chọn chủ đề">
@@ -470,33 +508,33 @@
                             </c:forEach>
                         </select>
                     </div>
+                    <div class="grid grid-3" style="gap: 12px;">
+                        <div>
+                            <label class="form-label" for="bkColorTone">Tông màu trang trí</label>
+                            <input id="bkColorTone" name="colorTone" type="text" class="form-control" maxlength="100"
+                                   value="<c:out value='${not empty draft.colorTone ? draft.colorTone : draft.themeColorTone}'/>"
+                                   placeholder="VD: Vàng Champagne, Đỏ rượu...">
+                        </div>
+                        <div>
+                            <label class="form-label" for="bkSetupTime">Giờ hoàn tất trang trí</label>
+                            <input id="bkSetupTime" name="setupDeadlineTime" type="time" class="form-control"
+                                   value="<c:out value='${draft.setupDeadlineTime}'/>">
+                            <div id="bkSetupTimeHint" class="nb-live-hint"></div>
+                        </div>
+                        <div>
+                            <label class="form-label" for="bkDecorText">Lời chúc / chữ bảng tên</label>
+                            <input id="bkDecorText" name="customTextContent" type="text" class="form-control" maxlength="200"
+                                   value="<c:out value='${draft.customTextContent}'/>" placeholder="VD: Happy Anniversary!">
+                        </div>
+                    </div>
+                    <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer;">
+                        <input type="checkbox" name="keepSecret" value="1" ${draft.keepSecret ? 'checked' : ''}>
+                        <span>Giữ bí mật tuyệt đối cho tới giờ bất ngờ</span>
+                    </label>
                 </div>
-                <div class="grid grid-3" style="gap: 12px;">
-                    <div>
-                        <label class="form-label" for="bkColorTone">Tông màu trang trí</label>
-                        <input id="bkColorTone" name="colorTone" type="text" class="form-control" maxlength="100"
-                               value="<c:out value='${not empty draft.colorTone ? draft.colorTone : draft.themeColorTone}'/>"
-                               placeholder="VD: Vàng Champagne, Đỏ rượu...">
-                    </div>
-                    <div>
-                        <label class="form-label" for="bkSetupTime">Giờ hoàn tất trang trí</label>
-                        <input id="bkSetupTime" name="setupDeadlineTime" type="time" class="form-control"
-                               value="<c:out value='${draft.setupDeadlineTime}'/>">
-                        <div id="bkSetupTimeHint" class="nb-live-hint"></div>
-                    </div>
-                    <div>
-                        <label class="form-label" for="bkDecorText">Lời chúc / chữ bảng tên</label>
-                        <input id="bkDecorText" name="customTextContent" type="text" class="form-control" maxlength="200"
-                               value="<c:out value='${draft.customTextContent}'/>" placeholder="VD: Happy Anniversary!">
-                    </div>
-                </div>
-                <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer;">
-                    <input type="checkbox" name="keepSecret" value="1" ${draft.keepSecret ? 'checked' : ''}>
-                    <span>Giữ bí mật tuyệt đối cho tới giờ bất ngờ</span>
-                </label>
-                <div>
+                <div id="bkDecorPanel2" style="display: none;">
                     <label class="form-label mb-1">Phụ kiện trang trí chọn kèm</label>
-                    <div class="dc-svc-grid" style="max-height: 220px; overflow-y: auto; padding: 2px;">
+                    <div class="dc-svc-grid">
                         <c:forEach var="s" items="${decorServices}">
                             <c:set var="dq" value="${not empty draft.decorServiceQuantities[s.serviceId] ? draft.decorServiceQuantities[s.serviceId] : 0}"/>
                             <div class="dc-svc-card ${dq > 0 ? 'is-picked' : ''}">
@@ -989,9 +1027,19 @@
     </div>
 </div>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261214e"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261214f"></script>
 <script src="${ctx}/assets/js/menu-picker.js?v=20261214d"></script>
 <script>
+function switchBkDecorTab(tab) {
+    var p1 = document.getElementById('bkDecorPanel1');
+    var p2 = document.getElementById('bkDecorPanel2');
+    if (p1) p1.style.display = tab === 1 ? 'grid' : 'none';
+    if (p2) p2.style.display = tab === 2 ? 'block' : 'none';
+    document.querySelectorAll('.bk-decor-tab').forEach(function (b) {
+        var on = Number(b.dataset.tab) === tab;
+        b.className = 'btn ' + (on ? 'btn-primary' : 'btn-outline') + ' btn-sm bk-decor-tab';
+    });
+}
 const CTX = '${ctx}';
 const TODAY = '<c:out value="${todayDate}"/>';
 let HAS_SERVICES = ${hasServices ? 'true' : 'false'};
@@ -1017,6 +1065,14 @@ const SLOTS = [
     </c:forEach>
 ];
 const BK_UID = '${not empty currentUser ? currentUser.userId : 0}';
+const OWN_NAME = (document.getElementById('chipModeSelf') && document.getElementById('chipModeSelf').dataset.ownName) || '';
+const OWN_PHONE = (document.getElementById('chipModeSelf') && document.getElementById('chipModeSelf').dataset.ownPhone) || '';
+const MAX_OPEN_BOOKINGS = Number('${not empty maxOpenBookings ? maxOpenBookings : 3}') || 3;
+const OPEN_BOOKINGS = [
+    <c:forEach var="ob" items="${openBookings}" varStatus="st">
+    { code: '<c:out value="${ob.bookingCode}"/>', date: '<c:out value="${ob.bookingDate}"/>', start: '<c:out value="${fn:substring(ob.displayTime, 0, 5)}"/>', dur: Number('${ob.durationHours != null ? ob.durationHours : 2}'), phone: '<c:out value="${ob.bookerPhone}"/>' }<c:if test="${!st.last}">,</c:if>
+    </c:forEach>
+];
 let currentStep = 1;
 
 const $ = (id) => document.getElementById(id);
@@ -1314,8 +1370,37 @@ function validateStep(step) {
         if (!$('bkTable').value) return fail('Vui lòng chọn bàn.', 2, 'bkTable');
     }
     if (step >= 4) {
+        if (OPEN_BOOKINGS.length >= MAX_OPEN_BOOKINGS) {
+            return fail('Tài khoản đang giữ ' + OPEN_BOOKINGS.length + '/' + MAX_OPEN_BOOKINGS + ' đơn chưa hoàn tất. Hãy hoàn tất hoặc hủy bớt một đơn trước khi đặt thêm.', 3, 'bookerName');
+        }
         if ($('bookerName').value.trim().length < 2) return fail('Vui lòng nhập họ tên.', 3, 'bookerName');
-        if (!/^0\d{9}$/.test($('bookerPhone').value.replace(/\s+/g, ''))) return fail('Số điện thoại không hợp lệ (VD: 0901234567).', 3, 'bookerPhone');
+        const rawPh = $('bookerPhone').value.replace(/\s+/g, '');
+        if (!/^0\d{9}$/.test(rawPh)) return fail('Số điện thoại không hợp lệ (VD: 0901234567).', 3, 'bookerPhone');
+        const normPh = (s) => {
+            let d = String(s || '').replace(/\D/g, '');
+            if (d.startsWith('84') && d.length === 11) d = '0' + d.substring(2);
+            return d;
+        };
+        const isProxy = getBookingMode() === 'PROXY';
+        const np = normPh(rawPh), op = normPh(OWN_PHONE);
+        if (isProxy && op && np === op) {
+            return fail('Bạn đang chọn "Đặt hộ người khác" — vui lòng nhập SĐT của người dùng bữa (khác SĐT của bạn).', 3, 'bookerPhone');
+        }
+        const bkD = $('bkDate').value, bkT = $('bkTime').value, bkDur = Number($('bkDuration').value || 2);
+        if (bkD && /^[0-2]\d:[0-5]\d$/.test(bkT || '')) {
+            const toMin = (hhmm) => parseInt(hhmm.slice(0, 2), 10) * 60 + parseInt(hhmm.slice(3, 5), 10);
+            const ns = toMin(bkT), ne = ns + Math.round(bkDur * 60);
+            const clash = OPEN_BOOKINGS.find(ob => ob.date === bkD && ob.start && normPh(ob.phone) === np && (function () {
+                const bs = toMin(ob.start), be = bs + Math.round((ob.dur || 2) * 60);
+                return ns < be && bs < ne;
+            })());
+            if (clash) {
+                return fail(isProxy
+                    ? ('Số điện thoại ' + rawPh + ' đã có đơn ' + clash.code + ' trùng khung giờ ngày ' + fmtDate(bkD) + '.')
+                    : ('Bạn đã có đơn ' + clash.code + ' trùng khung giờ ngày ' + fmtDate(bkD) + '. Nếu đặt hộ bạn bè đi cùng giờ, hãy chọn "Đặt hộ người khác" và nhập SĐT của họ.'),
+                    3, 'bookerPhone');
+            }
+        }
     }
     return true;
 }
@@ -1326,12 +1411,39 @@ function fail(msg, step, fieldId) {
     return false;
 }
 
+function getBookingMode() {
+    const r = document.querySelector('input[name="bookingMode"]:checked');
+    return r ? r.value : 'SELF';
+}
+function applyBookingModeUI(mode, touchFields) {
+    const isProxy = mode === 'PROXY';
+    if ($('chipModeSelf')) $('chipModeSelf').classList.toggle('is-picked', !isProxy);
+    if ($('chipModeProxy')) $('chipModeProxy').classList.toggle('is-picked', isProxy);
+    if ($('bkSelfHint')) $('bkSelfHint').style.display = isProxy ? 'none' : '';
+    if ($('bkProxyHint')) $('bkProxyHint').style.display = isProxy ? '' : 'none';
+    if ($('bookerName')) $('bookerName').placeholder = isProxy ? 'Họ tên người trực tiếp đến ăn' : 'Nguyễn Văn A';
+    if ($('bookerPhone')) $('bookerPhone').placeholder = isProxy ? 'SĐT người dùng bữa (khác SĐT của bạn)' : '090xxxxxxx';
+    if (touchFields) {
+        if (isProxy) {
+            if ($('bookerName') && $('bookerName').value.trim() === OWN_NAME.trim()) $('bookerName').value = '';
+            if ($('bookerPhone') && $('bookerPhone').value.trim() === OWN_PHONE.trim()) $('bookerPhone').value = '';
+        } else {
+            if ($('bookerName') && !$('bookerName').value.trim() && OWN_NAME) $('bookerName').value = OWN_NAME;
+            if ($('bookerPhone') && !$('bookerPhone').value.trim() && OWN_PHONE) $('bookerPhone').value = OWN_PHONE;
+        }
+    }
+    try { sessionStorage.setItem('bk_mode', mode); } catch (e) {}
+}
+
 function fillReview() {
     const tableOpt = $('bkTable').selectedOptions[0];
     $('rvGuests').textContent = $('bkGuests').value + ' người';
     $('rvDate').textContent = fmtDate($('bkDate').value);
     $('rvTime').textContent = $('bkTime').value + ' (' + $('bkDuration').value + ' giờ)';
     $('rvTable').textContent = tableOpt && tableOpt.value ? tableOpt.dataset.label : '';
+    if ($('rvMode')) {
+        $('rvMode').textContent = getBookingMode() === 'PROXY' ? 'Đặt hộ người khác' : 'Đặt cho chủ tài khoản';
+    }
     $('rvName').textContent = $('bookerName').value;
     $('rvPhone').textContent = $('bookerPhone').value;
     $('rvNotes').textContent = $('specialNotes').value;
@@ -1363,7 +1475,18 @@ function goStep(step) {
 document.addEventListener('DOMContentLoaded', function () {
     const canResume = (() => { try { return sessionStorage.getItem('bk_resume') === '1'; } catch (e) { return false; } })();
     try { sessionStorage.removeItem('bk_resume'); } catch (e) {}
-    if (canResume || location.hash === '#step-review') restoreContact();
+    if (canResume || location.hash === '#step-review') {
+        restoreContact();
+        try {
+            const savedMode = sessionStorage.getItem('bk_mode');
+            const mr = savedMode ? document.querySelector('input[name="bookingMode"][value="' + savedMode + '"]') : null;
+            if (mr) mr.checked = true;
+        } catch (e) {}
+    }
+    document.querySelectorAll('input[name="bookingMode"]').forEach(r => {
+        r.addEventListener('change', () => applyBookingModeUI(r.value, true));
+    });
+    applyBookingModeUI(getBookingMode(), false);
 
     // Doi ngay -> tai lai trang de lay gio mo cua cua ngay moi (giu nguyen cac lua chon khac)
     $('bkDate').addEventListener('change', async function () {

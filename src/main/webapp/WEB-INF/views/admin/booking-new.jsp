@@ -175,6 +175,10 @@
                                 <i class="fa-solid fa-circle-info"></i>
                                 <span>Khách chưa có tài khoản chỉ cần Họ tên + SĐT (thêm Email để nhận xác nhận &amp; đánh giá).</span>
                             </div>
+                            <div class="form-group mb-0 mt-3">
+                                <label class="form-label" for="nbNotes">Ghi chú đơn đặt</label>
+                                <input id="nbNotes" name="specialNotes" type="text" class="form-control" placeholder="Lưu ý chung cho nhân viên phục vụ...">
+                            </div>
                         </div>
                     </div>
 
@@ -272,8 +276,8 @@
                         <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-bell-concierge"></i> Dịch vụ (tùy chọn)</h3></div>
                         <div class="card-body">
                             <style>
-                                .nb-svc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-                                @media (max-width: 820px) { .nb-svc-grid { grid-template-columns: 1fr; } }
+                                .nb-svc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
+                                @media (max-width: 720px) { .nb-svc-grid { grid-template-columns: 1fr; } }
                                 .nb-svc-tile {
                                     border: 1px solid #ECE2DB; border-radius: 14px; padding: 14px; background: #FFFDFB;
                                     display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
@@ -299,12 +303,32 @@
                                 <div class="nb-svc-tile">
                                     <div>
                                         <div class="nb-svc-tile-head">
-                                            <span class="nb-svc-icon"><i class="fa-solid fa-cake-candles"></i></span>
-                                            <strong>Trang trí, Bánh &amp; Quà</strong>
+                                            <span class="nb-svc-icon"><i class="fa-solid fa-palette"></i></span>
+                                            <strong>Chủ đề &amp; trang trí</strong>
                                         </div>
-                                        <div id="nbDecorBadge" class="nb-svc-badge mt-2">Chưa chọn gói trang trí, bánh, hoa</div>
+                                        <div id="nbDecorBadge" class="nb-svc-badge mt-2">Chưa chọn chủ đề / kiểu bàn</div>
                                     </div>
-                                    <button type="button" class="btn btn-outline btn-sm w-full" onclick="App.openModal('nbDecorModal')"><i class="fa-solid fa-wand-magic-sparkles"></i> Chọn trang trí / bánh / hoa</button>
+                                    <button type="button" class="btn btn-outline btn-sm w-full" onclick="App.openModal('nbDecorModal')"><i class="fa-solid fa-wand-magic-sparkles"></i> Chọn trang trí</button>
+                                </div>
+                                <div class="nb-svc-tile">
+                                    <div>
+                                        <div class="nb-svc-tile-head">
+                                            <span class="nb-svc-icon"><i class="fa-solid fa-cake-candles"></i></span>
+                                            <strong>Bánh sự kiện</strong>
+                                        </div>
+                                        <div id="nbCakeBadge" class="nb-svc-badge mt-2">Chưa chọn bánh</div>
+                                    </div>
+                                    <button type="button" class="btn btn-outline btn-sm w-full" onclick="App.openModal('nbCakeModal')"><i class="fa-solid fa-cake-candles"></i> Chọn bánh</button>
+                                </div>
+                                <div class="nb-svc-tile">
+                                    <div>
+                                        <div class="nb-svc-tile-head">
+                                            <span class="nb-svc-icon"><i class="fa-solid fa-gift"></i></span>
+                                            <strong>Hoa tươi &amp; quà tặng</strong>
+                                        </div>
+                                        <div id="nbGiftBadge" class="nb-svc-badge mt-2">Chưa chọn hoa / quà</div>
+                                    </div>
+                                    <button type="button" class="btn btn-outline btn-sm w-full" onclick="App.openModal('nbGiftModal')"><i class="fa-solid fa-gift"></i> Chọn hoa / quà</button>
                                 </div>
                                 <div class="nb-svc-tile">
                                     <div>
@@ -568,145 +592,175 @@
                 </div>
             </div>
 
-            <%-- POPUP 2: Trang tri, Banh & Hoa / qua --%>
+            <%-- POPUP 2A: Chu de & Kieu bay tri ban --%>
             <div id="nbDecorModal" class="modal-backdrop">
-                <div class="modal-dialog" style="max-width: 1020px; width: 95vw;">
+                <div class="modal-dialog" style="max-width: 900px; width: 95vw;">
                     <div class="modal-header">
-                        <h3 class="mb-0"><i class="fa-solid fa-cake-candles" style="color: var(--color-primary);"></i> Trang trí, Bánh &amp; Hoa / quà</h3>
+                        <h3 class="mb-0"><i class="fa-solid fa-palette" style="color: var(--color-primary);"></i> Chủ đề &amp; trang trí bàn</h3>
                         <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
                     </div>
-                    <div class="modal-body" style="padding: 16px 20px;">
-                        <div class="grid grid-2" style="gap: 14px;">
-                            <div>
-                                <label class="form-label" for="nbTheme">Chủ đề trang trí</label>
-                                <select id="nbTheme" name="themeId" class="form-select js-price" data-card-picker data-ctx="${ctx}" data-icon="fa-wand-magic-sparkles" data-none="Không chọn chủ đề">
-                                    <option value="" data-price="0">Không chọn</option>
-                                    <c:forEach var="th" items="${themes}">
-                                        <option value="${th.themeId}" data-price="${th.basePrice}" data-img="<c:out value='${th.coverImageUrl}'/>">
-                                            <c:out value="${th.themeName}"/> · <fmt:formatNumber value="${th.basePrice}" type="number" groupingUsed="true"/>đ
-                                        </option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="form-label" for="nbStyle">Kiểu bày trí bàn</label>
-                                <select id="nbStyle" name="decorStyleId" class="form-select js-price" data-card-picker data-ctx="${ctx}" data-icon="fa-chair" data-none="Không chọn kiểu bày">
-                                    <option value="" data-price="0">Không chọn</option>
-                                    <c:forEach var="ds" items="${decorStyles}">
-                                        <option value="${ds.styleId}" data-price="${ds.surchargePrice}" data-img="<c:out value='${ds.previewImageUrl}'/>">
-                                            <c:out value="${ds.styleName}"/> · <fmt:formatNumber value="${ds.surchargePrice}" type="number" groupingUsed="true"/>đ
-                                        </option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-                            <div style="grid-column: 1 / -1;">
-                                <label class="form-label" for="nbDecorTime">Giờ hoàn tất trang trí</label>
-                                <input id="nbDecorTime" type="time" name="setupDeadlineTime" class="form-control" style="max-width: 240px;">
-                                <div id="nbDecorHint" class="nb-live-hint"></div>
-                            </div>
-                            <div>
-                                <label class="form-label" for="nbCake">Bánh</label>
-                                <select id="nbCake" name="cakeId" class="form-select js-price" data-card-picker data-ctx="${ctx}" data-icon="fa-cake-candles" data-none="Không chọn bánh">
-                                    <option value="" data-price="0">Không chọn</option>
-                                    <c:forEach var="ck" items="${cakes}">
-                                        <option value="${ck.cakeId}" data-price="${ck.basePrice}" data-size="<c:out value='${ck.size}'/>" data-flavor="<c:out value='${ck.flavor}'/>" data-category="<c:out value='${ck.category}'/>" data-img="<c:out value='${ck.imageUrl}'/>" data-sub="<c:out value='${ck.size}'/> · <c:out value='${ck.flavor}'/>">
-                                            <c:out value="${ck.cakeName}"/> · <fmt:formatNumber value="${ck.basePrice}" type="number" groupingUsed="true"/>đ
-                                        </option>
-                                    </c:forEach>
-                                </select>
-                                <input type="text" name="cakeWrittenText" class="form-control mt-1" maxlength="40" placeholder="Chữ trên bánh (tối đa 40 ký tự)">
-                                <div id="nbCakeOpts" class="nb-opt-box" style="display: none;">
-                                    <div class="nb-opt-grid">
-                                        <div>
-                                            <label class="form-label" for="nbCakeSize">Kích cỡ</label>
-                                            <select id="nbCakeSize" name="cakeSize" class="form-select">
-                                                <option value="" data-fee="">Giữ cỡ mẫu</option>
-                                                <c:forEach var="sz" items="${cakeSizeFees}">
-                                                    <option value="${sz.key}" data-fee="${sz.value}"><c:out value="${cakeSizeLabels[sz.key]}"/></option>
-                                                </c:forEach>
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label class="form-label" for="nbCakeFlavor">Vị bánh</label>
-                                            <select id="nbCakeFlavor" name="cakeFlavor" class="form-select">
-                                                <option value="">Giữ vị mẫu</option>
-                                                <c:forEach var="fl" items="${cakeFlavors}">
-                                                    <option value="${fl}"><c:out value="${flavorLabels[fl]}"/></option>
-                                                </c:forEach>
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label class="form-label" for="nbCandle">Nến</label>
-                                            <select id="nbCandle" name="candleType" class="form-select">
-                                                <c:forEach var="cd" items="${candleFees}">
-                                                    <option value="${cd.key}" data-fee="${cd.value}" ${cd.key == 'Không dùng nến' ? 'selected' : ''}>
-                                                        <c:out value="${cd.key}"/><c:if test="${cd.value > 0}"> (+<fmt:formatNumber value="${cd.value}" type="number" groupingUsed="true"/>đ)</c:if>
-                                                    </option>
-                                                </c:forEach>
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label class="form-label" for="nbCakeTime">Giờ mang bánh ra</label>
-                                            <input id="nbCakeTime" type="time" name="cakeServingTime" class="form-control">
-                                        </div>
-                                        <div>
-                                            <label class="form-label" for="nbCakeColor">Màu kem</label>
-                                            <input id="nbCakeColor" type="text" name="cakeColor" class="form-control" maxlength="50" placeholder="VD: hồng pastel">
-                                        </div>
-                                        <div>
-                                            <label class="form-label" for="nbCakeReq">Yêu cầu thêm</label>
-                                            <input id="nbCakeReq" type="text" name="cakeSpecialRequest" class="form-control" maxlength="300" placeholder="VD: ít ngọt, thêm dâu">
-                                        </div>
-                                    </div>
-                                    <div class="form-text" id="nbCakeNote">Đổi cỡ +/- chênh lệch; đổi vị, màu kem miễn phí.</div>
+                    <div class="modal-body" style="padding: 16px 20px; max-height: 76vh; overflow-y: auto; display: grid; gap: 14px;">
+                        <div>
+                            <label class="form-label" for="nbTheme">Chủ đề trang trí</label>
+                            <select id="nbTheme" name="themeId" class="form-select js-price" data-card-picker data-ctx="${ctx}" data-icon="fa-wand-magic-sparkles" data-none="Không chọn chủ đề">
+                                <option value="" data-price="0">Không chọn</option>
+                                <c:forEach var="th" items="${themes}">
+                                    <option value="${th.themeId}" data-price="${th.basePrice}" data-img="<c:out value='${th.coverImageUrl}'/>">
+                                        <c:out value="${th.themeName}"/> · <fmt:formatNumber value="${th.basePrice}" type="number" groupingUsed="true"/>đ
+                                    </option>
+                                </c:forEach>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label" for="nbStyle">Kiểu bày trí bàn</label>
+                            <select id="nbStyle" name="decorStyleId" class="form-select js-price" data-card-picker data-ctx="${ctx}" data-icon="fa-chair" data-none="Không chọn kiểu bày">
+                                <option value="" data-price="0">Không chọn</option>
+                                <c:forEach var="ds" items="${decorStyles}">
+                                    <option value="${ds.styleId}" data-price="${ds.surchargePrice}" data-img="<c:out value='${ds.previewImageUrl}'/>">
+                                        <c:out value="${ds.styleName}"/> · <fmt:formatNumber value="${ds.surchargePrice}" type="number" groupingUsed="true"/>đ
+                                    </option>
+                                </c:forEach>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label" for="nbDecorTime">Giờ hoàn tất trang trí</label>
+                            <input id="nbDecorTime" type="time" name="setupDeadlineTime" class="form-control" style="max-width: 240px;">
+                            <div id="nbDecorHint" class="nb-live-hint"></div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-primary" data-modal-close><i class="fa-solid fa-check"></i> Xong</button>
+                    </div>
+                </div>
+            </div>
+
+            <%-- POPUP 2B: Banh su kien --%>
+            <div id="nbCakeModal" class="modal-backdrop">
+                <div class="modal-dialog" style="max-width: 860px; width: 95vw;">
+                    <div class="modal-header">
+                        <h3 class="mb-0"><i class="fa-solid fa-cake-candles" style="color: var(--color-primary);"></i> Bánh sự kiện</h3>
+                        <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+                    </div>
+                    <div class="modal-body" style="padding: 16px 20px; max-height: 76vh; overflow-y: auto; display: grid; gap: 12px;">
+                        <div>
+                            <label class="form-label" for="nbCake">Mẫu bánh</label>
+                            <select id="nbCake" name="cakeId" class="form-select js-price" data-card-picker data-ctx="${ctx}" data-icon="fa-cake-candles" data-none="Không chọn bánh">
+                                <option value="" data-price="0">Không chọn</option>
+                                <c:forEach var="ck" items="${cakes}">
+                                    <option value="${ck.cakeId}" data-price="${ck.basePrice}" data-size="<c:out value='${ck.size}'/>" data-flavor="<c:out value='${ck.flavor}'/>" data-category="<c:out value='${ck.category}'/>" data-img="<c:out value='${ck.imageUrl}'/>" data-sub="<c:out value='${ck.size}'/> · <c:out value='${ck.flavor}'/>">
+                                        <c:out value="${ck.cakeName}"/> · <fmt:formatNumber value="${ck.basePrice}" type="number" groupingUsed="true"/>đ
+                                    </option>
+                                </c:forEach>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label" for="nbCakeText">Chữ viết trên bánh</label>
+                            <input id="nbCakeText" type="text" name="cakeWrittenText" class="form-control" maxlength="40" placeholder="Chữ trên bánh (tối đa 40 ký tự)">
+                        </div>
+                        <div id="nbCakeOpts" class="nb-opt-box" style="display: none;">
+                            <div class="nb-opt-grid">
+                                <div>
+                                    <label class="form-label" for="nbCakeSize">Kích cỡ</label>
+                                    <select id="nbCakeSize" name="cakeSize" class="form-select">
+                                        <option value="" data-fee="">Giữ cỡ mẫu</option>
+                                        <c:forEach var="sz" items="${cakeSizeFees}">
+                                            <option value="${sz.key}" data-fee="${sz.value}"><c:out value="${cakeSizeLabels[sz.key]}"/></option>
+                                        </c:forEach>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="form-label" for="nbCakeFlavor">Vị bánh</label>
+                                    <select id="nbCakeFlavor" name="cakeFlavor" class="form-select">
+                                        <option value="">Giữ vị mẫu</option>
+                                        <c:forEach var="fl" items="${cakeFlavors}">
+                                            <option value="${fl}"><c:out value="${flavorLabels[fl]}"/></option>
+                                        </c:forEach>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="form-label" for="nbCandle">Nến</label>
+                                    <select id="nbCandle" name="candleType" class="form-select">
+                                        <c:forEach var="cd" items="${candleFees}">
+                                            <option value="${cd.key}" data-fee="${cd.value}" ${cd.key == 'Không dùng nến' ? 'selected' : ''}>
+                                                <c:out value="${cd.key}"/><c:if test="${cd.value > 0}"> (+<fmt:formatNumber value="${cd.value}" type="number" groupingUsed="true"/>đ)</c:if>
+                                            </option>
+                                        </c:forEach>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="form-label" for="nbCakeTime">Giờ mang bánh ra</label>
+                                    <input id="nbCakeTime" type="time" name="cakeServingTime" class="form-control">
+                                </div>
+                                <div>
+                                    <label class="form-label" for="nbCakeColor">Màu kem</label>
+                                    <input id="nbCakeColor" type="text" name="cakeColor" class="form-control" maxlength="50" placeholder="VD: hồng pastel">
+                                </div>
+                                <div>
+                                    <label class="form-label" for="nbCakeReq">Yêu cầu thêm</label>
+                                    <input id="nbCakeReq" type="text" name="cakeSpecialRequest" class="form-control" maxlength="300" placeholder="VD: ít ngọt, thêm dâu">
                                 </div>
                             </div>
-                            <div>
-                                <label class="form-label" for="nbGift">Hoa / quà</label>
-                                <select id="nbGift" name="giftId" class="form-select js-price" data-card-picker data-ctx="${ctx}" data-icon="fa-gift" data-none="Không chọn hoa / quà">
-                                    <option value="" data-price="0">Không chọn</option>
-                                    <c:forEach var="gf" items="${gifts}">
-                                        <option value="${gf.giftId}" data-price="${gf.price}" data-category="<c:out value='${gf.category}'/>" data-img="<c:out value='${gf.imageUrl}'/>">
-                                            <c:out value="${gf.giftName}"/> · <fmt:formatNumber value="${gf.price}" type="number" groupingUsed="true"/>đ
-                                        </option>
-                                    </c:forEach>
-                                </select>
-                                <input type="text" name="giftCardMessage" class="form-control mt-1" maxlength="500" placeholder="Lời nhắn trên thiệp">
-                                <div id="nbGiftOpts" class="nb-opt-box" style="display: none;">
-                                    <div class="nb-opt-grid">
-                                        <div>
-                                            <label class="form-label" for="nbGiftSize">Cỡ bó hoa</label>
-                                            <select id="nbGiftSize" name="giftSize" class="form-select">
-                                                <c:forEach var="gs" items="${giftSizeFactors}">
-                                                    <option value="${gs.key}" data-factor="${gs.value}"><c:out value="${giftSizeLabels[gs.key]}"/></option>
-                                                </c:forEach>
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label class="form-label" for="nbGiftTone">Tông màu</label>
-                                            <select id="nbGiftTone" name="giftColorTone" class="form-select">
-                                                <option value="">Như mẫu</option>
-                                                <c:forEach var="tn" items="${giftColorTones}">
-                                                    <option value="${tn}"><c:out value="${tn}"/></option>
-                                                </c:forEach>
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label class="form-label" for="nbGiftTime">Giờ trao hoa / quà</label>
-                                            <input id="nbGiftTime" type="time" name="giftDeliveryTime" class="form-control">
-                                        </div>
-                                        <div>
-                                            <label class="form-label" for="nbGiftReq">Yêu cầu thêm</label>
-                                            <input id="nbGiftReq" type="text" name="giftSpecialRequest" class="form-control" maxlength="300" placeholder="VD: thêm baby trắng">
-                                        </div>
-                                    </div>
-                                    <div class="form-text" id="nbGiftNote">Đổi tông màu và ghi chú thêm miễn phí.</div>
+                            <div class="form-text" id="nbCakeNote">Đổi cỡ +/- chênh lệch; đổi vị, màu kem miễn phí.</div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-primary" data-modal-close><i class="fa-solid fa-check"></i> Xong</button>
+                    </div>
+                </div>
+            </div>
+
+            <%-- POPUP 2C: Hoa tuoi & Qua tang --%>
+            <div id="nbGiftModal" class="modal-backdrop">
+                <div class="modal-dialog" style="max-width: 860px; width: 95vw;">
+                    <div class="modal-header">
+                        <h3 class="mb-0"><i class="fa-solid fa-gift" style="color: var(--color-primary);"></i> Hoa tươi &amp; quà tặng</h3>
+                        <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+                    </div>
+                    <div class="modal-body" style="padding: 16px 20px; max-height: 76vh; overflow-y: auto; display: grid; gap: 12px;">
+                        <div>
+                            <label class="form-label" for="nbGift">Mẫu hoa / quà</label>
+                            <select id="nbGift" name="giftId" class="form-select js-price" data-card-picker data-ctx="${ctx}" data-icon="fa-gift" data-none="Không chọn hoa / quà">
+                                <option value="" data-price="0">Không chọn</option>
+                                <c:forEach var="gf" items="${gifts}">
+                                    <option value="${gf.giftId}" data-price="${gf.price}" data-category="<c:out value='${gf.category}'/>" data-img="<c:out value='${gf.imageUrl}'/>">
+                                        <c:out value="${gf.giftName}"/> · <fmt:formatNumber value="${gf.price}" type="number" groupingUsed="true"/>đ
+                                    </option>
+                                </c:forEach>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label" for="nbGiftCardMsg">Lời nhắn trên thiệp</label>
+                            <input id="nbGiftCardMsg" type="text" name="giftCardMessage" class="form-control" maxlength="500" placeholder="Lời nhắn trên thiệp">
+                        </div>
+                        <div id="nbGiftOpts" class="nb-opt-box" style="display: none;">
+                            <div class="nb-opt-grid">
+                                <div>
+                                    <label class="form-label" for="nbGiftSize">Cỡ bó hoa</label>
+                                    <select id="nbGiftSize" name="giftSize" class="form-select">
+                                        <c:forEach var="gs" items="${giftSizeFactors}">
+                                            <option value="${gs.key}" data-factor="${gs.value}"><c:out value="${giftSizeLabels[gs.key]}"/></option>
+                                        </c:forEach>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="form-label" for="nbGiftTone">Tông màu</label>
+                                    <select id="nbGiftTone" name="giftColorTone" class="form-select">
+                                        <option value="">Như mẫu</option>
+                                        <c:forEach var="tn" items="${giftColorTones}">
+                                            <option value="${tn}"><c:out value="${tn}"/></option>
+                                        </c:forEach>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="form-label" for="nbGiftTime">Giờ trao hoa / quà</label>
+                                    <input id="nbGiftTime" type="time" name="giftDeliveryTime" class="form-control">
+                                </div>
+                                <div>
+                                    <label class="form-label" for="nbGiftReq">Yêu cầu thêm</label>
+                                    <input id="nbGiftReq" type="text" name="giftSpecialRequest" class="form-control" maxlength="300" placeholder="VD: thêm baby trắng">
                                 </div>
                             </div>
-                            <div style="grid-column: 1 / -1;">
-                                <label class="form-label" for="nbNotes">Ghi chú đơn đặt</label>
-                                <input id="nbNotes" name="specialNotes" type="text" class="form-control" placeholder="Lưu ý chung cho nhân viên phục vụ...">
-                            </div>
+                            <div class="form-text" id="nbGiftNote">Đổi tông màu và ghi chú thêm miễn phí.</div>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -787,7 +841,7 @@
     </main>
 </div>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261214e"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261214f"></script>
 <script>
 (function () {
     const IS_STAFF = ${isStaffPortal ? 'true' : 'false'};
@@ -1055,12 +1109,20 @@
         var decorParts = [];
         if (theme) decorParts.push(optName(theme));
         if (style) decorParts.push(optName(style));
-        if (cake) decorParts.push('Bánh ' + optName(cake));
-        if (gift) decorParts.push('Quà ' + optName(gift));
         var db = el('nbDecorBadge');
         if (db) {
-            db.textContent = decorParts.length ? decorParts.join(' · ') : 'Chưa chọn gói trang trí, bánh, hoa';
+            db.textContent = decorParts.length ? decorParts.join(' · ') : 'Chưa chọn chủ đề / kiểu bàn';
             db.classList.toggle('has-val', decorParts.length > 0);
+        }
+        var cb = el('nbCakeBadge');
+        if (cb) {
+            cb.textContent = cake ? optName(cake) : 'Chưa chọn bánh';
+            cb.classList.toggle('has-val', !!cake);
+        }
+        var gb = el('nbGiftBadge');
+        if (gb) {
+            gb.textContent = gift ? optName(gift) : 'Chưa chọn hoa / quà';
+            gb.classList.toggle('has-val', !!gift);
         }
         var surParts = [];
         if (script) surParts.push(optName(script));

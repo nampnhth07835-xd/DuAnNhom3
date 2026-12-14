@@ -82,7 +82,7 @@
     var chat = document.getElementById('nbChat');
     var CTX = '${ctx}';
     var PORTAL = '${portal == 'admin' ? 'admin' : 'staff'}';
-    var ICON = { QR_ORDER: 'fa-utensils', QR_CALL: 'fa-bell-concierge', QR_PAYMENT: 'fa-receipt', NEW_BOOKING: 'fa-calendar-plus', CHAT: 'fa-comments', WAITLIST: 'fa-people-line' };
+    var ICON = { QR_ORDER: 'fa-utensils', QR_CALL: 'fa-bell-concierge', QR_PAYMENT: 'fa-receipt', NEW_BOOKING: 'fa-calendar-plus', ASSIGN_STAFF: 'fa-user-check', CHAT: 'fa-comments', WAITLIST: 'fa-people-line' };
     var lastTopId = null;
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function ago(ms) {

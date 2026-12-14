@@ -53,9 +53,15 @@ public class BookingDAO extends BaseDAO {
      * @param initialStatus   PENDING (cho coc) | CONFIRMED | ARRIVED (khach vao an luon)
      */
     public record CreateOptions(String channel, boolean depositRequired,
-                                LocalDateTime paymentDeadline, String initialStatus) {
+                                LocalDateTime paymentDeadline, String initialStatus,
+                                boolean proxyBooking) {
+        public CreateOptions(String channel, boolean depositRequired,
+                             LocalDateTime paymentDeadline, String initialStatus) {
+            this(channel, depositRequired, paymentDeadline, initialStatus, false);
+        }
+
         public static CreateOptions legacy() {
-            return new CreateOptions("ONLINE", true, null, BookingStatus.PENDING);
+            return new CreateOptions("ONLINE", true, null, BookingStatus.PENDING, false);
         }
     }
 
@@ -150,16 +156,14 @@ public class BookingDAO extends BaseDAO {
     }
 
     /**
-     * Tai khoan da co don dang hoat dong (PENDING / CONFIRMED / ARRIVED, khong tinh don da gop vao don khac)?
-     * Khoa dong tai khoan (UPDLOCK) truoc khi doc de 2 lan dat dong thoi (online + tai quay) khong cung lot qua.
+     * Kiem tra quy tac dat nhieu don / dat ho trong transaction (khoa dong [users] chong race condition):
+     *  1. Toi da max_open_bookings_per_account don chua hoan tat (PENDING/CONFIRMED/ARRIVED) moi tai khoan.
+     *  2. Dat ho (proxyBooking = true): bat buoc nhap SDT nguoi dung bua khac SDT tai khoan (duoc phep trung gio voi chu tai khoan).
+     *  3. Dat cho chinh minh (proxyBooking = false): cho phep dat nhieu don neu khac ngay hoac khong trung khung gio.
+     *  4. Cung 1 SDT nguoi dung bua khong duoc giu 2 don trung khung gio cung ngay (xuyen moi tai khoan).
      */
-    private void ensureNoOpenBooking(Connection conn, int userId, BookingDraft draft, String bookerPhone) throws SQLException {
-        // Da bo rang buoc gioi han so don dang mo / bat doi SDT dat ho
-        return;
-    }
-
-    @SuppressWarnings("unused")
-    private void ensureNoOpenBookingLegacy(Connection conn, int userId, BookingDraft draft, String bookerPhone) throws SQLException {
+    private void ensureNoOpenBooking(Connection conn, int userId, BookingDraft draft,
+                                     String bookerPhone, boolean proxyBooking) throws SQLException {
         String accountPhone = null;
         try (PreparedStatement lock = conn.prepareStatement(
                 "SELECT [user_id], [phone_number] FROM [users] WITH (UPDLOCK, ROWLOCK) WHERE [user_id] = ?")) {
@@ -168,12 +172,9 @@ public class BookingDAO extends BaseDAO {
                 if (rs.next()) accountPhone = rs.getString("phone_number");
             }
         }
-        record OpenBooking(String code, String status, LocalDate date, String phone, String name,
-                           LocalDateTime start, LocalDateTime end) {}
-        List<OpenBooking> open = new ArrayList<>();
+        List<String> openCodes = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement("""
-                SELECT b.[booking_code], b.[booking_status], b.[booking_date], b.[booker_phone], b.[booker_name],
-                       b.[start_time], b.[duration_hours]
+                SELECT b.[booking_code]
                 FROM [bookings] b
                 WHERE b.[user_id] = ? AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
                   AND b.[merged_into_booking_id] IS NULL
@@ -181,89 +182,58 @@ public class BookingDAO extends BaseDAO {
                 """)) {
             ps.setInt(1, userId);
             try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Date d = rs.getDate("booking_date");
-                    java.sql.Time t = rs.getTime("start_time");
-                    BigDecimal dur = rs.getBigDecimal("duration_hours");
-                    LocalDateTime start = d != null && t != null ? LocalDateTime.of(d.toLocalDate(), t.toLocalTime()) : null;
-                    LocalDateTime end = start != null
-                            ? start.plusMinutes(Math.round((dur != null ? dur.doubleValue() : 2.0) * 60)) : null;
-                    open.add(new OpenBooking(rs.getString("booking_code"), rs.getString("booking_status"),
-                            d != null ? d.toLocalDate() : null, rs.getString("booker_phone"), rs.getNString("booker_name"),
-                            start, end));
-                }
+                while (rs.next()) openCodes.add(rs.getString("booking_code"));
             }
         }
-        if (open.isEmpty()) return;
-
-        DateTimeFormatter dmy = DateTimeFormatter.ofPattern("dd/MM/yyyy");
         int max = maxOpenBookingsPerAccount();
-        if (open.size() >= max) {
-            StringBuilder codes = new StringBuilder();
-            for (OpenBooking b : open) {
-                if (codes.length() > 0) codes.append(", ");
-                codes.append(b.code());
-            }
-            throw new IllegalArgumentException("Tài khoản này đang giữ " + open.size() + " đơn chưa hoàn tất (" + codes
-                    + "). Mỗi tài khoản giữ tối đa " + max + " đơn cùng lúc (tính cả đơn đặt hộ). Hãy hoàn tất hoặc hủy bớt một đơn"
-                    + " trước khi đặt đơn mới.");
+        if (openCodes.size() >= max) {
+            throw new IllegalArgumentException("Tài khoản này đang giữ " + openCodes.size() + " đơn chưa hoàn tất ("
+                    + String.join(", ", openCodes) + "). Mỗi tài khoản giữ tối đa " + max
+                    + " đơn cùng lúc (tính cả đơn đặt hộ). Hãy hoàn tất hoặc hủy bớt một đơn trước khi đặt mới.");
         }
 
-        // Dat ho: moi don dang mo phai cho mot nguoi dung bua khac nhau (SDT nguoi dat khac nhau)
         String newPhone = digitsOnly(bookerPhone);
-        for (OpenBooking b : open) {
-            if (!newPhone.isEmpty() && newPhone.equals(digitsOnly(b.phone()))) {
-                throw new IllegalArgumentException("Số điện thoại " + bookerPhone.trim() + " đã có đơn " + b.code()
-                        + (b.date() != null ? " ngày " + b.date().format(dmy) : "") + " chưa hoàn tất. Nếu đặt hộ người khác,"
-                        + " hãy nhập họ tên và số điện thoại của người dùng bữa đó; nếu muốn đổi giờ / đổi bàn, hãy sửa đơn "
-                        + b.code() + ".");
-            }
+        String ownPhone = digitsOnly(accountPhone);
+        if (proxyBooking && !ownPhone.isEmpty() && ownPhone.equals(newPhone)) {
+            throw new IllegalArgumentException("Bạn đang chọn \"Đặt hộ người khác\" — vui lòng nhập số điện thoại của người trực tiếp đến dùng bữa (khác SĐT tài khoản của bạn).");
         }
 
-        // Don dat ho khong duoc trung gio voi don dung ten chinh chu tai khoan (cung SDT cua tai khoan)
-        if (draft != null && draft.getBookingDate() != null && draft.getArrivalTime() != null) {
-            LocalDateTime newStart = LocalDateTime.of(draft.getBookingDate(), draft.getArrivalTime());
-            double hours = draft.getDurationHours() != null ? draft.getDurationHours().doubleValue() : 2.0;
-            LocalDateTime newEnd = newStart.plusMinutes(Math.round(hours * 60));
-            String own = digitsOnly(accountPhone);
-            for (OpenBooking b : open) {
-                if (own.isEmpty() || !own.equals(digitsOnly(b.phone())) || b.start() == null) continue;
-                if (newStart.isBefore(b.end()) && b.start().isBefore(newEnd)) {
-                    throw new IllegalArgumentException("Đơn đặt hộ bị trùng giờ với đơn " + b.code() + " đứng tên chủ tài khoản ("
-                            + b.start().format(DateTimeFormatter.ofPattern("HH:mm dd/MM")) + " – "
-                            + b.end().format(DateTimeFormatter.ofPattern("HH:mm")) + "). Vui lòng chọn khung giờ khác"
-                            + " hoặc để người được nhờ tự đặt bằng tài khoản của họ.");
-                }
-            }
+        // Kiem tra trung khung gio theo chinh SDT nguoi dung bua tren toan he thong (khong phan biet tai khoan)
+        if (draft == null || draft.getBookingDate() == null || draft.getArrivalTime() == null || newPhone.isEmpty()) {
+            return;
         }
-        // Khong cho cung 1 SDT dat trung khung gio xuyen cac tai khoan khac nhau
-        if (draft != null && draft.getBookingDate() != null && draft.getArrivalTime() != null && !newPhone.isEmpty()) {
-            LocalDateTime newStart = LocalDateTime.of(draft.getBookingDate(), draft.getArrivalTime());
-            double hours = draft.getDurationHours() != null ? draft.getDurationHours().doubleValue() : 2.0;
-            LocalDateTime newEnd = newStart.plusMinutes(Math.round(hours * 60));
-            try (PreparedStatement ps = conn.prepareStatement("""
-                    SELECT b.[booking_code], b.[booker_phone], b.[start_time], b.[duration_hours]
-                    FROM [bookings] b
-                    WHERE b.[booking_date] = ? AND b.[user_id] <> ?
-                      AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
-                      AND b.[merged_into_booking_id] IS NULL
-                    """)) {
-                ps.setDate(1, Date.valueOf(draft.getBookingDate()));
-                ps.setInt(2, userId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        if (!newPhone.equals(digitsOnly(rs.getString("booker_phone")))) continue;
-                        java.sql.Time t = rs.getTime("start_time");
-                        if (t == null) continue;
-                        LocalDateTime bStart = LocalDateTime.of(draft.getBookingDate(), t.toLocalTime());
-                        BigDecimal bDur = rs.getBigDecimal("duration_hours");
-                        LocalDateTime bEnd = bStart.plusMinutes(Math.round((bDur != null ? bDur.doubleValue() : 2.0) * 60));
-                        if (newStart.isBefore(bEnd) && bStart.isBefore(newEnd)) {
-                            throw new IllegalArgumentException("Số điện thoại " + bookerPhone.trim() + " đã có đơn "
-                                    + rs.getString("booking_code") + " trùng khung giờ ("
-                                    + bStart.format(DateTimeFormatter.ofPattern("HH:mm")) + " – "
-                                    + bEnd.format(DateTimeFormatter.ofPattern("HH:mm dd/MM")) + ").");
+        LocalDateTime newStart = LocalDateTime.of(draft.getBookingDate(), draft.getArrivalTime());
+        double hours = draft.getDurationHours() != null ? draft.getDurationHours().doubleValue() : 2.0;
+        LocalDateTime newEnd = newStart.plusMinutes(Math.round(hours * 60));
+        DateTimeFormatter hmFmt = DateTimeFormatter.ofPattern("HH:mm");
+        DateTimeFormatter hmDateFmt = DateTimeFormatter.ofPattern("HH:mm dd/MM");
+
+        try (PreparedStatement ps = conn.prepareStatement("""
+                SELECT b.[user_id], b.[booking_code], b.[booker_phone], b.[start_time], b.[duration_hours]
+                FROM [bookings] b
+                WHERE b.[booking_date] = ?
+                  AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
+                  AND b.[merged_into_booking_id] IS NULL
+                """)) {
+            ps.setDate(1, Date.valueOf(draft.getBookingDate()));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    if (!newPhone.equals(digitsOnly(rs.getString("booker_phone")))) continue;
+                    java.sql.Time t = rs.getTime("start_time");
+                    if (t == null) continue;
+                    LocalDateTime bStart = LocalDateTime.of(draft.getBookingDate(), t.toLocalTime());
+                    BigDecimal bDur = rs.getBigDecimal("duration_hours");
+                    LocalDateTime bEnd = bStart.plusMinutes(Math.round((bDur != null ? bDur.doubleValue() : 2.0) * 60));
+                    if (newStart.isBefore(bEnd) && bStart.isBefore(newEnd)) {
+                        String code = rs.getString("booking_code");
+                        if (rs.getInt("user_id") == userId && !proxyBooking) {
+                            throw new IllegalArgumentException("Bạn đã có đơn " + code + " trùng khung giờ ("
+                                    + bStart.format(hmFmt) + " – " + bEnd.format(hmDateFmt)
+                                    + "). Nếu đặt hộ người khác đi cùng giờ, hãy chọn chế độ \"Đặt hộ người khác\" và nhập SĐT người dùng bữa; nếu đi đoàn đông nhiều bàn, hãy liên hệ quán ghép bàn.");
                         }
+                        throw new IllegalArgumentException("Số điện thoại " + bookerPhone.trim() + " đã có đơn " + code
+                                + " trùng khung giờ (" + bStart.format(hmFmt) + " – " + bEnd.format(hmDateFmt)
+                                + "). Không thể giữ hai bàn cùng lúc cho cùng một số điện thoại.");
                     }
                 }
             }
@@ -294,7 +264,7 @@ public class BookingDAO extends BaseDAO {
             // 0. Moi tai khoan giu toi da max_open_bookings_per_account (mac dinh 3) don dang hoat dong, don thu 2 tro di la dat ho
             //    (SDT nguoi dung bua khac nhau, khong trung gio voi don chinh chu). Ap cho MOI kenh dat; khoa dong tai khoan
             //    de 2 lan dat cung luc khong lot qua.
-            ensureNoOpenBooking(conn, userId, draft, bookerPhone);
+            ensureNoOpenBooking(conn, userId, draft, bookerPhone, opt.proxyBooking());
 
             // 1. Validate table + slot + restaurant match & read live surcharges + deposit %
             String metaSql = """

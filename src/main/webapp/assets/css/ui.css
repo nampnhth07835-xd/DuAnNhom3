@@ -354,7 +354,9 @@ form.is-filtering { opacity: .6; pointer-events: none; transition: opacity .15s 
 .mp-tab:hover { border-color: #D9C3B5; }
 .mp-tab.is-active { background: var(--color-primary, #7B1E3B); border-color: var(--color-primary, #7B1E3B); color: #FFF; }
 .mp-tab.is-active em { background: rgba(255, 255, 255, 0.2); color: #FFF; }
-.mp-list { max-height: 420px; overflow-y: auto; scrollbar-width: thin; }
+.mp-list { max-height: 460px; overflow-y: auto; scrollbar-width: thin; }
+.modal-body .mp-list,
+.modal-body .menu-picker.mp-pos .mp-list { max-height: none; overflow-y: visible; }
 .mp-section-head {
     position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 8px 14px;
     background: #FBF6F3; border-bottom: 1px solid var(--adm-line-soft, #F3ECE7); font-size: 0.78rem; font-weight: 700; color: var(--color-primary, #7B1E3B);
@@ -753,10 +755,10 @@ html.in-service-popup .section-sm {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
     gap: 8px;
-    max-height: 248px;
-    overflow-y: auto;
     padding: 4px 2px;
 }
+.svc-pick-grid:not(.in-modal) { max-height: 320px; overflow-y: auto; scrollbar-width: thin; }
+.modal-body .svc-pick-grid { max-height: none !important; overflow-y: visible !important; }
 .svc-pick-card {
     display: grid;
     grid-template-columns: 48px minmax(0, 1fr);

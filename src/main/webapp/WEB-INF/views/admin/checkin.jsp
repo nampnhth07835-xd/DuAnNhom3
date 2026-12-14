@@ -231,7 +231,7 @@
     @media (max-width: 1100px) { .ck-layout { grid-template-columns: 1fr; } .ck-panel { position: static; } }
 </style>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261214e"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261214f"></script>
 <script>
 (function () {
     const CTX = '${ctx}';

@@ -48,6 +48,7 @@ public class AdminBookingServlet extends BaseAdminServlet {
     private final com.romanticdining.dao.CakeGiftDAO cakeGiftDAO = new com.romanticdining.dao.CakeGiftDAO();
     private final com.romanticdining.dao.SurpriseDAO surpriseDAO = new com.romanticdining.dao.SurpriseDAO();
     private final com.romanticdining.dao.EventOperationsDAO eventOpsDAO = new com.romanticdining.dao.EventOperationsDAO();
+    private final com.romanticdining.service.EventOperationsService eventOpsService = new com.romanticdining.service.EventOperationsService();
     private final com.romanticdining.dao.TableOpsDAO tableOpsDAO = new com.romanticdining.dao.TableOpsDAO();
 
     @Override
@@ -117,6 +118,17 @@ public class AdminBookingServlet extends BaseAdminServlet {
                         null, null, null, null, "name", true, null));
                 req.setAttribute("pendingChecklist", bookingDAO.countIncompleteChecklist(id, false));
                 req.setAttribute("checklists", eventOpsDAO.findChecklistsByBooking(id));
+                try {
+                    req.setAttribute("assignments", eventOpsDAO.findAssignmentsByBooking(id));
+                    String assignBlockReason = eventOpsService.assignmentBlockReason(bundle.booking());
+                    req.setAttribute("assignmentBlockReason", assignBlockReason);
+                    req.setAttribute("canAssignStaff", assignBlockReason == null);
+                    if (!staffPortal && assignBlockReason == null) {
+                        req.setAttribute("staffList", eventOpsService.getAssignableStaff());
+                    }
+                } catch (SQLException assignEx) {
+                    LOGGER.warn("Load staff assignments failed for booking {}: {}", id, assignEx.getMessage());
+                }
                 // QR tai ban: ma cua luot ngoi + yeu cau khach gui tu dien thoai (goi mon, goi nhan vien, thanh toan)
                 try {
                     com.romanticdining.dao.TableQrDAO qrDao = new com.romanticdining.dao.TableQrDAO();
@@ -778,6 +790,20 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 } else {
                     FlashMessageUtil.setWarning(req, "Không gửi được email: khách chưa có email thật hoặc SMTP chưa được cấu hình.");
                 }
+
+            } else if ("assignStaff".equals(action)) {
+                if (staffPortal) throw new BusinessException("Chỉ Quản lý mới được phân công nhân sự.");
+                eventOpsService.assignStaffToEvent(bookingId, getInt(req, "staffId", 0), req.getParameter("assignedRole"), actorId);
+                try {
+                    new com.romanticdining.dao.StaffNotificationDAO().markReadForBooking(bookingId,
+                            com.romanticdining.dao.StaffNotificationDAO.TYPE_ASSIGN_STAFF);
+                } catch (SQLException ignored) { /* khong chan phan cong */ }
+                FlashMessageUtil.setSuccess(req, "Đã phân công nhân viên phụ trách đơn đặt bàn.");
+
+            } else if ("removeAssignment".equals(action)) {
+                if (staffPortal) throw new BusinessException("Chỉ Quản lý mới được gỡ phân công nhân sự.");
+                eventOpsService.removeAssignment(getInt(req, "assignmentId", 0), actorId);
+                FlashMessageUtil.setSuccess(req, "Đã gỡ phân công nhân viên.");
 
             } else if ("addMenuItem".equals(action)) {
                 try {

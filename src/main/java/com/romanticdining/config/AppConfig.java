@@ -175,6 +175,11 @@ public final class AppConfig {
     public static long getPoolIdleTimeoutMs() { return getInt("db.pool.idleTimeoutMs", "DB_POOL_IDLE_TIMEOUT_MS", 300000); }
     public static long getPoolMaxLifetimeMs() { return getInt("db.pool.maxLifetimeMs", "DB_POOL_MAX_LIFETIME_MS", 1800000); }
     public static String getUploadDir() { return get("app.upload.dir", "APP_UPLOAD_DIR", "uploads"); }
+    public static java.nio.file.Path getPersistentUploadBasePath() {
+        String custom = get("app.upload.storage.dir", "APP_UPLOAD_STORAGE_DIR", "");
+        if (!custom.isBlank()) return java.nio.file.Path.of(custom);
+        return java.nio.file.Path.of(System.getProperty("user.home"), ".lamour-uploads");
+    }
     public static int getMaxFileSizeMb() { return getInt("app.upload.maxFileSizeMb", "APP_UPLOAD_MAX_MB", 10); }
     public static int getPrimaryRestaurantId() { return getInt("app.primaryRestaurantId", "APP_PRIMARY_RESTAURANT_ID", 1); }
 

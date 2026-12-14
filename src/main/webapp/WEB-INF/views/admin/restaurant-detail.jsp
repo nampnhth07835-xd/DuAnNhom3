@@ -78,10 +78,13 @@
             <div class="card">
                 <div class="card-header"><h3 class="mb-0">Ảnh đại diện nhà hàng</h3></div>
                 <div class="card-body">
-                    <c:if test="${not empty restaurant.featuredImageUrl}">
+                    <c:set var="rfLow" value="${fn:toLowerCase(restaurant.featuredImageUrl)}"/>
+                    <c:if test="${not empty restaurant.featuredImageUrl and not fn:endsWith(rfLow, '.mp4') and not fn:endsWith(rfLow, '.webm') and not fn:endsWith(rfLow, '.mov') and not fn:endsWith(rfLow, '.m4v') and not fn:endsWith(rfLow, '.ogg')}">
+                        <c:set var="rfImg" value="${fn:startsWith(restaurant.featuredImageUrl, 'http') or fn:startsWith(restaurant.featuredImageUrl, '//') ? restaurant.featuredImageUrl : (fn:startsWith(restaurant.featuredImageUrl, '/') ? ctx.concat(restaurant.featuredImageUrl) : ctx.concat('/').concat(restaurant.featuredImageUrl))}"/>
                         <div class="mb-3" style="border-radius: 12px; overflow: hidden; border: 1px solid var(--color-border); height: 180px;">
-                            <img src="${ctx}${restaurant.featuredImageUrl}" alt="<c:out value='${restaurant.restaurantName}'/>"
-                                 style="width: 100%; height: 100%; object-fit: cover;">
+                            <img src="<c:out value='${rfImg}'/>" alt="<c:out value='${restaurant.restaurantName}'/>"
+                                 style="width: 100%; height: 100%; object-fit: cover;"
+                                 onerror="this.parentElement.innerHTML='<div class=\'img-placeholder\'><i class=\'fa-regular fa-image\'></i><span>Chưa có ảnh đại diện</span></div>';">
                         </div>
                     </c:if>
                     <form method="post" action="${ctx}/admin/restaurants/detail" enctype="multipart/form-data" class="mb-3" style="display: grid; gap: 10px;">

@@ -278,6 +278,7 @@ public class BookingCheckoutServlet extends HttpServlet {
         String bookerPhone = req.getParameter("bookerPhone");
         String partnerName = req.getParameter("partnerName");
         String specialNotes = req.getParameter("specialNotes");
+        boolean proxyBooking = "PROXY".equalsIgnoreCase(req.getParameter("bookingMode"));
 
         try {
             Restaurant primary = spaceService.getRestaurantById(AppConfig.getPrimaryRestaurantId(), null);
@@ -287,7 +288,7 @@ public class BookingCheckoutServlet extends HttpServlet {
                 return;
             }
             BookingService.OnlineBookingResult result = bookingService.createOnlineBooking(
-                    currentUser.getUserId(), draft, bookerName, bookerPhone, partnerName, specialNotes, null);
+                    currentUser.getUserId(), draft, bookerName, bookerPhone, partnerName, specialNotes, null, proxyBooking);
             session.removeAttribute(SessionKeys.BOOKING_DRAFT);
 
             if (result.depositRequired()) {

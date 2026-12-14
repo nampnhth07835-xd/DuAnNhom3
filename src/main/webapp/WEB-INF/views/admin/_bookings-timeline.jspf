@@ -25,7 +25,7 @@
         <div id="bkTimeline"></div>
     </div>
 </div>
-<script src="${ctx}/assets/js/floor-map.js?v=20261214e"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261214f"></script>
 <script>
 (function () {
     var CTX = '${ctx}';

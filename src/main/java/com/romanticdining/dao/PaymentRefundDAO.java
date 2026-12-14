@@ -29,12 +29,28 @@ public class PaymentRefundDAO extends BaseDAO {
 
     private static void beginConfirmTracking() { JUST_CONFIRMED.get().clear(); }
 
-    /** Goi sau khi giao dich commit: gui email "dat ban thanh cong / da nhan coc" cho tung don vua duoc xac nhan. */
+    /** Goi sau khi giao dich commit: gui email xac nhan va tao thong bao phan cong nhan vien cho Admin. */
     private static void flushConfirmedEmails(boolean committed) {
         List<Integer> ids = new ArrayList<>(JUST_CONFIRMED.get());
         JUST_CONFIRMED.get().clear();
         if (!committed) return;
-        for (Integer id : ids) com.romanticdining.service.CustomerEmailService.depositConfirmed(id);
+        BookingDAO bDao = new BookingDAO();
+        for (Integer id : ids) {
+            com.romanticdining.service.CustomerEmailService.depositConfirmed(id);
+            try {
+                com.romanticdining.entity.Booking nb = bDao.findBookingById(id);
+                if (nb != null) {
+                    StaffNotificationDAO.notifyQuietly(id, nb.getTableNumber(),
+                            StaffNotificationDAO.TYPE_ASSIGN_STAFF,
+                            "Đơn " + nb.getBookingCode() + " đã nhận cọc — Phân công nhân viên",
+                            nb.getBookerName() + " · " + nb.getGuestCount() + " khách · Bàn " + nb.getTableNumber()
+                                    + " · Bấm để phân công nhân sự phục vụ",
+                            "/bookings/detail?id=" + id + "#staff-assign");
+                }
+            } catch (SQLException ignored) {
+                // Thong bao khong chan giao dich thanh toan
+            }
+        }
     }
 
     /**

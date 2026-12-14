@@ -32,15 +32,16 @@
                     <option value="">Tất cả nhóm dịch vụ</option>
                     <option value="FLOWER" ${categoryFilter == 'FLOWER' ? 'selected' : ''}>Hoa tươi</option>
                     <option value="CANDLE" ${categoryFilter == 'CANDLE' ? 'selected' : ''}>Nến</option>
-                    <option value="BALLOON" ${categoryFilter == 'BALLOON' ? 'selected' : ''}>Bóng bay</option>
                     <option value="STRING_LIGHT" ${categoryFilter == 'STRING_LIGHT' ? 'selected' : ''}>Đèn dây</option>
                     <option value="LED_LIGHT" ${categoryFilter == 'LED_LIGHT' ? 'selected' : ''}>Đèn LED</option>
+                    <option value="LIGHTING" ${categoryFilter == 'LIGHTING' ? 'selected' : ''}>Đèn &amp; Ánh sáng</option>
+                    <option value="BALLOON" ${categoryFilter == 'BALLOON' ? 'selected' : ''}>Bóng bay</option>
+                    <option value="BANNER" ${categoryFilter == 'BANNER' ? 'selected' : ''}>Banner / bảng tên</option>
                     <option value="PHOTO_FRAME" ${categoryFilter == 'PHOTO_FRAME' ? 'selected' : ''}>Khung ảnh</option>
                     <option value="MEMORY_PHOTO" ${categoryFilter == 'MEMORY_PHOTO' ? 'selected' : ''}>Ảnh kỷ niệm</option>
                     <option value="WALKWAY" ${categoryFilter == 'WALKWAY' ? 'selected' : ''}>Lối đi</option>
                     <option value="PRIVATE_ROOM" ${categoryFilter == 'PRIVATE_ROOM' ? 'selected' : ''}>Phòng riêng</option>
                     <option value="COLOR_TONE" ${categoryFilter == 'COLOR_TONE' ? 'selected' : ''}>Theo tông màu</option>
-                    <option value="BANNER" ${categoryFilter == 'BANNER' ? 'selected' : ''}>Banner / bảng tên</option>
                 </select>
                 <input name="keyword" type="text" class="form-control" style="flex: 1; min-width: 190px;"
                        value="<c:out value='${keyword}'/>"
@@ -86,39 +87,60 @@
                                     </div>
                                 </c:when>
                                 <c:otherwise>
-                                    <div id="decorServiceGrid" class="dc-svc-grid">
-                                        <c:forEach var="s" items="${decorServices}">
-                                            <c:set var="curQty" value="${not empty draft.decorServiceQuantities[s.serviceId] ? draft.decorServiceQuantities[s.serviceId] : 0}"/>
-                                            <div class="dc-svc-card decor-svc-row ${curQty > 0 ? 'is-picked' : ''}"
-                                                 data-name="<c:out value='${s.serviceName}'/> <c:out value='${s.categoryLabel}'/>"
-                                                 data-category="<c:out value='${s.category}'/>"
-                                                 data-price="${s.unitPrice}">
-                                                <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
-                                                    <strong style="font-size: 0.9rem; line-height: 1.35;"><c:out value="${s.serviceName}"/></strong>
-                                                    <span class="badge badge-neutral" style="font-size: 0.7rem; flex-shrink: 0;"><c:out value="${s.categoryLabel}"/></span>
-                                                </div>
-                                                <div class="dc-svc-foot">
-                                                    <strong style="color: var(--color-primary); font-size: 0.92rem; white-space: nowrap;">
-                                                        <fmt:formatNumber value="${s.unitPrice}" type="number" groupingUsed="true"/> đ
-                                                    </strong>
-                                                    <div class="flex" style="align-items: center; gap: 4px;">
-                                                        <button type="button" class="btn btn-outline btn-sm" style="width: 30px; height: 30px; padding: 0;" onclick="stepDecorQty(this, -1)" aria-label="Giảm">&minus;</button>
-                                                        <input type="number" min="0" max="50" step="1" inputmode="numeric"
-                                                               name="svcQty_${s.serviceId}"
-                                                               value="${curQty}"
-                                                               data-svc-id="${s.serviceId}"
-                                                               data-svc-name="<c:out value='${s.serviceName}'/>"
-                                                               data-svc-price="${s.unitPrice}"
-                                                               oninput="this.value = this.value.replace(/[^0-9]/g, '');"
-                                                               class="form-control svc-qty-input"
-                                                               style="width: 48px; text-align: center; padding: 4px;">
-                                                        <button type="button" class="btn btn-outline btn-sm" style="width: 30px; height: 30px; padding: 0;" onclick="stepDecorQty(this, 1)" aria-label="Tăng">+</button>
+                                    <div id="decorServiceGrid" style="display: grid; gap: 12px;">
+                                        <c:forTokens var="grpSpec" items="GROUP_FLOWER|Hoa tươi trang trí,GROUP_LIGHT|Nến & Ánh sáng,GROUP_DECOR|Bóng bay & Banner,GROUP_MEMORY|Ảnh kỷ niệm & Khung ảnh,GROUP_SPACE|Không gian & Phong cách" delims=",">
+                                            <c:set var="gp" value="${fn:split(grpSpec, '|')}"/>
+                                            <c:set var="gCode" value="${gp[0]}"/>
+                                            <c:set var="gName" value="${gp[1]}"/>
+                                            <c:set var="gHas" value="0"/>
+                                            <c:forEach var="cs" items="${decorServices}">
+                                                <c:if test="${cs.parentGroupCode == gCode}"><c:set var="gHas" value="${gHas + 1}"/></c:if>
+                                            </c:forEach>
+                                            <c:if test="${gHas > 0}">
+                                                <details class="dc-svc-group" open data-group-code="${gCode}">
+                                                    <summary class="dc-svc-group-head" style="cursor: pointer; list-style: none;">
+                                                        <span><i class="fa-solid fa-layer-group"></i> <c:out value="${gName}"/></span>
+                                                        <span class="badge badge-neutral dc-grp-count">${gHas} dịch vụ</span>
+                                                    </summary>
+                                                    <div class="dc-svc-grid">
+                                                        <c:forEach var="s" items="${decorServices}">
+                                                            <c:if test="${s.parentGroupCode == gCode}">
+                                                                <c:set var="curQty" value="${not empty draft.decorServiceQuantities[s.serviceId] ? draft.decorServiceQuantities[s.serviceId] : 0}"/>
+                                                                <div class="dc-svc-card decor-svc-row ${curQty > 0 ? 'is-picked' : ''}"
+                                                                     data-name="<c:out value='${s.serviceName}'/> <c:out value='${s.categoryLabel}'/>"
+                                                                     data-category="<c:out value='${s.category}'/>"
+                                                                     data-price="${s.unitPrice}">
+                                                                    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
+                                                                        <strong style="font-size: 0.9rem; line-height: 1.35;"><c:out value="${s.serviceName}"/></strong>
+                                                                        <span class="badge badge-neutral" style="font-size: 0.7rem; flex-shrink: 0;"><c:out value="${s.categoryLabel}"/></span>
+                                                                    </div>
+                                                                    <div class="dc-svc-foot">
+                                                                        <strong style="color: var(--color-primary); font-size: 0.92rem; white-space: nowrap;">
+                                                                            <fmt:formatNumber value="${s.unitPrice}" type="number" groupingUsed="true"/> đ
+                                                                        </strong>
+                                                                        <div class="flex" style="align-items: center; gap: 4px;">
+                                                                            <button type="button" class="btn btn-outline btn-sm" style="width: 30px; height: 30px; padding: 0;" onclick="stepDecorQty(this, -1)" aria-label="Giảm">&minus;</button>
+                                                                            <input type="number" min="0" max="50" step="1" inputmode="numeric"
+                                                                                   name="svcQty_${s.serviceId}"
+                                                                                   value="${curQty}"
+                                                                                   data-svc-id="${s.serviceId}"
+                                                                                   data-svc-name="<c:out value='${s.serviceName}'/>"
+                                                                                   data-svc-price="${s.unitPrice}"
+                                                                                   oninput="this.value = this.value.replace(/[^0-9]/g, '');"
+                                                                                   class="form-control svc-qty-input"
+                                                                                   style="width: 48px; text-align: center; padding: 4px;">
+                                                                            <button type="button" class="btn btn-outline btn-sm" style="width: 30px; height: 30px; padding: 0;" onclick="stepDecorQty(this, 1)" aria-label="Tăng">+</button>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </c:if>
+                                                        </c:forEach>
                                                     </div>
-                                                </div>
-                                            </div>
-                                        </c:forEach>
+                                                </details>
+                                            </c:if>
+                                        </c:forTokens>
                                     </div>
-                                    <div id="decorPagination" class="flex-between flex-wrap gap-sm mt-3" style="display: none; align-items: center;"></div>
+                                    <div id="decorEmptyFilterNote" class="text-center text-muted py-3" style="display: none; font-size: 0.88rem;">Không tìm thấy dịch vụ phù hợp.</div>
                                 </c:otherwise>
                             </c:choose>
                         </div>
@@ -193,11 +215,12 @@
                                     <div class="text-muted mb-1" style="font-size: 0.8rem;">Ảnh tham khảo đã tải lên:</div>
                                     <c:set var="upImg" value="${draft.customUploadedPhotoUrl}"/>
                                     <c:if test="${not empty upImg and not fn:startsWith(upImg, 'http') and not fn:startsWith(upImg, '//')}">
-                                        <c:set var="upImg" value="${ctx}${upImg}"/>
+                                        <c:set var="upImg" value="${fn:startsWith(upImg, '/') ? ctx.concat(upImg) : ctx.concat('/').concat(upImg)}"/>
                                     </c:if>
                                     <img id="uploadedPreviewImg"
                                          src="<c:out value='${upImg}'/>"
                                          alt="Ảnh tham khảo trang trí"
+                                         onerror="this.style.display='none';"
                                          style="max-height: 150px; border-radius: 10px; border: 1px solid var(--color-border);">
                                 </div>
                             </div>
@@ -512,73 +535,42 @@ function stepDecorQty(btn, delta) {
     inp.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-let decorPage = 1;
-const DECOR_PAGE_SIZE = 10;
-
-function renderDecorPagination(matchedRows) {
-    const pager = document.getElementById('decorPagination');
-    const total = matchedRows.length;
-    const totalPages = Math.max(1, Math.ceil(total / DECOR_PAGE_SIZE));
-    if (decorPage > totalPages) decorPage = totalPages;
-    if (decorPage < 1) decorPage = 1;
-    const from = (decorPage - 1) * DECOR_PAGE_SIZE;
-    const to = from + DECOR_PAGE_SIZE;
-    matchedRows.forEach((r, idx) => {
-        r.style.display = (idx >= from && idx < to) ? '' : 'none';
-    });
-    if (!pager) return;
-    if (total <= DECOR_PAGE_SIZE) {
-        pager.style.display = 'none';
-        pager.innerHTML = '';
-        return;
-    }
-    pager.style.display = 'flex';
-    let html = '<span class="text-muted" style="font-size: 0.82rem;">Hiển thị <strong>'
-        + (from + 1) + '–' + Math.min(to, total) + '</strong> / <strong>' + total + '</strong> dịch vụ</span>'
-        + '<div class="flex gap-sm" style="flex-wrap: wrap;">'
-        + '<button type="button" class="btn btn-outline btn-sm" ' + (decorPage <= 1 ? 'disabled' : '') + ' onclick="goDecorPage(' + (decorPage - 1) + ')">&lsaquo; Trước</button>';
-    for (let p = 1; p <= totalPages; p++) {
-        html += '<button type="button" class="btn ' + (p === decorPage ? 'btn-primary' : 'btn-outline') + ' btn-sm" onclick="goDecorPage(' + p + ')">' + p + '</button>';
-    }
-    html += '<button type="button" class="btn btn-outline btn-sm" ' + (decorPage >= totalPages ? 'disabled' : '') + ' onclick="goDecorPage(' + (decorPage + 1) + ')">Sau &rsaquo;</button></div>';
-    pager.innerHTML = html;
-}
-
-function goDecorPage(p) {
-    decorPage = p;
-    filterDecorRows(false);
-}
-
-function filterDecorRows(resetPage) {
-    if (resetPage !== false) decorPage = 1;
+function filterDecorRows() {
     const f = document.getElementById('decorFilterForm');
     if (f) f.classList.remove('is-filtering');
     const cat = f ? (f.elements.category.value || '') : '';
     const kw = f ? (f.elements.keyword.value || '').trim().toLowerCase() : '';
     const maxPrice = f && f.elements.maxPrice ? Number(f.elements.maxPrice.value || 0) : 0;
     const sortBy = f ? f.elements.sortBy.value : 'category';
-    const grid = document.getElementById('decorServiceGrid');
     const rows = Array.from(document.querySelectorAll('.decor-svc-row'));
-    // Sap xep ngay tren trang (khong tai lai -> khong mat so luong dang chon)
     rows.forEach((r, i) => { if (r.dataset.order == null) r.dataset.order = i; });
-    const sorted = rows.slice().sort((a, b) => {
-        if (sortBy === 'price_asc') return Number(a.dataset.price) - Number(b.dataset.price) || a.dataset.order - b.dataset.order;
-        if (sortBy === 'price_desc') return Number(b.dataset.price) - Number(a.dataset.price) || a.dataset.order - b.dataset.order;
-        return a.dataset.order - b.dataset.order;
+    document.querySelectorAll('#decorServiceGrid .dc-svc-group').forEach(grp => {
+        const innerGrid = grp.querySelector('.dc-svc-grid');
+        const gRows = Array.from(grp.querySelectorAll('.decor-svc-row'));
+        const sorted = gRows.slice().sort((a, b) => {
+            if (sortBy === 'price_asc') return Number(a.dataset.price) - Number(b.dataset.price) || a.dataset.order - b.dataset.order;
+            if (sortBy === 'price_desc') return Number(b.dataset.price) - Number(a.dataset.price) || a.dataset.order - b.dataset.order;
+            return a.dataset.order - b.dataset.order;
+        });
+        if (innerGrid) sorted.forEach(r => innerGrid.appendChild(r));
+        let vis = 0;
+        sorted.forEach(r => {
+            const hay = (r.dataset.name || '').toLowerCase();
+            const match = (!kw || hay.includes(kw))
+                && (!cat || r.dataset.category === cat)
+                && (!maxPrice || Number(r.dataset.price) <= maxPrice);
+            r.style.display = match ? '' : 'none';
+            if (match) vis++;
+        });
+        grp.style.display = vis > 0 ? '' : 'none';
+        const cBadge = grp.querySelector('.dc-grp-count');
+        if (cBadge) cBadge.textContent = vis + ' dịch vụ';
     });
-    if (grid) sorted.forEach(r => grid.appendChild(r));
-    const matched = [];
-    sorted.forEach(r => {
-        const hay = (r.dataset.name || '').toLowerCase();
-        const match = (!kw || hay.includes(kw))
-            && (!cat || r.dataset.category === cat)
-            && (!maxPrice || Number(r.dataset.price) <= maxPrice);
-        if (match) matched.push(r);
-        else r.style.display = 'none';
-    });
-    renderDecorPagination(matched);
+    const matchedCount = rows.filter(r => r.style.display !== 'none').length;
+    const emptyNote = document.getElementById('decorEmptyFilterNote');
+    if (emptyNote) emptyNote.style.display = matchedCount === 0 && rows.length > 0 ? 'block' : 'none';
     const cnt = document.getElementById('decorVisibleCount');
-    if (cnt && rows.length) cnt.textContent = matched.length + '/' + rows.length + ' dịch vụ';
+    if (cnt && rows.length) cnt.textContent = matchedCount + '/' + rows.length + ' dịch vụ';
     const reset = document.getElementById('decorFilterReset');
     if (reset) reset.style.display = (cat || kw || maxPrice || sortBy !== 'category') ? '' : 'none';
 }

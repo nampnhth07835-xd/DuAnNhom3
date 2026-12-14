@@ -43,6 +43,12 @@
         { key: '4', label: 'Bàn 4' },
         { key: '6', label: 'Bàn 6' }
     ];
+    var PRIVACY_FILTERS = [
+        { key: 'ALL', label: 'Mọi riêng tư' },
+        { key: 'EXCLUSIVE_PRIVATE', label: 'Phòng riêng' },
+        { key: 'HIGH', label: 'Riêng tư cao' },
+        { key: 'STANDARD', label: 'Tiêu chuẩn' }
+    ];
     var FONT_SCALES = [[0.85, 'Chữ nhỏ'], [1, 'Chữ vừa'], [1.15, 'Chữ lớn'], [1.3, 'Chữ rất lớn'], [1.5, 'Chữ cực lớn']];
 
     /* ------------------------------------------------------------ tien ich */
@@ -73,7 +79,9 @@
     function sizeKey(cap) { cap = Number(cap || 0); return cap <= 2 ? '2' : (cap <= 4 ? '4' : '6'); }
     function imgUrl(ctx, url) {
         if (!url) return '';
-        return /^(https?:)?\/\//.test(url) || url.indexOf('data:') === 0 ? url : (ctx || '') + url;
+        if (/^(https?:)?\/\//.test(url) || url.indexOf('data:') === 0) return url;
+        var clean = url.charAt(0) === '/' ? url : '/' + url;
+        return (ctx && clean.indexOf(ctx + '/') === 0) ? clean : (ctx || '') + clean;
     }
     function norm(s) {
         s = String(s == null ? '' : s).toLowerCase();
@@ -156,6 +164,7 @@
             area: 'ALL',
             status: options.checkinMode ? 'ACTIVE' : 'ALL',
             size: 'ALL',
+            privacy: 'ALL',
             query: '',
             feats: {},
             hideEmpty: store('lfmHideEmpty') === '1',
@@ -247,7 +256,7 @@
                 var filterPop = h('div', 'lfm-filter-pop');
                 filterPop.hidden = true;
                 function syncFilterBadge() {
-                    var cnt = (state.status !== 'ALL' ? 1 : 0) + (state.size !== 'ALL' ? 1 : 0) + (state.fontScale !== 1 ? 1 : 0);
+                    var cnt = (state.status !== 'ALL' ? 1 : 0) + (state.size !== 'ALL' ? 1 : 0) + (state.privacy !== 'ALL' ? 1 : 0) + (state.fontScale !== 1 ? 1 : 0);
                     filterBtn.classList.toggle('is-dirty', cnt > 0);
                     filterBtn.innerHTML = '<i class="fa-solid fa-sliders"></i> <span>Bộ lọc' + (cnt ? ' (' + cnt + ')' : '') + '</span>';
                 }
@@ -255,6 +264,8 @@
                 r1.appendChild(makeSelect(STATUS_FILTERS, state.status, function (v) { state.status = v; syncFilterBadge(); draw(); }, 'fa-solid fa-filter', 'Lọc trạng thái'));
                 var r2 = h('div', 'lfm-filter-row', 'Loại bàn');
                 r2.appendChild(makeSelect(SIZE_FILTERS, state.size, function (v) { state.size = v; syncFilterBadge(); draw(); }, 'fa-solid fa-chair', 'Lọc loại bàn'));
+                var r2b = h('div', 'lfm-filter-row', 'Độ riêng tư');
+                r2b.appendChild(makeSelect(PRIVACY_FILTERS, state.privacy, function (v) { state.privacy = v; syncFilterBadge(); draw(); }, 'fa-solid fa-door-closed', 'Lọc độ riêng tư'));
                 var r3 = h('div', 'lfm-filter-row', 'Cỡ chữ hiển thị');
                 r3.appendChild(makeSelect(FONT_SCALES, state.fontScale, function (v) {
                     state.fontScale = parseFloat(v) || 1;
@@ -264,6 +275,7 @@
                 }, 'fa-solid fa-text-height', 'Cỡ chữ'));
                 filterPop.appendChild(r1);
                 filterPop.appendChild(r2);
+                filterPop.appendChild(r2b);
                 filterPop.appendChild(r3);
                 filterBtn.addEventListener('click', function (e) {
                     e.stopPropagation();
@@ -314,6 +326,7 @@
             if (floorOf(t) !== state.floor) return false;
             if (checkin) return isIncoming(t);
             if (state.area !== 'ALL' && String(t.areaId) !== String(state.area)) return false;
+            if (state.privacy !== 'ALL' && String(t.privacyLevel || 'STANDARD').toUpperCase() !== state.privacy) return false;
             if (state.size !== 'ALL' && sizeKey(t.capacity) !== state.size) return false;
             if (staff && state.status === 'ACTIVE') {
                 if (st === 'BLOCKED' || (st === 'AVAILABLE' && !t.upcoming)) return false;
@@ -321,7 +334,7 @@
                 if (state.status === 'BOOKED' ? (st !== 'BOOKED' && st !== 'HOLD') : st !== state.status) return false;
             }
             var fk = activeFeatKeys();
-            if (fk.length > 0 && prefScore(t) === 0) return false;
+            if (fk.length > 0 && prefScore(t) < fk.length) return false;
             if (state.query) {
                 var q = norm(state.query);
                 var b = t.booking || {};
@@ -460,7 +473,13 @@
                 var on = String(state.area) === String(a.areaId);
                 areaBar.appendChild(areaTile(a, on, a.areaName || 'Khu vực', privacyText(a),
                     s.free ? s.free + '/' + s.total + ' bàn trống' : 'Hết bàn trống',
-                    function () { state.area = on ? 'ALL' : String(a.areaId); draw(); }));
+                    function () {
+                        state.area = on ? 'ALL' : String(a.areaId);
+                        if (!on && state.privacy !== 'ALL' && String(a.privacyLevel || 'STANDARD').toUpperCase() !== state.privacy) {
+                            state.privacy = 'ALL';
+                        }
+                        draw();
+                    }));
             });
             areaBar.style.display = list.length ? '' : 'none';
         }
@@ -469,8 +488,32 @@
             chipBar.innerHTML = '';
             if (staff) { chipBar.style.display = 'none'; return; }
             chipBar.style.display = '';
+            var privRow = h('div', 'lfm-gfeats');
+            privRow.appendChild(h('span', 'lfm-gfilter-label', 'Độ riêng tư'));
+            var privSeg = h('div', 'lfm-seg');
+            privSeg.setAttribute('role', 'group');
+            privSeg.setAttribute('aria-label', 'Mức độ riêng tư (chọn 1)');
+            PRIVACY_FILTERS.forEach(function (pf) {
+                var b = h('button', 'lfm-seg-btn' + (state.privacy === pf.key ? ' is-on' : ''), pf.label);
+                b.type = 'button';
+                b.setAttribute('aria-pressed', state.privacy === pf.key ? 'true' : 'false');
+                b.addEventListener('click', function () {
+                    state.privacy = pf.key;
+                    if (pf.key !== 'ALL' && state.area !== 'ALL') {
+                        var curArea = areasById[state.area];
+                        if (curArea && String(curArea.privacyLevel || 'STANDARD').toUpperCase() !== pf.key) {
+                            state.area = 'ALL';
+                        }
+                    }
+                    draw();
+                });
+                privSeg.appendChild(b);
+            });
+            privRow.appendChild(privSeg);
+            chipBar.appendChild(privRow);
+
             var feats = h('div', 'lfm-gfeats');
-            feats.appendChild(h('span', 'lfm-gfilter-label', 'Ưu tiên'));
+            feats.appendChild(h('span', 'lfm-gfilter-label', 'Tiện ích bàn'));
             [['window', 'fa-solid fa-window-maximize', 'Cửa sổ'], ['city', 'fa-solid fa-city', 'View phố'],
              ['curtain', 'fa-solid fa-person-booth', 'Rèm riêng tư'], ['quiet', 'fa-solid fa-volume-xmark', 'Yên tĩnh']].forEach(function (f) {
                 var c = h('button', 'lfm-chip' + (state.feats[f[0]] ? ' is-on' : ''));
@@ -990,7 +1033,7 @@
                 head.appendChild(h('span', 'lfm-best', '★ Gợi ý'));
             }
             info.appendChild(head);
-            info.appendChild(h('div', 'lfm-garea', (t.areaName || 'Khu vực') + (t.floorName ? ' · ' + t.floorName : '')));
+            info.appendChild(h('div', 'lfm-garea', (t.areaName || 'Khu vực') + ' · ' + privacyText(t) + (t.floorName ? ' · ' + t.floorName : '')));
             if (t.viewDescription) {
                 info.appendChild(h('div', 'lfm-gdesc', t.viewDescription));
             } else {

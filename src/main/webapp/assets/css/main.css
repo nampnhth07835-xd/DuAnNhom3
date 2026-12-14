@@ -84,8 +84,8 @@ h1, h2, h3, h4, .font-display { font-family: var(--font-display); font-weight: 6
 
 .site-header {
     position: sticky; top: 0; z-index: 1000; height: var(--header-height);
-    background: rgba(252, 249, 246, 0.92); backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--color-border);
+    background: rgba(252, 249, 246, 0.68); backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(12px) saturate(150%); border-bottom: 1px solid rgba(232, 221, 214, 0.65);
 }
 .header-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
 .brand-logo { display: inline-flex; align-items: center; gap: 10px; color: var(--color-text); font-weight: 600; flex-shrink: 0; }

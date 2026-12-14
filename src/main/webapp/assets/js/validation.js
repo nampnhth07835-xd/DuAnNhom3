@@ -2,20 +2,30 @@ const FormValidator = (() => {
     const EMAIL_REGEX = /^(?!.*@(.)\1{2,}\.)[A-Za-z0-9+_.-]{2,}@[A-Za-z0-9.-]{2,}\.[A-Za-z]{2,}$/;
     const VN_PHONE_REGEX = /^(0|\+84)(3|5|7|8|9)[0-9]{8}$|^0[2][0-9]{8,9}$/;
 
+    function errorHost(input) {
+        if (!input || !input.parentElement) return null;
+        const step = input.closest('.fe-step, .input-group, .mp-qty');
+        if (step && step.parentElement) return step.parentElement;
+        return input.parentElement;
+    }
+
     function showError(input, message) {
         input.classList.add('is-invalid');
-        let errNode = input.parentElement ? input.parentElement.querySelector('.form-error') : null;
-        if (!errNode && input.parentElement) {
+        const host = errorHost(input);
+        let errNode = host ? host.querySelector('.form-error') : null;
+        if (!errNode && host) {
             errNode = document.createElement('span');
             errNode.className = 'form-error';
-            input.parentElement.appendChild(errNode);
+            errNode.style.display = 'block';
+            host.appendChild(errNode);
         }
         if (errNode) errNode.textContent = message;
     }
 
     function clearError(input) {
         input.classList.remove('is-invalid');
-        const errNode = input.parentElement ? input.parentElement.querySelector('.form-error') : null;
+        const host = errorHost(input);
+        const errNode = host ? host.querySelector('.form-error') : null;
         if (errNode) errNode.textContent = '';
     }
 

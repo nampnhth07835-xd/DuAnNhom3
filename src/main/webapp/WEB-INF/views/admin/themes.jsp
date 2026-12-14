@@ -137,8 +137,10 @@
                             <c:forEach var="g" items="${galleryImages}">
                                 <div class="card" style="overflow: hidden; border: 1px solid var(--color-border);">
                                     <div style="height: 150px; background: var(--color-bg); position: relative;">
-                                        <img src="${ctx}${g.imageUrl}" alt="<c:out value='${g.caption}'/>"
-                                             style="width: 100%; height: 100%; object-fit: cover;">
+                                        <c:set var="gImg" value="${fn:startsWith(g.imageUrl, 'http') or fn:startsWith(g.imageUrl, '//') ? g.imageUrl : (fn:startsWith(g.imageUrl, '/') ? ctx.concat(g.imageUrl) : ctx.concat('/').concat(g.imageUrl))}"/>
+                                        <img src="<c:out value='${gImg}'/>" alt="<c:out value='${g.caption}'/>"
+                                             style="width: 100%; height: 100%; object-fit: cover;"
+                                             onerror="this.parentElement.innerHTML='<div class=\'img-placeholder\'><i class=\'fa-regular fa-image\'></i><span>Chưa tải được ảnh</span></div>';">
                                         <c:if test="${g.primaryImage}">
                                             <span class="badge badge-success" style="position: absolute; top: 8px; left: 8px;">Ảnh đại diện</span>
                                         </c:if>

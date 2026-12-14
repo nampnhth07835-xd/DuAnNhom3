@@ -184,79 +184,116 @@
             </div>
         </div>
 
-        <%-- [VŨ - R207 & R211] Khu vực 1: Bảng danh mục Món ăn lẻ (CRUD món ăn + nút bấm 1-click Đang phục vụ / Tạm ngưng) --%>
+        <%-- [VŨ - R207 & R211] Khu vực 1: Danh mục món ăn lẻ theo Nhóm cha -> Món con (mẫu DuAnNhom2) --%>
         <div class="card mb-3">
-            <div class="card-header flex-between">
-                <h3 class="mb-0">1. Danh mục món ăn lẻ</h3>
-                <span class="text-muted" style="font-size: 0.8rem;">Bấm nhãn trạng thái để bật/tắt món trong ngày</span>
+            <div class="card-header flex-between flex-wrap gap-sm">
+                <h3 class="mb-0">1. Danh mục món ăn lẻ (Nhóm món &rarr; Món con)</h3>
+                <span class="text-muted" style="font-size: 0.8rem;">Tổng ${fn:length(menuItems)} món · bấm trạng thái để bật/tắt nhanh</span>
             </div>
-            <div class="table-responsive">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Món ăn &amp; dị ứng</th>
-                            <th>Nhóm</th>
-                            <th>Đơn giá</th>
-                            <th>Trạng thái phục vụ</th>
-                            <th style="text-align: right;">Thao tác</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <c:forEach var="m" items="${menuItems}">
-                            <tr>
-                                <td>
-                                    <div class="flex gap-sm" style="align-items: center;">
-                                        <div class="img-thumb-box">
-                                            <c:choose>
-                                                <c:when test="${not empty m.imageUrl}">
-                                                    <c:set var="mThumb" value="${fn:startsWith(m.imageUrl, 'http') or fn:startsWith(m.imageUrl, ctx) ? m.imageUrl : (fn:startsWith(m.imageUrl, '/') ? ctx.concat(m.imageUrl) : ctx.concat('/').concat(m.imageUrl))}"/>
-                                                    <img src="${mThumb}" alt="<c:out value='${m.itemName}'/>"
-                                                         onerror="this.parentElement.innerHTML='<div class=\'img-placeholder is-sm\'><i class=\'fa-solid fa-utensils\'></i></div>';">
-                                                </c:when>
-                                                <c:otherwise>
-                                                    <div class="img-placeholder is-sm"><i class="fa-solid fa-utensils"></i></div>
-                                                </c:otherwise>
-                                            </c:choose>
-                                        </div>
-                                        <div>
-                                            <strong><c:out value="${m.itemName}"/></strong>
-                                            <c:if test="${m.vegetarian}"><span class="badge badge-success">Chay</span></c:if>
-                                            <c:if test="${not empty m.allergenIngredients}">
-                                                <div class="text-muted" style="font-size: 0.76rem;">Dị ứng: <c:out value="${m.allergenIngredients}"/></div>
-                                            </c:if>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td><span class="badge badge-neutral"><c:choose><c:when test="${m.category == 'APPETIZER'}">Khai vị</c:when><c:when test="${m.category == 'MAIN_COURSE'}">Món chính</c:when><c:when test="${m.category == 'DESSERT'}">Tráng miệng</c:when><c:when test="${m.category == 'DRINK'}">Đồ uống</c:when><c:when test="${m.category == 'WINE'}">Rượu vang</c:when><c:otherwise><c:out value="${m.category}"/></c:otherwise></c:choose></span></td>
-                                <td style="white-space: nowrap;"><fmt:formatNumber value="${m.unitPrice}" type="number" groupingUsed="true"/> đ</td>
-                                <td>
-                                    <form method="post" action="${ctx}/admin/menu" style="display: inline;">
-                                        <input type="hidden" name="action" value="toggleStock">
-                                        <input type="hidden" name="itemId" value="${m.itemId}">
-                                        <input type="hidden" name="status" value="${m.status == 'AVAILABLE' ? 'OUT_OF_STOCK' : 'AVAILABLE'}">
-                                        <button type="submit" class="badge ${m.status == 'AVAILABLE' ? 'badge-success' : 'badge-danger'}" style="border: none; cursor: pointer;" title="Bấm để chuyển Đang phục vụ / Tạm ngưng">
-                                            ${m.status == 'AVAILABLE' ? 'Đang phục vụ' : 'Tạm ngưng'}
-                                        </button>
-                                    </form>
-                                </td>
-                                <td style="text-align: right; white-space: nowrap;">
-                                    <button type="button" class="btn btn-ghost btn-sm"
-                                            data-id="${m.itemId}" data-rest="${m.restaurantId}" data-name="<c:out value='${m.itemName}'/>"
-                                            data-cat="<c:out value='${m.category}'/>" data-price="${m.unitPrice}"
-                                            data-veg="${m.vegetarian}" data-allergen="<c:out value='${m.allergenIngredients}'/>"
-                                            data-status="<c:out value='${m.status}'/>" data-img="<c:out value='${m.imageUrl}'/>"
-                                            onclick="editMenuFromBtn(this)"><i class="fa-solid fa-pen"></i></button>
-                                    <form method="post" action="${ctx}/admin/menu" style="display: inline;" data-confirm="Xóa món này khỏi danh mục?">
-                                        <input type="hidden" name="action" value="deleteMenuItem">
-                                        <input type="hidden" name="itemId" value="${m.itemId}">
-                                        <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
-                                        <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-trash"></i></button>
-                                    </form>
-                                </td>
-                            </tr>
-                        </c:forEach>
-                    </tbody>
-                </table>
+            <div class="card-body" style="display: grid; gap: 14px;">
+                <c:if test="${empty menuItems}">
+                    <div class="text-muted" style="text-align: center; padding: 20px;">Chưa có món ăn nào khớp bộ lọc.</div>
+                </c:if>
+                <c:forTokens var="courseSpec" items="APPETIZER|Khai vị|fa-leaf,MAIN_COURSE|Món chính|fa-utensils,DESSERT|Tráng miệng|fa-ice-cream,DRINK|Đồ uống|fa-martini-glass-citrus,WINE|Rượu vang|fa-wine-glass" delims=",">
+                    <c:set var="cp" value="${fn:split(courseSpec, '|')}"/>
+                    <c:set var="cCode" value="${cp[0]}"/>
+                    <c:set var="cName" value="${cp[1]}"/>
+                    <c:set var="cIcon" value="${cp[2]}"/>
+                    <c:set var="cCount" value="0"/>
+                    <c:forEach var="cm" items="${menuItems}">
+                        <c:if test="${cm.category == cCode}"><c:set var="cCount" value="${cCount + 1}"/></c:if>
+                    </c:forEach>
+                    <c:if test="${cCount > 0 or empty categoryFilter}">
+                        <details class="card" open style="border: 1px solid var(--color-border); box-shadow: none;">
+                            <summary class="flex-between flex-wrap gap-sm" style="padding: 11px 16px; background: #FDF7F9; cursor: pointer; list-style: none;">
+                                <div class="flex gap-sm" style="align-items: center;">
+                                    <i class="fa-solid ${cIcon}" style="color: var(--color-primary);"></i>
+                                    <strong><c:out value="${cName}"/></strong>
+                                    <span class="badge badge-neutral">${cCount} món</span>
+                                </div>
+                                <button type="button" class="btn btn-primary btn-sm"
+                                        onclick="event.stopPropagation(); openMenuModal('${cCode}')">
+                                    <i class="fa-solid fa-plus"></i> Thêm vào <c:out value="${cName}"/>
+                                </button>
+                            </summary>
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Món con &amp; dị ứng</th>
+                                            <th>Đơn giá</th>
+                                            <th>Trạng thái phục vụ</th>
+                                            <th style="text-align: right;">Thao tác</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <c:choose>
+                                            <c:when test="${cCount == 0}">
+                                                <tr><td colspan="4" class="text-muted" style="text-align: center; padding: 14px;">Nhóm <c:out value="${cName}"/> chưa có món nào.</td></tr>
+                                            </c:when>
+                                            <c:otherwise>
+                                                <c:forEach var="m" items="${menuItems}">
+                                                    <c:if test="${m.category == cCode}">
+                                                        <tr>
+                                                            <td>
+                                                                <div class="flex gap-sm" style="align-items: center;">
+                                                                    <div class="img-thumb-box">
+                                                                        <c:choose>
+                                                                            <c:when test="${not empty m.imageUrl}">
+                                                                                <c:set var="mThumb" value="${fn:startsWith(m.imageUrl, 'http') or fn:startsWith(m.imageUrl, ctx) ? m.imageUrl : (fn:startsWith(m.imageUrl, '/') ? ctx.concat(m.imageUrl) : ctx.concat('/').concat(m.imageUrl))}"/>
+                                                                                <img src="${mThumb}" alt="<c:out value='${m.itemName}'/>"
+                                                                                     onerror="this.parentElement.innerHTML='<div class=\'img-placeholder is-sm\'><i class=\'fa-solid fa-utensils\'></i></div>';">
+                                                                            </c:when>
+                                                                            <c:otherwise>
+                                                                                <div class="img-placeholder is-sm"><i class="fa-solid fa-utensils"></i></div>
+                                                                            </c:otherwise>
+                                                                        </c:choose>
+                                                                    </div>
+                                                                    <div>
+                                                                        <strong><c:out value="${m.itemName}"/></strong>
+                                                                        <c:if test="${m.vegetarian}"><span class="badge badge-success">Chay</span></c:if>
+                                                                        <c:if test="${not empty m.allergenIngredients}">
+                                                                            <div class="text-muted" style="font-size: 0.76rem;">Dị ứng: <c:out value="${m.allergenIngredients}"/></div>
+                                                                        </c:if>
+                                                                    </div>
+                                                                </div>
+                                                            </td>
+                                                            <td style="white-space: nowrap;"><fmt:formatNumber value="${m.unitPrice}" type="number" groupingUsed="true"/> đ</td>
+                                                            <td>
+                                                                <form method="post" action="${ctx}/admin/menu" style="display: inline;">
+                                                                    <input type="hidden" name="action" value="toggleStock">
+                                                                    <input type="hidden" name="itemId" value="${m.itemId}">
+                                                                    <input type="hidden" name="status" value="${m.status == 'AVAILABLE' ? 'OUT_OF_STOCK' : 'AVAILABLE'}">
+                                                                    <button type="submit" class="badge ${m.status == 'AVAILABLE' ? 'badge-success' : 'badge-danger'}" style="border: none; cursor: pointer;" title="Bấm để chuyển Đang phục vụ / Tạm ngưng">
+                                                                        ${m.status == 'AVAILABLE' ? 'Đang phục vụ' : 'Tạm ngưng'}
+                                                                    </button>
+                                                                </form>
+                                                            </td>
+                                                            <td style="text-align: right; white-space: nowrap;">
+                                                                <button type="button" class="btn btn-ghost btn-sm"
+                                                                        data-id="${m.itemId}" data-rest="${m.restaurantId}" data-name="<c:out value='${m.itemName}'/>"
+                                                                        data-cat="<c:out value='${m.category}'/>" data-price="${m.unitPrice}"
+                                                                        data-veg="${m.vegetarian}" data-allergen="<c:out value='${m.allergenIngredients}'/>"
+                                                                        data-status="<c:out value='${m.status}'/>" data-img="<c:out value='${m.imageUrl}'/>"
+                                                                        onclick="editMenuFromBtn(this)"><i class="fa-solid fa-pen"></i></button>
+                                                                <form method="post" action="${ctx}/admin/menu" style="display: inline;" data-confirm="Xóa món này khỏi danh mục?">
+                                                                    <input type="hidden" name="action" value="deleteMenuItem">
+                                                                    <input type="hidden" name="itemId" value="${m.itemId}">
+                                                                    <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
+                                                                    <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-trash"></i></button>
+                                                                </form>
+                                                            </td>
+                                                        </tr>
+                                                    </c:if>
+                                                </c:forEach>
+                                            </c:otherwise>
+                                        </c:choose>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </details>
+                    </c:if>
+                </c:forTokens>
             </div>
         </div>
 
@@ -400,12 +437,17 @@
                                         <input type="hidden" name="action" value="addComboDetail">
                                         <input type="hidden" name="comboId" value="${cb.comboId}">
                                         <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
-                                        <select name="itemId" class="form-select" style="width: 165px; padding: 5px; font-size: 0.78rem;">
-                                            <c:forEach var="mi" items="${allMenuItems}">
-                                                <c:if test="${mi.restaurantId == cb.restaurantId}">
-                                                    <option value="${mi.itemId}"><c:out value="${mi.itemName}"/></option>
-                                                </c:if>
-                                            </c:forEach>
+                                        <select name="itemId" class="form-select" style="width: 175px; padding: 5px; font-size: 0.78rem;">
+                                            <c:forTokens var="grpP" items="APPETIZER|Khai vị,MAIN_COURSE|Món chính,DESSERT|Tráng miệng,DRINK|Đồ uống,WINE|Rượu vang" delims=",">
+                                                <c:set var="gp2" value="${fn:split(grpP, '|')}"/>
+                                                <optgroup label="■ ${gp2[1]}">
+                                                    <c:forEach var="mi" items="${allMenuItems}">
+                                                        <c:if test="${mi.restaurantId == cb.restaurantId and mi.category == gp2[0]}">
+                                                            <option value="${mi.itemId}">&nbsp;&nbsp;↳ <c:out value="${mi.itemName}"/></option>
+                                                        </c:if>
+                                                    </c:forEach>
+                                                </optgroup>
+                                            </c:forTokens>
                                         </select>
                                         <input type="number" name="quantity" min="1" value="1" class="form-control" style="width: 52px; padding: 5px;">
                                         <label style="font-size: 0.76rem;"><input type="checkbox" name="isOptionalSwap" value="1"> Đổi</label>
@@ -865,9 +907,10 @@ function clearMenuImg(hiddenId, fileId, boxId, icon, emptyText) {
     renderImgPreview(boxId, '', icon, emptyText);
 }
 // [VŨ - R207, R208, R210, R213] Các hàm JS mở Modal và đổ dữ liệu từ data-* vào form khi Admin bấm nút Thêm mới / Sửa
-function openMenuModal() {
+function openMenuModal(defaultCat) {
     document.getElementById('menuModalTitle').textContent = 'Thêm Món ăn';
     document.getElementById('mItemId').value = '0';
+    document.getElementById('mItemCat').value = defaultCat || 'MAIN_COURSE';
     document.getElementById('mItemName').value = '';
     document.getElementById('mItemPrice').value = '150000';
     document.getElementById('mItemAllergen').value = '';
