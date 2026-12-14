@@ -1915,7 +1915,7 @@ public class BookingDAO extends BaseDAO {
                 }
                 if (newDep.signum() <= 0) {
                     try (PreparedStatement ps = conn.prepareStatement("""
-                            UPDATE [bookings] SET [booking_status] = 'CONFIRMED', [deposit_required] = 0, [payment_deadline] = NULL
+                            UPDATE [bookings] SET [booking_status] = 'CONFIRMED', [payment_deadline] = NULL
                             WHERE [booking_id] = ? AND [booking_status] = 'PENDING'""")) {
                         ps.setInt(1, bookingId);
                         ps.executeUpdate();
@@ -2357,8 +2357,7 @@ public class BookingDAO extends BaseDAO {
                             UPDATE [bookings]
                             SET [booking_status] = 'COMPLETED',
                                 [checked_out_at] = COALESCE([checked_out_at], SYSDATETIME()),
-                                [end_time] = CAST(COALESCE([checked_out_at], SYSDATETIME()) AS TIME),
-                                [updated_at] = SYSDATETIME()
+                                [end_time] = CAST(COALESCE([checked_out_at], SYSDATETIME()) AS TIME)
                             WHERE [booking_id] = ? AND [booking_status] = 'ARRIVED'
                             """)) {
                         ps.setInt(1, bid);
@@ -2366,8 +2365,8 @@ public class BookingDAO extends BaseDAO {
                     }
                     markBookingTablesCleaning(conn, bid);
                     try (PreparedStatement ps = conn.prepareStatement(
-                            "INSERT INTO [event_progress_logs] ([booking_id], [status_step], [note], [logged_by_staff_id], [logged_at]) "
-                                    + "VALUES (?, N'STATUS_COMPLETED', N'Tự động giải phóng bàn và chuyển dọn dẹp khi hết giờ quy định', NULL, SYSDATETIME())")) {
+                            "INSERT INTO [event_progress_logs] ([booking_id], [status_step], [note], [logged_at]) "
+                                    + "VALUES (?, N'STATUS_COMPLETED', N'Tự động giải phóng bàn và chuyển dọn dẹp khi hết giờ quy định', SYSDATETIME())")) {
                         ps.setInt(1, bid);
                         ps.executeUpdate();
                     }
@@ -2382,8 +2381,10 @@ public class BookingDAO extends BaseDAO {
                                         + String.format("%,d", rem.longValue()).replace(',', '.') + " đ chưa thu).", null);
                     }
                 }
-            } catch (SQLException ignored) {
-                // bo qua tung don loi de khong chan cac don khac
+            } catch (SQLException ex) {
+                // bo qua tung don loi de khong chan cac don khac, nhung ghi log de con biet
+                org.slf4j.LoggerFactory.getLogger(BookingDAO.class)
+                        .warn("Khong tu giai phong duoc don {} (ban {}): {}", code, tableNo, ex.getMessage());
             }
         }
         return released;
