@@ -573,6 +573,7 @@ public class AnalyticsDAO extends BaseDAO {
      * [VŨ - R283] Gom nhóm doanh thu & lượt đặt theo từng kỳ Năm-Tháng (YYYY-MM) và tính % tăng trưởng MoM so với tháng liền trước.
      */
     public List<Map<String, Object>> findPeriodGrowthComparison(Integer restaurantId) throws SQLException {
+        refreshIfStale();
         StringBuilder sql = new StringBuilder("""
                 SELECT r.[restaurant_id], r.[restaurant_name],
                        YEAR(a.[stat_date]) AS nam,
@@ -885,7 +886,28 @@ public class AnalyticsDAO extends BaseDAO {
                     (SELECT ISNULL(SUM(rf.[refund_amount]), 0) FROM [booking_refunds] rf
                         INNER JOIN [bookings] b ON rf.[booking_id] = b.[booking_id]
                         WHERE rf.[refund_status] = 'PROCESSED' AND rf.[processed_at] >= @d1 AND rf.[processed_at] < @d2
-                        AND (@rid IS NULL OR b.[restaurant_id] = @rid)) AS refunded
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid)) AS refunded,
+                    (SELECT ISNULL(SUM(bs.[discount_amount]), 0) FROM [bookings] b
+                        INNER JOIN [booking_bill_summaries] bs ON bs.[booking_id] = b.[booking_id]
+                        WHERE b.[booking_date] >= @d1 AND b.[booking_date] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid) AND b.[booking_status] <> 'CANCELLED') AS discount_total,
+                    (SELECT ISNULL(SUM(bs.[decor_cost]), 0) FROM [bookings] b
+                        INNER JOIN [booking_bill_summaries] bs ON bs.[booking_id] = b.[booking_id]
+                        WHERE b.[booking_date] >= @d1 AND b.[booking_date] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid) AND b.[booking_status] <> 'CANCELLED') AS decor_revenue,
+                    (SELECT ISNULL(SUM(bs.[cake_cost] + bs.[gift_cost]), 0) FROM [bookings] b
+                        INNER JOIN [booking_bill_summaries] bs ON bs.[booking_id] = b.[booking_id]
+                        WHERE b.[booking_date] >= @d1 AND b.[booking_date] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid) AND b.[booking_status] <> 'CANCELLED') AS cake_gift_revenue,
+                    (SELECT ISNULL(SUM(bs.[menu_cost]), 0) FROM [bookings] b
+                        INNER JOIN [booking_bill_summaries] bs ON bs.[booking_id] = b.[booking_id]
+                        WHERE b.[booking_date] >= @d1 AND b.[booking_date] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid) AND b.[booking_status] <> 'CANCELLED') AS menu_revenue,
+                    (SELECT ISNULL(SUM(d.[quantity]), 0) FROM [bookings] b
+                        INNER JOIN [booking_service_links] l ON l.[booking_id] = b.[booking_id]
+                        INNER JOIN [booking_menu_item_details] d ON d.[menu_order_id] = l.[menu_order_id]
+                        WHERE b.[booking_date] >= @d1 AND b.[booking_date] < @d2
+                        AND (@rid IS NULL OR b.[restaurant_id] = @rid) AND b.[booking_status] <> 'CANCELLED') AS dishes_sold
                 """.replace("(@rid IS NULL OR b.[restaurant_id] = @rid)",
                 "(@rid IS NULL OR b.[restaurant_id] = @rid) AND (@ch IS NULL OR ISNULL(b.[booking_channel], 'ONLINE') = @ch)"
                         + " AND (@st IS NULL OR b.[booking_status] = @st)");
@@ -917,10 +939,154 @@ public class AnalyticsDAO extends BaseDAO {
                     m.put("refunded", refunded);
                     m.put("netCollected", collected.subtract(refunded));
                     m.put("txCount", rs.getInt("tx_count"));
+                    m.put("discountTotal", getBigDecimalOrZero(rs, "discount_total"));
+                    m.put("decorRevenue", getBigDecimalOrZero(rs, "decor_revenue"));
+                    m.put("cakeGiftRevenue", getBigDecimalOrZero(rs, "cake_gift_revenue"));
+                    m.put("menuRevenue", getBigDecimalOrZero(rs, "menu_revenue"));
+                    m.put("dishesSold", rs.getInt("dishes_sold"));
                 }
             }
         }
         return m;
+    }
+
+    /** Ty le phu ban & don/khach dang phuc vu truc tiep hien tai. */
+    public Map<String, Object> findLiveFloorOccupancy(Integer restaurantId) throws SQLException {
+        Integer rid = restaurantId != null && restaurantId > 0 ? restaurantId : null;
+        String sql = """
+                DECLARE @rid INT = ?;
+                SELECT
+                    (SELECT COUNT(*) FROM [tables] t
+                        INNER JOIN [restaurant_areas] ra ON t.[area_id] = ra.[area_id]
+                        WHERE t.[status] <> 'MAINTENANCE' AND (@rid IS NULL OR ra.[restaurant_id] = @rid)) AS total_tables,
+                    (SELECT COUNT(DISTINCT tid) FROM (
+                        SELECT b.[table_id] AS tid FROM [bookings] b
+                            WHERE b.[booking_status] = 'ARRIVED' AND (@rid IS NULL OR b.[restaurant_id] = @rid)
+                        UNION
+                        SELECT et.[table_id] AS tid FROM [booking_extra_tables] et
+                            INNER JOIN [bookings] b ON b.[booking_id] = et.[booking_id]
+                            WHERE b.[booking_status] = 'ARRIVED' AND (@rid IS NULL OR b.[restaurant_id] = @rid)
+                    ) occ) AS occupied_tables,
+                    (SELECT COUNT(*) FROM [bookings] b
+                        WHERE b.[booking_status] = 'ARRIVED' AND b.[merged_into_booking_id] IS NULL
+                          AND (@rid IS NULL OR b.[restaurant_id] = @rid)) AS active_bookings,
+                    (SELECT ISNULL(SUM(b.[guest_count]), 0) FROM [bookings] b
+                        WHERE b.[booking_status] = 'ARRIVED' AND b.[merged_into_booking_id] IS NULL
+                          AND (@rid IS NULL OR b.[restaurant_id] = @rid)) AS active_guests,
+                    (SELECT ISNULL(SUM(bs.[total_amount]), 0) FROM [bookings] b
+                        INNER JOIN [booking_bill_summaries] bs ON bs.[booking_id] = b.[booking_id]
+                        WHERE b.[booking_status] = 'ARRIVED' AND b.[merged_into_booking_id] IS NULL
+                          AND (@rid IS NULL OR b.[restaurant_id] = @rid)) AS active_revenue
+                """;
+        Map<String, Object> m = new LinkedHashMap<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            if (rid != null) ps.setInt(1, rid); else ps.setNull(1, java.sql.Types.INTEGER);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    int total = rs.getInt("total_tables");
+                    int occ = rs.getInt("occupied_tables");
+                    int pct = total > 0 ? Math.round((occ * 100f) / total) : 0;
+                    m.put("totalTables", total);
+                    m.put("occupiedTables", occ);
+                    m.put("occupancyPct", Math.min(100, pct));
+                    m.put("activeBookings", rs.getInt("active_bookings"));
+                    m.put("activeGuests", rs.getInt("active_guests"));
+                    m.put("activeRevenue", getBigDecimalOrZero(rs, "active_revenue"));
+                }
+            }
+        }
+        return m;
+    }
+
+    /** Du lieu doanh thu & luot khach theo Gio / Ngay / Thu trong tuan cho Bieu do Bức tranh kinh doanh. */
+    public Map<String, List<Map<String, Object>>> findBusinessPictureSeries(
+            Integer restaurantId, LocalDate hourFrom, LocalDate hourTo,
+            LocalDate rangeFrom, LocalDate rangeTo, String channel, String status) throws SQLException {
+        Integer rid = restaurantId != null && restaurantId > 0 ? restaurantId : null;
+        Map<String, List<Map<String, Object>>> out = new LinkedHashMap<>();
+        out.put("byHour", querySeries("""
+                SELECT DATEPART(HOUR, COALESCE(b.[start_time], CAST(b.[checked_in_at] AS TIME), ts.[start_time])) AS k,
+                       COUNT(*) AS bookings, ISNULL(SUM(b.[guest_count]), 0) AS guests,
+                       ISNULL(SUM(ISNULL(bs.[total_amount], 0)), 0) AS revenue
+                FROM [bookings] b
+                LEFT JOIN [time_slots] ts ON ts.[slot_id] = b.[slot_id]
+                LEFT JOIN [booking_bill_summaries] bs ON bs.[booking_id] = b.[booking_id]
+                WHERE b.[merged_into_booking_id] IS NULL
+                  AND COALESCE(b.[start_time], CAST(b.[checked_in_at] AS TIME), ts.[start_time]) IS NOT NULL
+                  AND b.[booking_date] >= ? AND b.[booking_date] <= ?
+                  AND (? IS NULL OR b.[restaurant_id] = ?)
+                  AND (? IS NULL OR ISNULL(b.[booking_channel], 'ONLINE') = ?)
+                  AND ((? IS NULL AND b.[booking_status] <> 'CANCELLED') OR b.[booking_status] = ?)
+                GROUP BY DATEPART(HOUR, COALESCE(b.[start_time], CAST(b.[checked_in_at] AS TIME), ts.[start_time]))
+                ORDER BY k
+                """, rid, hourFrom, hourTo, channel, status, "hour"));
+        out.put("byDay", querySeries("""
+                SELECT CONVERT(VARCHAR(10), b.[booking_date], 23) AS k,
+                       COUNT(*) AS bookings, ISNULL(SUM(b.[guest_count]), 0) AS guests,
+                       ISNULL(SUM(ISNULL(bs.[total_amount], 0)), 0) AS revenue
+                FROM [bookings] b
+                LEFT JOIN [booking_bill_summaries] bs ON bs.[booking_id] = b.[booking_id]
+                WHERE b.[merged_into_booking_id] IS NULL
+                  AND b.[booking_date] >= ? AND b.[booking_date] <= ?
+                  AND (? IS NULL OR b.[restaurant_id] = ?)
+                  AND (? IS NULL OR ISNULL(b.[booking_channel], 'ONLINE') = ?)
+                  AND ((? IS NULL AND b.[booking_status] <> 'CANCELLED') OR b.[booking_status] = ?)
+                GROUP BY b.[booking_date]
+                ORDER BY b.[booking_date]
+                """, rid, rangeFrom, rangeTo, channel, status, "day"));
+        out.put("byWeekday", querySeries("""
+                SELECT ((DATEDIFF(DAY, '1900-01-01', b.[booking_date]) % 7) + 7) % 7 AS k,
+                       COUNT(*) AS bookings, ISNULL(SUM(b.[guest_count]), 0) AS guests,
+                       ISNULL(SUM(ISNULL(bs.[total_amount], 0)), 0) AS revenue
+                FROM [bookings] b
+                LEFT JOIN [booking_bill_summaries] bs ON bs.[booking_id] = b.[booking_id]
+                WHERE b.[merged_into_booking_id] IS NULL
+                  AND b.[booking_date] >= ? AND b.[booking_date] <= ?
+                  AND (? IS NULL OR b.[restaurant_id] = ?)
+                  AND (? IS NULL OR ISNULL(b.[booking_channel], 'ONLINE') = ?)
+                  AND ((? IS NULL AND b.[booking_status] <> 'CANCELLED') OR b.[booking_status] = ?)
+                GROUP BY ((DATEDIFF(DAY, '1900-01-01', b.[booking_date]) % 7) + 7) % 7
+                ORDER BY k
+                """, rid, rangeFrom, rangeTo, channel, status, "weekday"));
+        return out;
+    }
+
+    private List<Map<String, Object>> querySeries(String sql, Integer rid, LocalDate from, LocalDate to,
+                                                  String channel, String status, String kind) throws SQLException {
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setDate(1, Date.valueOf(from));
+            ps.setDate(2, Date.valueOf(to));
+            for (int i : new int[]{3, 4}) { if (rid != null) ps.setInt(i, rid); else ps.setNull(i, java.sql.Types.INTEGER); }
+            for (int i : new int[]{5, 6}) { if (channel != null) ps.setNString(i, channel); else ps.setNull(i, java.sql.Types.NVARCHAR); }
+            for (int i : new int[]{7, 8}) { if (status != null) ps.setNString(i, status); else ps.setNull(i, java.sql.Types.NVARCHAR); }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    if ("hour".equals(kind)) {
+                        int h = rs.getInt("k");
+                        m.put("key", h);
+                        m.put("label", String.format("%02d:00", h));
+                    } else if ("day".equals(kind)) {
+                        String d = rs.getString("k");
+                        m.put("key", d);
+                        m.put("label", d.length() == 10 ? d.substring(8, 10) + "/" + d.substring(5, 7) : d);
+                    } else {
+                        int wd = rs.getInt("k");
+                        String[] names = {"Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "CN"};
+                        m.put("key", wd);
+                        m.put("label", wd >= 0 && wd < 7 ? names[wd] : String.valueOf(wd));
+                    }
+                    m.put("bookings", rs.getInt("bookings"));
+                    m.put("guests", rs.getInt("guests"));
+                    m.put("revenue", getBigDecimalOrZero(rs, "revenue"));
+                    list.add(m);
+                }
+            }
+        }
+        return list;
     }
 
     public Map<String, Object> findLiveExecutiveKpis() throws SQLException {
@@ -1035,6 +1201,7 @@ public class AnalyticsDAO extends BaseDAO {
                         INNER JOIN [tables] t ON b.[table_id] = t.[table_id]
                         INNER JOIN [restaurant_areas] ra ON t.[area_id] = ra.[area_id]
                         LEFT JOIN [booking_bill_summaries] bs ON b.[booking_id] = bs.[booking_id]
+                        WHERE b.[merged_into_booking_id] IS NULL
                         GROUP BY b.[restaurant_id], b.[booking_date]
                     ) AS src
                     ON tgt.[restaurant_id] = src.[restaurant_id] AND tgt.[stat_date] = src.[stat_date]

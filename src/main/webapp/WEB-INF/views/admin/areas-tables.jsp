@@ -389,15 +389,17 @@
                 <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
                 <input type="hidden" name="tableId" value="">
                 <input type="hidden" name="returnEdit" value="">
-                <div class="form-group mb-0">
+                <div class="form-group mb-0" style="min-width: 0;">
                     <label class="form-label">Thêm ảnh mới</label>
-                    <input name="tablePhotoFile" type="file" accept="image/*" class="form-control" style="padding: 7px;">
+                    <input name="tablePhotoFile" type="file" accept="image/*" class="form-control">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-0" style="min-width: 0;">
                     <label class="form-label">hoặc URL ảnh</label>
                     <input name="photoUrl" type="text" class="form-control" placeholder="/uploads/tables/vip01.jpg">
                 </div>
-                <button type="submit" class="btn btn-outline"><i class="fa-solid fa-plus"></i> Thêm ảnh</button>
+                <div class="sp-pm-add-act">
+                    <button type="submit" class="btn btn-outline"><i class="fa-solid fa-plus"></i> Thêm ảnh</button>
+                </div>
             </form>
         </div>
     </div>
@@ -453,7 +455,10 @@
     .sp-pm-actions .btn { padding: 4px 8px; font-size: 0.78rem; }
     .sp-pm-empty { padding: 14px; border: 1px dashed var(--color-border); border-radius: 12px; color: var(--color-text-muted); font-size: 0.86rem; text-align: center; }
     .sp-pm-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
-    @media (max-width: 700px) { .sp-pm-add { grid-template-columns: 1fr; } }
+    .sp-pm-add .form-control { height: 42px; padding: 7px 10px; box-sizing: border-box; }
+    .sp-pm-add-act { display: flex; align-items: flex-end; }
+    .sp-pm-add-act .btn { height: 42px; min-height: 42px; white-space: nowrap; }
+    @media (max-width: 700px) { .sp-pm-add { grid-template-columns: 1fr; } .sp-pm-add-act .btn { width: 100%; } }
 </style>
 
 <script>

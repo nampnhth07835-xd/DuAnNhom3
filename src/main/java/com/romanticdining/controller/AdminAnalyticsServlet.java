@@ -60,8 +60,16 @@ public class AdminAnalyticsServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         Integer restaurantId = AppConfig.getPrimaryRestaurantId();
+        boolean isAllTime = "all".equalsIgnoreCase(ValidationUtil.trimOrNull(req.getParameter("range")));
         LocalDate fromDate = ValidationUtil.parseDateOrNull(req.getParameter("fromDate"));
         LocalDate toDate = ValidationUtil.parseDateOrNull(req.getParameter("toDate"));
+        if (!isAllTime && fromDate == null && toDate == null) {
+            LocalDate today = LocalDate.now();
+            fromDate = today;
+            toDate = today;
+        } else if (fromDate != null || toDate != null) {
+            isAllTime = false;
+        }
         if (fromDate != null && toDate != null && toDate.isBefore(fromDate)) {
             LocalDate tmp = fromDate; fromDate = toDate; toDate = tmp;
         }
@@ -126,8 +134,23 @@ public class AdminAnalyticsServlet extends HttpServlet {
             // [VŨ - R275] Các chỉ số KPI tổng quan thời gian thực (doanh thu đặt, thực thu, TB/cặp, tỷ lệ hủy, điểm sao)
             req.setAttribute("kpis", analyticsService.getLiveExecutiveKpis(restaurantId));
             // Thong ke theo ky (hom nay, hom qua, tuan, thang, nam...) + don hom nay (coc / chua thanh toan)
-            req.setAttribute("periodSummaries", analyticsService.getPeriodSummaries(restaurantId, fromDate, toDate, channel, status));
+            List<Map<String, Object>> periodSummaries = analyticsService.getPeriodSummaries(restaurantId, fromDate, toDate, channel, status);
+            req.setAttribute("periodSummaries", periodSummaries);
             req.setAttribute("todayDate", LocalDate.now());
+            // Du lieu cho "Buc tranh kinh doanh" (3 the KPI + Ty le phu ban + 2 bieu do Theo gio/ngay/thu + Hieu qua thuc don)
+            Map<String, Object> activeSummary = null;
+            if (isAllTime) {
+                activeSummary = analyticsService.getPeriodSummary(restaurantId, LocalDate.of(2000, 1, 1), LocalDate.of(2100, 1, 1), channel, status);
+            } else {
+                for (Map<String, Object> ps : periodSummaries) {
+                    if ("custom".equals(ps.get("key"))) { activeSummary = ps; break; }
+                }
+            }
+            if (activeSummary == null && !periodSummaries.isEmpty()) activeSummary = periodSummaries.get(0);
+            req.setAttribute("activeSummary", activeSummary);
+            req.setAttribute("floorOccupancy", analyticsService.getLiveFloorOccupancy(restaurantId));
+            req.setAttribute("overviewDelta", buildOverviewDelta(analyticsService, restaurantId, fromDate, toDate, channel, status, activeSummary));
+            req.setAttribute("pictureChartsJson", gson.toJson(analyticsService.getBusinessPictureCharts(restaurantId, fromDate, toDate, channel, status)));
             // Bang "don trong ky": mac dinh hom nay; co chon khoang ngay -> cac don co ngay hen trong khoang; ap dung Kenh / Trang thai
             LocalDate listFrom = fromDate != null ? fromDate : (toDate != null ? toDate : LocalDate.now());
             LocalDate listTo = toDate != null ? toDate : (fromDate != null ? fromDate : LocalDate.now());
@@ -138,6 +161,19 @@ public class AdminAnalyticsServlet extends HttpServlet {
             req.setAttribute("listIsToday", listFrom.equals(LocalDate.now()) && listTo.equals(LocalDate.now()));
             java.time.format.DateTimeFormatter dmy = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
             req.setAttribute("listRangeLabel", listFrom.equals(listTo) ? listFrom.format(dmy) : listFrom.format(dmy) + " – " + listTo.format(dmy));
+            String ordersHeading;
+            if (isAllTime) {
+                ordersHeading = "Tất cả đơn đặt bàn";
+            } else if (listFrom.equals(LocalDate.now()) && listTo.equals(LocalDate.now())) {
+                ordersHeading = "Đơn hôm nay";
+            } else if (listFrom.equals(LocalDate.now().minusDays(1)) && listTo.equals(LocalDate.now().minusDays(1))) {
+                ordersHeading = "Đơn hôm qua";
+            } else if (listFrom.equals(listTo)) {
+                ordersHeading = "Đơn ngày " + listFrom.format(dmy);
+            } else {
+                ordersHeading = "Đơn từ " + listFrom.format(dmy) + " đến " + listTo.format(dmy);
+            }
+            req.setAttribute("ordersHeading", ordersHeading);
             req.setAttribute("dailyStats", daily);
             req.setAttribute("monthlyTrends", trends);
             req.setAttribute("statusByRestaurant", statusByRest);
@@ -155,13 +191,14 @@ public class AdminAnalyticsServlet extends HttpServlet {
             // [VŨ - R280] Danh sách tài khoản quản trị (ADMIN) nhận email báo cáo định kỳ
             req.setAttribute("adminRecipients", analyticsService.getAdminEmailRecipients());
 
-            // 1. Daily Revenue Breakdown Chart JSON (R275)
+            // 1. Daily Revenue Breakdown Chart JSON (R275) — chi ghi ngay dd/MM/yyyy, bo ten nha hang lap lai
             List<DailyRestaurantAnalytics> dailyChrono = new ArrayList<>(daily);
             Collections.reverse(dailyChrono);
+            java.time.format.DateTimeFormatter dmyFmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
             List<Map<String, Object>> dailyChart = new ArrayList<>();
             for (DailyRestaurantAnalytics d : dailyChrono) {
                 Map<String, Object> m = new LinkedHashMap<>();
-                m.put("label", (d.getStatDate() != null ? d.getStatDate().toString() : "") + " · " + d.getRestaurantName());
+                m.put("label", d.getStatDate() != null ? d.getStatDate().format(dmyFmt) : "");
                 m.put("gross", d.getTotalGrossRevenue());
                 m.put("decor", d.getTotalDecorRevenue());
                 m.put("cakeGift", d.getTotalCakeGiftRevenue());
@@ -217,8 +254,10 @@ public class AdminAnalyticsServlet extends HttpServlet {
         req.setAttribute("fromDate", fromDate != null ? fromDate.toString() : null);
         req.setAttribute("channelFilter", channel);
         req.setAttribute("statusFilter", status);
+        req.setAttribute("isAllTime", isAllTime);
         req.setAttribute("filterLabel", filterLabel(fromDate, toDate, channel, status));
-        req.setAttribute("quickRanges", quickRanges(fromDate, toDate));
+        req.setAttribute("quickRanges", quickRanges(fromDate, toDate, isAllTime));
+        req.setAttribute("activePeriodLabel", activePeriodName(fromDate, toDate, isAllTime));
         req.setAttribute("isDashboardLayout", true);
         req.setAttribute("activeSidebar", "analytics");
         req.setAttribute("pageTitle", "Thống kê & báo cáo BI | L'Amour Ops");
@@ -256,12 +295,11 @@ public class AdminAnalyticsServlet extends HttpServlet {
         return sb.toString();
     }
 
-    /** Cac nut chon nhanh khoang ngay: Hom nay, Hom qua, 7 ngay qua, Thang nay, Quy nay, Nam nay. */
-    private static List<Map<String, Object>> quickRanges(LocalDate curFrom, LocalDate curTo) {
+    /** Cac nut chon nhanh khoang ngay: mac dinh Hom nay; them Toan bo thoi gian o cuoi. */
+    private static List<Map<String, Object>> quickRanges(LocalDate curFrom, LocalDate curTo, boolean isAllTime) {
         LocalDate today = LocalDate.now();
         LocalDate monthStart = today.withDayOfMonth(1);
         LocalDate quarterStart = today.withMonth(((today.getMonthValue() - 1) / 3) * 3 + 1).withDayOfMonth(1);
-        // Gop "Chon nhanh" + cac tab ky cua Tong quan thanh 1 danh sach (1 dropdown tren thanh loc)
         LocalDate weekStart = today.minusDays(today.getDayOfWeek().getValue() - 1L);
         LocalDate yearStart = today.withDayOfYear(1);
         Object[][] defs = {
@@ -282,10 +320,63 @@ public class AdminAnalyticsServlet extends HttpServlet {
             m.put("label", d[0]);
             m.put("from", d[1].toString());
             m.put("to", d[2].toString());
-            m.put("active", d[1].equals(curFrom) && d[2].equals(curTo));
+            m.put("rangeParam", "");
+            m.put("active", !isAllTime && d[1].equals(curFrom) && d[2].equals(curTo));
             list.add(m);
         }
+        Map<String, Object> all = new LinkedHashMap<>();
+        all.put("label", "Toàn bộ thời gian");
+        all.put("from", "");
+        all.put("to", "");
+        all.put("rangeParam", "all");
+        all.put("active", isAllTime);
+        list.add(all);
         return list;
+    }
+
+    private static String activePeriodName(LocalDate from, LocalDate to, boolean isAllTime) {
+        if (isAllTime || (from == null && to == null)) return "toàn bộ thời gian";
+        LocalDate today = LocalDate.now();
+        if (today.equals(from) && today.equals(to)) return "hôm nay";
+        if (today.minusDays(1).equals(from) && today.minusDays(1).equals(to)) return "hôm qua";
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd/MM");
+        return (from != null ? from.format(f) : "") + " – " + (to != null ? to.format(f) : "");
+    }
+
+    private static Map<String, Object> buildOverviewDelta(AnalyticsService svc, Integer restaurantId,
+                                                            LocalDate from, LocalDate to, String channel, String status,
+                                                            Map<String, Object> cur) throws SQLException {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (cur == null) return out;
+        BigDecimal rev = cur.get("revenue") instanceof BigDecimal bd ? bd : BigDecimal.ZERO;
+        int totalBk = ((Number) cur.getOrDefault("bookings", 0)).intValue();
+        int cancelled = ((Number) cur.getOrDefault("cancelled", 0)).intValue();
+        int guests = ((Number) cur.getOrDefault("guests", 0)).intValue();
+        int validBk = Math.max(0, totalBk - cancelled);
+        int dishesSold = ((Number) cur.getOrDefault("dishesSold", 0)).intValue();
+        BigDecimal menuRev = cur.get("menuRevenue") instanceof BigDecimal bd ? bd : BigDecimal.ZERO;
+
+        out.put("avgPerBooking", validBk > 0 ? rev.divide(BigDecimal.valueOf(validBk), 0, java.math.RoundingMode.HALF_UP) : BigDecimal.ZERO);
+        out.put("guestsPerBooking", validBk > 0 ? Math.round((guests * 10.0) / validBk) / 10.0 : 0.0);
+        out.put("avgPerDish", dishesSold > 0 ? menuRev.divide(BigDecimal.valueOf(dishesSold), 0, java.math.RoundingMode.HALF_UP) : BigDecimal.ZERO);
+
+        if (from != null && to != null) {
+            long days = java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1;
+            LocalDate pf = from.minusDays(days);
+            LocalDate ptExcl = from;
+            Map<String, Object> prev = svc.getPeriodSummary(restaurantId, pf, ptExcl, channel, status);
+            BigDecimal prevRev = prev.get("revenue") instanceof BigDecimal bd ? bd : BigDecimal.ZERO;
+            int prevBk = ((Number) prev.getOrDefault("bookings", 0)).intValue();
+            Double revPct = prevRev.signum() > 0
+                    ? rev.subtract(prevRev).multiply(BigDecimal.valueOf(100)).divide(prevRev, 1, java.math.RoundingMode.HALF_UP).doubleValue()
+                    : null;
+            Double bkPct = prevBk > 0 ? Math.round(((totalBk - prevBk) * 1000.0) / prevBk) / 10.0 : null;
+            out.put("revChangePct", revPct);
+            out.put("bkChangePct", bkPct);
+            LocalDate today = LocalDate.now();
+            out.put("compareLabel", (today.equals(from) && today.equals(to)) ? "So với hôm qua" : "So với kỳ trước");
+        }
+        return out;
     }
 
     @Override

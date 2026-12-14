@@ -168,7 +168,7 @@
     .cake-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
     .cake-card { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column; }
     .cake-card .card-body { display: flex; flex-direction: column; flex: 1; padding: 16px; }
-    .cake-img { background: linear-gradient(135deg, #6A1833, #C8A26A); }
+    .cake-img { background: #FAF5F6; }
     .cake-badge { color: #fff; font-size: 12px; font-weight: 600; }
     .pill-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
     .pill-row .pill-label { font-weight: 700; font-size: 13px; min-width: 100px; }

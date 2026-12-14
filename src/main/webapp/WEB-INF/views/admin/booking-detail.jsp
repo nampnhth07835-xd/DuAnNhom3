@@ -134,10 +134,8 @@
                         <div class="bd-stay-bar"><span id="bdStayBar" style="width: ${stayInfo.bookedMinutes > 0 ? (stayInfo.stayedMinutes * 100 / stayInfo.bookedMinutes > 100 ? 100 : stayInfo.stayedMinutes * 100 / stayInfo.bookedMinutes) : 0}%;"></span></div>
                         <div class="bd-stay-rule">
                             <i class="fa-solid fa-circle-info"></i>
-                            Ngồi quá giờ đã đặt hơn <strong>${stayInfo.graceMinutes} phút</strong> (và quá ${stayInfo.freeStayHours} giờ miễn phí) sẽ tính phụ phí
-                            <strong><fmt:formatNumber value="${stayInfo.extraHourFee / 2}" type="number" groupingUsed="true" maxFractionDigits="0"/> đ mỗi 30 phút</strong>
-                            (<fmt:formatNumber value="${stayInfo.extraHourFee}" type="number" groupingUsed="true"/> đ/giờ, chưa đủ 30 phút tính tròn 30 phút), tự cộng vào hóa đơn.
-                            <c:if test="${stayInfo.live}"><span id="bdStayReload" hidden> · <a href="#" onclick="if (typeof App !== 'undefined' && App.softReload) App.softReload(); else location.reload(); return false;">Tải lại để cập nhật phí</a></span></c:if>
+                            Quá giờ hơn <strong>${stayInfo.graceMinutes} phút</strong>: phụ phí <strong><fmt:formatNumber value="${stayInfo.extraHourFee}" type="number" groupingUsed="true"/> đ/giờ</strong> (tính theo block 30 phút).
+                            <c:if test="${stayInfo.live}"><span id="bdStayReload" hidden> · <a href="#" onclick="if (typeof App !== 'undefined' && App.softReload) App.softReload(); else location.reload(); return false;">Cập nhật phí</a></span></c:if>
                         </div>
                     </div>
                 </c:if>
@@ -208,10 +206,6 @@
                         <input type="hidden" name="bookingId" value="${booking.bookingId}">
                         <input type="hidden" name="bookingStatus" value="COMPLETED">
                         <c:if test="${pendingChecklist > 0}"><input type="hidden" name="confirmPendingServices" value="1"></c:if>
-                        <label style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.74rem; margin: 0;" class="text-muted"
-                               title="Giờ khách thực sự rời bàn (chỉ nhập khi hoàn tất muộn, để trống = bây giờ). Phí ngồi quá giờ tính đến giờ này.">Khách rời lúc
-                            <input type="time" name="leftAt" class="form-control" style="display: inline-block; width: 112px; padding: 3px 6px; font-size: 0.8rem;">
-                            <span>(chỉ nhập nếu bấm hoàn tất muộn)</span></label>
                         <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-flag-checkered"></i> Hoàn tất đơn</button>
                     </form>
                                 </span>
@@ -342,85 +336,7 @@
                 <c:set var="canAddCake" value="${empty linkedServices.cake and not empty addCakes}"/>
                 <c:set var="canAddGift" value="${empty linkedServices.gift and not empty addGifts}"/>
                 <c:set var="canAddDecor" value="${empty linkedServices.decor and (not empty addThemes or not empty addDecorStyles)}"/>
-                <c:if test="${isServiceOpen and (canAddCake or canAddGift or canAddDecor)}">
-                    <div class="card">
-                        <details class="bd-collapse" ${isArrived ? 'open' : ''}><summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-circle-plus"></i> Gọi thêm dịch vụ</h3><span class="text-muted" style="font-size: 0.78rem;">Bánh, hoa &amp; quà, trang trí · cộng vào hóa đơn <i class="fa-solid fa-chevron-down"></i></span></summary>
-                        <form method="post" action="${ctx}${portalBase}/bookings" class="card-body bd-addsvc" id="bdAddSvc"
-                              data-confirm="Thêm dịch vụ đã chọn vào đơn ${fn:escapeXml(booking.bookingCode)}? Tiền sẽ cộng vào hóa đơn, thu khi khách thanh toán.">
-                            <input type="hidden" name="action" value="addServices">
-                            <input type="hidden" name="returnTo" value="${rt}">
-                            <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                            <c:if test="${canAddCake}">
-                                <div class="bd-addsvc-row">
-                                    <label class="form-label"><i class="fa-solid fa-cake-candles"></i> Bánh</label>
-                                    <select name="cakeId" class="form-select" data-addsvc>
-                                        <option value="">Không thêm bánh</option>
-                                        <c:forEach var="ac" items="${addCakes}">
-                                            <option value="${ac.cakeId}" data-price="${ac.basePrice}"><c:out value="${ac.cakeName}"/> · <fmt:formatNumber value="${ac.basePrice}" type="number" groupingUsed="true"/>đ</option>
-                                        </c:forEach>
-                                    </select>
-                                    <input type="text" name="cakeWrittenText" class="form-control" maxlength="100" placeholder="Chữ viết trên bánh (không bắt buộc)">
-                                </div>
-                            </c:if>
-                            <c:if test="${canAddGift}">
-                                <div class="bd-addsvc-row">
-                                    <label class="form-label"><i class="fa-solid fa-gift"></i> Hoa &amp; quà</label>
-                                    <select name="giftId" class="form-select" data-addsvc>
-                                        <option value="">Không thêm quà</option>
-                                        <c:forEach var="ag" items="${addGifts}">
-                                            <option value="${ag.giftId}" data-price="${ag.price}"><c:out value="${ag.giftName}"/> · <fmt:formatNumber value="${ag.price}" type="number" groupingUsed="true"/>đ</option>
-                                        </c:forEach>
-                                    </select>
-                                    <input type="text" name="giftCardMessage" class="form-control" maxlength="200" placeholder="Lời nhắn trên thiệp (không bắt buộc)">
-                                </div>
-                            </c:if>
-                            <c:if test="${canAddDecor}">
-                                <div class="bd-addsvc-row">
-                                    <label class="form-label"><i class="fa-solid fa-wand-magic-sparkles"></i> Trang trí</label>
-                                    <select name="themeId" class="form-select" data-addsvc>
-                                        <option value="">Không thêm chủ đề</option>
-                                        <c:forEach var="at" items="${addThemes}">
-                                            <option value="${at.themeId}" data-price="${at.basePrice}"><c:out value="${at.themeName}"/> · <fmt:formatNumber value="${at.basePrice}" type="number" groupingUsed="true"/>đ</option>
-                                        </c:forEach>
-                                    </select>
-                                    <select name="decorStyleId" class="form-select" data-addsvc>
-                                        <option value="">Không thêm kiểu bày bàn</option>
-                                        <c:forEach var="ad" items="${addDecorStyles}">
-                                            <option value="${ad.styleId}" data-price="${ad.surchargePrice}"><c:out value="${ad.styleName}"/> · +<fmt:formatNumber value="${ad.surchargePrice}" type="number" groupingUsed="true"/>đ</option>
-                                        </c:forEach>
-                                    </select>
-                                    <input type="text" name="decorText" class="form-control" maxlength="200" placeholder="Lời chúc / chữ trang trí (không bắt buộc)">
-                                </div>
-                            </c:if>
-                            <div class="bd-addsvc-foot">
-                                <span>Cộng thêm vào hóa đơn: <strong id="bdAddSvcTotal">0 đ</strong></span>
-                                <button type="submit" class="btn btn-primary btn-sm" id="bdAddSvcBtn" disabled><i class="fa-solid fa-plus"></i> Thêm vào đơn</button>
-                            </div>
-                            <p class="text-muted mb-0" style="font-size: 0.76rem;"><i class="fa-solid fa-circle-info"></i>
-                                Mỗi đơn có 1 bánh, 1 phần hoa &amp; quà, 1 gói trang trí; loại nào đơn đã có thì không hiện ở đây.
-                                Dịch vụ mới sẽ hiện trong "Tiến độ lên dịch vụ" để nhân viên chuẩn bị và lên cho khách.</p>
-                        </form>
-                        </details>
-                    </div>
-                    <script>
-                    (function () {
-                        var f = document.getElementById('bdAddSvc');
-                        if (!f) return;
-                        var out = document.getElementById('bdAddSvcTotal'), btn = document.getElementById('bdAddSvcBtn');
-                        function calc() {
-                            var sum = 0, any = false;
-                            f.querySelectorAll('select[data-addsvc]').forEach(function (s) {
-                                var o = s.options[s.selectedIndex];
-                                if (o && o.value) { any = true; sum += parseFloat(o.getAttribute('data-price') || '0') || 0; }
-                            });
-                            out.textContent = Math.round(sum).toLocaleString('vi-VN') + ' đ';
-                            btn.disabled = !any;
-                        }
-                        f.addEventListener('change', calc);
-                        calc();
-                    })();
-                    </script>
-                </c:if>
+                <c:set var="hasExtraServicesModal" value="${isServiceOpen and (canAddCake or canAddGift or canAddDecor)}"/>
 
                 <c:if test="${not empty checklists and booking.bookingStatus != 'CANCELLED'}">
                     <div class="card" id="service-checklist" style="${pendingChecklist > 0 and booking.remainingAmount <= 0 ? 'border: 2px solid var(--color-danger);' : ''}">
@@ -434,15 +350,9 @@
                             <div class="svc-progress" title="${svcDone}/${svcTotal} dịch vụ đã lên">
                                 <span style="width: ${svcTotal > 0 ? (svcDone * 100 / svcTotal) : 0}%;"></span>
                             </div>
-                            <c:choose>
-                                <c:when test="${booking.bookingStatus == 'PENDING'}">
-                                    <div class="svc-note"><i class="fa-solid fa-lock"></i> Đơn chưa được xác nhận, chưa thể chuẩn bị hay lên dịch vụ.</div>
-                                </c:when>
-                                <c:when test="${booking.bookingStatus == 'CONFIRMED'}">
-                                    <div class="svc-note"><i class="fa-solid fa-hourglass-half"></i> <strong>Chờ khách check-in mới lên đồ.</strong>
-                                        Trước giờ hẹn chỉ đánh dấu <em>chuẩn bị trước</em> (trang trí bàn, bánh, hoa &amp; quà...).</div>
-                                </c:when>
-                            </c:choose>
+                            <c:if test="${booking.bookingStatus == 'PENDING'}">
+                                <div class="svc-note"><i class="fa-solid fa-lock"></i> Đơn chưa xác nhận.</div>
+                            </c:if>
                             <c:if test="${pendingChecklist > 0 and isArrived and booking.remainingAmount <= 0}">
                                 <div class="alert alert-danger mb-0" style="font-size: 0.84rem;">
                                     <i class="fa-solid fa-bell"></i> Khách đã thanh toán đủ, cần ưu tiên hoàn tất ngay các dịch vụ còn lại.
@@ -511,7 +421,17 @@
 
                 <c:if test="${booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED' or not empty menuLines}">
                     <div class="card">
-                        <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-utensils"></i> Món đã gọi</h3><span class="text-muted" style="font-size: 0.78rem;">Gọi thêm món tại bàn</span></div>
+                        <div class="card-header flex-between flex-wrap gap-sm">
+                            <h3 class="mb-0"><i class="fa-solid fa-utensils"></i> Món đã gọi</h3>
+                            <div class="flex gap-sm" style="align-items: center;">
+                                <c:if test="${hasExtraServicesModal}">
+                                    <button type="button" class="btn btn-outline btn-sm" onclick="App.openModal('bdAddSvcModal')"><i class="fa-solid fa-wand-magic-sparkles"></i> Thêm dịch vụ</button>
+                                </c:if>
+                                <c:if test="${booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED'}">
+                                    <button type="button" class="btn btn-primary btn-sm" onclick="openBdOrderModal()"><i class="fa-solid fa-plus"></i> Gọi thêm món</button>
+                                </c:if>
+                            </div>
+                        </div>
                         <div class="card-body" style="display: grid; gap: 8px; font-size: 0.86rem;">
                             <c:if test="${empty menuLines}"><p class="text-muted mb-0">Chưa gọi món.</p></c:if>
                             <c:forEach var="ml" items="${menuLines}">
@@ -529,6 +449,9 @@
                                             <c:when test="${isArrived}"><span class="badge badge-warning ml-tag" title="Khách đang ngồi, bếp đang làm món"><i class="fa-solid fa-fire-burner"></i> Đang làm</span></c:when>
                                             <c:otherwise><span class="badge badge-neutral ml-tag" title="Khách chưa check-in"><i class="fa-regular fa-clock"></i> Chờ làm</span></c:otherwise>
                                         </c:choose>
+                                        <c:if test="${not empty ml.optionNote}">
+                                            <span class="badge badge-neutral ml-tag" style="background: #FFF6E6; color: #8A5A00;"><i class="fa-solid fa-sliders"></i> <c:out value="${ml.optionNote}"/></span>
+                                        </c:if>
                                     </span>
                                     <span class="ml-actions">
                                         <c:if test="${isArrived}">
@@ -582,35 +505,6 @@
                                     <i class="fa-solid fa-circle-info"></i> <strong>−/+</strong> đổi từng phần · <strong>×</strong> hủy cả dòng món. Chỉ sửa được món gọi thêm chưa lên bếp.
                                     Gọi trùng món chưa lên bếp sẽ tự cộng dồn số lượng.
                                 </div>
-                            </c:if>
-                            <c:if test="${booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED'}">
-                                <form method="post" action="${ctx}${portalBase}/bookings" style="display: grid; grid-template-columns: 1fr 70px auto; gap: 6px; margin-top: 6px;">
-                                    <input type="hidden" name="action" value="addMenuItem">
-                                    <input type="hidden" name="returnTo" value="${rt}">
-                                    <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                                    <select name="itemId" class="form-select" required>
-                                        <option value="">-- Chọn món --</option>
-                                        <c:forEach var="cg" items="APPETIZER:Khai vị,MAIN_COURSE:Món chính,DESSERT:Tráng miệng,DRINK:Đồ uống,WINE:Rượu vang">
-                                            <c:set var="cgKey" value="${fn:substringBefore(cg, ':')}"/>
-                                            <c:set var="cgHas" value="false"/>
-                                            <c:forEach var="mi" items="${menuItems}"><c:if test="${mi.category == cgKey}"><c:set var="cgHas" value="true"/></c:if></c:forEach>
-                                            <c:if test="${cgHas}">
-                                                <optgroup label="${fn:substringAfter(cg, ':')}">
-                                                    <c:forEach var="mi" items="${menuItems}"><c:if test="${mi.category == cgKey}">
-                                                        <option value="${mi.itemId}"><c:out value="${mi.itemName}"/> · <fmt:formatNumber value="${mi.unitPrice}" type="number" groupingUsed="true"/>đ</option>
-                                                    </c:if></c:forEach>
-                                                </optgroup>
-                                            </c:if>
-                                        </c:forEach>
-                                        <c:forEach var="mi" items="${menuItems}">
-                                            <c:if test="${not fn:contains('APPETIZER,MAIN_COURSE,DESSERT,DRINK,WINE', mi.category)}">
-                                                <option value="${mi.itemId}"><c:out value="${mi.itemName}"/> · <fmt:formatNumber value="${mi.unitPrice}" type="number" groupingUsed="true"/>đ</option>
-                                            </c:if>
-                                        </c:forEach>
-                                    </select>
-                                    <input type="number" name="quantity" min="1" max="50" value="1" class="form-control">
-                                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Gọi</button>
-                                </form>
                             </c:if>
                         </div>
                     </div>
@@ -791,12 +685,12 @@
                                 </div>
                                 <label style="display: flex; gap: 8px; align-items: flex-start;">
                                     <input type="radio" name="companionMode" value="JOIN" checked>
-                                    <span><strong>Gộp chung với khách đã đặt</strong> (người quen ngồi cùng bàn) — tăng số khách của đơn.
+                                    <span><strong>Gộp chung vào đơn này</strong> (ngồi cùng bàn).
                                         <span class="text-muted" id="cgJoinInfo" style="display: block; font-size: 0.78rem;"></span></span>
                                 </label>
                                 <label style="display: flex; gap: 8px; align-items: flex-start;">
                                     <input type="radio" name="companionMode" value="NEW_TABLE">
-                                    <span><strong>Mở một bàn mới</strong> liên kết <i class="fa-solid fa-link"></i> với đơn này — hóa đơn riêng, gọi món riêng.</span>
+                                    <span><strong>Mở bàn mới liên kết</strong> <i class="fa-solid fa-link"></i> (hóa đơn riêng, gọi món riêng).</span>
                                 </label>
                                 <div id="cgTableBox" style="display: none; gap: 4px;">
                                     <select name="tableId" id="cgTable" class="form-select">
@@ -855,13 +749,8 @@
 
                 <c:if test="${(booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED')}">
                     <div class="card" id="table-ops">
-                        <details class="bd-collapse"><summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-object-group"></i> Gộp / tách bàn</h3><span class="text-muted" style="font-size: 0.78rem;">Khách đông hơn hoặc muốn tách hóa đơn · bấm để mở <i class="fa-solid fa-chevron-down"></i></span></summary>
-                        <div class="card-body" style="display: grid; gap: 14px; font-size: 0.86rem;">
-                            <div class="bd-tableops-help">
-                                <div><i class="fa-solid fa-table-cells-large"></i> <strong>Ghép bàn</strong>: nhóm khách đông hơn, kê thêm bàn trống <em>cùng tầng</em> sát bàn chính. Phụ thu bàn cộng vào hóa đơn.</div>
-                                <div><i class="fa-solid fa-object-group"></i> <strong>Gộp đơn</strong>: 2 nhóm đã đặt riêng muốn ngồi chung / trả chung. Món, dịch vụ, tiền đã trả gom về đơn này. Khác tầng thì nhóm kia chuyển sang ngồi cùng, bàn cũ được trả lại.</div>
-                                <div><i class="fa-solid fa-arrows-split-up-and-left"></i> <strong>Tách bàn</strong>: một phần khách sang bàn khác (tầng nào cũng được), kèm các món chọn chuyển, hóa đơn riêng.</div>
-                            </div>
+                        <details class="bd-collapse"><summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-object-group"></i> Gộp / tách bàn</h3><span class="text-muted" style="font-size: 0.78rem;">Ghép bàn, gộp đơn hoặc tách hóa đơn · bấm để mở <i class="fa-solid fa-chevron-down"></i></span></summary>
+                        <div class="card-body" style="display: grid; gap: 12px; font-size: 0.86rem;">
                             <c:forEach var="et" items="${extraTables}">
                                 <form method="post" action="${ctx}${portalBase}/bookings" class="flex-between" style="gap: 8px;"
                                       data-confirm="Trả lại bàn ${et.tableNumber}? Phụ phí bàn sẽ bị trừ khỏi hóa đơn.">
@@ -924,7 +813,7 @@
                                     <input type="hidden" name="action" value="splitBooking">
                                     <input type="hidden" name="returnTo" value="${rt}">
                                     <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                                    <label class="form-label mb-0"><strong>Tách bàn</strong> — chọn số khách, bàn mới và những món / dịch vụ chuyển theo (hóa đơn riêng, 2 bàn được móc nối <i class="fa-solid fa-link"></i>)</label>
+                                    <label class="form-label mb-0"><strong>Tách bàn</strong> — hóa đơn riêng, liên kết 2 bàn <i class="fa-solid fa-link"></i></label>
                                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
                                         <label style="font-size: 0.8rem;">Số khách tách sang
                                             <input type="number" name="guestCount" id="splitGuests" min="1" max="${booking.guestCount - 1}" value="${booking.guestCount > 3 ? 2 : 1}" class="form-control" required>
@@ -1117,6 +1006,160 @@
         </div>
 
 <!-- Admin Cancel Modal -->
+<c:if test="${booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED'}">
+<div id="bdOrderModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 1040px; width: 95vw;">
+        <div class="modal-header">
+            <h3 class="mb-0"><i class="fa-solid fa-utensils" style="color: var(--color-primary);"></i> Gọi thêm món · Bàn <c:out value="${booking.tableNumber}"/></h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+        </div>
+        <form method="post" action="${ctx}${portalBase}/bookings" id="bdOrderForm">
+            <input type="hidden" name="action" value="addMenuItem">
+            <input type="hidden" name="returnTo" value="${rt}">
+            <input type="hidden" name="bookingId" value="${booking.bookingId}">
+            <div class="modal-body" style="padding: 14px 18px;">
+                <div class="menu-picker mp-pos" data-menu-picker data-ctx="${ctx}" id="bdMenuPicker">
+                    <div class="mp-head">
+                        <div>
+                            <label class="form-label mb-0">Thực đơn gọi món &amp; tùy chọn</label>
+                            <div class="mp-picked" data-mp-picked>Chưa chọn món nào</div>
+                        </div>
+                        <div class="mp-search">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="search" class="form-control" placeholder="Tìm món..." autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="mp-tabs" data-mp-tabs></div>
+                    <div class="mp-list" data-mp-list>
+                        <c:forEach var="mi" items="${menuItems}">
+                            <div class="mp-row" data-name="<c:out value='${mi.itemName}'/>" data-cat="<c:out value='${mi.category}'/>" data-img="<c:out value='${mi.imageUrl}'/>">
+                                <span class="mp-name"><c:out value="${mi.itemName}"/><c:if test="${mi.vegetarian}"> <i class="fa-solid fa-leaf mp-veg" title="Món chay"></i></c:if></span>
+                                <span class="mp-price"><fmt:formatNumber value="${mi.unitPrice}" type="number" groupingUsed="true"/>đ</span>
+                                <span class="mp-qty">
+                                    <input type="hidden" name="menuItemId" value="${mi.itemId}">
+                                    <button type="button" class="mp-step" data-step="-1" aria-label="Bớt"><i class="fa-solid fa-minus"></i></button>
+                                    <input type="number" name="menuItemQty" min="0" max="50" value="0" class="form-control js-qty" data-price="${mi.unitPrice}" aria-label="Số lượng">
+                                    <button type="button" class="mp-step" data-step="1" aria-label="Thêm"><i class="fa-solid fa-plus"></i></button>
+                                </span>
+                            </div>
+                        </c:forEach>
+                        <c:if test="${empty menuItems}"><div class="mp-empty">Chưa có món ăn.</div></c:if>
+                    </div>
+                    <div class="mp-foot">
+                        <span style="font-size: 0.84rem;">Cộng thêm: <strong data-mp-total>0 đ</strong></span>
+                        <button type="submit" class="btn btn-primary btn-sm" data-mp-submit disabled><i class="fa-solid fa-plus"></i> Gọi các món đã chọn</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261214d"></script>
+<script>
+function openBdOrderModal() {
+    var picker = document.getElementById('bdMenuPicker');
+    if (window.MenuPicker) window.MenuPicker.init();
+    if (picker) {
+        picker.querySelectorAll('.js-qty').forEach(function (inp) {
+            inp.value = '0';
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        picker.querySelectorAll('.mp-opt-note').forEach(function (n) { n.value = ''; });
+        picker.querySelectorAll('.mp-opt-chip.is-on').forEach(function (c) { c.classList.remove('is-on'); });
+    }
+    App.openModal('bdOrderModal');
+}
+</script>
+</c:if>
+
+<c:if test="${hasExtraServicesModal}">
+<div id="bdAddSvcModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 980px; width: 95vw;">
+        <div class="modal-header">
+            <h3 class="mb-0"><i class="fa-solid fa-circle-plus" style="color: var(--color-primary);"></i> Gọi thêm dịch vụ · Bàn <c:out value="${booking.tableNumber}"/></h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+        </div>
+        <form method="post" action="${ctx}${portalBase}/bookings" id="bdAddSvc"
+              data-confirm="Thêm dịch vụ đã chọn vào đơn ${fn:escapeXml(booking.bookingCode)}? Tiền sẽ cộng vào hóa đơn, thu khi khách thanh toán.">
+            <input type="hidden" name="action" value="addServices">
+            <input type="hidden" name="returnTo" value="${rt}">
+            <input type="hidden" name="bookingId" value="${booking.bookingId}">
+            <div class="modal-body bd-addsvc" style="display: grid; gap: 14px; max-height: 76vh; overflow-y: auto;">
+                <c:if test="${canAddCake}">
+                    <div class="bd-addsvc-row">
+                        <label class="form-label"><i class="fa-solid fa-cake-candles"></i> Bánh</label>
+                        <select name="cakeId" class="form-select" data-addsvc data-card-picker data-ctx="${ctx}" data-icon="fa-cake-candles" data-none="Không thêm bánh">
+                            <option value="">Không thêm bánh</option>
+                            <c:forEach var="ac" items="${addCakes}">
+                                <option value="${ac.cakeId}" data-price="${ac.basePrice}" data-img="<c:out value='${ac.imageUrl}'/>"><c:out value="${ac.cakeName}"/> · <fmt:formatNumber value="${ac.basePrice}" type="number" groupingUsed="true"/>đ</option>
+                            </c:forEach>
+                        </select>
+                        <input type="text" name="cakeWrittenText" class="form-control mt-2" maxlength="100" placeholder="Chữ viết trên bánh (không bắt buộc)">
+                    </div>
+                </c:if>
+                <c:if test="${canAddGift}">
+                    <div class="bd-addsvc-row">
+                        <label class="form-label"><i class="fa-solid fa-gift"></i> Hoa &amp; quà</label>
+                        <select name="giftId" class="form-select" data-addsvc data-card-picker data-ctx="${ctx}" data-icon="fa-gift" data-none="Không thêm hoa / quà">
+                            <option value="">Không thêm quà</option>
+                            <c:forEach var="ag" items="${addGifts}">
+                                <option value="${ag.giftId}" data-price="${ag.price}" data-img="<c:out value='${ag.imageUrl}'/>"><c:out value="${ag.giftName}"/> · <fmt:formatNumber value="${ag.price}" type="number" groupingUsed="true"/>đ</option>
+                            </c:forEach>
+                        </select>
+                        <input type="text" name="giftCardMessage" class="form-control mt-2" maxlength="200" placeholder="Lời nhắn trên thiệp (không bắt buộc)">
+                    </div>
+                </c:if>
+                <c:if test="${canAddDecor}">
+                    <div class="bd-addsvc-row">
+                        <label class="form-label"><i class="fa-solid fa-wand-magic-sparkles"></i> Chủ đề &amp; Kiểu bày bàn</label>
+                        <select name="themeId" class="form-select" data-addsvc data-card-picker data-ctx="${ctx}" data-icon="fa-wand-magic-sparkles" data-none="Không thêm chủ đề">
+                            <option value="">Không thêm chủ đề</option>
+                            <c:forEach var="at" items="${addThemes}">
+                                <option value="${at.themeId}" data-price="${at.basePrice}" data-img="<c:out value='${at.coverImageUrl}'/>"><c:out value="${at.themeName}"/> · <fmt:formatNumber value="${at.basePrice}" type="number" groupingUsed="true"/>đ</option>
+                            </c:forEach>
+                        </select>
+                        <div class="mt-2">
+                            <select name="decorStyleId" class="form-select" data-addsvc data-card-picker data-ctx="${ctx}" data-icon="fa-chair" data-none="Không thêm kiểu bày bàn">
+                                <option value="">Không thêm kiểu bày bàn</option>
+                                <c:forEach var="ad" items="${addDecorStyles}">
+                                    <option value="${ad.styleId}" data-price="${ad.surchargePrice}" data-img="<c:out value='${ad.previewImageUrl}'/>"><c:out value="${ad.styleName}"/> · +<fmt:formatNumber value="${ad.surchargePrice}" type="number" groupingUsed="true"/>đ</option>
+                                </c:forEach>
+                            </select>
+                        </div>
+                        <input type="text" name="decorText" class="form-control mt-2" maxlength="200" placeholder="Lời chúc / chữ trang trí (không bắt buộc)">
+                    </div>
+                </c:if>
+            </div>
+            <div class="modal-footer flex-between" style="width: 100%;">
+                <span>Cộng thêm: <strong id="bdAddSvcTotal">0 đ</strong></span>
+                <div class="flex gap-sm">
+                    <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
+                    <button type="submit" class="btn btn-primary btn-sm" id="bdAddSvcBtn" disabled><i class="fa-solid fa-plus"></i> Thêm vào đơn</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+(function () {
+    var f = document.getElementById('bdAddSvc');
+    if (!f) return;
+    var out = document.getElementById('bdAddSvcTotal'), btn = document.getElementById('bdAddSvcBtn');
+    function calc() {
+        var sum = 0, any = false;
+        f.querySelectorAll('select[data-addsvc]').forEach(function (s) {
+            var o = s.options[s.selectedIndex];
+            if (o && o.value) { any = true; sum += parseFloat(o.getAttribute('data-price') || '0') || 0; }
+        });
+        out.textContent = Math.round(sum).toLocaleString('vi-VN') + ' đ';
+        btn.disabled = !any;
+    }
+    f.addEventListener('change', calc);
+    calc();
+})();
+</script>
+</c:if>
+
 <c:if test="${booking.modifiable and portal == 'admin'}">
 <div id="adminCancelModal" class="modal-backdrop">
     <div class="modal-dialog">

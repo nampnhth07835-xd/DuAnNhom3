@@ -41,6 +41,8 @@
     .bk-addon-row:hover { border-color: var(--color-border-strong); }
     .bk-addon-price { font-weight: 600; color: var(--color-primary); font-variant-numeric: tabular-nums; margin-bottom: 4px; }
     .bk-summary-nums { font-variant-numeric: tabular-nums; }
+    .bk-layout-step1 { grid-template-columns: 1fr !important; max-width: 780px; margin: 0 auto; }
+    .bk-layout-step1 > aside { display: none !important; }
 </style>
 
 <main class="section-sm">
@@ -71,7 +73,7 @@
 
         <form id="masterBookingForm" method="post" action="${ctx}/booking/create" novalidate>
             <input type="hidden" id="bkRestaurant" name="restaurantId" value="${restaurants[0].restaurantId}">
-            <div style="display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 24px; align-items: start;" class="hero-grid">
+            <div id="bkGrid" style="display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 24px; align-items: start;" class="hero-grid">
                 <div>
                     <!-- ===== THE 1: SO NGUOI, NGAY, GIO ===== -->
                     <section class="bk-panel" id="panel1">
@@ -92,7 +94,7 @@
                                             <button type="button" class="fc-chip" data-guests="6">6 người</button>
                                             <button type="button" class="fc-chip" data-guests="8">8 người</button>
                                         </div>
-                                        <div class="fe-hint">Đặt online tối đa <strong>${maxOnlineGuests} người</strong> (bàn lớn nhất của nhà hàng). Đoàn đông hơn vui lòng gọi Hotline 1900 6868 để nhà hàng ghép bàn.</div>
+                                        <div class="fe-hint">Tối đa <strong>${maxOnlineGuests} người</strong> online. Đoàn đông hơn gọi 1900 6868.</div>
                                     </div>
                                     <div class="form-group">
                                         <label class="form-label" for="bkDate">Ngày hẹn <span class="required">*</span></label>
@@ -139,7 +141,7 @@
                         <div class="card">
                             <div class="card-header flex-between">
                                 <h3 class="mb-0"><i class="fa-solid fa-map-location-dot" style="color: var(--color-primary);"></i> Thẻ 2/4 · Sơ đồ bàn</h3>
-                                <span class="text-muted" style="font-size: 0.82rem;">Chạm bàn trống trên sơ đồ bên trái hoặc chọn ở Tạm tính</span>
+                                <span class="text-muted" style="font-size: 0.82rem;">Chạm bàn trống trên sơ đồ hoặc chọn bên Tạm tính</span>
                             </div>
                             <div class="card-body bk-space-picker">
                                 <div id="guestLiveFloorMap"><div class="text-muted" style="font-size: 0.85rem;">Chọn ngày và giờ để xem bàn trống.</div></div>
@@ -156,7 +158,7 @@
                         <div class="fc-skip-banner">
                             <div>
                                 <strong>Chỉ đặt bàn nhanh?</strong>
-                                <div class="text-muted" style="font-size: 0.82rem;">Điền thông tin liên hệ bên dưới rồi bỏ qua chọn dịch vụ nếu bạn muốn gọi món trực tiếp tại quán.</div>
+                                <div class="text-muted" style="font-size: 0.82rem;">Điền thông tin liên hệ bên dưới nếu muốn gọi món tại quán.</div>
                             </div>
                             <button type="button" class="btn btn-outline btn-sm" onclick="goStep(4)">Bỏ qua dịch vụ · Xác nhận ngay <i class="fa-solid fa-forward"></i></button>
                         </div>
@@ -399,14 +401,15 @@
                         <div class="card-body">
                             <div class="form-group">
                                 <label class="form-label" for="bkTable">Tìm &amp; chọn bàn đang đặt <span class="required">*</span></label>
-                                <select id="bkTable" name="tableId" class="form-select">
+                                <select id="bkTable" name="tableId" class="form-select" data-cascade="floor-area">
                                     <option value="" data-surcharge="0" data-capacity="0">-- Chọn bàn còn trống --</option>
                                     <c:forEach var="t" items="${tables}">
                                         <c:set var="isLocked" value="${t.currentSlotStatus == 'BOOKED' or t.currentSlotStatus == 'BLOCKED' or t.status != 'AVAILABLE'}"/>
                                         <option value="${t.tableId}" data-surcharge="${t.surcharge}" data-capacity="${t.capacity}"
-                                                data-locked="${isLocked}" data-label="Bàn ${t.tableNumber} · ${t.areaName} · ${t.capacity} người${t.surcharge > 0 ? ' · Phụ thu bàn VIP' : ''}"
+                                                data-floor="<c:out value='${t.floorName}'/>" data-area="<c:out value='${t.areaName}'/>"
+                                                data-locked="${isLocked}" data-label="Bàn ${t.tableNumber} · ${t.capacity} người${t.surcharge > 0 ? ' · Phụ thu VIP' : ''}"
                                                 ${draft.tableId == t.tableId ? 'selected' : ''}>
-                                            Bàn <c:out value="${t.tableNumber}"/> · <c:out value="${t.areaName}"/> · ${t.capacity} người<c:if test="${t.surcharge > 0}"> · Phụ thu bàn VIP</c:if>
+                                            Bàn <c:out value="${t.tableNumber}"/> · ${t.capacity} người<c:if test="${t.surcharge > 0}"> · Phụ thu VIP</c:if>
                                         </option>
                                     </c:forEach>
                                 </select>
@@ -454,7 +457,24 @@
 </main>
 <c:if test="${not restaurantClosed}">
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261214a"></script>
+<div id="servicePickerModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 1120px; width: 95vw; height: 88vh; display: flex; flex-direction: column;">
+        <div class="modal-header" style="padding: 12px 18px;">
+            <h3 id="servicePickerTitle" class="mb-0"><i class="fa-solid fa-sparkles" style="color: var(--color-primary);"></i> Chọn dịch vụ</h3>
+            <div class="flex gap-sm" style="align-items: center;">
+                <button type="button" class="btn btn-primary btn-sm" onclick="closeServicePopup(true)">
+                    <i class="fa-solid fa-check"></i> Hoàn tất &amp; cập nhật đơn
+                </button>
+                <button type="button" class="toast-close" onclick="closeServicePopup(true)" style="font-size: 1.4rem;">&times;</button>
+            </div>
+        </div>
+        <div class="modal-body" style="padding: 0; flex: 1; min-height: 0; overflow: hidden;">
+            <iframe id="servicePickerFrame" src="about:blank" style="width: 100%; height: 100%; border: 0; display: block;"></iframe>
+        </div>
+    </div>
+</div>
+
+<script src="${ctx}/assets/js/floor-map.js?v=20261214e"></script>
 <script>
 const CTX = '${ctx}';
 const TODAY = '<c:out value="${todayDate}"/>';
@@ -639,8 +659,11 @@ async function refreshLiveTables() {
             opt.value = t.tableId;
             opt.dataset.surcharge = t.surcharge || 0;
             opt.dataset.capacity = t.capacity || 0;
+            opt.dataset.floor = t.floorName || ('Tầng ' + (t.floorNumber || 1));
+            opt.dataset.area = t.areaName || 'Khu vực chung';
             opt.dataset.locked = String(t.currentSlotStatus === 'BOOKED' || t.currentSlotStatus === 'BLOCKED' || t.status !== 'AVAILABLE');
-            opt.dataset.label = 'Bàn ' + t.tableNumber + ' · ' + (t.floorName || ('Tầng ' + (t.floorNumber || 1))) + ' · ' + (t.areaName || '') + ' · ' + (t.tableTypeLabel || (t.capacity + ' người'));
+            const surText = Number(t.surcharge || 0) > 0 ? (' · +' + fmtVnd(t.surcharge)) : ' · miễn phí';
+            opt.dataset.label = 'Bàn ' + t.tableNumber + ' · ' + (t.tableTypeLabel || (t.capacity + ' chỗ')) + surText;
             if (String(t.tableId) === String(prev)) opt.selected = true;
             sel.appendChild(opt);
         });
@@ -818,6 +841,8 @@ function fillReview() {
 
 function showStep(step) {
     currentStep = step;
+    const grid = $('bkGrid');
+    if (grid) grid.classList.toggle('bk-layout-step1', step === 1);
     document.querySelectorAll('.bk-panel').forEach(p => p.classList.toggle('active', p.id === 'panel' + step));
     document.querySelectorAll('.bk-step-tab').forEach(t => {
         const n = Number(t.dataset.step);
@@ -870,7 +895,26 @@ document.addEventListener('DOMContentLoaded', function () {
     $('bkDuration').addEventListener('change', function () { refreshLiveTables(); recalcBillSummary(); saveDraft(); });
     $('bkTable').addEventListener('change', function () { if (this.value) $('tableDroppedNotice').style.display = 'none'; recalcBillSummary(); saveDraft(); if (guestFloorMap) guestFloorMap.select($('bkTable').value); });
 
-    // Di chon dich vu: luu lai ngay/gio/ban/lien he truoc khi chuyen trang, quay lai mo dung the 3
+    // Di chon dich vu: mo popup modal ngay tren trang dat ban (khi chon xong bam Hoan tat de cap nhat the 3 + Tam tinh)
+    window.closeServicePopup = function (reloadNow) {
+        App.closeModal('servicePickerModal');
+        const fr = $('servicePickerFrame');
+        if (fr) fr.src = 'about:blank';
+        if (reloadNow) {
+            try {
+                sessionStorage.setItem('bk_step', String(currentStep >= 3 ? currentStep : 3));
+                sessionStorage.setItem('bk_resume', '1');
+            } catch (err) {}
+            window.location.href = CTX + '/booking/create';
+        }
+    };
+    const POPUP_TITLES = {
+        '/themes': 'Chọn chủ đề hẹn hò',
+        '/decor': 'Chọn dịch vụ trang trí',
+        '/cakes-gifts': 'Chọn bánh sự kiện & hoa quà',
+        '/menu': 'Chọn thực đơn & combo',
+        '/surprises': 'Kịch bản bất ngờ & quay chụp'
+    };
     document.querySelectorAll('.js-service-link').forEach(a => a.addEventListener('click', async function (e) {
         e.preventDefault();
         rememberContact();
@@ -879,6 +923,14 @@ document.addEventListener('DOMContentLoaded', function () {
             sessionStorage.setItem('bk_resume', '1');
         } catch (err) {}
         await saveDraft();
+        const path = this.getAttribute('href') || '';
+        const matchKey = Object.keys(POPUP_TITLES).find(k => path.indexOf(k) >= 0);
+        if (matchKey && $('servicePickerFrame')) {
+            $('servicePickerTitle').innerHTML = '<i class="fa-solid fa-sparkles" style="color: var(--color-primary);"></i> ' + POPUP_TITLES[matchKey];
+            $('servicePickerFrame').src = this.href;
+            App.openModal('servicePickerModal');
+            return;
+        }
         window.location.href = this.href;
     }));
 

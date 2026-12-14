@@ -250,6 +250,8 @@ public final class SchemaUpgrader {
                     + "CONSTRAINT [DF_bmid_swap_surcharge] DEFAULT 0",
             "IF COL_LENGTH('dbo.booking_menu_item_details', 'original_item_id') IS NULL "
                     + "ALTER TABLE dbo.[booking_menu_item_details] ADD [original_item_id] INT NULL",
+            "IF COL_LENGTH('dbo.booking_menu_item_details', 'option_note') IS NULL "
+                    + "ALTER TABLE dbo.[booking_menu_item_details] ADD [option_note] NVARCHAR(200) NULL",
             """
             IF OBJECT_ID('dbo.chat_conversations', 'U') IS NULL
             CREATE TABLE dbo.[chat_conversations] (

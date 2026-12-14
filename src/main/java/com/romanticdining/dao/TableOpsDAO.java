@@ -1187,6 +1187,29 @@ public class TableOpsDAO extends BaseDAO {
             int oldCap = tableCapacity(conn, b.tableId());
             int extraCap = Math.max(0, seatCapacity(conn, bookingId) - oldCap);
             int newCap = tableCapacity(conn, targetTableId);
+            if (extraCap > 0) {
+                int newFloor = -1;
+                try (PreparedStatement ps = conn.prepareStatement("""
+                        SELECT ra.[floor_number] FROM [tables] t INNER JOIN [restaurant_areas] ra ON ra.[area_id] = t.[area_id]
+                        WHERE t.[table_id] = ?""")) {
+                    ps.setInt(1, targetTableId);
+                    try (ResultSet rs = ps.executeQuery()) { if (rs.next()) newFloor = rs.getInt(1); }
+                }
+                try (PreparedStatement ps = conn.prepareStatement("""
+                        SELECT TOP 1 t.[table_number], ra.[floor_number]
+                        FROM [booking_extra_tables] e
+                        INNER JOIN [tables] t ON t.[table_id] = e.[table_id]
+                        INNER JOIN [restaurant_areas] ra ON ra.[area_id] = t.[area_id]
+                        WHERE e.[booking_id] = ?""")) {
+                    ps.setInt(1, bookingId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next() && rs.getInt("floor_number") != newFloor) {
+                            throw new IllegalArgumentException("Đơn đang có bàn ghép " + rs.getString("table_number")
+                                    + " ở tầng khác với bàn " + newNo + ". Hãy trả bàn ghép trước hoặc chọn bàn mới cùng tầng.");
+                        }
+                    }
+                }
+            }
             if (b.guestCount() > newCap + extraCap + maxChairs) {
                 throw new IllegalArgumentException("Bàn " + newNo + " chỉ có " + newCap + " chỗ" + (extraCap > 0 ? " (+" + extraCap + " chỗ bàn gộp)" : "")
                         + (maxChairs > 0 ? " (+ tối đa " + maxChairs + " ghế kê thêm)" : "") + ", không đủ cho " + b.guestCount() + " khách.");
@@ -1691,8 +1714,8 @@ public class TableOpsDAO extends BaseDAO {
             }
             try (PreparedStatement ps = conn.prepareStatement("""
                     INSERT INTO [booking_menu_item_details]
-                        ([menu_order_id], [item_id], [quantity], [unit_price], [item_source], [serving_time_note], [prep_status])
-                    SELECT ?, [item_id], ?, [unit_price], [item_source], [serving_time_note], [prep_status]
+                        ([menu_order_id], [item_id], [quantity], [unit_price], [item_source], [serving_time_note], [option_note], [prep_status])
+                    SELECT ?, [item_id], ?, [unit_price], [item_source], [serving_time_note], [option_note], [prep_status]
                     FROM [booking_menu_item_details] WHERE [menu_item_detail_id] = ?
                     """)) {
                 ps.setInt(1, newMenu);

@@ -102,7 +102,11 @@
                                     </c:if>
                                 </div>
                                 <div class="ck-actions">
-                                    <a href="${opsDetailUrl}?id=${b.bookingId}#service-checklist" class="btn btn-outline btn-sm"><i class="fa-solid fa-plus"></i> Gọi thêm món</a>
+                                    <button type="button" class="btn btn-outline btn-sm"
+                                            onclick="openServingOrderModal(${b.bookingId}, 'Bàn ${fn:escapeXml(svTable)} · ${fn:escapeXml(b.bookerName)}')">
+                                        <i class="fa-solid fa-plus"></i> Gọi thêm món
+                                    </button>
+                                    <a href="${opsDetailUrl}?id=${b.bookingId}" class="btn btn-ghost btn-sm" title="Chi tiết đơn"><i class="fa-solid fa-eye"></i></a>
                                     <c:if test="${not empty grp and grp.due > 0}">
                                         <a href="${ctx}${portalBase}/bookings/checkout?id=${b.bookingId}&group=1" class="btn btn-primary btn-sm"><i class="fa-solid fa-people-group"></i> Thanh toán cả nhóm</a>
                                     </c:if>
@@ -149,5 +153,71 @@
     .ck-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
     .ck-actions form { display: inline-flex; margin: 0; }
 </style>
+
+<!-- Modal pop-up goi them mon & tuy chon ngay tai Ban dang phuc vu -->
+<div id="servingOrderModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 1040px; width: 95vw;">
+        <div class="modal-header">
+            <h3 class="mb-0"><i class="fa-solid fa-utensils" style="color: var(--color-primary);"></i> Gọi thêm món · <span id="svOrderTitle"></span></h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+        </div>
+        <form method="post" action="${ctx}${bookingListPath}" id="svOrderForm">
+            <input type="hidden" name="action" value="addMenuItem">
+            <input type="hidden" name="returnTo" value="serving">
+            <input type="hidden" id="svOrderBookingId" name="bookingId" value="0">
+            <div class="modal-body" style="padding: 14px 18px;">
+                <div class="menu-picker mp-pos" data-menu-picker data-ctx="${ctx}" id="svMenuPicker">
+                    <div class="mp-head">
+                        <div>
+                            <label class="form-label mb-0">Thực đơn gọi món &amp; tùy chọn</label>
+                            <div class="mp-picked" data-mp-picked>Chưa chọn món nào</div>
+                        </div>
+                        <div class="mp-search">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="search" class="form-control" placeholder="Tìm món..." autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="mp-tabs" data-mp-tabs></div>
+                    <div class="mp-list" data-mp-list>
+                        <c:forEach var="mi" items="${menuItems}">
+                            <div class="mp-row" data-name="<c:out value='${mi.itemName}'/>" data-cat="<c:out value='${mi.category}'/>" data-img="<c:out value='${mi.imageUrl}'/>">
+                                <span class="mp-name"><c:out value="${mi.itemName}"/><c:if test="${mi.vegetarian}"> <i class="fa-solid fa-leaf mp-veg" title="Món chay"></i></c:if></span>
+                                <span class="mp-price"><fmt:formatNumber value="${mi.unitPrice}" type="number" groupingUsed="true"/>đ</span>
+                                <span class="mp-qty">
+                                    <input type="hidden" name="menuItemId" value="${mi.itemId}">
+                                    <button type="button" class="mp-step" data-step="-1" aria-label="Bớt"><i class="fa-solid fa-minus"></i></button>
+                                    <input type="number" name="menuItemQty" min="0" max="50" value="0" class="form-control js-qty" data-price="${mi.unitPrice}" aria-label="Số lượng">
+                                    <button type="button" class="mp-step" data-step="1" aria-label="Thêm"><i class="fa-solid fa-plus"></i></button>
+                                </span>
+                            </div>
+                        </c:forEach>
+                        <c:if test="${empty menuItems}"><div class="mp-empty">Chưa có món ăn.</div></c:if>
+                    </div>
+                    <div class="mp-foot">
+                        <span style="font-size: 0.84rem;">Cộng thêm: <strong data-mp-total>0 đ</strong></span>
+                        <button type="submit" class="btn btn-primary btn-sm" data-mp-submit disabled><i class="fa-solid fa-plus"></i> Xác nhận gọi món</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261214d"></script>
+<script>
+function openServingOrderModal(bookingId, label) {
+    document.getElementById('svOrderBookingId').value = bookingId;
+    document.getElementById('svOrderTitle').textContent = label || ('#' + bookingId);
+    var picker = document.getElementById('svMenuPicker');
+    if (picker) {
+        picker.querySelectorAll('.js-qty').forEach(function (inp) {
+            inp.value = '0';
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        picker.querySelectorAll('.mp-opt-note').forEach(function (n) { n.value = ''; });
+        picker.querySelectorAll('.mp-opt-chip.is-on').forEach(function (c) { c.classList.remove('is-on'); });
+    }
+    App.openModal('servingOrderModal');
+}
+</script>
 
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

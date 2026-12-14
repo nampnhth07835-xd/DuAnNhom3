@@ -174,7 +174,7 @@
                             <label class="form-label">Mã bảo mật kịch bản (secret passcode)</label>
                             <input name="secretPasscode" type="text" maxlength="20" class="form-control"
                                    value="<c:out value='${draft.secretPasscode}'/>" placeholder="VD: LOVE2026 — Mật khẩu ra hiệu cho nhân viên">
-                            <span class="form-hint">Nhân viên chỉ kích hoạt màn bất ngờ khi bạn đọc hoặc xác nhận đúng mã này.</span>
+                            <span class="nb-live-hint">Nhân viên chỉ kích hoạt màn bất ngờ khi bạn đọc hoặc xác nhận đúng mã này.</span>
                         </div>
 
                         <div class="flex-between flex-wrap gap-sm mt-3">

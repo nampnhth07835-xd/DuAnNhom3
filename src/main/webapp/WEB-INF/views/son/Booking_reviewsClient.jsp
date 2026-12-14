@@ -318,7 +318,7 @@
             box-shadow: 0 4px 16px rgba(136, 19, 55, 0.05);
             margin-bottom: 26px;
         }
-        .booking-hero-img { min-height: 220px; background: linear-gradient(135deg, #6A1833, #C8A26A); position: relative; }
+        .booking-hero-img { min-height: 220px; background: #FAF5F6; border-right: 1px solid var(--color-border, #EDE2DA); position: relative; }
         .booking-hero-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
         .booking-hero-body { padding: 24px; display: flex; flex-direction: column; gap: 12px; }
         .info-tile { background: #faf6f4; border-radius: 12px; padding: 12px 14px; }
@@ -432,7 +432,7 @@
             <!-- Thông tin đơn đang đánh giá -->
             <div class="booking-hero">
                 <div class="booking-hero-img">
-                    <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.9); font-size: 3.2rem;"><i class="fa-solid fa-heart"></i></div>
+                    <div class="img-placeholder"><i class="fa-solid fa-heart"></i><span>Kỷ niệm đã hoàn tất</span></div>
                 </div>
                 <div class="booking-hero-body">
                     <div class="flex-between flex-wrap gap-sm">

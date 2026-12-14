@@ -61,6 +61,7 @@ public class AdminEventOpsServlet extends BaseAdminServlet {
             }
             try {
                 EventOperationsService.EventDetailBundle bundle = service.getEventDetail(bookingId);
+                String assignBlockReason = service.assignmentBlockReason(bundle.booking());
                 req.setAttribute("booking", bundle.booking());
                 req.setAttribute("linkedServices", bundle.linkedServices());
                 req.setAttribute("assignments", bundle.assignments());
@@ -68,6 +69,8 @@ public class AdminEventOpsServlet extends BaseAdminServlet {
                 req.setAttribute("proofPhotos", bundle.proofPhotos());
                 req.setAttribute("progressLogs", bundle.progressLogs());
                 req.setAttribute("staffList", service.getAssignableStaff());
+                req.setAttribute("assignmentBlockReason", assignBlockReason);
+                req.setAttribute("canAssignStaff", assignBlockReason == null);
                 forwardAdminView(req, resp, "/WEB-INF/views/admin/event-detail.jsp", staffPortal ? "staff-tasks" : "events",
                         "Vận hành " + bundle.booking().getBookingCode() + " | L'Amour Ops",
                         "Chuẩn bị sự kiện · " + bundle.booking().getBookingCode(),

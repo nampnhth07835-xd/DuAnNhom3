@@ -574,7 +574,8 @@ public class MenuComboDAO extends BaseDAO {
                         UPDATE [couple_combos]
                         SET [restaurant_id] = ?, [combo_name] = ?, [combo_type] = ?, [total_items_count] = ?,
                             [combo_price] = ?, [description] = ?, [promotional_price] = ?, [occasion_tag] = ?,
-                            [applicable_slot_id] = ?, [promo_start_date] = ?, [promo_end_date] = ?, [status] = ?
+                            [applicable_slot_id] = ?, [promo_start_date] = ?, [promo_end_date] = ?, [status] = ?,
+                            [image_url] = ?
                         WHERE [combo_id] = ?
                         """;
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -590,7 +591,8 @@ public class MenuComboDAO extends BaseDAO {
                     setNullableDate(ps, 10, combo.getPromoStartDate());
                     setNullableDate(ps, 11, combo.getPromoEndDate());
                     ps.setNString(12, combo.getStatus());
-                    ps.setInt(13, combo.getComboId());
+                    setNullableNString(ps, 13, combo.getImageUrl());
+                    ps.setInt(14, combo.getComboId());
                     ps.executeUpdate();
                 }
                 logStaffAudit(conn, actorStaffId, "UPDATE", "couple_combos", combo.getComboId(),
@@ -601,8 +603,8 @@ public class MenuComboDAO extends BaseDAO {
                         INSERT INTO [couple_combos]
                             ([restaurant_id], [combo_name], [combo_type], [total_items_count], [combo_price],
                              [description], [promotional_price], [occasion_tag], [applicable_slot_id],
-                             [promo_start_date], [promo_end_date], [status])
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                             [promo_start_date], [promo_end_date], [status], [image_url])
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """;
                 int newId;
                 try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -618,6 +620,7 @@ public class MenuComboDAO extends BaseDAO {
                     setNullableDate(ps, 10, combo.getPromoStartDate());
                     setNullableDate(ps, 11, combo.getPromoEndDate());
                     ps.setNString(12, combo.getStatus());
+                    setNullableNString(ps, 13, combo.getImageUrl());
                     ps.executeUpdate();
                     try (ResultSet keys = ps.getGeneratedKeys()) {
                         if (!keys.next()) throw new SQLException("Failed creating couple_combos.");
@@ -720,15 +723,25 @@ public class MenuComboDAO extends BaseDAO {
         }
     }
 
+    private boolean isMainCourseInTx(Connection conn, int itemId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT [category] FROM [menu_items] WHERE [item_id] = ?")) {
+            ps.setInt(1, itemId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && "MAIN_COURSE".equalsIgnoreCase(String.valueOf(rs.getNString(1)).trim());
+            }
+        }
+    }
+
     public void addComboDetail(int comboId, int itemId, int quantity, boolean optionalSwap, int actorStaffId)
             throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
+            boolean allowSwap = optionalSwap && !isMainCourseInTx(conn, itemId);
             String sql = "INSERT INTO [combo_details] ([combo_id], [item_id], [quantity], [is_optional_swap]) VALUES (?, ?, ?, ?)";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setInt(1, comboId);
                 ps.setInt(2, itemId);
                 ps.setInt(3, quantity);
-                ps.setBoolean(4, optionalSwap);
+                ps.setBoolean(4, allowSwap);
                 ps.executeUpdate();
             }
             syncComboItemsCount(conn, comboId);
@@ -740,6 +753,7 @@ public class MenuComboDAO extends BaseDAO {
     /**
      * Thay toan bo chi tiet mon cua combo bang danh sach moi (tu form Sua combo: moi o = 1 mon {itemId, quantity, swap}),
      * roi dong bo total_items_count = tong so luong. combo_details khong bi bang nao tham chieu (FK) nen xoa / chen lai an toan.
+     * Mon chinh (MAIN_COURSE) luon co dinh (is_optional_swap = 0).
      */
     public void replaceComboDetails(int comboId, List<int[]> rows, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
@@ -750,10 +764,11 @@ public class MenuComboDAO extends BaseDAO {
             try (PreparedStatement ps = conn.prepareStatement(
                     "INSERT INTO [combo_details] ([combo_id], [item_id], [quantity], [is_optional_swap]) VALUES (?, ?, ?, ?)")) {
                 for (int[] r : rows) {
+                    boolean allowSwap = r[2] == 1 && !isMainCourseInTx(conn, r[0]);
                     ps.setInt(1, comboId);
                     ps.setInt(2, r[0]);
                     ps.setInt(3, r[1]);
-                    ps.setBoolean(4, r[2] == 1);
+                    ps.setBoolean(4, allowSwap);
                     ps.addBatch();
                 }
                 if (!rows.isEmpty()) ps.executeBatch();
@@ -785,6 +800,21 @@ public class MenuComboDAO extends BaseDAO {
 
     public void toggleComboDetailSwap(int comboDetailId, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
+            try (PreparedStatement chk = conn.prepareStatement("""
+                    SELECT cd.[is_optional_swap], m.[category]
+                    FROM [combo_details] cd INNER JOIN [menu_items] m ON cd.[item_id] = m.[item_id]
+                    WHERE cd.[combo_detail_id] = ?""")) {
+                chk.setInt(1, comboDetailId);
+                try (ResultSet rs = chk.executeQuery()) {
+                    if (rs.next()) {
+                        boolean cur = rs.getBoolean("is_optional_swap");
+                        String cat = rs.getNString("category");
+                        if (!cur && cat != null && "MAIN_COURSE".equalsIgnoreCase(cat.trim())) {
+                            throw new IllegalArgumentException("Món chính trong combo là cố định, không cho phép đổi sang món khác.");
+                        }
+                    }
+                }
+            }
             try (PreparedStatement ps = conn.prepareStatement(
                     "UPDATE [combo_details] SET [is_optional_swap] = CASE WHEN [is_optional_swap] = 1 THEN 0 ELSE 1 END WHERE [combo_detail_id] = ?")) {
                 ps.setInt(1, comboDetailId);
@@ -1200,8 +1230,8 @@ public class MenuComboDAO extends BaseDAO {
     private SwapQuote quoteSwap(Connection conn, int comboId, int originalItemId, int replacementItemId) throws SQLException {
         if (originalItemId == replacementItemId) return null;
         try (PreparedStatement ps = conn.prepareStatement("""
-                SELECT TOP 1 cd.[is_optional_swap], o.[category] AS o_cat, o.[unit_price] AS o_price,
-                       r.[category] AS r_cat, r.[unit_price] AS r_price, r.[status] AS r_status, r.[item_name] AS r_name
+                SELECT TOP 1 cd.[is_optional_swap], o.[category] AS o_cat, o.[unit_price] AS o_price, o.[restaurant_id] AS o_rest,
+                       r.[category] AS r_cat, r.[unit_price] AS r_price, r.[status] AS r_status, r.[item_name] AS r_name, r.[restaurant_id] AS r_rest
                 FROM [combo_details] cd
                 INNER JOIN [menu_items] o ON o.[item_id] = cd.[item_id]
                 CROSS JOIN [menu_items] r
@@ -1214,8 +1244,10 @@ public class MenuComboDAO extends BaseDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next() || !rs.getBoolean("is_optional_swap")) return null;
                 if (!"AVAILABLE".equalsIgnoreCase(rs.getString("r_status"))) return null;
+                if (rs.getInt("o_rest") != rs.getInt("r_rest")) return null;
                 String oCat = rs.getString("o_cat"), rCat = rs.getString("r_cat");
                 if (oCat == null || rCat == null || !oCat.trim().equalsIgnoreCase(rCat.trim())) return null;
+                if ("MAIN_COURSE".equalsIgnoreCase(oCat.trim())) return null;
                 BigDecimal oPrice = getBigDecimalOrZero(rs, "o_price"), rPrice = getBigDecimalOrZero(rs, "r_price");
                 BigDecimal surcharge = rPrice.subtract(oPrice).max(BigDecimal.ZERO);
                 return new SwapQuote(replacementItemId, rs.getNString("r_name"), rPrice, surcharge);
@@ -1498,7 +1530,7 @@ public class MenuComboDAO extends BaseDAO {
     /** Danh sach mon da goi cua don (de nhan vien xem & len mon). */
     public List<Map<String, Object>> findBookingMenuLines(int bookingId) throws SQLException {
         String sql = """
-                SELECT d.[menu_item_detail_id], d.[quantity], d.[unit_price], d.[item_source], d.[prep_status],
+                SELECT d.[menu_item_detail_id], d.[quantity], d.[unit_price], d.[item_source], d.[prep_status], d.[option_note],
                        mi.[item_name], ISNULL(d.[swap_surcharge], 0) AS swap_surcharge, om.[item_name] AS original_item_name
                 FROM [booking_service_links] l
                 INNER JOIN [booking_menu_item_details] d ON d.[menu_order_id] = l.[menu_order_id]
@@ -1531,6 +1563,7 @@ public class MenuComboDAO extends BaseDAO {
                             : getBigDecimalOrZero(rs, "unit_price").multiply(qtyBd));
                     m.put("itemSource", source);
                     m.put("prepStatus", rs.getString("prep_status"));
+                    m.put("optionNote", rs.getNString("option_note"));
                     list.add(m);
                 }
             }
@@ -1540,29 +1573,68 @@ public class MenuComboDAO extends BaseDAO {
 
     /** Nhan vien goi them mon cho ban dang phuc vu (don CONFIRMED / ARRIVED). */
     public BigDecimal addExtraItemByStaff(int bookingId, int itemId, int quantity, int actorStaffId) throws SQLException {
+        return addExtraItemByStaff(bookingId, itemId, quantity, null, actorStaffId);
+    }
+
+    public BigDecimal addExtraItemByStaff(int bookingId, int itemId, int quantity, String optionNote, int actorStaffId) throws SQLException {
         if (quantity < 1 || quantity > 50) throw new IllegalArgumentException("Số lượng món không hợp lệ.");
+        String cleanNote = normalizeOptionNote(optionNote);
         return DBContext.executeInTransaction(conn -> {
             verifyServingBooking(conn, bookingId);
-            BigDecimal unitPrice;
-            String itemName;
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT [item_name], [unit_price] FROM [menu_items] WHERE [item_id] = ? AND [status] = 'AVAILABLE'")) {
-                ps.setInt(1, itemId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) throw new IllegalArgumentException("Món ăn không tồn tại hoặc đang hết hàng.");
-                    itemName = rs.getNString("item_name");
-                    unitPrice = getBigDecimalOrZero(rs, "unit_price");
-                }
-            }
-            int menuOrderId = ensureBookingHasMenuOrder(conn, bookingId);
-            boolean merged = upsertExtraItem(conn, menuOrderId, itemId, quantity, unitPrice, itemName);
-            BigDecimal total = recalculateMenuOrderAndSyncBill(conn, bookingId, menuOrderId);
-            insertProgressLog(conn, bookingId, "MENU_EXTRA_ADDED",
-                    "Nhân viên gọi thêm " + quantity + "x " + itemName + " tại bàn" + (merged ? " (cộng dồn vào món chưa lên bếp)." : "."));
-            logStaffAudit(conn, actorStaffId, "ADD_MENU_ITEM", "bookings", bookingId,
-                    "Gọi thêm " + quantity + "x " + itemName + " cho đơn #" + bookingId + (merged ? " (cộng dồn)" : ""));
+            BigDecimal total = insertOrMergeExtraItemInTx(conn, bookingId, itemId, quantity, cleanNote, actorStaffId);
             return total;
         });
+    }
+
+    /** Goi nhieu mon cung luc kem tuy chon (option) trong 1 transaction. */
+    public int addExtraItemsBatchByStaff(int bookingId, int[] itemIds, int[] quantities, String[] optionNotes,
+                                         int actorStaffId) throws SQLException {
+        if (itemIds == null || quantities == null) return 0;
+        return DBContext.executeInTransaction(conn -> {
+            verifyServingBooking(conn, bookingId);
+            int added = 0;
+            for (int i = 0; i < itemIds.length && i < quantities.length; i++) {
+                int q = quantities[i];
+                if (itemIds[i] <= 0 || q <= 0) continue;
+                String note = optionNotes != null && i < optionNotes.length ? normalizeOptionNote(optionNotes[i]) : null;
+                insertOrMergeExtraItemInTx(conn, bookingId, itemIds[i], q, note, actorStaffId);
+                added++;
+            }
+            return added;
+        });
+    }
+
+    private static String normalizeOptionNote(String raw) {
+        if (raw == null) return null;
+        String t = raw.trim();
+        if (t.isEmpty()) return null;
+        return t.length() > 200 ? t.substring(0, 200) : t;
+    }
+
+    private BigDecimal insertOrMergeExtraItemInTx(Connection conn, int bookingId, int itemId, int quantity,
+                                                  String cleanNote, int actorStaffId) throws SQLException {
+        if (quantity < 1 || quantity > MAX_LINE_QTY) throw new IllegalArgumentException("Số lượng món không hợp lệ.");
+        BigDecimal unitPrice;
+        String itemName;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT [item_name], [unit_price] FROM [menu_items] WHERE [item_id] = ? AND [status] = 'AVAILABLE'")) {
+            ps.setInt(1, itemId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new IllegalArgumentException("Món ăn không tồn tại hoặc đang hết hàng.");
+                itemName = rs.getNString("item_name");
+                unitPrice = getBigDecimalOrZero(rs, "unit_price");
+            }
+        }
+        int menuOrderId = ensureBookingHasMenuOrder(conn, bookingId);
+        boolean merged = upsertExtraItem(conn, menuOrderId, itemId, quantity, unitPrice, itemName, cleanNote);
+        BigDecimal total = recalculateMenuOrderAndSyncBill(conn, bookingId, menuOrderId);
+        String noteSuffix = cleanNote != null ? " [" + cleanNote + "]" : "";
+        insertProgressLog(conn, bookingId, "MENU_EXTRA_ADDED",
+                "Nhân viên gọi thêm " + quantity + "x " + itemName + noteSuffix + " tại bàn"
+                        + (merged ? " (cộng dồn vào món chưa lên bếp)." : "."));
+        logStaffAudit(conn, actorStaffId, "ADD_MENU_ITEM", "bookings", bookingId,
+                "Gọi thêm " + quantity + "x " + itemName + noteSuffix + " cho đơn #" + bookingId + (merged ? " (cộng dồn)" : ""));
+        return total;
     }
 
     /** So phan toi da cua 1 dong mon goi them. */
@@ -1570,25 +1642,32 @@ public class MenuComboDAO extends BaseDAO {
 
     /**
      * Goi trung mon (chuan iPOS): neu trong cung phieu goi mon da co dong cung mon, la mon goi them,
-     * CHUA len bep (PENDING) va cung don gia -> cong don so luong vao dong do. Neu bep da lam dong cu
-     * (prep_status <> PENDING) hoac chua co -> them dong moi de bep biet can lam them phan moi.
+     * CHUA len bep (PENDING), cung don gia va cung ghi chu tuy chon -> cong don so luong vao dong do.
      * @return true neu da cong don vao dong cu
      */
     private static boolean upsertExtraItem(Connection conn, int menuOrderId, int itemId, int quantity,
                                            BigDecimal unitPrice, String itemName) throws SQLException {
+        return upsertExtraItem(conn, menuOrderId, itemId, quantity, unitPrice, itemName, null);
+    }
+
+    private static boolean upsertExtraItem(Connection conn, int menuOrderId, int itemId, int quantity,
+                                           BigDecimal unitPrice, String itemName, String optionNote) throws SQLException {
         if (quantity < 1 || quantity > MAX_LINE_QTY) throw new IllegalArgumentException("Số lượng món không hợp lệ.");
         Integer detailId = null;
         int oldQty = 0;
+        String noteKey = optionNote == null ? "" : optionNote;
         try (PreparedStatement ps = conn.prepareStatement("""
                 SELECT TOP 1 [menu_item_detail_id], [quantity]
                 FROM [booking_menu_item_details] WITH (UPDLOCK, HOLDLOCK)
                 WHERE [menu_order_id] = ? AND [item_id] = ? AND [item_source] = 'EXTRA_ITEM'
                   AND [prep_status] = 'PENDING' AND [unit_price] = ?
+                  AND ISNULL([option_note], N'') = ?
                 ORDER BY [menu_item_detail_id] DESC
                 """)) {
             ps.setInt(1, menuOrderId);
             ps.setInt(2, itemId);
             ps.setBigDecimal(3, unitPrice);
+            ps.setNString(4, noteKey);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     detailId = rs.getInt("menu_item_detail_id");
@@ -1611,13 +1690,14 @@ public class MenuComboDAO extends BaseDAO {
         }
         try (PreparedStatement ps = conn.prepareStatement("""
                 INSERT INTO [booking_menu_item_details]
-                    ([menu_order_id], [item_id], [quantity], [unit_price], [item_source], [prep_status])
-                VALUES (?, ?, ?, ?, 'EXTRA_ITEM', 'PENDING')
+                    ([menu_order_id], [item_id], [quantity], [unit_price], [item_source], [prep_status], [option_note])
+                VALUES (?, ?, ?, ?, 'EXTRA_ITEM', 'PENDING', ?)
                 """)) {
             ps.setInt(1, menuOrderId);
             ps.setInt(2, itemId);
             ps.setInt(3, quantity);
             ps.setBigDecimal(4, unitPrice);
+            setNullableNString(ps, 5, optionNote);
             ps.executeUpdate();
         }
         return false;
@@ -2109,19 +2189,20 @@ public class MenuComboDAO extends BaseDAO {
         CoupleCombo combo = null;
 
         if (draft.getComboId() != null) {
-            String comboSql = "SELECT * FROM [couple_combos] WHERE [combo_id] = ?";
+            String comboSql = "SELECT * FROM [couple_combos] WHERE [combo_id] = ? AND [status] = 'ACTIVE'";
             try (PreparedStatement ps = conn.prepareStatement(comboSql)) {
                 ps.setInt(1, draft.getComboId());
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        combo = new CoupleCombo();
-                        combo.setComboId(rs.getInt("combo_id"));
-                        combo.setComboPrice(getBigDecimalOrZero(rs, "combo_price"));
-                        combo.setPromotionalPrice(rs.getBigDecimal("promotional_price"));
-                        combo.setPromoStartDate(getLocalDate(rs, "promo_start_date"));
-                        combo.setPromoEndDate(getLocalDate(rs, "promo_end_date"));
-                        totalMenuCost = totalMenuCost.add(combo.getEffectivePrice());
+                    if (!rs.next()) {
+                        throw new IllegalArgumentException("Combo đã chọn hiện đã ngừng phục vụ, vui lòng chọn combo khác.");
                     }
+                    combo = new CoupleCombo();
+                    combo.setComboId(rs.getInt("combo_id"));
+                    combo.setComboPrice(getBigDecimalOrZero(rs, "combo_price"));
+                    combo.setPromotionalPrice(rs.getBigDecimal("promotional_price"));
+                    combo.setPromoStartDate(getLocalDate(rs, "promo_start_date"));
+                    combo.setPromoEndDate(getLocalDate(rs, "promo_end_date"));
+                    totalMenuCost = totalMenuCost.add(combo.getEffectivePrice());
                 }
             }
         }
@@ -2286,7 +2367,7 @@ public class MenuComboDAO extends BaseDAO {
             in.append("?");
         }
         String sql = """
-                SELECT cd.*, m.[item_name], m.[category], m.[unit_price], m.[status] AS item_status, m.[allergen_ingredients]
+                SELECT cd.*, m.[item_name], m.[category], m.[unit_price], m.[status] AS item_status, m.[allergen_ingredients], m.[image_url]
                 FROM [combo_details] cd
                 INNER JOIN [menu_items] m ON cd.[item_id] = m.[item_id]
                 WHERE cd.[combo_id] IN (""" + in + ") ORDER BY cd.[combo_detail_id] ASC";
@@ -2306,6 +2387,7 @@ public class MenuComboDAO extends BaseDAO {
                     d.setItemUnitPrice(getBigDecimalOrZero(rs, "unit_price"));
                     d.setItemStatus(rs.getNString("item_status"));
                     d.setAllergenIngredients(rs.getNString("allergen_ingredients"));
+                    d.setItemImageUrl(rs.getNString("image_url"));
                     CoupleCombo owner = byId.get(d.getComboId());
                     if (owner != null) owner.getDetails().add(d);
                 }

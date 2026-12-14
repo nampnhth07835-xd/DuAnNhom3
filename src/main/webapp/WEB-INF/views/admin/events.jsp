@@ -24,13 +24,14 @@
                         <input id="evDate" name="bookingDate" type="date" class="form-control" value="<c:out value='${bookingDateFilter}'/>">
                     </div>
                     <div>
-                        <label class="form-label" for="evStatus">Trạng thái đơn</label>
+                        <label class="form-label" for="evStatus">Trạng thái điều phối</label>
                         <select id="evStatus" name="status" class="form-select">
-                            <option value="">Đang hoạt động (trừ hủy)</option>
-                            <option value="PENDING" ${statusFilter == 'PENDING' ? 'selected' : ''}>Chờ xác nhận</option>
-                            <option value="CONFIRMED" ${statusFilter == 'CONFIRMED' ? 'selected' : ''}>Đã xác nhận</option>
+                            <option value="">Sẵn sàng phân công (đã cọc / đang phục vụ)</option>
+                            <option value="CONFIRMED" ${statusFilter == 'CONFIRMED' ? 'selected' : ''}>Đã xác nhận (đủ cọc)</option>
                             <option value="ARRIVED" ${statusFilter == 'ARRIVED' ? 'selected' : ''}>Đang phục vụ</option>
-                            <option value="COMPLETED" ${statusFilter == 'COMPLETED' ? 'selected' : ''}>Hoàn tất</option>
+                            <option value="PENDING" ${statusFilter == 'PENDING' ? 'selected' : ''}>Chờ đặt cọc / chờ xác nhận</option>
+                            <option value="COMPLETED" ${statusFilter == 'COMPLETED' ? 'selected' : ''}>Đã hoàn tất</option>
+                            <option value="ALL" ${statusFilter == 'ALL' ? 'selected' : ''}>Tất cả (trừ hủy)</option>
                         </select>
                     </div>
                     <div style="display: flex; gap: 8px;">
@@ -88,9 +89,18 @@
                                             </div>
                                         </td>
                                         <td>
-                                            <span class="badge ${ev.staffCount > 0 ? 'badge-primary' : 'badge-warning'}">
-                                                <i class="fa-solid fa-user-check"></i> ${ev.staffCount} nhân sự
-                                            </span>
+                                            <c:choose>
+                                                <c:when test="${ev.awaitingDeposit}">
+                                                    <span class="badge badge-warning" title="Chờ khách đặt cọc trước khi phân công nhân viên">
+                                                        <i class="fa-solid fa-hourglass-half"></i> Chờ đặt cọc
+                                                    </span>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <span class="badge ${ev.staffCount > 0 ? 'badge-primary' : 'badge-warning'}">
+                                                        <i class="fa-solid fa-user-check"></i> ${ev.staffCount} nhân sự
+                                                    </span>
+                                                </c:otherwise>
+                                            </c:choose>
                                         </td>
                                         <td style="min-width: 160px;">
                                             <div class="flex-between" style="font-size: 0.8rem; margin-bottom: 4px;">

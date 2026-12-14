@@ -90,13 +90,10 @@
                 </div>
                 <div class="card-body">
                     <div class="ck-legend">
-                        <span class="badge badge-success">Trống ${countFree}</span>
-                        <span class="badge" style="background: #DBEAFE; color: #1E40AF;">Khách đang ngồi ${countOccupied}</span>
-                        <span class="badge badge-primary">Đã đặt ${countBooked}</span>
-                        <span class="badge badge-warning">Chờ cọc / xác nhận ${countPending}</span>
-                        <span class="badge" style="background: #FEF9C3; color: #854D0E;">Đang dọn ${empty countCleaning ? 0 : countCleaning}</span>
-                        <span class="badge" style="background: #FBEFF3; color: #7B1E3B; border: 1px dashed #7B1E3B;" title="Bàn còn trống lúc này nhưng đã có đơn trong 24 giờ tới">Có đơn sắp tới ${countUpcoming}</span>
-                        <span class="text-muted" style="font-size: 0.82rem;">/ ${countTables} bàn<c:if test="${not empty slotName}"> · ca <c:out value="${slotName}"/></c:if></span>
+                        <span class="badge" style="background: #FBEFF3; color: #7B1E3B; border: 1px solid #E8C5D0;">
+                            <i class="fa-solid fa-door-open"></i> Đơn sắp đến ${fn:length(arrivals)}
+                        </span>
+                        <span class="text-muted" style="font-size: 0.82rem;">Tổng ${countTables} bàn · Bấm thẻ bàn để check-in</span>
                     </div>
                     <div id="staffFloorMap"></div>
                 </div>
@@ -104,7 +101,7 @@
             <div class="card ck-panel">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chair"></i> Thông tin bàn</h3></div>
                 <div class="card-body" id="fmPanel">
-                    <p class="text-muted mb-0">Bấm vào một thẻ bàn để xem khách, check-in, đổi bàn, lên món, thanh toán. Kéo thẻ bàn thả vào bàn có đơn để gộp hóa đơn. Đặt bàn mới (chọn bàn trên lưới bàn / dòng thời gian): bấm <strong>Đặt bàn cho khách</strong>.</p>
+                    <p class="text-muted mb-0">Chọn bàn trên sơ đồ để xem thông tin và check-in khách.</p>
                 </div>
             </div>
         </div>
@@ -210,7 +207,7 @@
     .ck-search { flex: 1 1 420px; max-width: 640px; }
     .ck-search-row { display: flex; gap: 8px; }
     .ck-search-row .form-control { flex: 1; font-size: 1rem; }
-    .ck-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+    .ck-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
     .ck-panel { position: sticky; top: 80px; }
     .ck-map-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     .ck-map-form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
@@ -234,7 +231,7 @@
     @media (max-width: 1100px) { .ck-layout { grid-template-columns: 1fr; } .ck-panel { position: static; } }
 </style>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261214a"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261214e"></script>
 <script>
 (function () {
     const CTX = '${ctx}';
@@ -263,7 +260,7 @@
         const list = CHECKIN_TABLES[b.bookingId] || [];
         const others = list.filter(x => !x.current);
         if (b.extra || others.length === 0) return '';
-        let s = '<select name="targetTableId" class="form-select ck-table-select" style="max-width: none;" title="Bàn xếp cho khách">'
+        let s = '<select name="targetTableId" class="form-select ck-table-select" title="Bàn xếp cho khách">'
             + '<option value="' + esc((list.find(x => x.current) || {}).tableId || tableId) + '" data-table="' + esc(tableNumber) + '" data-current="1" selected>Bàn ' + esc(tableNumber) + ' (bàn đã đặt)</option>'
             + '<optgroup label="Đổi sang bàn trống khác">';
         others.forEach(x => {
@@ -295,7 +292,7 @@
                 + row('Còn phải trả', vnd(b.remaining));
             const canCheckin = IS_TODAY && !b.awaitingDeposit && (b.status === 'CONFIRMED' || b.status === 'PENDING');
             if (canCheckin) {
-                html += '<form method="post" action="' + LIST + '" class="mt-2" style="display: grid; gap: 6px;"'
+                html += '<form method="post" action="' + LIST + '" class="mt-2" style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px;"'
                     + ' data-checkin-guest="' + esc(b.bookerName) + '" data-checkin-code="' + esc(b.bookingCode) + '" data-checkin-table="' + esc(t.tableNumber) + '"'
                     + ' data-confirm="' + esc('Check-in khách ' + b.bookerName + ' vào Bàn ' + t.tableNumber + ' (đơn ' + b.bookingCode + ')?') + '">'
                     + hidden('action', 'updateStatus') + hidden('bookingId', b.bookingId) + hidden('bookingStatus', 'ARRIVED')
@@ -305,12 +302,12 @@
                     + '<button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-check"></i> Check-in khách vào bàn</button>'
                     + '</form>';
             }
-            html += '<div style="display: grid; gap: 6px; margin-top: 8px;">';
+            html += '<div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 8px;">';
             if (b.status === 'ARRIVED' && !b.extra) {
                 // Doi ban nhanh cho khach dang ngoi (ban cu chuyen sang "Dang don")
                 const free = (DATA.tables || []).filter(x => (x.mapStatus === 'AVAILABLE') && String(x.tableId) !== String(t.tableId));
                 if (free.length) {
-                    html += '<form method="post" action="' + LIST + '" style="display: grid; grid-template-columns: 1fr auto; gap: 6px;"'
+                    html += '<form method="post" action="' + LIST + '" class="fm-inline-row" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px;"'
                         + ' data-confirm="' + esc('Chuyển khách ' + b.bookerName + ' (đơn ' + b.bookingCode + ') từ Bàn ' + t.tableNumber + ' sang bàn đã chọn? Bàn ' + t.tableNumber + ' sẽ chuyển sang Đang dọn.') + '">'
                         + hidden('action', 'moveTable') + hidden('bookingId', b.bookingId)
                         + hidden('returnTo', 'floormap') + hidden('mapDate', MAP_DATE) + hidden('mapTime', POST_TIME)
@@ -400,19 +397,16 @@
     // Gio chay theo thoi gian thuc: dong ho tang tung phut theo gio may chu, het phut thi tai lai so do de cap nhat trang thai ban
     if (MAP_LIVE) {
         const clock = document.getElementById('ckMapClock');
-        const timeInput = document.getElementById('ckMapTime');
         const parts = MAP_TIME.split(':');
         const baseMin = Number(parts[0]) * 60 + Number(parts[1]);
         const t0 = Date.now() - ${empty serverSec ? 0 : serverSec} * 1000;
         let shown = baseMin;
-        let edited = false;
         // Trang co the duoc thay noi dung ma khong tai lai: chi gan 1 lan cac su kien cua document
         window.__ckDirty = false;
-        if (timeInput) timeInput.addEventListener('input', function () { edited = true; });
         if (!window.__ckInputBound) {
             window.__ckInputBound = true;
             document.addEventListener('input', function (e) {
-                if (e.target && e.target.id !== 'ckMapTime' && e.target.closest && e.target.closest('form')) window.__ckDirty = true;
+                if (e.target && e.target.closest && e.target.closest('form')) window.__ckDirty = true;
             }, true);
         }
 
@@ -423,7 +417,7 @@
             const idleSearch = a && a.id === 'ckKeyword' && !a.value;
             if (a && !idleSearch && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT'
                 || (a.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|reset)$/i.test(a.type)))) return true;
-            if (window.__ckDirty || edited) return true;
+            if (window.__ckDirty) return true;
             if (document.querySelector('.modal-backdrop.open, .ux-pop, .dropdown-menu.open, [data-live-busy], .live-update-pill')) return true;
             const sel = window.getSelection && String(window.getSelection());
             return !!(sel && sel.length);
@@ -442,10 +436,7 @@
             if (m !== shown) {
                 shown = m;
                 stale = true;
-                if (m < 1440) {
-                    if (clock) clock.textContent = hm(m);
-                    if (timeInput && !edited && document.activeElement !== timeInput) timeInput.value = hm(m);
-                }
+                if (m < 1440 && clock) clock.textContent = hm(m);
             }
             // Dang nhap lieu / mo hop thoai -> cho xong roi moi tai lai
             if (!stale || document.hidden || busy()) return;

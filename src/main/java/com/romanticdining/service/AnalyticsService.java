@@ -169,6 +169,36 @@ public class AnalyticsService {
         return list;
     }
 
+    /** Doanh thu & luot khach theo Gio / Ngay / Thu cho Bieu do Tong quan; neu chon 1 ngay -> Theo ngay & Theo thu tu lay 7 ngay ket thuc tai ngay do. */
+    public Map<String, Object> getBusinessPictureCharts(Integer restaurantId, LocalDate from, LocalDate to,
+                                                        String channel, String status) throws SQLException {
+        LocalDate today = LocalDate.now();
+        boolean allTime = (from == null && to == null);
+        LocalDate hf = allTime ? today.minusDays(89) : (from != null ? from : to);
+        LocalDate ht = allTime ? today : (to != null ? to : from);
+        if (ht.isBefore(hf)) { LocalDate tmp = hf; hf = ht; ht = tmp; }
+        boolean singleDay = !allTime && hf.equals(ht);
+        LocalDate rf = allTime ? LocalDate.of(2020, 1, 1) : (singleDay ? ht.minusDays(6) : hf);
+        LocalDate rt = ht;
+        Map<String, List<Map<String, Object>>> series = dao.findBusinessPictureSeries(
+                restaurantId, hf, ht, rf, rt, channel, status);
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.putAll(series);
+        java.time.format.DateTimeFormatter dmy = java.time.format.DateTimeFormatter.ofPattern("dd/MM");
+        out.put("hourRangeLabel", allTime ? "90 ngày gần nhất" : (singleDay ? (hf.equals(today) ? "Hôm nay" : hf.format(dmy)) : hf.format(dmy) + " – " + ht.format(dmy)));
+        out.put("dayRangeLabel", allTime ? "Toàn bộ thời gian" : (singleDay ? "7 ngày qua" : hf.format(dmy) + " – " + ht.format(dmy)));
+        return out;
+    }
+
+    public Map<String, Object> getPeriodSummary(Integer restaurantId, LocalDate from, LocalDate toExclusive,
+                                                String channel, String status) throws SQLException {
+        return dao.findPeriodSummary(restaurantId, from, toExclusive, channel, status);
+    }
+
+    public Map<String, Object> getLiveFloorOccupancy(Integer restaurantId) throws SQLException {
+        return dao.findLiveFloorOccupancy(restaurantId);
+    }
+
     /** Xu huong dat theo gio (gio den) trong khoang ngay; khong chon khoang -> 90 ngay gan nhat. */
     public List<Map<String, Object>> getBookingsByHour(Integer restaurantId, LocalDate from, LocalDate to,
                                                        String channel, String status) throws SQLException {

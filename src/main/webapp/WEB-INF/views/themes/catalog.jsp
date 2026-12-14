@@ -1,7 +1,8 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
-<%@ include file="/WEB-INF/views/layout/head.jspf" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%@ include file="/WEB-INF\views\layout\head.jspf" %>
 <body>
 <%@ include file="/WEB-INF/views/layout/header.jspf" %>
 
@@ -91,19 +92,34 @@
             <c:otherwise>
                 <div class="grid grid-3 mb-3">
                     <c:forEach var="t" items="${themes}">
-                        <div class="card card-hover" style="display: flex; flex-direction: column; border-width: 2px; border-color: ${draft.themeId == t.themeId ? 'var(--color-primary)' : 'var(--color-border)'};">
-                            <div style="height: 175px; background: #880E4F; position: relative; overflow: hidden;">
-                                <c:if test="${not empty t.coverImageUrl}">
-                                    <img src="${ctx}${t.coverImageUrl}" alt="<c:out value='${t.themeName}'/>"
-                                         style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none';">
-                                </c:if>
+                        <c:set var="tImg" value="${t.coverImageUrl}"/>
+                        <c:if test="${not empty tImg and not fn:startsWith(tImg, 'http') and not fn:startsWith(tImg, '//')}">
+                            <c:set var="tImg" value="${ctx}${tImg}"/>
+                        </c:if>
+                        <c:set var="isPickedTheme" value="${draft.themeId == t.themeId}"/>
+                        <div class="card card-hover hover-pick-card" style="overflow: hidden; display: flex; flex-direction: column; border-width: 2px; border-color: ${isPickedTheme ? 'var(--color-primary)' : 'var(--color-border)'};">
+                            <div style="height: 185px; background: #FAF5F6; position: relative; overflow: hidden; cursor: pointer;"
+                                 onclick="openThemeGalleryModal('${t.themeId}')" title="Bấm để xem ảnh mẫu chủ đề">
+                                <c:choose>
+                                    <c:when test="${not empty tImg}">
+                                        <img src="${tImg}" alt="<c:out value='${t.themeName}'/>"
+                                             style="width: 100%; height: 100%; object-fit: cover; display: block;"
+                                             onerror="this.parentElement.innerHTML='<div class=\'img-placeholder\'><i class=\'fa-solid fa-palette\'></i><span>Chưa có ảnh chủ đề</span></div>';">
+                                    </c:when>
+                                    <c:otherwise>
+                                        <div class="img-placeholder"><i class="fa-solid fa-palette"></i><span>Chưa có ảnh chủ đề</span></div>
+                                    </c:otherwise>
+                                </c:choose>
                                 <span class="badge badge-gold" style="position: absolute; top: 10px; left: 10px;">
                                     <c:out value="${t.categoryLabel}"/>
                                 </span>
-                                <span class="badge badge-neutral" style="position: absolute; top: 10px; right: 10px;">
+                                <button type="button" class="badge badge-neutral"
+                                        style="position: absolute; top: 10px; right: 10px; border: 1px solid rgba(255,255,255,0.65); background: rgba(255,255,255,0.92); color: #2B1B21; cursor: pointer;"
+                                        onclick="event.stopPropagation(); openThemeGalleryModal('${t.themeId}')"
+                                        title="Xem bộ ảnh mẫu">
                                     <i class="fa-regular fa-images"></i> ${t.gallery.size()} ảnh mẫu
-                                </span>
-                                <c:if test="${draft.themeId == t.themeId}">
+                                </button>
+                                <c:if test="${isPickedTheme}">
                                     <span class="badge badge-success" style="position: absolute; bottom: 10px; left: 10px;">
                                         <i class="fa-solid fa-check"></i> Đang chọn
                                     </span>
@@ -112,9 +128,9 @@
 
                             <div class="card-body" style="display: flex; flex-direction: column; flex: 1;">
                                 <div class="flex-between mb-1">
-                                    <h3 class="mb-0" style="font-size: 1.12rem;"><c:out value="${t.themeName}"/></h3>
+                                    <h3 class="mb-0" style="font-size: 1.1rem;"><c:out value="${t.themeName}"/></h3>
                                 </div>
-                                <p class="text-muted" style="font-size: 0.85rem; margin: 8px 0 12px; flex: 1;">
+                                <p class="text-muted" style="font-size: 0.84rem; margin: 6px 0 12px; flex: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
                                     <c:out value="${t.description}"/>
                                 </p>
 
@@ -125,40 +141,56 @@
 
                                     <div class="form-group mb-2">
                                         <label class="form-label" style="font-size: 0.78rem; margin-bottom: 4px;">
-                                            Màu sắc trang trí theo chủ đề:
+                                            Tông màu trang trí:
                                         </label>
-                                        <select name="themeColorTone" class="form-select" style="padding: 6px 10px; font-size: 0.84rem;">
-                                            <c:if test="${not empty t.defaultColorTone}">
-                                                <option value="<c:out value='${t.defaultColorTone}'/>" selected>
-                                                    <c:out value="${t.defaultColorTone}"/> (Mặc định)
+                                        <c:set var="selectedTone" value="${isPickedTheme and not empty draft.themeColorTone ? draft.themeColorTone : t.defaultColorTone}"/>
+                                        <c:set var="seenTones" value="|"/>
+                                        <select name="themeColorTone" class="form-select" style="padding: 6px 10px; font-size: 0.83rem;">
+                                            <c:if test="${not empty selectedTone}">
+                                                <c:set var="seenTones" value="${seenTones}${fn:toLowerCase(selectedTone)}|"/>
+                                                <option value="<c:out value='${selectedTone}'/>" selected>
+                                                    <c:out value="${selectedTone}"/><c:if test="${selectedTone == t.defaultColorTone}"> (Mặc định)</c:if>
                                                 </option>
                                             </c:if>
+                                            <c:if test="${not empty t.defaultColorTone and not fn:contains(seenTones, '|'.concat(fn:toLowerCase(t.defaultColorTone)).concat('|'))}">
+                                                <c:set var="seenTones" value="${seenTones}${fn:toLowerCase(t.defaultColorTone)}|"/>
+                                                <option value="<c:out value='${t.defaultColorTone}'/>"><c:out value="${t.defaultColorTone}"/> (Mặc định)</option>
+                                            </c:if>
                                             <c:forEach var="g" items="${t.gallery}">
-                                                <c:if test="${not empty g.colorTone and g.colorTone != t.defaultColorTone}">
+                                                <c:if test="${not empty g.colorTone and not fn:contains(seenTones, '|'.concat(fn:toLowerCase(g.colorTone)).concat('|'))}">
+                                                    <c:set var="seenTones" value="${seenTones}${fn:toLowerCase(g.colorTone)}|"/>
                                                     <option value="<c:out value='${g.colorTone}'/>"><c:out value="${g.colorTone}"/></option>
                                                 </c:if>
                                             </c:forEach>
-                                            <option value="Đỏ hoa hồng &amp; Vàng ấm">Đỏ hoa hồng &amp; vàng ấm</option>
-                                            <option value="Hồng Pastel &amp; Trắng kem">Hồng pastel &amp; trắng kem</option>
-                                            <option value="Trắng ngọc trai &amp; Vàng Champagne">Trắng ngọc trai &amp; vàng Champagne</option>
+                                            <c:forEach var="preset" items="${fn:split('Đỏ hoa hồng & Vàng ấm|Hồng Pastel & Trắng kem|Trắng ngọc trai & Vàng Champagne', '|')}">
+                                                <c:if test="${not fn:contains(seenTones, '|'.concat(fn:toLowerCase(preset)).concat('|'))}">
+                                                    <c:set var="seenTones" value="${seenTones}${fn:toLowerCase(preset)}|"/>
+                                                    <option value="<c:out value='${preset}'/>"><c:out value="${preset}"/></option>
+                                                </c:if>
+                                            </c:forEach>
                                         </select>
                                     </div>
 
-                                    <div class="flex-between mb-2">
-                                        <span class="text-muted" style="font-size: 0.82rem;">Chi phí chủ đề:</span>
-                                        <strong style="color: var(--color-primary); font-size: 1.08rem;">
-                                            <fmt:formatNumber value="${t.basePrice}" type="number" groupingUsed="true"/> đ
-                                        </strong>
-                                    </div>
-
-                                    <div class="flex gap-sm mb-2">
-                                        <button type="button" class="btn btn-outline btn-sm" style="flex: 1;"
-                                                onclick="openThemeGalleryModal('${t.themeId}')">
-                                            <i class="fa-regular fa-images"></i> Xem ảnh mẫu
-                                        </button>
-                                        <button type="submit" name="nextStep" value="decor" class="btn btn-primary btn-sm" style="flex: 1;">
-                                            <i class="fa-solid fa-check"></i> Chọn &amp; trang trí &rarr;
-                                        </button>
+                                    <div class="card-footer-cta">
+                                        <div>
+                                            <span class="text-muted" style="font-size: 0.74rem; display: block;">Chi phí chủ đề</span>
+                                            <strong style="color: var(--color-primary); font-size: 1.05rem;">
+                                                <fmt:formatNumber value="${t.basePrice}" type="number" groupingUsed="true"/> đ
+                                            </strong>
+                                        </div>
+                                        <c:choose>
+                                            <c:when test="${isPickedTheme}">
+                                                <div class="flex gap-sm">
+                                                    <button type="submit" class="btn btn-outline btn-sm" title="Lưu thay đổi tông màu">Cập nhật màu</button>
+                                                    <a href="${ctx}/decor" class="btn btn-primary btn-sm">Sang trang trí &rarr;</a>
+                                                </div>
+                                            </c:when>
+                                            <c:otherwise>
+                                                <button type="submit" name="nextStep" value="decor" class="btn btn-primary btn-sm btn-quick-pick">
+                                                    <i class="fa-solid fa-plus"></i> Chọn chủ đề
+                                                </button>
+                                            </c:otherwise>
+                                        </c:choose>
                                     </div>
                                 </form>
                             </div>
@@ -171,8 +203,12 @@
                              data-theme-price="<fmt:formatNumber value='${t.basePrice}' type='number' groupingUsed='true'/> đ"
                              data-theme-desc="<c:out value='${t.description}'/>">
                             <c:forEach var="g" items="${t.gallery}">
+                                <c:set var="gImg" value="${g.imageUrl}"/>
+                                <c:if test="${not empty gImg and not fn:startsWith(gImg, 'http') and not fn:startsWith(gImg, '//')}">
+                                    <c:set var="gImg" value="${ctx}${gImg}"/>
+                                </c:if>
                                 <span class="g-item"
-                                      data-url="${ctx}${g.imageUrl}"
+                                      data-url="<c:out value='${gImg}'/>"
                                       data-tone="<c:out value='${not empty g.colorTone ? g.colorTone : t.defaultColorTone}'/>"
                                       data-caption="<c:out value='${not empty g.caption ? g.caption : t.themeName}'/>"></span>
                             </c:forEach>

@@ -166,12 +166,25 @@
         if (data.freeStayHours) FREE_STAY_MIN = Number(data.freeStayHours) * 60;
         var floors, areasById;
 
+        function isIncoming(t) {
+            return !!((t.booking && (t.booking.status === 'CONFIRMED' || t.booking.status === 'PENDING')) || t.upcoming);
+        }
+
         function prepare() {
             floors = floorList(data);
             areasById = areaIndex(data);
             if (!state.floor || !floors.some(function (f) { return f.floor === state.floor; })) {
                 var sel = (data.tables || []).filter(function (t) { return String(t.tableId) === state.selectedTableId; })[0];
-                state.floor = sel ? floorOf(sel) : floors[0].floor;
+                if (sel) {
+                    state.floor = floorOf(sel);
+                } else if (options.checkinMode) {
+                    var withInc = floors.filter(function (f) {
+                        return (data.tables || []).some(function (t) { return floorOf(t) === f.floor && isIncoming(t); });
+                    })[0];
+                    state.floor = withInc ? withInc.floor : floors[0].floor;
+                } else {
+                    state.floor = floors[0].floor;
+                }
             }
         }
         prepare();
@@ -217,21 +230,53 @@
         }
 
         var checkin = staff && !!options.checkinMode;
-        if (staff) {
+        var compact = !!options.compactToolbar;
+        if (staff && !checkin) {
             var search = document.createElement('input');
             search.type = 'search';
             search.className = 'lfm-search';
             search.placeholder = 'Tìm số bàn, tên khách, SĐT...';
             search.setAttribute('aria-label', 'Tìm nhanh bàn');
             search.addEventListener('input', function () { state.query = search.value.trim(); draw(); });
-            if (!checkin) tools.appendChild(search); // quay check-in da co o "Khach den quay" phia tren
-            tools.appendChild(makeSelect(checkin ? [{ key: 'ACTIVE', label: 'Bàn có đơn hôm nay' }].concat(STATUS_FILTERS.map(function (f) { return f.key === 'ALL' ? { key: 'ALL', label: 'Tất cả bàn (cả bàn trống)' } : f; })) : STATUS_FILTERS, state.status, function (v) { state.status = v; draw(); }, 'fa-solid fa-filter', 'Lọc trạng thái'));
-            tools.appendChild(makeSelect(SIZE_FILTERS, state.size, function (v) { state.size = v; draw(); }, 'fa-solid fa-chair', 'Lọc loại bàn'));
-            tools.appendChild(makeSelect(FONT_SCALES, state.fontScale, function (v) {
-                state.fontScale = parseFloat(v) || 1;
-                store('lfmFontScale', String(state.fontScale));
-                applyFont();
-            }, 'fa-solid fa-text-height', 'Cỡ chữ'));
+            tools.appendChild(search);
+            if (!compact) {
+                var filterWrap = h('div', 'lfm-filter-wrap');
+                var filterBtn = h('button', 'lfm-filter-btn');
+                filterBtn.type = 'button';
+                filterBtn.innerHTML = '<i class="fa-solid fa-sliders"></i> <span>Bộ lọc</span>';
+                var filterPop = h('div', 'lfm-filter-pop');
+                filterPop.hidden = true;
+                function syncFilterBadge() {
+                    var cnt = (state.status !== 'ALL' ? 1 : 0) + (state.size !== 'ALL' ? 1 : 0) + (state.fontScale !== 1 ? 1 : 0);
+                    filterBtn.classList.toggle('is-dirty', cnt > 0);
+                    filterBtn.innerHTML = '<i class="fa-solid fa-sliders"></i> <span>Bộ lọc' + (cnt ? ' (' + cnt + ')' : '') + '</span>';
+                }
+                var r1 = h('div', 'lfm-filter-row', 'Trạng thái bàn');
+                r1.appendChild(makeSelect(STATUS_FILTERS, state.status, function (v) { state.status = v; syncFilterBadge(); draw(); }, 'fa-solid fa-filter', 'Lọc trạng thái'));
+                var r2 = h('div', 'lfm-filter-row', 'Loại bàn');
+                r2.appendChild(makeSelect(SIZE_FILTERS, state.size, function (v) { state.size = v; syncFilterBadge(); draw(); }, 'fa-solid fa-chair', 'Lọc loại bàn'));
+                var r3 = h('div', 'lfm-filter-row', 'Cỡ chữ hiển thị');
+                r3.appendChild(makeSelect(FONT_SCALES, state.fontScale, function (v) {
+                    state.fontScale = parseFloat(v) || 1;
+                    store('lfmFontScale', String(state.fontScale));
+                    applyFont();
+                    syncFilterBadge();
+                }, 'fa-solid fa-text-height', 'Cỡ chữ'));
+                filterPop.appendChild(r1);
+                filterPop.appendChild(r2);
+                filterPop.appendChild(r3);
+                filterBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    filterPop.hidden = !filterPop.hidden;
+                });
+                document.addEventListener('click', function (e) {
+                    if (!filterWrap.contains(e.target)) filterPop.hidden = true;
+                });
+                syncFilterBadge();
+                filterWrap.appendChild(filterBtn);
+                filterWrap.appendChild(filterPop);
+                tools.appendChild(filterWrap);
+            }
             var views = h('div', 'lfm-views');
             [['grid', 'fa-solid fa-table-cells-large', 'Lưới bàn'], ['timeline', 'fa-solid fa-chart-gantt', 'Dòng thời gian']].forEach(function (v) {
                 var b = h('button', 'lfm-view-btn');
@@ -242,7 +287,9 @@
                 b.addEventListener('click', function () { state.view = v[0]; store('lfmView', v[0]); draw(); });
                 views.appendChild(b);
             });
-            if (!checkin) tools.appendChild(views); // luoi ban / dong thoi gian de dat ban: o trang Dat ban cho khach
+            tools.appendChild(views);
+        } else if (checkin) {
+            tools.style.display = 'none';
         }
 
         function applyFont() {
@@ -251,9 +298,21 @@
         applyFont();
 
         /* ---------- loc ---------- */
+        function activeFeatKeys() {
+            return Object.keys(state.feats).filter(function (k) { return !!state.feats[k]; });
+        }
+        function prefScore(t) {
+            var n = 0;
+            if (state.feats.window && t.isWindowSide) n++;
+            if (state.feats.city && t.hasCityView) n++;
+            if (state.feats.curtain && t.hasCurtainDivider) n++;
+            if (state.feats.quiet && t.isQuietZone) n++;
+            return n;
+        }
         function matches(t) {
             var st = tableStatus(t);
             if (floorOf(t) !== state.floor) return false;
+            if (checkin) return isIncoming(t);
             if (state.area !== 'ALL' && String(t.areaId) !== String(state.area)) return false;
             if (state.size !== 'ALL' && sizeKey(t.capacity) !== state.size) return false;
             if (staff && state.status === 'ACTIVE') {
@@ -261,10 +320,8 @@
             } else if (staff && state.status !== 'ALL') {
                 if (state.status === 'BOOKED' ? (st !== 'BOOKED' && st !== 'HOLD') : st !== state.status) return false;
             }
-            if (state.feats.window && !t.isWindowSide) return false;
-            if (state.feats.city && !t.hasCityView) return false;
-            if (state.feats.curtain && !t.hasCurtainDivider) return false;
-            if (state.feats.quiet && !t.isQuietZone) return false;
+            var fk = activeFeatKeys();
+            if (fk.length > 0 && prefScore(t) === 0) return false;
             if (state.query) {
                 var q = norm(state.query);
                 var b = t.booking || {};
@@ -307,9 +364,14 @@
             floors.forEach(function (f) {
                 var b = h('button', 'lfm-tab' + (f.floor === state.floor ? ' is-active' : ''));
                 b.type = 'button';
-                var free = (data.tables || []).filter(function (t) { return floorOf(t) === f.floor && tableStatus(t) === 'AVAILABLE'; }).length;
                 b.appendChild(h('span', 'lfm-tab-name', f.name));
-                b.appendChild(h('em', 'lfm-tab-count' + (free ? '' : ' is-zero'), free + ' trống'));
+                if (checkin) {
+                    var inc = (data.tables || []).filter(function (t) { return floorOf(t) === f.floor && isIncoming(t); }).length;
+                    b.appendChild(h('em', 'lfm-tab-count' + (inc ? '' : ' is-zero'), inc ? (inc + ' đơn sắp đến') : '0 đơn'));
+                } else {
+                    var free = (data.tables || []).filter(function (t) { return floorOf(t) === f.floor && tableStatus(t) === 'AVAILABLE'; }).length;
+                    b.appendChild(h('em', 'lfm-tab-count' + (free ? '' : ' is-zero'), free + ' trống'));
+                }
                 b.setAttribute('aria-pressed', f.floor === state.floor ? 'true' : 'false');
                 b.addEventListener('click', function () { state.floor = f.floor; state.area = 'ALL'; draw(); });
                 floorTabs.appendChild(b);
@@ -330,7 +392,11 @@
 
         function areaStats(a) {
             var ts = (data.tables || []).filter(function (t) { return String(t.areaId) === String(a.areaId); });
-            return { total: ts.length, free: ts.filter(function (t) { return tableStatus(t) === 'AVAILABLE'; }).length };
+            return {
+                total: ts.length,
+                free: ts.filter(function (t) { return tableStatus(t) === 'AVAILABLE'; }).length,
+                incoming: ts.filter(isIncoming).length
+            };
         }
 
         function privacyText(a) {
@@ -341,6 +407,7 @@
 
         function drawAreaBar() {
             areaBar.innerHTML = '';
+            if (checkin) { areaBar.style.display = 'none'; return; }
             var list = floorAreas();
             if (staff) {
                 var all = h('button', 'lfm-chip' + (state.area === 'ALL' ? ' is-on' : ''), 'Tất cả khu vực');
@@ -630,23 +697,25 @@
         function drawGrid(list) {
             var wrap = h('div', 'lfm-grid-wrap');
             var groups = groupByArea(list);
-            if (!groups.length) wrap.appendChild(h('div', 'lfm-empty', state.status === 'ACTIVE'
-                ? 'Tầng này chưa có bàn nào có đơn hôm nay. Chọn "Tất cả bàn" ở ô lọc để xem cả bàn trống.'
-                : 'Không có bàn nào khớp bộ lọc.'));
+            if (!groups.length) wrap.appendChild(h('div', 'lfm-empty', checkin
+                ? 'Tầng này hiện không có bàn nào sắp đến để check-in.'
+                : (state.status === 'ACTIVE'
+                    ? 'Tầng này chưa có bàn nào có đơn hôm nay. Chọn "Tất cả bàn" ở ô lọc để xem cả bàn trống.'
+                    : 'Không có bàn nào khớp bộ lọc.')));
             groups.forEach(function (g) {
                 var sec = h('section', 'lfm-area-group');
                 var head = h('div', 'lfm-area-head');
                 head.appendChild(h('strong', null, g.area.areaName || 'Khu vực'));
                 head.appendChild(h('span', 'lfm-area-privacy-pill', privacyText(g.area)));
                 var s = areaStats(g.area);
-                head.appendChild(h('span', 'lfm-area-count', s.free + '/' + s.total + ' trống'));
+                head.appendChild(h('span', 'lfm-area-count', checkin ? (s.incoming + ' đơn sắp đến') : (s.free + '/' + s.total + ' trống')));
                 sec.appendChild(head);
                 var grid = h('div', 'lfm-grid');
                 g.tables.forEach(function (t) { grid.appendChild(staffCard(t)); });
                 sec.appendChild(grid);
                 wrap.appendChild(sec);
             });
-            if (staff && options.postUrl) {
+            if (staff && options.postUrl && !checkin) {
                 wrap.appendChild(h('div', 'lfm-hint', 'Mẹo: kéo thẻ bàn đang có khách / đã đặt thả vào bàn trống để đổi bàn, thả vào bàn có đơn khác để gộp chung hóa đơn.'
                     + (state.status === 'ACTIVE' ? ' Muốn kéo sang bàn trống: chọn "Tất cả bàn" ở ô lọc (hoặc dùng "Đổi sang bàn trống" trong khung Thông tin bàn).' : '')));
             }
@@ -663,8 +732,15 @@
                 if (!g) { g = { area: { areaId: t.areaId, areaName: t.areaName }, tables: [] }; byId[t.areaId] = g; groups.push(g); }
                 g.tables.push(t);
             });
+            var fk = activeFeatKeys();
             groups.forEach(function (g) {
-                g.tables.sort(function (a, b) { return String(a.tableNumber).localeCompare(String(b.tableNumber), 'vi', { numeric: true }); });
+                g.tables.sort(function (a, b) {
+                    if (!staff && fk.length) {
+                        var pa = prefScore(a), pb = prefScore(b);
+                        if (pa !== pb) return pb - pa;
+                    }
+                    return String(a.tableNumber).localeCompare(String(b.tableNumber), 'vi', { numeric: true });
+                });
             });
             return groups.filter(function (g) { return g.tables.length; });
         }
@@ -684,9 +760,10 @@
             });
             openMin = Math.floor(openMin / 60) * 60;
             closeMin = Math.ceil(closeMin / 60) * 60;
-            var span = closeMin - openMin;
-            var pxPerMin = 2;
-            var trackW = span * pxPerMin;
+            var span = Math.max(120, closeMin - openMin);
+            var availW = Math.max(760, (container.clientWidth || 980) - 126);
+            var pxPerMin = Math.max(1.35, Math.min(2.2, availW / span));
+            var trackW = Math.round(span * pxPerMin);
             var buffer = Number(data.bufferMinutes || 0);
 
             var wrap = h('div', 'lfm-tl-wrap');
@@ -696,17 +773,20 @@
             cb.checked = state.hideEmpty;
             cb.addEventListener('change', function () { state.hideEmpty = cb.checked; store('lfmHideEmpty', cb.checked ? '1' : '0'); draw(); });
             opts.appendChild(cb);
-            opts.appendChild(document.createTextNode(' Ẩn bàn không có lịch'));
+            opts.appendChild(document.createTextNode(' Ẩn bàn trống cả ngày'));
             var legend = h('span', 'lfm-tl-legend');
             ['OCCUPIED', 'BOOKED', 'PENDING', 'COMPLETED'].forEach(function (k) {
+                var item = h('span', 'lfm-tl-leg-item');
                 var i = h('i', 'lfm-dot');
                 i.style.background = STATUS[k].fill;
-                legend.appendChild(i);
-                legend.appendChild(document.createTextNode(' ' + STATUS[k].label + '  '));
+                item.appendChild(i);
+                item.appendChild(document.createTextNode(STATUS[k].label));
+                legend.appendChild(item);
             });
-            var hatch = h('i', 'lfm-dot lfm-dot-buffer');
-            legend.appendChild(hatch);
-            legend.appendChild(document.createTextNode(' Dọn bàn ' + buffer + 'p'));
+            var bufItem = h('span', 'lfm-tl-leg-item');
+            bufItem.appendChild(h('i', 'lfm-dot lfm-dot-buffer'));
+            bufItem.appendChild(document.createTextNode('Dọn ' + buffer + 'p'));
+            legend.appendChild(bufItem);
             var optRow = h('div', 'lfm-tl-options');
             optRow.appendChild(opts);
             optRow.appendChild(legend);
@@ -715,14 +795,16 @@
             var scroller = h('div', 'lfm-tl-scroll');
             var grid = h('div', 'lfm-tl');
             grid.style.setProperty('--tl-w', trackW + 'px');
+            grid.style.setProperty('--tl-hour-w', (60 * pxPerMin) + 'px');
 
             // Truc gio
             var axis = h('div', 'lfm-tl-row lfm-tl-axis');
             axis.appendChild(h('div', 'lfm-tl-label', 'Bàn'));
             var axisTrack = h('div', 'lfm-tl-track');
             for (var m = openMin; m <= closeMin; m += 60) {
-                var tick = h('span', 'lfm-tl-tick', hm(m));
-                tick.style.left = ((m - openMin) * pxPerMin) + 'px';
+                var isFirst = m === openMin, isLast = m + 60 > closeMin;
+                var tick = h('span', 'lfm-tl-tick' + (isFirst ? ' is-first' : (isLast ? ' is-last' : '')), hm(m));
+                tick.style.left = isFirst ? '4px' : (((m - openMin) * pxPerMin) + 'px');
                 axisTrack.appendChild(tick);
             }
             axis.appendChild(axisTrack);
@@ -743,7 +825,8 @@
                     return !state.hideEmpty || (t.schedule || []).some(function (s) { return s.status !== 'CANCELLED'; });
                 });
                 if (!tables.length) return;
-                var head = h('div', 'lfm-tl-group', (g.area.areaName || 'Khu vực') + ' · ' + privacyText(g.area));
+                var head = h('div', 'lfm-tl-group');
+                head.appendChild(h('span', null, (g.area.areaName || 'Khu vực') + ' · ' + privacyText(g.area)));
                 grid.appendChild(head);
                 tables.forEach(function (t) {
                     rows++;
@@ -767,11 +850,17 @@
                         var sMin = Math.max(openMin, s.startMin), eMin = Math.min(closeMin, s.endMin);
                         if (eMin <= openMin || sMin >= closeMin) return;
                         var bst = BOOKING_STATUS_MAP[s.status] || 'BOOKED';
+                        var barW = Math.max(24, Math.round((eMin - sMin) * pxPerMin));
                         var bar = h('div', 'lfm-tl-bar lfm-st-' + bst.toLowerCase() + (s.extra ? ' is-extra' : ''));
-                        bar.style.left = ((sMin - openMin) * pxPerMin) + 'px';
-                        bar.style.width = Math.max(18, (eMin - sMin) * pxPerMin) + 'px';
+                        bar.style.left = Math.round((sMin - openMin) * pxPerMin) + 'px';
+                        bar.style.width = barW + 'px';
                         bar.style.background = (STATUS[bst] || STATUS.BOOKED).fill;
-                        bar.textContent = (s.extra ? '🔗 ' : '') + s.bookingCode + ' · ' + (s.bookerName || '') + ' · ' + (s.time || '');
+                        var shortCode = String(s.bookingCode || '').replace(/^BK\d{8}-?/, '#');
+                        var topTxt = (s.extra ? '🔗 ' : '') + (barW >= 115 ? s.bookingCode : shortCode) + (s.time ? ' · ' + s.time : '');
+                        bar.appendChild(h('strong', null, topTxt));
+                        if (barW >= 75) {
+                            bar.appendChild(h('small', null, (s.bookerName || 'Khách') + ' · ' + (s.guestCount || 0) + 'K'));
+                        }
                         bar.title = s.bookingCode + ' · ' + (s.bookerName || '') + ' · ' + s.guestCount + ' khách · ' + (s.time || '')
                             + ' · ' + (STATUS[bst] || {}).label + (s.extra ? ' · bàn gộp' : '') + (s.nextDay ? ' · ngày mai' : '');
                         bar.addEventListener('click', function (e) {
@@ -893,7 +982,13 @@
             var info = h('div', 'lfm-gbody');
             var head = h('div', 'lfm-ghead');
             head.appendChild(h('strong', 'lfm-gname', 'Bàn ' + t.tableNumber));
-            if (isBest) head.appendChild(h('span', 'lfm-best', '★ Gợi ý'));
+            var fk = activeFeatKeys();
+            var ps = fk.length ? prefScore(t) : 0;
+            if (fk.length > 1 && ps > 0) {
+                head.appendChild(h('span', 'lfm-best', (ps >= fk.length ? '★ Đủ ' : 'Khớp ') + ps + '/' + fk.length));
+            } else if (isBest) {
+                head.appendChild(h('span', 'lfm-best', '★ Gợi ý'));
+            }
             info.appendChild(head);
             info.appendChild(h('div', 'lfm-garea', (t.areaName || 'Khu vực') + (t.floorName ? ' · ' + t.floorName : '')));
             if (t.viewDescription) {
@@ -953,8 +1048,10 @@
 
             var floorName = (floors.filter(function (f) { return f.floor === state.floor; })[0] || {}).name || '';
             var free = list.filter(function (t) { return tableStatus(t) === 'AVAILABLE' && !tooSmall(t); }).length;
-            summary.textContent = floorName + ': ' + list.length + ' bàn hiển thị, ' + free + ' bàn trống'
-                + (guestCount() ? ' đủ chỗ cho ' + guestCount() + ' khách' : '') + '.';
+            summary.textContent = checkin
+                ? (floorName + ': ' + list.length + ' đơn sắp đến cần check-in.')
+                : (floorName + ': ' + list.length + ' bàn hiển thị, ' + free + ' bàn trống'
+                    + (guestCount() ? ' đủ chỗ cho ' + guestCount() + ' khách' : '') + '.');
         }
 
         draw();

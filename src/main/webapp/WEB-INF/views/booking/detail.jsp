@@ -41,6 +41,9 @@
                     </a>
                 </c:if>
                 <c:if test="${booking.bookingStatus == 'PENDING' or booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED'}">
+                    <a href="${ctx}/menu#active-bookings-section" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-utensils"></i> Thêm món
+                    </a>
                     <a href="${ctx}/booking_cake_order/hien-thi?bookingId=${booking.bookingId}" class="btn btn-outline btn-sm">
                         <i class="fa-solid fa-cake-candles"></i> Thêm bánh
                     </a>
@@ -275,75 +278,24 @@
                     </div>
                 </div>
 
-                <!-- Online Payment Action Box (if modifiable & remaining > 0) -->
-                <c:if test="${booking.modifiable and not empty bill and bill.remainingAmount > 0}">
+                <!-- Online Payment Action Box (chi hien khi can dong coc online) -->
+                <c:if test="${booking.modifiable and not empty bill and booking.totalPaid < bill.depositAmount and bill.remainingAmount > 0}">
                     <div class="card">
-                        <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-wallet" style="color: var(--color-primary);"></i> Thanh toán trực tuyến</h3></div>
+                        <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-wallet" style="color: var(--color-primary);"></i> Thanh toán tiền cọc giữ bàn</h3></div>
                         <div class="card-body">
                             <form method="post" action="${ctx}/payments/process">
                                 <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                                <div class="form-group">
-                                    <label class="form-label">Khoản thanh toán</label>
-                                    <select id="onlinePaymentType" name="paymentType" class="form-select">
-                                        <c:if test="${booking.totalPaid < bill.depositAmount}">
-                                            <option value="DEPOSIT">Thanh toán tiền cọc giữ bàn (<fmt:formatNumber value="${bill.depositAmount}" type="number" groupingUsed="true"/> đ)</option>
-                                        </c:if>
-                                        <option value="FULL_PREPAY">Thanh toán toàn bộ phần còn lại (<fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ)</option>
-                                    </select>
-                                </div>
-                                <c:if test="${bill.discountAmount > 0 and not empty appliedCouponCode}">
-                                    <div class="text-muted mb-2" style="font-size: 0.82rem;"><i class="fa-solid fa-ticket"></i> Đơn đang dùng mã <strong><c:out value="${appliedCouponCode}"/></strong>. Muốn đổi sang mã khác (vd. gọi thêm món), hãy báo nhân viên khi thanh toán tại quán.</div>
-                                </c:if>
-                                <c:if test="${bill.discountAmount <= 0}">
-                                    <div id="payCouponBox" class="form-group" style="padding: 10px 12px; border: 1px dashed var(--color-border); border-radius: 10px; background: var(--color-bg);">
-                                        <label class="form-label mb-1" for="onlineCouponCode"><i class="fa-solid fa-ticket"></i> Mã giảm giá (chỉ áp dụng khi thanh toán toàn bộ)</label>
-                                        <input id="onlineCouponCode" name="couponCode" type="text" class="form-control mb-2"
-                                               placeholder="Nhập mã hoặc chọn bên dưới" style="text-transform: uppercase;">
-                                        <c:choose>
-                                            <c:when test="${not empty walletCoupons}">
-                                                <div class="flex flex-wrap gap-sm">
-                                                    <c:forEach var="cp" items="${walletCoupons}" end="5">
-                                                        <button type="button" class="badge ${cp.estimatedDiscount > 0 ? 'badge-gold' : 'badge-neutral'}"
-                                                                title="<c:out value='${cp.discountLabel}'/> · HSD ${cp.endDateText} · bạn còn dùng ${cp.userRemainingUses} lần${cp.estimatedDiscount > 0 ? '' : ' · đơn chưa đủ mức tối thiểu'}"
-                                                                style="cursor: pointer; border: 1px dashed var(--color-accent);"
-                                                                onclick="document.getElementById('onlineCouponCode').value='<c:out value='${cp.code}'/>';">
-                                                            <i class="fa-solid fa-ticket"></i> <c:out value="${cp.code}"/>
-                                                            <c:if test="${cp.estimatedDiscount > 0}"> (-<fmt:formatNumber value="${cp.estimatedDiscount}" type="number" groupingUsed="true"/>đ)</c:if>
-                                                        </button>
-                                                    </c:forEach>
-                                                </div>
-                                                <div class="text-muted mt-1" style="font-size: 0.76rem;">
-                                                    <c:if test="${walletCoupons.size() > 6}">Hiện 6 mã giảm nhiều nhất · </c:if>
-                                                    Mỗi đơn dùng 1 mã, trừ vào khoản trả toàn bộ (không trừ tiền cọc). <a href="${ctx}/account/vouchers">Xem kho voucher</a>
-                                                </div>
-                                            </c:when>
-                                            <c:otherwise>
-                                                <div class="text-muted" style="font-size: 0.78rem;">
-                                                    Kho voucher của bạn chưa có mã nào. <a href="${ctx}/account/vouchers">Nhập mã nhận ưu đãi</a>
-                                                </div>
-                                            </c:otherwise>
-                                        </c:choose>
-                                    </div>
-                                    <div id="payCouponDepositHint" class="text-muted mb-2" style="font-size: 0.78rem; display: none;">
-                                        <i class="fa-solid fa-ticket"></i> Đặt cọc chưa áp dụng mã giảm giá (đề phòng gọi thêm món); mã sẽ dùng khi thanh toán toàn bộ hoặc tại quán.
-                                    </div>
-                                    <script>
-                                    (function () {
-                                        const sel = document.getElementById('onlinePaymentType');
-                                        const box = document.getElementById('payCouponBox');
-                                        const hint = document.getElementById('payCouponDepositHint');
-                                        const inp = document.getElementById('onlineCouponCode');
-                                        function sync() {
-                                            const full = sel && sel.value === 'FULL_PREPAY';
-                                            if (box) box.style.display = full ? '' : 'none';
-                                            if (hint) hint.style.display = full ? 'none' : '';
-                                            if (inp) inp.disabled = !full;
-                                        }
-                                        if (sel) { sel.addEventListener('change', sync); sync(); }
-                                    })();
-                                    </script>
-                                </c:if>
+                                <input type="hidden" name="paymentType" value="DEPOSIT">
                                 <input type="hidden" name="paymentMethod" value="QR">
+                                <div class="flex-between mb-2" style="padding: 10px 12px; border-radius: 10px; background: var(--color-bg); border: 1px solid var(--color-border);">
+                                    <span class="text-muted">Số tiền cọc cần chuyển</span>
+                                    <strong style="color: var(--color-primary); font-size: 1.05rem;">
+                                        <fmt:formatNumber value="${bill.depositAmount - booking.totalPaid}" type="number" groupingUsed="true"/> đ
+                                    </strong>
+                                </div>
+                                <div class="text-muted mb-2" style="font-size: 0.8rem;">
+                                    <i class="fa-solid fa-ticket"></i> Phần còn lại và mã giảm giá áp dụng khi thanh toán tại quán.
+                                </div>
                                 <c:if test="${booking.awaitingDeposit}">
                                     <div class="alert alert-warning mb-2" style="font-size: 0.85rem;">
                                         <i class="fa-regular fa-clock"></i> Vui lòng chuyển khoản tiền cọc trước

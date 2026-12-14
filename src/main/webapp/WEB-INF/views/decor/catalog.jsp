@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body>
 <%@ include file="/WEB-INF/views/layout/header.jspf" %>
@@ -77,55 +78,48 @@
                             <h3 class="mb-0">1. Danh sách dịch vụ trang trí</h3>
                             <span id="decorVisibleCount" class="badge badge-neutral" style="font-size: 0.8rem;"></span>
                         </div>
-                        <div class="table-responsive">
-                            <table class="data-table">
-                                <thead>
-                                    <tr>
-                                        <th>Tên dịch vụ trang trí</th>
-                                        <th>Nhóm</th>
-                                        <th>Đơn giá</th>
-                                        <th style="width: 140px; text-align: center;">Số lượng</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <c:choose>
-                                        <c:when test="${empty decorServices}">
-                                            <tr>
-                                                <td colspan="4" style="text-align: center; padding: 24px;" class="text-muted">
-                                                    Chưa có dịch vụ trong nhóm này. <a href="${ctx}/decor">Xem tất cả dịch vụ</a>
-                                                </td>
-                                            </tr>
-                                        </c:when>
-                                        <c:otherwise>
-                                            <c:forEach var="s" items="${decorServices}">
-                                                <c:set var="curQty" value="${not empty draft.decorServiceQuantities[s.serviceId] ? draft.decorServiceQuantities[s.serviceId] : 0}"/>
-                                                <tr class="decor-svc-row" data-name="<c:out value='${s.serviceName}'/> <c:out value='${s.categoryLabel}'/>" data-category="<c:out value='${s.category}'/>" data-price="${s.unitPrice}">
-                                                    <td>
-                                                        <strong><c:out value="${s.serviceName}"/></strong>
-                                                    </td>
-                                                    <td><span class="badge badge-neutral"><c:out value="${s.categoryLabel}"/></span></td>
-                                                    <td style="white-space: nowrap;"><strong><fmt:formatNumber value="${s.unitPrice}" type="number" groupingUsed="true"/> đ</strong></td>
-                                                    <td>
-                                                        <div class="flex" style="align-items: center; justify-content: center; gap: 4px;">
-                                                            <button type="button" class="btn btn-outline btn-sm" style="width: 30px; height: 30px; padding: 0;" onclick="stepDecorQty(this, -1)" aria-label="Giảm">−</button>
-                                                            <input type="number" min="0" max="50" step="1" inputmode="numeric"
-                                                                   name="svcQty_${s.serviceId}"
-                                                                   value="${curQty}"
-                                                                   data-svc-id="${s.serviceId}"
-                                                                   data-svc-name="<c:out value='${s.serviceName}'/>"
-                                                                   data-svc-price="${s.unitPrice}"
-                                                                   oninput="this.value = this.value.replace(/[^0-9]/g, '');"
-                                                                   class="form-control svc-qty-input"
-                                                                   style="width: 52px; text-align: center; padding: 5px 4px;">
-                                                            <button type="button" class="btn btn-outline btn-sm" style="width: 30px; height: 30px; padding: 0;" onclick="stepDecorQty(this, 1)" aria-label="Tăng">+</button>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            </c:forEach>
-                                        </c:otherwise>
-                                    </c:choose>
-                                </tbody>
-                            </table>
+                        <div class="card-body" style="padding: 14px;">
+                            <c:choose>
+                                <c:when test="${empty decorServices}">
+                                    <div style="text-align: center; padding: 24px;" class="text-muted">
+                                        Chưa có dịch vụ trong nhóm này. <a href="${ctx}/decor">Xem tất cả dịch vụ</a>
+                                    </div>
+                                </c:when>
+                                <c:otherwise>
+                                    <div id="decorServiceGrid" class="dc-svc-grid">
+                                        <c:forEach var="s" items="${decorServices}">
+                                            <c:set var="curQty" value="${not empty draft.decorServiceQuantities[s.serviceId] ? draft.decorServiceQuantities[s.serviceId] : 0}"/>
+                                            <div class="dc-svc-card decor-svc-row ${curQty > 0 ? 'is-picked' : ''}"
+                                                 data-name="<c:out value='${s.serviceName}'/> <c:out value='${s.categoryLabel}'/>"
+                                                 data-category="<c:out value='${s.category}'/>"
+                                                 data-price="${s.unitPrice}">
+                                                <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
+                                                    <strong style="font-size: 0.9rem; line-height: 1.35;"><c:out value="${s.serviceName}"/></strong>
+                                                    <span class="badge badge-neutral" style="font-size: 0.7rem; flex-shrink: 0;"><c:out value="${s.categoryLabel}"/></span>
+                                                </div>
+                                                <div class="dc-svc-foot">
+                                                    <strong style="color: var(--color-primary); font-size: 0.92rem; white-space: nowrap;">
+                                                        <fmt:formatNumber value="${s.unitPrice}" type="number" groupingUsed="true"/> đ
+                                                    </strong>
+                                                    <div class="flex" style="align-items: center; gap: 4px;">
+                                                        <button type="button" class="btn btn-outline btn-sm" style="width: 30px; height: 30px; padding: 0;" onclick="stepDecorQty(this, -1)" aria-label="Giảm">&minus;</button>
+                                                        <input type="number" min="0" max="50" step="1" inputmode="numeric"
+                                                               name="svcQty_${s.serviceId}"
+                                                               value="${curQty}"
+                                                               data-svc-id="${s.serviceId}"
+                                                               data-svc-name="<c:out value='${s.serviceName}'/>"
+                                                               data-svc-price="${s.unitPrice}"
+                                                               oninput="this.value = this.value.replace(/[^0-9]/g, '');"
+                                                               class="form-control svc-qty-input"
+                                                               style="width: 48px; text-align: center; padding: 4px;">
+                                                        <button type="button" class="btn btn-outline btn-sm" style="width: 30px; height: 30px; padding: 0;" onclick="stepDecorQty(this, 1)" aria-label="Tăng">+</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </c:forEach>
+                                    </div>
+                                </c:otherwise>
+                            </c:choose>
                         </div>
                     </div>
                     <div class="flex-between mt-2">
@@ -196,8 +190,12 @@
                                 <input id="referencePhotoInput" name="referencePhoto" type="file" accept="image/*" class="form-control" style="padding: 7px;">
                                 <div id="uploadedPreviewBox" class="mt-2" style="${empty draft.customUploadedPhotoUrl ? 'display:none;' : ''}">
                                     <div class="text-muted mb-1" style="font-size: 0.8rem;">Ảnh tham khảo đã tải lên:</div>
+                                    <c:set var="upImg" value="${draft.customUploadedPhotoUrl}"/>
+                                    <c:if test="${not empty upImg and not fn:startsWith(upImg, 'http') and not fn:startsWith(upImg, '//')}">
+                                        <c:set var="upImg" value="${ctx}${upImg}"/>
+                                    </c:if>
                                     <img id="uploadedPreviewImg"
-                                         src="<c:if test='${not empty draft.customUploadedPhotoUrl}'>${ctx}${draft.customUploadedPhotoUrl}</c:if>"
+                                         src="<c:out value='${upImg}'/>"
                                          alt="Ảnh tham khảo trang trí"
                                          style="max-height: 150px; border-radius: 10px; border: 1px solid var(--color-border);">
                                 </div>
@@ -215,11 +213,15 @@
                                     <c:otherwise>
                                         <div class="grid grid-3" style="gap: 10px; max-height: 280px; overflow-y: auto; padding: 4px;">
                                             <c:forEach var="g" items="${sampleGallery}">
+                                                <c:set var="sgImg" value="${g.imageUrl}"/>
+                                                <c:if test="${not empty sgImg and not fn:startsWith(sgImg, 'http') and not fn:startsWith(sgImg, '//')}">
+                                                    <c:set var="sgImg" value="${ctx}${sgImg}"/>
+                                                </c:if>
                                                 <div class="sample-img-card"
                                                      data-sample-url="<c:out value='${g.imageUrl}'/>"
                                                      onclick="selectSampleImage(this)"
                                                      style="cursor: pointer; border-radius: 8px; overflow: hidden; border: 2px solid ${draft.selectedSampleImageUrl == g.imageUrl ? 'var(--color-primary)' : 'var(--color-border)'}; background: #fff;">
-                                                    <img src="${ctx}${g.imageUrl}" alt="<c:out value='${g.themeName}'/>"
+                                                    <img src="${sgImg}" alt="<c:out value='${g.themeName}'/>"
                                                          style="width: 100%; height: 95px; object-fit: cover;">
                                                     <div style="padding: 6px 8px; font-size: 0.76rem;">
                                                         <div style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><c:out value="${g.themeName}"/></div>
@@ -345,14 +347,10 @@
                             </button>
                         </div>
                     </div>
-                    <div class="flex-between mt-2">
-                        <button type="button" class="btn btn-ghost btn-sm" onclick="showDecorCard(2)">&larr; Quay lại phong cách</button>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="openConfirmDecorModal()">Xác nhận trang trí &rarr;</button>
-                    </div>
-                    </div>
                 </div>
             </div>
         </form>
+        </div>
 
         <!-- Hidden Form for Removing Single Decor Service or Clearing All Decor Services -->
         <form id="removeSingleSvcForm" method="post" action="${ctx}/decor" style="display: none;">
@@ -508,6 +506,8 @@ function stepDecorQty(btn, delta) {
     const cur = Math.floor(Number(inp.value || 0)) || 0;
     const next = Math.max(min, Math.min(max, cur + delta));
     inp.value = next;
+    const card = inp.closest('.dc-svc-card');
+    if (card) card.classList.toggle('is-picked', next > 0);
     inp.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
@@ -517,7 +517,7 @@ function filterDecorRows() {
     const kw = f ? (f.elements.keyword.value || '').trim().toLowerCase() : '';
     const maxPrice = f && f.elements.maxPrice ? Number(f.elements.maxPrice.value || 0) : 0;
     const sortBy = f ? f.elements.sortBy.value : 'category';
-    const tbody = document.querySelector('#decor-services-list tbody');
+    const grid = document.getElementById('decorServiceGrid');
     const rows = Array.from(document.querySelectorAll('.decor-svc-row'));
     // Sap xep ngay tren trang (khong tai lai -> khong mat so luong dang chon)
     rows.forEach((r, i) => { if (r.dataset.order == null) r.dataset.order = i; });
@@ -526,7 +526,7 @@ function filterDecorRows() {
         if (sortBy === 'price_desc') return Number(b.dataset.price) - Number(a.dataset.price) || a.dataset.order - b.dataset.order;
         return a.dataset.order - b.dataset.order;
     });
-    if (tbody) sorted.forEach(r => tbody.appendChild(r));
+    if (grid) sorted.forEach(r => grid.appendChild(r));
     let shown = 0;
     rows.forEach(r => {
         const hay = (r.dataset.name || '').toLowerCase();

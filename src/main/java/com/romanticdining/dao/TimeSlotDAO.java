@@ -251,6 +251,10 @@ public class TimeSlotDAO extends BaseDAO {
      * Returns hold expiry timestamp if successful, or null if table is already booked/blocked/held.
      */
     public LocalDateTime holdTableTemporarily(int tableId, int slotId, LocalDate bookingDate) throws SQLException {
+        return holdTableTemporarily(tableId, slotId, bookingDate, null);
+    }
+
+    public LocalDateTime holdTableTemporarily(int tableId, int slotId, LocalDate bookingDate, Integer heldByUserId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
             // 1. Verify table is active & resolve hold duration from restaurant_policies
             String tableInfoSql = """
@@ -271,15 +275,31 @@ public class TimeSlotDAO extends BaseDAO {
                 }
             }
 
+            // 1b. Khong cho giu ban neu dang co don hieu luc trong khung gio nay
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT TOP 1 1 FROM [bookings] b
+                    WHERE b.[booking_date] = ? AND b.[slot_id] = ? AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
+                      AND (b.[table_id] = ? OR EXISTS (SELECT 1 FROM [booking_extra_tables] x WHERE x.[booking_id] = b.[booking_id] AND x.[table_id] = ?))
+                    """)) {
+                ps.setDate(1, Date.valueOf(bookingDate));
+                ps.setInt(2, slotId);
+                ps.setInt(3, tableId);
+                ps.setInt(4, tableId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) return null;
+                }
+            }
+
             // 2. Lock existing availability slot row if present
             String lockSql = """
-                    SELECT [availability_id], [status], [hold_expires_at]
+                    SELECT [availability_id], [status], [hold_expires_at], [held_by_user_id]
                     FROM [table_availability_slots] WITH (UPDLOCK, HOLDLOCK)
                     WHERE [table_id] = ? AND [slot_id] = ? AND [booking_date] = ?
                     """;
             Integer availId = null;
             String currentStatus = null;
             LocalDateTime currentExpires = null;
+            Integer existingHolder = null;
             try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
                 ps.setInt(1, tableId);
                 ps.setInt(2, slotId);
@@ -289,29 +309,49 @@ public class TimeSlotDAO extends BaseDAO {
                         availId = rs.getInt("availability_id");
                         currentStatus = rs.getNString("status");
                         currentExpires = getLocalDateTime(rs, "hold_expires_at");
+                        int hVal = rs.getInt("held_by_user_id");
+                        existingHolder = rs.wasNull() ? null : hVal;
                     }
                 }
             }
 
             LocalDateTime now = LocalDateTime.now();
+            boolean holdingOwn = heldByUserId != null && heldByUserId.equals(existingHolder);
+            if (heldByUserId != null && !holdingOwn) {
+                int maxHolds = BookingDAO.maxOpenBookingsPerAccount();
+                try (PreparedStatement ps = conn.prepareStatement("""
+                        SELECT COUNT(*) FROM [table_availability_slots]
+                        WHERE [held_by_user_id] = ? AND [status] = 'HOLD_TEMPORARY' AND [hold_expires_at] > ?
+                        """)) {
+                    ps.setInt(1, heldByUserId);
+                    ps.setTimestamp(2, java.sql.Timestamp.valueOf(now));
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next() && rs.getInt(1) >= maxHolds) {
+                            throw new IllegalArgumentException("Mỗi tài khoản chỉ giữ chỗ tạm thời tối đa " + maxHolds + " bàn cùng lúc.");
+                        }
+                    }
+                }
+            }
+
             if (availId != null) {
                 if (BookingStatus.SLOT_BOOKED.equalsIgnoreCase(currentStatus)
                         || BookingStatus.SLOT_BLOCKED.equalsIgnoreCase(currentStatus)) {
                     return null;
                 }
                 if (BookingStatus.SLOT_HOLD_TEMPORARY.equalsIgnoreCase(currentStatus)
-                        && currentExpires != null && currentExpires.isAfter(now)) {
+                        && currentExpires != null && currentExpires.isAfter(now) && !holdingOwn) {
                     return null;
                 }
                 LocalDateTime newExpires = now.plusMinutes(holdMinutes);
                 String updateSql = """
                         UPDATE [table_availability_slots]
-                        SET [status] = 'HOLD_TEMPORARY', [hold_expires_at] = ?
+                        SET [status] = 'HOLD_TEMPORARY', [hold_expires_at] = ?, [held_by_user_id] = ?
                         WHERE [availability_id] = ?
                         """;
                 try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
                     setNullableTimestamp(ps, 1, newExpires);
-                    ps.setInt(2, availId);
+                    if (heldByUserId == null) ps.setNull(2, java.sql.Types.INTEGER); else ps.setInt(2, heldByUserId);
+                    ps.setInt(3, availId);
                     ps.executeUpdate();
                 }
                 return newExpires;
@@ -319,14 +359,15 @@ public class TimeSlotDAO extends BaseDAO {
 
             LocalDateTime newExpires = now.plusMinutes(holdMinutes);
             String insertSql = """
-                    INSERT INTO [table_availability_slots] ([table_id], [slot_id], [booking_date], [status], [hold_expires_at])
-                    VALUES (?, ?, ?, 'HOLD_TEMPORARY', ?)
+                    INSERT INTO [table_availability_slots] ([table_id], [slot_id], [booking_date], [status], [hold_expires_at], [held_by_user_id])
+                    VALUES (?, ?, ?, 'HOLD_TEMPORARY', ?, ?)
                     """;
             try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
                 ps.setInt(1, tableId);
                 ps.setInt(2, slotId);
                 ps.setDate(3, Date.valueOf(bookingDate));
                 setNullableTimestamp(ps, 4, newExpires);
+                if (heldByUserId == null) ps.setNull(5, java.sql.Types.INTEGER); else ps.setInt(5, heldByUserId);
                 ps.executeUpdate();
             }
             return newExpires;

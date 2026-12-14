@@ -224,14 +224,26 @@ public class RestaurantSpaceService {
     }
 
     public LocalDateTime holdTableTemporarily(int tableId, int slotId, LocalDate bookingDate) throws SQLException {
+        return holdTableTemporarily(tableId, slotId, bookingDate, null);
+    }
+
+    public LocalDateTime holdTableTemporarily(int tableId, int slotId, LocalDate bookingDate, Integer heldByUserId) throws SQLException {
         if (bookingDate == null || bookingDate.isBefore(LocalDate.now())) {
             throw new BusinessException("Ngày đặt bàn phải từ hôm nay trở đi.");
+        }
+        if (bookingDate.isAfter(LocalDate.now().plusDays(BookingService.maxAdvanceDays()))) {
+            throw new BusinessException("Chỉ được giữ bàn trước tối đa " + BookingService.maxAdvanceDays() + " ngày.");
         }
         TimeSlot slot = timeSlotDAO.findById(slotId);
         if (slot != null && !timeSlotDAO.isSlotOpenOnDate(slot.getRestaurantId(), slotId, bookingDate)) {
             throw new BusinessException("Khung giờ '" + slot.getSlotName() + "' tạm ngưng phục vụ vào ngày " + bookingDate + ".");
         }
-        LocalDateTime expiresAt = timeSlotDAO.holdTableTemporarily(tableId, slotId, bookingDate);
+        LocalDateTime expiresAt;
+        try {
+            expiresAt = timeSlotDAO.holdTableTemporarily(tableId, slotId, bookingDate, heldByUserId);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ex.getMessage(), ex);
+        }
         if (expiresAt == null) {
             throw new BusinessException("Bàn này hiện đã có người đặt, đang được giữ chỗ hoặc tạm khóa trong khung giờ đã chọn.");
         }

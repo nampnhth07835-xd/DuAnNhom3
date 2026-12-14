@@ -28,6 +28,7 @@
                         </c:if>
                         <hr style="border: 0; border-top: 1px dashed var(--color-border); margin: 4px 0;">
                         <div class="flex-between"><span>Tổng hóa đơn</span><strong><fmt:formatNumber value="${bill.totalAmount}" type="number" groupingUsed="true"/> đ</strong></div>
+                        <div class="flex-between"><span>Giờ vào / giờ ra</span><strong><c:out value="${booking.checkInDisplay}"/> → <c:out value="${not empty booking.checkOutDisplay ? booking.checkOutDisplay : 'vừa ghi nhận'}"/></strong></div>
                         <div class="flex-between" style="color: var(--color-success);"><span>Khách đã trả cả đơn (gồm cọc)</span><strong><fmt:formatNumber value="${booking.totalPaid}" type="number" groupingUsed="true"/> đ</strong></div>
                         <div class="flex-between"><span>Còn lại</span><strong><fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                     </div>

@@ -196,13 +196,11 @@ public class WaitlistServlet extends BaseAdminServlet {
                 // SDT trung tai khoan khach -> phieu (va don khi vao ban) gan vao tai khoan do, dung ten trong tai khoan
                 name = owner.getFullName().trim();
             }
-            if (owner != null) {
-                Map<String, Object> open = bookingDAO.findOpenBookingSummary(owner.getUserId());
-                if (open != null) {
-                    throw new BusinessException("SĐT " + phone.trim() + " đang có đơn " + open.get("bookingCode")
-                            + " (" + open.get("statusLabel") + ", ngày " + open.get("bookingDate") + "). "
-                            + "Nếu khách đến theo đơn đó, hãy cấp số ưu tiên ở trang Check-in; nếu là khách khác, dùng SĐT của người đó.");
-                }
+            Map<String, Object> open = bookingDAO.findOpenBookingSummaryByPhoneToday(phone.trim());
+            if (open != null) {
+                throw new BusinessException("SĐT " + phone.trim() + " đang có đơn hôm nay " + open.get("bookingCode")
+                        + " (" + open.get("statusLabel") + "). "
+                        + "Nếu khách đến theo đơn đó, hãy cấp số ưu tiên ở trang Check-in; nếu là khách khác, dùng SĐT của người đó.");
             }
         }
         if (note != null && note.length() > 500) note = note.substring(0, 500);

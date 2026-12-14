@@ -125,6 +125,7 @@ public class MenuComboServlet extends HttpServlet {
                 cm.put("originalItemsTotal", c.getOriginalItemsTotal());
                 cm.put("savingsAmount", c.getSavingsAmount());
                 cm.put("promoActive", c.isPromoActiveNow());
+                cm.put("imageUrl", c.getImageUrl());
                 List<Map<String, Object>> dList = new ArrayList<>();
                 for (ComboDetail d : c.getDetails()) {
                     Map<String, Object> dm = new LinkedHashMap<>();
@@ -133,9 +134,10 @@ public class MenuComboServlet extends HttpServlet {
                     dm.put("category", d.getItemCategory());
                     dm.put("quantity", d.getQuantity());
                     dm.put("unitPrice", d.getItemUnitPrice());
-                    dm.put("optionalSwap", d.isOptionalSwap());
+                    dm.put("optionalSwap", d.isOptionalSwap() && !"MAIN_COURSE".equalsIgnoreCase(String.valueOf(d.getItemCategory()).trim()));
                     dm.put("itemStatus", d.getItemStatus());
                     dm.put("allergens", d.getAllergenIngredients());
+                    dm.put("imageUrl", d.getItemImageUrl());
                     dList.add(dm);
                 }
                 cm.put("details", dList);
@@ -150,6 +152,7 @@ public class MenuComboServlet extends HttpServlet {
                 mm.put("itemName", m.getItemName());
                 mm.put("category", m.getCategory());
                 mm.put("unitPrice", m.getUnitPrice());
+                mm.put("imageUrl", m.getImageUrl());
                 menuItemsMeta.add(mm);
             }
             req.setAttribute("menuItemsMetaJson", gson.toJson(menuItemsMeta));

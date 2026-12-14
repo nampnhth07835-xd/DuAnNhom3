@@ -177,19 +177,6 @@ const VN_LOCATIONS = {
     "Bà Rịa - Vũng Tàu": ["TP. Vũng Tàu", "TP. Bà Rịa", "Phú Mỹ"]
 };
 
-function switchRestDetailTab(tab) {
-    const infoP = document.getElementById('restInfoPanel');
-    const polP = document.getElementById('restPolicyPanel');
-    const bInfo = document.getElementById('btnRestTabInfo');
-    const bPol = document.getElementById('btnRestTabPolicy');
-    if (!infoP || !polP || !bInfo || !bPol) return;
-    const isInfo = tab === 'info';
-    infoP.style.display = isInfo ? 'grid' : 'none';
-    polP.style.display = isInfo ? 'none' : 'grid';
-    bInfo.className = 'btn btn-sm ' + (isInfo ? 'btn-primary' : 'btn-outline');
-    bPol.className = 'btn btn-sm ' + (!isInfo ? 'btn-primary' : 'btn-outline');
-}
-
 document.addEventListener('DOMContentLoaded', () => {
     const citySel = document.getElementById('restCitySelect');
     const distSel = document.getElementById('restDistrictSelect');

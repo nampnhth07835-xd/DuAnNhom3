@@ -147,7 +147,7 @@
             <c:otherwise>
                 <div class="grid grid-3">
                     <c:forEach var="r" items="${restaurants}">
-                        <article class="card card-hover" style="display: flex; flex-direction: column;">
+                        <article class="card card-hover hover-pick-card" style="display: flex; flex-direction: column;">
                             <!-- Cover Area with Romantic Fallback Gradient -->
                             <div style="position: relative; height: 210px; background: linear-gradient(135deg, #4B1225 0%, #8E2546 55%, #C8A26A 100%); overflow: hidden;">
                                 <c:if test="${not empty r.featuredImageUrl}">
@@ -161,6 +161,11 @@
                                 <span class="badge" style="position: absolute; bottom: 14px; left: 14px; background: rgba(27,18,22,0.78); color: #FFF;">
                                     <c:out value="${r.cuisineType}"/>
                                 </span>
+                                <div class="hover-pick-bar">
+                                    <a href="${ctx}/restaurants/detail?id=${r.restaurantId}#floorPlanSection" class="btn btn-primary btn-sm">
+                                        <i class="fa-solid fa-calendar-plus"></i> Xem sơ đồ &amp; chọn bàn
+                                    </a>
+                                </div>
                                 <button type="button"
                                         class="fav-btn"
                                         data-restaurant-id="${r.restaurantId}"

@@ -509,11 +509,16 @@ public class BookingService {
             return;
         }
         if (BookingStatus.ARRIVED.equals(target)) {
-            // Check-in vao dung ban da dat: ban phai dang trong (truoc day khong kiem tra -> 2 don ARRIVED cung 1 ban)
+            // Check-in vao dung ban da dat: ban chinh va cac ban gop phai dang trong
             String seated = bookingDAO.findSeatedBookingOnTable(b.getTableId(), bookingId);
             if (seated != null) {
                 throw new BusinessException("Bàn " + b.getTableNumber() + " đang có khách (đơn " + seated
                         + "). Hãy chọn bàn trống khác trong ô chọn bàn, hoặc bấm \"Cấp số chờ\" để khách chờ ưu tiên.");
+            }
+            String extraSeated = bookingDAO.findSeatedExtraTableConflict(bookingId);
+            if (extraSeated != null) {
+                throw new BusinessException("Bàn ghép đi kèm đang có khách ngồi: " + extraSeated
+                        + ". Vui lòng đợi bàn đó thanh toán/trả bàn hoặc bỏ bàn ghép trước khi check-in.");
             }
         }
         if (BookingStatus.COMPLETED.equals(target) && leftAt != null) {

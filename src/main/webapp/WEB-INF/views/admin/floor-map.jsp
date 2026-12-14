@@ -52,7 +52,7 @@
 </div>
 
 <style>
-    .fm-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+    .fm-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
     .fm-panel { position: sticky; top: 80px; }
     .fm-row { display: flex; justify-content: space-between; gap: 8px; font-size: 0.86rem; padding: 3px 0; }
     .fm-sched { border-top: 1px dashed var(--color-border); margin-top: 10px; padding-top: 8px; font-size: 0.82rem; }
@@ -60,7 +60,7 @@
     @media (max-width: 1100px) { .fm-layout { grid-template-columns: 1fr; } .fm-panel { position: static; } }
 </style>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261214a"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261214e"></script>
 <script>
 (function () {
     const CTX = '${ctx}';
@@ -98,7 +98,7 @@
                 + row('Trạng thái', esc(STATUS_VI[b.status] || b.status) + (b.extra ? ' · bàn gộp' : ''))
                 + row('Còn phải trả', vnd(b.remaining));
             if (b.status === 'CONFIRMED' && IS_TODAY) {
-                html += '<form method="post" action="' + BASE + '/bookings" class="mt-2" style="display: grid; gap: 6px;"'
+                html += '<form method="post" action="' + BASE + '/bookings" class="mt-2" style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px;"'
                     + ' data-confirm="' + esc('Check-in khách ' + b.bookerName + ' vào Bàn ' + t.tableNumber + ' (đơn ' + b.bookingCode + ')?') + '">'
                     + hidden('action', 'updateStatus') + hidden('bookingId', b.bookingId) + hidden('bookingStatus', 'ARRIVED')
                     + hidden('returnTo', 'floormap') + hidden('mapDate', MAP_DATE) + hidden('mapTime', MAP_TIME)
@@ -106,7 +106,7 @@
                     + '<button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-check"></i> Check-in khách vào bàn</button>'
                     + '</form>';
             }
-            html += '<div style="display: grid; gap: 6px; margin-top: 8px;">';
+            html += '<div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 8px;">';
             if (b.status === 'ARRIVED' && b.remaining > 0) {
                 html += '<a class="btn btn-success btn-sm" href="' + BASE + '/bookings/checkout?id=' + b.bookingId + '"><i class="fa-solid fa-cash-register"></i> Thanh toán</a>';
             }

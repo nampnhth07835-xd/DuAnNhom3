@@ -216,7 +216,11 @@ public class PaymentCouponService {
 
         // Moi lan tao giao dich moi thi vo hieu ma QR cu dang cho -> khong bi thu tien 2 lan
         paymentRefundDAO.failPendingPayments(bookingId);
-        return paymentRefundDAO.recordPayment(bookingId, normType, normMethod, txnCode, amountToPay, status, actorStaffId);
+        int savedId = paymentRefundDAO.recordPayment(bookingId, normType, normMethod, txnCode, amountToPay, status, actorStaffId);
+        if (actorStaffId != null) {
+            bookingDAO.recordAutoCheckoutOnFullPayment(bookingId, actorStaffId);
+        }
+        return savedId;
     }
 
     public BookingPayment getPaymentById(int paymentId) throws SQLException {
@@ -254,6 +258,7 @@ public class PaymentCouponService {
             confirmGroupSiblings(txnCode.trim());
             p = withGroupAmount(p);
         }
+        bookingDAO.recordAutoCheckoutOnFullPayment(p.getBookingId(), p.getCollectedByStaffId());
         return p;
     }
 
@@ -425,6 +430,7 @@ public class PaymentCouponService {
                     "CASH-" + booking.getBookingCode() + "-" + ThreadLocalRandom.current().nextInt(100, 999),
                     due, BookingStatus.PAYMENT_PAID, actorStaffId);
             paymentRefundDAO.saveCashDetails(paymentId, cashReceived, change);
+            bookingDAO.recordAutoCheckoutOnFullPayment(bookingId, actorStaffId);
             return new CounterPaymentResult(paymentId, "CASH", due, cashReceived, change);
         }
 
@@ -553,6 +559,7 @@ public class PaymentCouponService {
                         due, BookingStatus.PAYMENT_PAID, actorStaffId);
                 boolean last = i == payable.size() - 1;
                 paymentRefundDAO.saveCashDetails(pid, last ? due.add(change) : due, last ? change : BigDecimal.ZERO);
+                bookingDAO.recordAutoCheckoutOnFullPayment(b.getBookingId(), actorStaffId);
                 lastId = pid;
             }
             return new GroupPaymentResult(lastId, "CASH", total, cashReceived, change, payable.size());
@@ -570,6 +577,9 @@ public class PaymentCouponService {
                         take, BookingStatus.PAYMENT_PAID, actorStaffId);
                 paymentRefundDAO.saveCashDetails(pid, take, BigDecimal.ZERO);
                 dues.set(i, dues.get(i).subtract(take));
+                if (dues.get(i).signum() <= 0) {
+                    bookingDAO.recordAutoCheckoutOnFullPayment(b.getBookingId(), actorStaffId);
+                }
                 left = left.subtract(take);
             }
         }
@@ -603,6 +613,7 @@ public class PaymentCouponService {
             if (masterCode.equals(x.getTransactionCode()) || !"PENDING".equalsIgnoreCase(x.getPaymentStatus())) continue;
             try {
                 paymentRefundDAO.confirmQrPaymentByCode(x.getTransactionCode());
+                bookingDAO.recordAutoCheckoutOnFullPayment(x.getBookingId(), x.getCollectedByStaffId());
             } catch (IllegalArgumentException ex) {
                 // ban nay da tra bang cach khac / da huy -> bo qua, cac ban con lai van ghi nhan
             }

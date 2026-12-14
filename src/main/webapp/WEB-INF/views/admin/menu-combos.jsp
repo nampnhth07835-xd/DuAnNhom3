@@ -175,29 +175,11 @@
                         <button type="submit" class="btn btn-outline btn-sm" title="Gỡ ưu đãi quá hạn & kiểm tra trạng thái món trong Combo"><i class="fa-solid fa-robot"></i> Chạy job combo</button>
                     </form>
 
-                    <!-- R212 + R215: Xuat Excel / PDF / Ban in + Nhap Excel gom vao 1 nut tha xuong cho gon -->
-                    <details class="mc-file-menu" style="position: relative; display: inline-block;">
-                        <summary class="btn btn-outline btn-sm" style="list-style: none; cursor: pointer;">
-                            <i class="fa-solid fa-file-arrow-down"></i> Xuất / nhập file <i class="fa-solid fa-chevron-down" style="font-size: .7rem;"></i>
-                        </summary>
-                        <div class="dropdown-panel open" style="left: 0; right: auto; top: calc(100% + 6px);">
-                            <a class="dropdown-item" href="${ctx}/admin/menu?action=exportExcel"><i class="fa-solid fa-file-excel" style="color: #15803D;"></i> Xuất Excel (.xlsx)</a>
-                            <a class="dropdown-item" href="${ctx}/admin/menu?action=exportPdf"><i class="fa-solid fa-file-pdf" style="color: #B91C1C;"></i> Xuất PDF (.pdf)</a>
-                            <a class="dropdown-item" href="${ctx}/admin/menu?action=printMenu" target="_blank"><i class="fa-solid fa-print"></i> Bản in PDF</a>
-                            <div class="dropdown-divider"></div>
-                            <button type="button" class="dropdown-item" style="width: 100%; border: 0; background: none; cursor: pointer; text-align: left;"
-                                    onclick="this.closest('details').open = false; App.openModal('importExcelModal')"><i class="fa-solid fa-file-import"></i> Nhập Excel (món + combo)</button>
-                        </div>
-                    </details>
-                    <style>
-                        .mc-file-menu summary::-webkit-details-marker { display: none; }
-                        .mc-file-menu:not([open]) .dropdown-panel { display: none; }
-                    </style>
-                    <script>
-                        document.addEventListener('click', function (e) {
-                            document.querySelectorAll('details.mc-file-menu[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
-                        });
-                    </script>
+                    <!-- R212 + R215: Xuat Excel / PDF / Ban in + Nhap Excel thanh nut bam truc tiep gon gang (bo dropdown trong dropdown) -->
+                    <a class="btn btn-outline btn-sm" href="${ctx}/admin/menu?action=exportExcel"><i class="fa-solid fa-file-excel" style="color: #15803D;"></i> Xuất Excel</a>
+                    <a class="btn btn-outline btn-sm" href="${ctx}/admin/menu?action=exportPdf"><i class="fa-solid fa-file-pdf" style="color: #B91C1C;"></i> Xuất PDF</a>
+                    <a class="btn btn-outline btn-sm" href="${ctx}/admin/menu?action=printMenu" target="_blank"><i class="fa-solid fa-print"></i> In</a>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="App.openModal('importExcelModal')"><i class="fa-solid fa-file-import"></i> Nhập Excel</button>
                 </div>
             </div>
         </div>
@@ -205,8 +187,8 @@
         <%-- [VŨ - R207 & R211] Khu vực 1: Bảng danh mục Món ăn lẻ (CRUD món ăn + nút bấm 1-click Đang phục vụ / Tạm ngưng) --%>
         <div class="card mb-3">
             <div class="card-header flex-between">
-                <h3 class="mb-0">1. Danh mục món ăn lẻ &amp; bật/tắt phục vụ theo ngày</h3>
-                <span class="text-muted" style="font-size: 0.8rem;">Không cần quản lý tồn kho — chỉ bấm trực tiếp vào nhãn trạng thái để bật/tắt món trong ngày</span>
+                <h3 class="mb-0">1. Danh mục món ăn lẻ</h3>
+                <span class="text-muted" style="font-size: 0.8rem;">Bấm nhãn trạng thái để bật/tắt món trong ngày</span>
             </div>
             <div class="table-responsive">
                 <table class="data-table">
@@ -223,11 +205,27 @@
                         <c:forEach var="m" items="${menuItems}">
                             <tr>
                                 <td>
-                                    <strong><c:out value="${m.itemName}"/></strong>
-                                    <c:if test="${m.vegetarian}"><span class="badge badge-success">Chay</span></c:if>
-                                    <c:if test="${not empty m.allergenIngredients}">
-                                        <div class="text-muted" style="font-size: 0.76rem;">Dị ứng: <c:out value="${m.allergenIngredients}"/></div>
-                                    </c:if>
+                                    <div class="flex gap-sm" style="align-items: center;">
+                                        <div class="img-thumb-box">
+                                            <c:choose>
+                                                <c:when test="${not empty m.imageUrl}">
+                                                    <c:set var="mThumb" value="${fn:startsWith(m.imageUrl, 'http') or fn:startsWith(m.imageUrl, ctx) ? m.imageUrl : (fn:startsWith(m.imageUrl, '/') ? ctx.concat(m.imageUrl) : ctx.concat('/').concat(m.imageUrl))}"/>
+                                                    <img src="${mThumb}" alt="<c:out value='${m.itemName}'/>"
+                                                         onerror="this.parentElement.innerHTML='<div class=\'img-placeholder is-sm\'><i class=\'fa-solid fa-utensils\'></i></div>';">
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <div class="img-placeholder is-sm"><i class="fa-solid fa-utensils"></i></div>
+                                                </c:otherwise>
+                                            </c:choose>
+                                        </div>
+                                        <div>
+                                            <strong><c:out value="${m.itemName}"/></strong>
+                                            <c:if test="${m.vegetarian}"><span class="badge badge-success">Chay</span></c:if>
+                                            <c:if test="${not empty m.allergenIngredients}">
+                                                <div class="text-muted" style="font-size: 0.76rem;">Dị ứng: <c:out value="${m.allergenIngredients}"/></div>
+                                            </c:if>
+                                        </div>
+                                    </div>
                                 </td>
                                 <td><span class="badge badge-neutral"><c:choose><c:when test="${m.category == 'APPETIZER'}">Khai vị</c:when><c:when test="${m.category == 'MAIN_COURSE'}">Món chính</c:when><c:when test="${m.category == 'DESSERT'}">Tráng miệng</c:when><c:when test="${m.category == 'DRINK'}">Đồ uống</c:when><c:when test="${m.category == 'WINE'}">Rượu vang</c:when><c:otherwise><c:out value="${m.category}"/></c:otherwise></c:choose></span></td>
                                 <td style="white-space: nowrap;"><fmt:formatNumber value="${m.unitPrice}" type="number" groupingUsed="true"/> đ</td>
@@ -246,7 +244,7 @@
                                             data-id="${m.itemId}" data-rest="${m.restaurantId}" data-name="<c:out value='${m.itemName}'/>"
                                             data-cat="<c:out value='${m.category}'/>" data-price="${m.unitPrice}"
                                             data-veg="${m.vegetarian}" data-allergen="<c:out value='${m.allergenIngredients}'/>"
-                                            data-status="<c:out value='${m.status}'/>"
+                                            data-status="<c:out value='${m.status}'/>" data-img="<c:out value='${m.imageUrl}'/>"
                                             onclick="editMenuFromBtn(this)"><i class="fa-solid fa-pen"></i></button>
                                     <form method="post" action="${ctx}/admin/menu" style="display: inline;" data-confirm="Xóa món này khỏi danh mục?">
                                         <input type="hidden" name="action" value="deleteMenuItem">
@@ -265,8 +263,8 @@
         <%-- [VŨ - R208 & R213] Khu vực 2: Bảng Combo cặp đôi, thiết lập ưu đãi/khuyến mãi, quản lý món thành phần & bật/tắt quyền đổi món --%>
         <div class="card mb-3">
             <div class="card-header flex-between flex-wrap gap-sm">
-                <h3 class="mb-0">2. Combo cặp đôi, món tùy chọn đổi &amp; ưu đãi theo dịp / khung giờ</h3>
-                <span class="text-muted" style="font-size: 0.8rem;">Hỗ trợ sửa/xóa combo, gỡ khuyến mãi, bật/tắt quyền đổi món &amp; tự đồng bộ tổng số món</span>
+                <h3 class="mb-0">2. Combo cặp đôi &amp; ưu đãi</h3>
+                <span class="text-muted" style="font-size: 0.8rem;">Bấm nhãn món để bật/tắt đổi món · tải ảnh trực tiếp trong Sửa combo</span>
             </div>
             <div class="table-responsive">
                 <table class="data-table">
@@ -282,22 +280,38 @@
                         <c:forEach var="cb" items="${combos}">
                             <tr>
                                 <td>
-                                    <div class="flex flex-wrap gap-sm" style="align-items: center;">
-                                        <strong><c:out value="${cb.comboName}"/></strong>
-                                        <form method="post" action="${ctx}/admin/menu" style="display: inline;">
-                                            <input type="hidden" name="action" value="toggleComboStatus">
-                                            <input type="hidden" name="comboId" value="${cb.comboId}">
-                                            <input type="hidden" name="status" value="${cb.status == 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'}">
-                                            <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
-                                            <button type="submit" class="badge ${cb.status == 'ACTIVE' ? 'badge-success' : 'badge-neutral'}" style="border: none; cursor: pointer;" title="Bấm để bật/tắt Combo">
-                                                <c:out value="${cb.status}"/>
-                                            </button>
-                                        </form>
-                                    </div>
-                                    <div class="text-muted" style="font-size: 0.78rem; margin-top: 3px;">
-                                        <c:out value="${cb.restaurantName}"/> · <span class="badge badge-gold"><c:out value="${CodeLabels.of(cb.comboType)}"/></span>
-                                        <span class="badge badge-neutral">${cb.totalItemsCount} món</span>
-                                        <c:if test="${not empty cb.occasionTag}"><span class="badge badge-primary"><c:out value="${cb.occasionTag}"/></span></c:if>
+                                    <div class="flex gap-sm" style="align-items: center;">
+                                        <div class="img-thumb-box">
+                                            <c:choose>
+                                                <c:when test="${not empty cb.imageUrl}">
+                                                    <c:set var="cThumb" value="${fn:startsWith(cb.imageUrl, 'http') or fn:startsWith(cb.imageUrl, ctx) ? cb.imageUrl : (fn:startsWith(cb.imageUrl, '/') ? ctx.concat(cb.imageUrl) : ctx.concat('/').concat(cb.imageUrl))}"/>
+                                                    <img src="${cThumb}" alt="<c:out value='${cb.comboName}'/>"
+                                                         onerror="this.parentElement.innerHTML='<div class=\'img-placeholder is-sm\'><i class=\'fa-solid fa-wine-glass\'></i></div>';">
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <div class="img-placeholder is-sm"><i class="fa-solid fa-wine-glass"></i></div>
+                                                </c:otherwise>
+                                            </c:choose>
+                                        </div>
+                                        <div>
+                                            <div class="flex flex-wrap gap-sm" style="align-items: center;">
+                                                <strong><c:out value="${cb.comboName}"/></strong>
+                                                <form method="post" action="${ctx}/admin/menu" style="display: inline;">
+                                                    <input type="hidden" name="action" value="toggleComboStatus">
+                                                    <input type="hidden" name="comboId" value="${cb.comboId}">
+                                                    <input type="hidden" name="status" value="${cb.status == 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'}">
+                                                    <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
+                                                    <button type="submit" class="badge ${cb.status == 'ACTIVE' ? 'badge-success' : 'badge-neutral'}" style="border: none; cursor: pointer;" title="Bấm để bật/tắt Combo">
+                                                        <c:out value="${cb.status}"/>
+                                                    </button>
+                                                </form>
+                                            </div>
+                                            <div class="text-muted" style="font-size: 0.78rem; margin-top: 3px;">
+                                                <c:out value="${cb.restaurantName}"/> · <span class="badge badge-gold"><c:out value="${CodeLabels.of(cb.comboType)}"/></span>
+                                                <span class="badge badge-neutral">${cb.totalItemsCount} món</span>
+                                                <c:if test="${not empty cb.occasionTag}"><span class="badge badge-primary"><c:out value="${cb.occasionTag}"/></span></c:if>
+                                            </div>
+                                        </div>
                                     </div>
                                     <c:if test="${cb.hasOutOfStockItem}">
                                         <span class="badge badge-danger mt-1">Có món đang tạm ngưng!</span>
@@ -323,14 +337,21 @@
                                         <div style="font-size: 0.82rem; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                                             <span>• ${cd.quantity}x <c:out value="${cd.itemName}"/></span>
                                             <c:if test="${cd.itemStatus == 'OUT_OF_STOCK'}"><span class="badge badge-danger" style="font-size: 0.65rem;">Tạm ngưng</span></c:if>
-                                            <form method="post" action="${ctx}/admin/menu" style="display: inline;">
-                                                <input type="hidden" name="action" value="toggleDetailSwap">
-                                                <input type="hidden" name="comboDetailId" value="${cd.comboDetailId}">
-                                                <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
-                                                <button type="submit" class="badge ${cd.optionalSwap ? 'badge-info' : 'badge-neutral'}" style="border: none; cursor: pointer; font-size: 0.68rem;" title="Bấm để bật/tắt cho phép khách đổi món">
-                                                    ${cd.optionalSwap ? 'Đổi được' : 'Cố định'}
-                                                </button>
-                                            </form>
+                                            <c:choose>
+                                                <c:when test="${cd.itemCategory == 'MAIN_COURSE'}">
+                                                    <span class="badge badge-neutral" style="font-size: 0.68rem;" title="Món chính trong combo luôn cố định, không cho phép đổi">Cố định · Món chính</span>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <form method="post" action="${ctx}/admin/menu" style="display: inline;">
+                                                        <input type="hidden" name="action" value="toggleDetailSwap">
+                                                        <input type="hidden" name="comboDetailId" value="${cd.comboDetailId}">
+                                                        <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
+                                                        <button type="submit" class="badge ${cd.optionalSwap ? 'badge-info' : 'badge-neutral'}" style="border: none; cursor: pointer; font-size: 0.68rem;" title="Bấm để bật/tắt cho phép khách đổi món">
+                                                            ${cd.optionalSwap ? 'Đổi được' : 'Cố định'}
+                                                        </button>
+                                                    </form>
+                                                </c:otherwise>
+                                            </c:choose>
                                             <form method="post" action="${ctx}/admin/menu" style="display: inline;">
                                                 <input type="hidden" name="action" value="deleteComboDetail">
                                                 <input type="hidden" name="comboDetailId" value="${cd.comboDetailId}">
@@ -356,6 +377,7 @@
                                                 data-end="${cb.promoEndDate}"
                                                 data-desc="<c:out value='${cb.description}'/>"
                                                 data-status="<c:out value='${cb.status}'/>"
+                                                data-img="<c:out value='${cb.imageUrl}'/>"
                                                 onclick="editComboFromBtn(this)">
                                             <i class="fa-solid fa-pen"></i> Sửa / ưu đãi
                                         </button>
@@ -537,11 +559,12 @@
             <h3 id="menuModalTitle" class="mb-0">Thêm món ăn</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
-        <form method="post" action="${ctx}/admin/menu" data-validate="true" novalidate>
+        <form method="post" action="${ctx}/admin/menu" enctype="multipart/form-data" data-validate="true" novalidate>
             <input type="hidden" name="action" value="saveMenuItem">
             <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
             <input type="hidden" id="mItemId" name="itemId" value="0">
             <input type="hidden" id="mItemRest" name="restaurantId" value="${restaurantId}">
+            <input type="hidden" id="mItemImg" name="imageUrl" value="">
             <div class="modal-body">
                 <div class="grid grid-2" style="gap: 10px;">
                     <div class="form-group">
@@ -565,6 +588,15 @@
                 <div class="form-group">
                     <label class="form-label">Tên món ăn <span class="required">*</span></label>
                     <input id="mItemName" name="itemName" type="text" class="form-control" data-rules="required">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Ảnh món ăn</label>
+                    <div id="mItemImgPreview" class="img-preview-box"></div>
+                    <div class="flex gap-sm" style="align-items: center;">
+                        <input id="mItemImgFile" name="imageFile" type="file" accept="image/*" class="form-control" style="padding: 7px; flex: 1;"
+                               onchange="previewMenuImg(this, 'mItemImgPreview', 'fa-utensils', 'Chưa có ảnh món ăn')">
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="clearMenuImg('mItemImg', 'mItemImgFile', 'mItemImgPreview', 'fa-utensils', 'Chưa có ảnh món ăn')">Xóa ảnh</button>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Đơn giá (VNĐ) <span class="required">*</span></label>
@@ -591,11 +623,12 @@
             <h3 id="comboModalTitle" class="mb-0">Tạo combo cặp đôi mới</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
-        <form method="post" action="${ctx}/admin/menu" data-validate="true" novalidate>
+        <form method="post" action="${ctx}/admin/menu" enctype="multipart/form-data" data-validate="true" novalidate>
             <input type="hidden" name="action" value="saveCombo">
             <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
             <input type="hidden" id="cComboId" name="comboId" value="0">
             <input type="hidden" id="cRestId" name="restaurantId" value="${restaurantId}">
+            <input type="hidden" id="cImgUrl" name="imageUrl" value="">
             <div class="modal-body">
                 <div class="grid grid-2" style="gap: 10px;">
                     <div class="form-group">
@@ -619,6 +652,15 @@
                 <div class="form-group">
                     <label class="form-label">Tên combo <span class="required">*</span></label>
                     <input id="cName" name="comboName" type="text" class="form-control" data-rules="required">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Ảnh đại diện combo</label>
+                    <div id="cImgPreview" class="img-preview-box"></div>
+                    <div class="flex gap-sm" style="align-items: center;">
+                        <input id="cImgFile" name="imageFile" type="file" accept="image/*" class="form-control" style="padding: 7px; flex: 1;"
+                               onchange="previewMenuImg(this, 'cImgPreview', 'fa-wine-glass', 'Chưa có ảnh combo')">
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="clearMenuImg('cImgUrl', 'cImgFile', 'cImgPreview', 'fa-wine-glass', 'Chưa có ảnh combo')">Xóa ảnh</button>
+                    </div>
                 </div>
                 <div class="grid grid-3" style="gap: 10px;">
                     <div class="form-group">
@@ -650,6 +692,7 @@
                         <div id="cPickerList" class="cd-picker-list">
                             <c:forEach var="mi" items="${allMenuItems}">
                                 <button type="button" class="cd-pick" data-id="${mi.itemId}" data-rest="${mi.restaurantId}"
+                                        data-cat="<c:out value='${mi.category}'/>"
                                         data-name="<c:out value='${mi.itemName}'/>" data-status="<c:out value='${mi.status}'/>">
                                     <span class="cd-pick-name"><c:out value="${mi.itemName}"/></span>
                                     <span class="cd-pick-meta"><c:out value="${CodeLabels.of(mi.category)}"/> · <fmt:formatNumber value="${mi.unitPrice}" type="number" groupingUsed="true"/> đ<c:if test="${mi.status == 'OUT_OF_STOCK'}"> · <span style="color: var(--color-danger);">Tạm ngưng</span></c:if></span>
@@ -788,6 +831,39 @@
 </div>
 
 <script>
+var MENU_CTX = '${ctx}';
+function renderImgPreview(boxId, url, icon, emptyText) {
+    var box = document.getElementById(boxId);
+    if (!box) return;
+    box.innerHTML = '';
+    if (url && url.trim()) {
+        var img = document.createElement('img');
+        var u = url.trim();
+        img.src = (u.indexOf('http') === 0 || (MENU_CTX && u.indexOf(MENU_CTX + '/') === 0))
+            ? u : (u.charAt(0) === '/' ? MENU_CTX + u : MENU_CTX + '/' + u);
+        img.alt = 'Ảnh xem trước';
+        img.onerror = function () {
+            box.innerHTML = '<div class="img-placeholder"><i class="fa-solid ' + icon + '"></i><span>' + emptyText + '</span></div>';
+        };
+        box.appendChild(img);
+    } else {
+        box.innerHTML = '<div class="img-placeholder"><i class="fa-solid ' + icon + '"></i><span>' + emptyText + '</span></div>';
+    }
+}
+function previewMenuImg(input, boxId, icon, emptyText) {
+    if (input.files && input.files[0]) {
+        var reader = new FileReader();
+        reader.onload = function (e) { renderImgPreview(boxId, e.target.result, icon, emptyText); };
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+function clearMenuImg(hiddenId, fileId, boxId, icon, emptyText) {
+    var h = document.getElementById(hiddenId);
+    var f = document.getElementById(fileId);
+    if (h) h.value = '';
+    if (f) f.value = '';
+    renderImgPreview(boxId, '', icon, emptyText);
+}
 // [VŨ - R207, R208, R210, R213] Các hàm JS mở Modal và đổ dữ liệu từ data-* vào form khi Admin bấm nút Thêm mới / Sửa
 function openMenuModal() {
     document.getElementById('menuModalTitle').textContent = 'Thêm Món ăn';
@@ -797,6 +873,9 @@ function openMenuModal() {
     document.getElementById('mItemAllergen').value = '';
     document.getElementById('mItemVeg').checked = false;
     document.getElementById('mItemStatus').value = 'AVAILABLE';
+    document.getElementById('mItemImg').value = '';
+    document.getElementById('mItemImgFile').value = '';
+    renderImgPreview('mItemImgPreview', '', 'fa-utensils', 'Chọn ảnh để tải lên (PNG/JPG)');
     App.openModal('menuModal');
 }
 function editMenuFromBtn(btn) {
@@ -810,6 +889,9 @@ function editMenuFromBtn(btn) {
     document.getElementById('mItemAllergen').value = d.allergen || '';
     document.getElementById('mItemVeg').checked = d.veg === 'true';
     document.getElementById('mItemStatus').value = d.status || 'AVAILABLE';
+    document.getElementById('mItemImg').value = d.img || '';
+    document.getElementById('mItemImgFile').value = '';
+    renderImgPreview('mItemImgPreview', d.img || '', 'fa-utensils', 'Chưa có ảnh món ăn');
     App.openModal('menuModal');
 }
 function openComboModal() {
@@ -827,6 +909,9 @@ function openComboModal() {
     document.getElementById('cStartDate').value = '';
     document.getElementById('cEndDate').value = '';
     document.getElementById('cDesc').value = '';
+    document.getElementById('cImgUrl').value = '';
+    document.getElementById('cImgFile').value = '';
+    renderImgPreview('cImgPreview', '', 'fa-wine-glass', 'Chọn ảnh để tải lên (PNG/JPG)');
     comboDetailsLoad('', 4);
     App.openModal('comboModal');
 }
@@ -847,6 +932,9 @@ function editComboFromBtn(btn) {
     document.getElementById('cStartDate').value = d.start || '';
     document.getElementById('cEndDate').value = d.end || '';
     document.getElementById('cDesc').value = d.desc || '';
+    document.getElementById('cImgUrl').value = d.img || '';
+    document.getElementById('cImgFile').value = '';
+    renderImgPreview('cImgPreview', d.img || '', 'fa-wine-glass', 'Chưa có ảnh combo');
     comboDetailsLoad(d.details || '', Number(d.count) || 3);
     App.openModal('comboModal');
 }
@@ -866,11 +954,12 @@ function comboDetailsLoad(spec, count) {
         var p = part.split(':');
         if (p.length < 2 || !Number(p[0])) return;
         var b = comboMenuItem(p[0]);
-        comboRows.push({ id: Number(p[0]), name: b ? b.getAttribute('data-name') : ('Món #' + p[0]), qty: Number(p[1]) || 1, swap: p[2] === '1' });
+        var cat = b ? String(b.getAttribute('data-cat') || '').toUpperCase() : '';
+        comboRows.push({ id: Number(p[0]), name: b ? b.getAttribute('data-name') : ('Món #' + p[0]), cat: cat, qty: Number(p[1]) || 1, swap: cat === 'MAIN_COURSE' ? false : (p[2] === '1') });
     });
     if (!comboRows.length) {
         var n = Math.max(1, Math.min(COMBO_MAX_ITEMS, Number(count) || 1));
-        for (var i = 0; i < n; i++) comboRows.push({ id: 0, name: '', qty: 1, swap: false });
+        for (var i = 0; i < n; i++) comboRows.push({ id: 0, name: '', cat: '', qty: 1, swap: false });
     }
     comboPickerClose();
     comboRender();
@@ -902,15 +991,23 @@ function comboRender() {
             }
             r.qty = v; comboRender();
         });
+        var isMain = String(r.cat || '').toUpperCase() === 'MAIN_COURSE';
+        if (isMain) r.swap = false;
         var swapLbl = document.createElement('label');
         var swap = document.createElement('input'); swap.type = 'checkbox'; swap.checked = r.swap;
-        swap.addEventListener('change', function () { r.swap = swap.checked; comboRender(); });
-        swapLbl.appendChild(swap); swapLbl.appendChild(document.createTextNode(' Đổi được'));
+        if (isMain) {
+            swap.disabled = true;
+            swapLbl.title = 'Món chính cố định trong combo, không được đổi';
+            swapLbl.style.opacity = '0.68';
+        } else {
+            swap.addEventListener('change', function () { r.swap = swap.checked; comboRender(); });
+        }
+        swapLbl.appendChild(swap); swapLbl.appendChild(document.createTextNode(isMain ? ' Cố định' : ' Đổi được'));
         var del = document.createElement('button');
         del.type = 'button'; del.className = 'cd-del'; del.title = 'Bỏ ô này'; del.innerHTML = '&times;';
         del.addEventListener('click', function () {
             comboRows.splice(i, 1);
-            if (!comboRows.length) comboRows.push({ id: 0, name: '', qty: 1, swap: false });
+            if (!comboRows.length) comboRows.push({ id: 0, name: '', cat: '', qty: 1, swap: false });
             comboPickerClose(); comboRender();
         });
         var hid = document.createElement('input'); hid.type = 'hidden'; hid.name = 'detailItemId'; hid.value = r.id || '';
@@ -987,6 +1084,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (b.disabled || comboPickRow < 0 || !comboRows[comboPickRow]) return;
             comboRows[comboPickRow].id = Number(b.getAttribute('data-id'));
             comboRows[comboPickRow].name = b.getAttribute('data-name');
+            comboRows[comboPickRow].cat = String(b.getAttribute('data-cat') || '').toUpperCase();
+            if (comboRows[comboPickRow].cat === 'MAIN_COURSE') comboRows[comboPickRow].swap = false;
             comboPickerClose();
             comboRender();
         });

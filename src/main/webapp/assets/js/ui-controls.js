@@ -41,11 +41,26 @@
         owner = null;
     }
 
+    let zoomScaleCache = null;
+    function fixedScale() {
+        if (zoomScaleCache) return zoomScaleCache;
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;left:100px;top:100px;width:1px;height:1px;pointer-events:none;visibility:hidden;';
+        document.body.appendChild(probe);
+        const pr = probe.getBoundingClientRect();
+        probe.remove();
+        zoomScaleCache = { x: pr.left > 0 ? pr.left / 100 : 1, y: pr.top > 0 ? pr.top / 100 : 1 };
+        return zoomScaleCache;
+    }
+
     function place(anchor, el, matchWidth) {
+        const sc = fixedScale();
         const r = anchor.getBoundingClientRect();
-        if (matchWidth) el.style.minWidth = Math.max(r.width, 200) + 'px';
-        const w = el.offsetWidth;
-        const h = el.offsetHeight;
+        if (matchWidth) el.style.minWidth = Math.max(r.width / sc.x, 200) + 'px';
+        el.style.maxHeight = '';
+        const er = el.getBoundingClientRect();
+        const w = er.width;
+        const h = er.height;
         const below = window.innerHeight - r.bottom - 10;
         const above = r.top - 10;
         let top = r.bottom + 6;
@@ -56,9 +71,9 @@
             el.classList.remove('ux-pop-up');
         }
         let left = Math.min(r.left, window.innerWidth - w - 8);
-        el.style.top = top + 'px';
-        el.style.left = Math.max(8, left) + 'px';
-        el.style.maxHeight = Math.max(220, (top > r.top ? below : above) - 6) + 'px';
+        el.style.top = (top / sc.y) + 'px';
+        el.style.left = (Math.max(8, left) / sc.x) + 'px';
+        el.style.maxHeight = (Math.max(220, (top > r.top ? below : above) - 6) / sc.y) + 'px';
     }
 
     function openPop(anchor, el, opts) {
@@ -85,7 +100,7 @@
             if (e.key === 'Tab') { closePop(); return; }
             if (opts.onKey) opts.onKey(e);
         };
-        const onResize = () => { if (anchor.isConnected && anchor.offsetParent !== null) place(anchor, el, opts.matchWidth); else closePop(); };
+        const onResize = () => { zoomScaleCache = null; if (anchor.isConnected && anchor.offsetParent !== null) place(anchor, el, opts.matchWidth); else closePop(); };
         document.addEventListener('mousedown', onDown, true);
         document.addEventListener('touchstart', onDown, { capture: true, passive: true });
         window.addEventListener('scroll', onScroll, true);
@@ -113,7 +128,7 @@
 
         const entries = [];
         let search = null;
-        if (sel.options.length > 9) {
+        if (sel.options.length > 9 || sel.dataset.cascade === 'floor-area') {
             const box = document.createElement('div');
             box.className = 'ux-search';
             box.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i>';
@@ -128,10 +143,10 @@
         list.className = 'ux-list';
         panel.appendChild(list);
 
-        const addOption = (opt, inGroup) => {
-            if (opt.hidden || opt.style.display === 'none') return;
+        const addOption = (opt, cls) => {
+            if (opt.hidden || opt.style.display === 'none') return null;
             const item = document.createElement('div');
-            item.className = 'ux-opt' + (inGroup ? ' in-group' : '');
+            item.className = 'ux-opt' + (cls ? ' ' + cls : '');
             item.setAttribute('role', 'option');
             const label = (opt.textContent || '').trim();
             if (opt.value === '' || /^--.*--$/.test(label)) item.classList.add('is-placeholder');
@@ -139,24 +154,109 @@
             item.firstChild.textContent = label.replace(/^--\s*/, '').replace(/\s*--$/, '');
             if (opt.disabled) item.classList.add('is-disabled');
             if (opt.selected) { item.classList.add('is-selected'); item.setAttribute('aria-selected', 'true'); }
-            const entry = { opt, item, key: plain(label) };
+            const entry = { opt, item, key: plain(label + ' ' + (opt.dataset.floor || '') + ' ' + (opt.dataset.area || '')) };
             item.addEventListener('mousedown', e => e.preventDefault());
             item.addEventListener('click', () => { if (!opt.disabled) choose(entry); });
             item.addEventListener('mousemove', () => setActive(entries.indexOf(entry), false));
             entries.push(entry);
-            list.appendChild(item);
+            return item;
         };
-        Array.from(sel.children).forEach(node => {
-            if (node.tagName === 'OPTGROUP') {
-                const head = document.createElement('div');
-                head.className = 'ux-group';
-                head.textContent = node.label;
-                list.appendChild(head);
-                Array.from(node.children).forEach(o => addOption(o, true));
-            } else if (node.tagName === 'OPTION') {
-                addOption(node, false);
-            }
-        });
+
+        const accHeads = [];
+        const isCascade = sel.dataset.cascade === 'floor-area' && Array.from(sel.options).some(o => o.value && (o.dataset.floor || o.dataset.area));
+        if (isCascade) {
+            const floorMap = new Map();
+            let firstOpenDone = false;
+            Array.from(sel.options).forEach(opt => {
+                if (!opt.value) {
+                    const el = addOption(opt, '');
+                    if (el) list.appendChild(el);
+                    return;
+                }
+                const fl = opt.dataset.floor || 'Tầng 1';
+                const ar = opt.dataset.area || 'Khu vực chung';
+                if (!floorMap.has(fl)) floorMap.set(fl, new Map());
+                const areaMap = floorMap.get(fl);
+                if (!areaMap.has(ar)) areaMap.set(ar, []);
+                areaMap.get(ar).push(opt);
+            });
+            floorMap.forEach((areaMap, floorName) => {
+                let floorCount = 0, floorHasSel = false;
+                areaMap.forEach(opts => opts.forEach(o => { if (!o.disabled) floorCount++; if (o.selected) floorHasSel = true; }));
+                const flOpen = floorHasSel || (!firstOpenDone && floorCount > 0);
+                if (flOpen) firstOpenDone = true;
+
+                const flWrap = document.createElement('div');
+                flWrap.className = 'ux-acc-floor';
+                const flBtn = document.createElement('button');
+                flBtn.type = 'button';
+                flBtn.className = 'ux-acc-btn' + (flOpen ? ' is-open' : '');
+                flBtn.innerHTML = '<i class="fa-solid fa-layer-group"></i><span></span><span class="ux-acc-count"></span><i class="fa-solid fa-chevron-right ux-acc-chev"></i>';
+                flBtn.children[1].textContent = floorName;
+                flBtn.children[2].textContent = floorCount + ' trống';
+                const flList = document.createElement('div');
+                flList.className = 'ux-acc-list';
+                flList.hidden = !flOpen;
+                flBtn.addEventListener('mousedown', e => e.preventDefault());
+                flBtn.addEventListener('click', () => {
+                    const open = flList.hidden;
+                    flList.hidden = !open;
+                    flBtn.classList.toggle('is-open', open);
+                });
+                flWrap.appendChild(flBtn);
+                flWrap.appendChild(flList);
+
+                let firstAreaOpened = false;
+                areaMap.forEach((opts, areaName) => {
+                    let areaCount = 0, areaHasSel = false;
+                    opts.forEach(o => { if (!o.disabled) areaCount++; if (o.selected) areaHasSel = true; });
+                    const arOpen = areaHasSel || (flOpen && !firstAreaOpened && areaCount > 0);
+                    if (arOpen) firstAreaOpened = true;
+
+                    const arBtn = document.createElement('button');
+                    arBtn.type = 'button';
+                    arBtn.className = 'ux-acc-area' + (arOpen ? ' is-open' : '');
+                    arBtn.innerHTML = '<i class="fa-solid fa-location-dot" style="opacity:.65;"></i><span></span><span class="ux-acc-count"></span><i class="fa-solid fa-chevron-right ux-acc-chev"></i>';
+                    arBtn.children[1].textContent = areaName;
+                    arBtn.children[2].textContent = areaCount + '/' + opts.length;
+                    const arItems = document.createElement('div');
+                    arItems.className = 'ux-acc-items';
+                    arItems.hidden = !arOpen;
+                    arBtn.addEventListener('mousedown', e => e.preventDefault());
+                    arBtn.addEventListener('click', () => {
+                        const open = arItems.hidden;
+                        arItems.hidden = !open;
+                        arBtn.classList.toggle('is-open', open);
+                    });
+
+                    const areaEntries = [];
+                    opts.forEach(o => {
+                        const item = addOption(o, 'in-acc');
+                        if (item) {
+                            arItems.appendChild(item);
+                            areaEntries.push(entries[entries.length - 1]);
+                        }
+                    });
+                    flList.appendChild(arBtn);
+                    flList.appendChild(arItems);
+                    accHeads.push({ flWrap, flBtn, flList, flDefault: flOpen, arBtn, arItems, arDefault: arOpen, areaEntries });
+                });
+                list.appendChild(flWrap);
+            });
+        } else {
+            Array.from(sel.children).forEach(node => {
+                if (node.tagName === 'OPTGROUP') {
+                    const head = document.createElement('div');
+                    head.className = 'ux-group';
+                    head.textContent = node.label;
+                    list.appendChild(head);
+                    Array.from(node.children).forEach(o => { const el = addOption(o, 'in-group'); if (el) list.appendChild(el); });
+                } else if (node.tagName === 'OPTION') {
+                    const el = addOption(node, '');
+                    if (el) list.appendChild(el);
+                }
+            });
+        }
         if (!entries.length) {
             list.innerHTML = '<div class="ux-empty">Không có lựa chọn</div>';
         }
@@ -195,6 +295,22 @@
                     if (!en.item.hidden) any = true;
                 });
                 list.querySelectorAll('.ux-group').forEach(g => { g.hidden = q !== ''; });
+                if (accHeads.length) {
+                    const floorVisible = new Map();
+                    accHeads.forEach(a => {
+                        const matchCount = a.areaEntries.filter(en => !en.item.hidden).length;
+                        a.arBtn.hidden = q !== '' && matchCount === 0;
+                        a.arItems.hidden = q !== '' ? matchCount === 0 : !a.arDefault;
+                        a.arBtn.classList.toggle('is-open', !a.arItems.hidden);
+                        floorVisible.set(a.flWrap, (floorVisible.get(a.flWrap) || 0) + matchCount);
+                    });
+                    accHeads.forEach(a => {
+                        const cnt = floorVisible.get(a.flWrap) || 0;
+                        a.flWrap.hidden = q !== '' && cnt === 0;
+                        a.flList.hidden = q !== '' ? cnt === 0 : !a.flDefault;
+                        a.flBtn.classList.toggle('is-open', !a.flList.hidden);
+                    });
+                }
                 let empty = list.querySelector('.ux-empty');
                 if (!any && !empty) {
                     empty = document.createElement('div');
@@ -470,7 +586,11 @@
 
     document.addEventListener('mousedown', e => {
         if (e.button !== 0) return;
-        const sel = e.target.closest ? e.target.closest('select') : null;
+        let sel = e.target.closest ? e.target.closest('select') : null;
+        if (!sel && e.target.closest) {
+            const lbl = e.target.closest('label');
+            if (lbl && !e.target.closest('input, button, a')) sel = lbl.querySelector('select');
+        }
         if (!selectEligible(sel)) return;
         e.preventDefault();
         if (owner === sel) { closePop(); return; }

@@ -160,7 +160,7 @@
                     <c:out value="${bk.bookingCode}"/>
                     <c:if test="${not empty sec.floorName}"> · <c:out value="${sec.floorName}"/></c:if>
                     <c:if test="${not empty bk.areaName}"> · <c:out value="${bk.areaName}"/></c:if>
-                    · ${bk.guestCount} khách · <c:out value="${bk.displayTime}"/>
+                    · ${bk.guestCount} khách · Vào <c:out value="${bk.checkInDisplay}"/><c:if test="${not empty bk.checkOutDisplay}"> · Ra <c:out value="${bk.checkOutDisplay}"/></c:if>
                     <c:if test="${not empty sec.parentCode}"> · từ <c:out value="${sec.parentCode}"/></c:if>
                     <c:if test="${not empty bk.bookerName and bk.bookerName != groupTotals.rootBooker and bk.bookerName != 'bạn'}"> · khách: <c:out value="${bk.bookerName}"/></c:if>
                 </div>

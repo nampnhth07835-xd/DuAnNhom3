@@ -171,7 +171,8 @@ public class TableAvailabilityApiServlet extends HttpServlet {
                         "Vui lòng xác thực Email trước khi giữ chỗ đặt bàn.");
                 return;
             }
-            LocalDateTime holdExpiresAt = spaceService.holdTableTemporarily(tableId, slotId, bookingDate);
+            LocalDateTime holdExpiresAt = spaceService.holdTableTemporarily(
+                    tableId, slotId, bookingDate, current != null ? current.getUserId() : null);
             Map<String, Object> data = new LinkedHashMap<>();
             data.put("tableId", tableId);
             data.put("slotId", slotId);

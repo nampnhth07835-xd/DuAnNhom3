@@ -49,6 +49,8 @@ public class Booking implements Serializable {
     private String bookingChannel;
     private String cancelType; // CUSTOMER | RESTAURANT | NO_SHOW | DEPOSIT_EXPIRED | MERGED (chi khi CANCELLED)
     private LocalDateTime cancelledAt;
+    private LocalDateTime checkedInAt;
+    private LocalDateTime checkedOutAt;
     private String customerAccountStatus; // trang thai tai khoan chu don (ACTIVE / LOCKED)
 
     public int getBookingId() { return bookingId; }
@@ -146,6 +148,10 @@ public class Booking implements Serializable {
     public void setCancelType(String cancelType) { this.cancelType = cancelType; }
     public LocalDateTime getCancelledAt() { return cancelledAt; }
     public void setCancelledAt(LocalDateTime cancelledAt) { this.cancelledAt = cancelledAt; }
+    public LocalDateTime getCheckedInAt() { return checkedInAt; }
+    public void setCheckedInAt(LocalDateTime checkedInAt) { this.checkedInAt = checkedInAt; }
+    public LocalDateTime getCheckedOutAt() { return checkedOutAt; }
+    public void setCheckedOutAt(LocalDateTime checkedOutAt) { this.checkedOutAt = checkedOutAt; }
     public String getCustomerAccountStatus() { return customerAccountStatus; }
     public void setCustomerAccountStatus(String s) { this.customerAccountStatus = s; }
     /** Tai khoan cua khach dat don da bi khoa: quay van check-in theo ma don / SDT, nhung hien canh bao. */
@@ -153,6 +159,35 @@ public class Booking implements Serializable {
 
     public String getCancelledAtLabel() {
         return cancelledAt == null ? "" : cancelledAt.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
+    }
+
+    /** Gio vao in tren hoa don: uu tien gio check-in thuc te, chua check-in thi lay gio hen. */
+    public String getCheckInDisplay() {
+        if (checkedInAt != null) {
+            return checkedInAt.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+                    + (bookingDate != null && !checkedInAt.toLocalDate().equals(bookingDate)
+                            ? " (" + checkedInAt.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM")) + ")" : "");
+        }
+        LocalTime t = getDisplayTime();
+        return t != null ? t.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) : "—";
+    }
+
+    /** Gio ra in tren hoa don (tu dong ghi nhan khi thanh toan du / hoan tat don). */
+    public String getCheckOutDisplay() {
+        if (checkedOutAt == null) return "";
+        return checkedOutAt.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+                + (bookingDate != null && !checkedOutAt.toLocalDate().equals(bookingDate)
+                        ? " (" + checkedOutAt.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM")) + ")" : "");
+    }
+
+    /** Thoi luong phuc vu thuc te (neu da ra) hoac du kien. */
+    public String getActualStayDisplay() {
+        if (checkedInAt != null && checkedOutAt != null) {
+            long mins = Math.max(1, java.time.Duration.between(checkedInAt, checkedOutAt).toMinutes());
+            long h = mins / 60, m = mins % 60;
+            return (h > 0 ? h + " giờ " : "") + (m > 0 || h == 0 ? m + " phút" : "");
+        }
+        return (durationHours != null ? durationHours.stripTrailingZeros().toPlainString() : "2") + " giờ (dự kiến)";
     }
 
     /** Ten loai huy de hien thi: Khach huy / Nha hang huy / Khach khong den / Het han dat coc / Da gop vao don khac. */

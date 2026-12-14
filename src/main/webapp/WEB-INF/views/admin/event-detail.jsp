@@ -58,7 +58,13 @@
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-users-gear"></i> 1. Phân công nhân sự</h3></div>
                 <div class="card-body">
-                    <c:if test="${portal == 'admin'}">
+                    <c:if test="${not canAssignStaff and not empty assignmentBlockReason}">
+                        <div class="alert alert-warning mb-3" style="font-size: 0.86rem;">
+                            <i class="fa-solid fa-lock"></i>
+                            <span><c:out value="${assignmentBlockReason}"/></span>
+                        </div>
+                    </c:if>
+                    <c:if test="${portal == 'admin' and canAssignStaff}">
                     <form method="post" action="${ctx}${portal == 'staff' ? '/staff/assignments' : '/admin/events'}" class="grid grid-2 mb-3" style="gap: 8px; align-items: end;">
                         <input type="hidden" name="action" value="assignStaff">
                         <input type="hidden" name="bookingId" value="${booking.bookingId}">

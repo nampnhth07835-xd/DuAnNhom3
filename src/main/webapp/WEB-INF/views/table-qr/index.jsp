@@ -25,14 +25,22 @@
     .tq-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .tq-actions button { border: 1px solid #E9D5DC; background: #FFF7FA; color: #7B1E3B; border-radius: 12px; padding: 12px 8px; font-weight: 700; font-size: .88rem; cursor: pointer; }
     .tq-actions button i { display: block; font-size: 1.2rem; margin-bottom: 4px; }
-    .tq-item { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; padding: 9px 0; border-bottom: 1px dashed #F0E6E0; }
-    .tq-item:last-child { border-bottom: 0; }
-    .tq-item .nm { font-weight: 600; font-size: .9rem; }
-    .tq-item .pr { color: #7B1E3B; font-size: .82rem; }
-    .tq-qty { display: flex; align-items: center; gap: 6px; }
-    .tq-qty input { width: 52px; text-align: center; padding: 6px; border: 1px solid #E5D5CC; border-radius: 8px; }
+    .tq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+    @media (max-width: 480px) { .tq-grid { grid-template-columns: 1fr; } }
+    .tq-item { display: grid; grid-template-columns: 54px minmax(0, 1fr); grid-template-rows: auto auto; gap: 6px 10px; align-items: center; padding: 10px; border: 1px solid #EEE2D8; border-radius: 12px; background: #FFF; }
+    .tq-thumb { grid-column: 1; grid-row: 1 / span 2; width: 54px; height: 54px; border-radius: 10px; overflow: hidden; border: 1px solid #EEE2D8; background: #FBF6F3; display: flex; align-items: center; justify-content: center; color: #B49A8E; }
+    .tq-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .tq-item-info { grid-column: 2; grid-row: 1; min-width: 0; }
+    .tq-item .nm { font-weight: 600; font-size: .88rem; display: block; line-height: 1.3; }
+    .tq-item .pr { color: #7B1E3B; font-size: .84rem; font-weight: 700; }
+    .tq-qty { grid-column: 2; grid-row: 2; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+    .tq-qty input { width: 46px; text-align: center; padding: 5px; border: 1px solid #E5D5CC; border-radius: 8px; font-weight: 700; }
+    .tq-add-btn { width: 32px; height: 32px; border: 0; border-radius: 9px; background: #16A34A; color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: .86rem; }
+    .tq-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 6px; }
+    .tq-tab { flex: none; padding: 5px 12px; border-radius: 999px; border: 1px solid #E9D5DC; background: #FFF; color: #5E4B52; font-size: .8rem; font-weight: 600; cursor: pointer; }
+    .tq-tab.is-active { background: #7B1E3B; border-color: #7B1E3B; color: #FFF; }
     .tq-search { width: 100%; padding: 10px 12px; border: 1px solid #E5D5CC; border-radius: 10px; margin-bottom: 6px; }
-    .tq-cat { font-size: .76rem; font-weight: 800; color: #8A6A5A; text-transform: uppercase; margin-top: 10px; }
+    .tq-cat { grid-column: 1 / -1; font-size: .76rem; font-weight: 800; color: #7B1E3B; text-transform: uppercase; margin-top: 6px; padding-bottom: 4px; border-bottom: 1px solid #F3ECE7; }
     .tq-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .tq-pay label { border: 2px solid #E9D5DC; border-radius: 12px; padding: 12px; text-align: center; font-weight: 700; cursor: pointer; }
     .tq-pay input { display: none; }
@@ -135,28 +143,41 @@
 
     <%-- Goi them mon --%>
     <div class="tq-modal" id="tqOrder" onclick="if (event.target === this) tqClose(this.id)">
-        <div class="tq-sheet">
+        <div class="tq-sheet" style="max-width: 720px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <h2 style="margin: 0; color: #7B1E3B; font-size: 1.05rem;">Gọi thêm món</h2>
                 <button type="button" onclick="tqClose('tqOrder')" style="border: 0; background: none; font-size: 1.4rem;">&times;</button>
             </div>
-            <p class="tq-muted">Món gọi thêm sẽ được nhân viên xác nhận rồi mới chuyển bếp và cộng vào hóa đơn.</p>
+            <p class="tq-muted">Món gọi thêm sẽ được nhân viên xác nhận rồi chuyển bếp.</p>
             <input type="search" class="tq-search" id="tqSearch" placeholder="Tìm món..." autocomplete="off">
-            <c:set var="lastCat" value=""/>
-            <c:forEach var="mi" items="${menuItems}">
-                <c:if test="${mi.category != lastCat}"><div class="tq-cat" data-cat><c:out value="${mi.category}"/></div><c:set var="lastCat" value="${mi.category}"/></c:if>
-                <form method="post" action="${ctx}/table-qr" class="tq-item" data-name="${fn:escapeXml(fn:toLowerCase(mi.itemName))}"
-                      data-label="${fn:escapeXml(mi.itemName)}" onsubmit="return App.confirmSubmit(this, 'Gọi ' + this.quantity.value + ' × ' + this.getAttribute('data-label') + '?', { okText: 'Gọi món' });">
-                    <input type="hidden" name="token" value="${fn:escapeXml(qb.token)}">
-                    <input type="hidden" name="action" value="order">
-                    <input type="hidden" name="itemId" value="${mi.itemId}">
-                    <span><span class="nm"><c:out value="${mi.itemName}"/></span><br><span class="pr"><fmt:formatNumber value="${mi.unitPrice}" type="number" groupingUsed="true"/> đ</span></span>
-                    <span class="tq-qty">
-                        <input type="number" name="quantity" min="1" max="20" value="1" aria-label="Số lượng">
-                        <button type="submit" class="tq-btn" style="width: auto; padding: 8px 12px;"><i class="fa-solid fa-plus"></i></button>
-                    </span>
-                </form>
-            </c:forEach>
+            <div class="tq-tabs" id="tqCatTabs">
+                <button type="button" class="tq-tab is-active" data-filter="ALL">Tất cả</button>
+            </div>
+            <div class="tq-grid" id="tqGrid">
+                <c:forEach var="mi" items="${menuItems}">
+                    <form method="post" action="${ctx}/table-qr" class="tq-item" data-name="${fn:escapeXml(fn:toLowerCase(mi.itemName))}"
+                          data-item-cat="<c:out value='${mi.category}'/>" data-label="${fn:escapeXml(mi.itemName)}"
+                          onsubmit="return App.confirmSubmit(this, 'Gọi ' + this.quantity.value + ' × ' + this.getAttribute('data-label') + '?', { okText: 'Gọi món' });">
+                        <input type="hidden" name="token" value="${fn:escapeXml(qb.token)}">
+                        <input type="hidden" name="action" value="order">
+                        <input type="hidden" name="itemId" value="${mi.itemId}">
+                        <span class="tq-thumb">
+                            <c:choose>
+                                <c:when test="${not empty mi.imageUrl}"><img src="${fn:startsWith(mi.imageUrl, 'http') ? mi.imageUrl : ctx.concat(mi.imageUrl)}" alt="" loading="lazy"></c:when>
+                                <c:otherwise><i class="fa-solid fa-utensils"></i></c:otherwise>
+                            </c:choose>
+                        </span>
+                        <div class="tq-item-info">
+                            <span class="nm"><c:out value="${mi.itemName}"/></span>
+                            <span class="pr"><fmt:formatNumber value="${mi.unitPrice}" type="number" groupingUsed="true"/> đ</span>
+                        </div>
+                        <span class="tq-qty">
+                            <input type="number" name="quantity" min="1" max="20" value="1" aria-label="Số lượng">
+                            <button type="submit" class="tq-add-btn" title="Gọi món"><i class="fa-solid fa-plus"></i></button>
+                        </span>
+                    </form>
+                </c:forEach>
+            </div>
         </div>
     </div>
 
@@ -202,12 +223,57 @@ function tqOpen(id) { document.getElementById(id).classList.add('open'); }
 function tqClose(id) { document.getElementById(id).classList.remove('open'); }
 (function () {
     var s = document.getElementById('tqSearch');
-    if (s) s.addEventListener('input', function () {
-        var q = s.value.trim().toLowerCase();
-        document.querySelectorAll('#tqOrder .tq-item').forEach(function (f) {
-            f.style.display = !q || f.getAttribute('data-name').indexOf(q) >= 0 ? '' : 'none';
+    var catTabs = document.getElementById('tqCatTabs');
+    var grid = document.getElementById('tqGrid');
+    var activeCat = 'ALL';
+    var CAT_MAP = { APPETIZER: 'Khai vị', MAIN_COURSE: 'Món chính', DESSERT: 'Tráng miệng', DRINK: 'Đồ uống', WINE: 'Rượu vang', OTHER: 'Món khác' };
+    var CAT_ORDER = ['APPETIZER', 'MAIN_COURSE', 'DESSERT', 'DRINK', 'WINE', 'OTHER'];
+    if (grid && catTabs) {
+        var byCat = {};
+        Array.prototype.slice.call(grid.querySelectorAll('.tq-item')).forEach(function (el) {
+            var c = (el.getAttribute('data-item-cat') || 'OTHER').toUpperCase();
+            if (!CAT_MAP[c]) c = 'OTHER';
+            el.setAttribute('data-item-cat', c);
+            (byCat[c] = byCat[c] || []).push(el);
         });
-        document.querySelectorAll('#tqOrder [data-cat]').forEach(function (c) { c.style.display = q ? 'none' : ''; });
+        grid.innerHTML = '';
+        CAT_ORDER.forEach(function (c) {
+            var items = byCat[c];
+            if (!items || !items.length) return;
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'tq-tab';
+            btn.setAttribute('data-filter', c);
+            btn.textContent = CAT_MAP[c] + ' (' + items.length + ')';
+            catTabs.appendChild(btn);
+            var head = document.createElement('div');
+            head.className = 'tq-cat';
+            head.setAttribute('data-cat', c);
+            head.textContent = CAT_MAP[c];
+            grid.appendChild(head);
+            items.forEach(function (el) { grid.appendChild(el); });
+        });
+    }
+    function filterQrMenu() {
+        var q = s ? s.value.trim().toLowerCase() : '';
+        document.querySelectorAll('#tqOrder .tq-item').forEach(function (f) {
+            var okName = !q || f.getAttribute('data-name').indexOf(q) >= 0;
+            var okCat = activeCat === 'ALL' || f.getAttribute('data-item-cat') === activeCat;
+            f.style.display = (okName && (q || okCat)) ? '' : 'none';
+        });
+        document.querySelectorAll('#tqOrder [data-cat]').forEach(function (c) {
+            var cat = c.getAttribute('data-cat');
+            c.style.display = (!q && (activeCat === 'ALL' || activeCat === cat)) ? '' : 'none';
+        });
+    }
+    if (s) s.addEventListener('input', filterQrMenu);
+    if (catTabs) catTabs.addEventListener('click', function (e) {
+        var btn = e.target.closest('.tq-tab');
+        if (!btn) return;
+        activeCat = btn.getAttribute('data-filter') || 'ALL';
+        catTabs.querySelectorAll('.tq-tab').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+        if (s && s.value) s.value = '';
+        filterQrMenu();
     });
     var token = '${empty qrBooking ? '' : fn:escapeXml(qrBooking.token)}';
     var base = '${statusVersion}';

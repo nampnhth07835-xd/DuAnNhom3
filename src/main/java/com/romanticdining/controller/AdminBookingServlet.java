@@ -493,6 +493,8 @@ public class AdminBookingServlet extends BaseAdminServlet {
             // Tien do "x/y dich vu da len" + danh sach muc da len (de hoan tac khi bam nham)
             req.setAttribute("doneByBooking", done);
             req.setAttribute("totalByBooking", total);
+            req.setAttribute("menuItems", menuComboDAO.findMenuItems(AppConfig.getPrimaryRestaurantId(),
+                    null, null, null, null, "name", true, null));
         } catch (SQLException ex) {
             LOGGER.error("Serving tables load error", ex);
             FlashMessageUtil.setError(req, "Không thể tải danh sách bàn đang phục vụ.");
@@ -785,12 +787,31 @@ public class AdminBookingServlet extends BaseAdminServlet {
 
             } else if ("addMenuItem".equals(action)) {
                 try {
-                    menuComboDAO.addExtraItemByStaff(bookingId, getInt(req, "itemId", 0), getInt(req, "quantity", 1), actorId);
+                    String[] ids = req.getParameterValues("menuItemId");
+                    String[] qtys = req.getParameterValues("menuItemQty");
+                    String[] opts = req.getParameterValues("menuItemOption");
+                    if (ids != null && qtys != null && ids.length > 0) {
+                        int[] itemIds = new int[ids.length];
+                        int[] qArr = new int[ids.length];
+                        String[] optArr = new String[ids.length];
+                        for (int i = 0; i < ids.length && i < qtys.length; i++) {
+                            itemIds[i] = com.romanticdining.util.ValidationUtil.parseIntOrDefault(ids[i], 0);
+                            qArr[i] = com.romanticdining.util.ValidationUtil.parseIntOrDefault(qtys[i], 0);
+                            optArr[i] = opts != null && i < opts.length ? opts[i] : null;
+                        }
+                        int added = menuComboDAO.addExtraItemsBatchByStaff(bookingId, itemIds, qArr, optArr, actorId);
+                        if (added == 0) throw new BusinessException("Vui lòng chọn ít nhất 1 món.");
+                        eventOpsDAO.syncMenuChecklist(bookingId, actorId);
+                        FlashMessageUtil.setSuccess(req, "Đã gọi thêm " + added + " món cho bàn.");
+                    } else {
+                        menuComboDAO.addExtraItemByStaff(bookingId, getInt(req, "itemId", 0), getInt(req, "quantity", 1),
+                                getStr(req, "optionNote"), actorId);
+                        eventOpsDAO.syncMenuChecklist(bookingId, actorId);
+                        FlashMessageUtil.setSuccess(req, "Đã gọi thêm món cho bàn.");
+                    }
                 } catch (IllegalArgumentException ex) {
                     throw new BusinessException(ex.getMessage(), ex);
                 }
-                eventOpsDAO.syncMenuChecklist(bookingId, actorId); // mon moi chua len -> mo lai hang muc thuc don
-                FlashMessageUtil.setSuccess(req, "Đã gọi thêm món cho bàn.");
 
             } else if ("removeMenuItem".equals(action)) {
                 try {
@@ -1200,15 +1221,29 @@ public class AdminBookingServlet extends BaseAdminServlet {
         java.util.Map<Integer, Integer> extras = new java.util.LinkedHashMap<>();
         String[] itemIds = req.getParameterValues("menuItemId");
         String[] qtys = req.getParameterValues("menuItemQty");
+        String[] opts = req.getParameterValues("menuItemOption");
+        StringBuilder optSummary = new StringBuilder();
         if (itemIds != null && qtys != null) {
             for (int i = 0; i < itemIds.length && i < qtys.length; i++) {
                 Integer id = com.romanticdining.util.ValidationUtil.parseIntOrNull(itemIds[i]);
                 int q = com.romanticdining.util.ValidationUtil.parseIntOrDefault(qtys[i], 0);
-                if (id != null && q > 0) extras.merge(id, Math.min(q, 50), Integer::sum);
+                if (id != null && q > 0) {
+                    extras.merge(id, Math.min(q, 50), Integer::sum);
+                    if (opts != null && i < opts.length && opts[i] != null && !opts[i].isBlank()) {
+                        if (optSummary.length() > 0) optSummary.append("; ");
+                        optSummary.append(opts[i].trim());
+                    }
+                }
             }
         }
         draft.setExtraMenuItemQuantities(extras);
         draft.setFoodAllergies(getStr(req, "foodAllergies"));
+        String baseSeasoning = getStr(req, "seasoningRequest");
+        if (optSummary.length() > 0) {
+            draft.setSeasoningRequest((baseSeasoning != null && !baseSeasoning.isBlank() ? baseSeasoning + "; " : "") + optSummary);
+        } else {
+            draft.setSeasoningRequest(baseSeasoning);
+        }
         draft.setThemeId(getIntOrNull(req, "themeId"));
         draft.setDecorStyleId(getIntOrNull(req, "decorStyleId"));
         java.time.LocalTime setupDeadline = getTime(req, "setupDeadlineTime");

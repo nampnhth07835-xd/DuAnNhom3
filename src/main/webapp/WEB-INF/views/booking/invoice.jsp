@@ -128,8 +128,15 @@
             <div style="font-weight: 700; color: #7B1E3B; margin-bottom: 6px;">Chi tiết không gian &amp; giờ</div>
             <div>Khu vực: <strong><c:out value="${booking.areaName}"/></strong></div>
             <div>Bàn số: <strong><c:out value="${booking.tableNumber}"/><c:forEach var="et" items="${extraTables}"> + <c:out value="${et.tableNumber}"/></c:forEach></strong> (${booking.guestCount} khách)<c:if test="${not empty extraTables}"> <span style="font-size: 0.8em;">· gộp bàn</span></c:if></div>
-            <div>Giờ đến: <strong><c:out value="${booking.displayTime}"/></strong></div>
-            <div>Thời lượng: <c:out value="${booking.durationHours}"/> giờ</div>
+            <div>Giờ vào: <strong><c:out value="${booking.checkInDisplay}"/></strong></div>
+            <div>Giờ ra:
+                <c:choose>
+                    <c:when test="${not empty booking.checkOutDisplay}"><strong><c:out value="${booking.checkOutDisplay}"/></strong></c:when>
+                    <c:when test="${booking.bookingStatus == 'ARRIVED'}"><span style="color: #8A5A00;">Đang phục vụ (tự cập nhật khi thanh toán xong)</span></c:when>
+                    <c:otherwise><span class="muted">—</span></c:otherwise>
+                </c:choose>
+            </div>
+            <div>Thời lượng: <c:out value="${booking.actualStayDisplay}"/></div>
         </div>
     </div>
 

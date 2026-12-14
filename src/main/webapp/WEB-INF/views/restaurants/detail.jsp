@@ -148,6 +148,7 @@
         <div class="modal-body">
             <div id="gtmPhotoWrap" style="display: none; height: 175px; border-radius: 10px; overflow: hidden; margin-bottom: 12px; background: var(--color-bg);">
                 <img id="gtmPhoto" src="" alt="Ảnh góc bàn" style="width: 100%; height: 100%; object-fit: cover;">
+                <div id="gtmPhotoEmpty" class="img-placeholder" style="display: none; height: 100%;"><i class="fa-regular fa-image"></i><span>Chưa có ảnh góc bàn</span></div>
             </div>
             <div class="flex-between mb-2">
                 <strong id="gtmArea" style="color: var(--color-primary);"></strong>
@@ -169,7 +170,7 @@
     </div>
 </div>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261214a"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261214e"></script>
 <script>
 const DETAIL_CTX = '${ctx}';
 const DETAIL_REST_ID = '${restaurant.restaurantId}';
@@ -200,12 +201,17 @@ function openGuestTableModal(t, status) {
 
     const photoWrap = document.getElementById('gtmPhotoWrap');
     const photoImg = document.getElementById('gtmPhoto');
-    const photo = t.primaryPhotoUrl || area.coverImageUrl || GUEST_MAP.defaultImageUrl;
+    const photoEmpty = document.getElementById('gtmPhotoEmpty');
+    const photo = t.primaryPhotoUrl || area.coverImageUrl || '';
+    photoWrap.style.display = 'block';
     if (photo) {
         photoImg.src = /^(https?:)?\/\//.test(photo) ? photo : (DETAIL_CTX + photo);
-        photoWrap.style.display = 'block';
+        photoImg.style.display = 'block';
+        if (photoEmpty) photoEmpty.style.display = 'none';
     } else {
-        photoWrap.style.display = 'none';
+        photoImg.removeAttribute('src');
+        photoImg.style.display = 'none';
+        if (photoEmpty) photoEmpty.style.display = 'flex';
     }
 
     const feats = [];
@@ -282,59 +288,6 @@ document.addEventListener('DOMContentLoaded', () => {
             guests.addEventListener('change', syncGuests);
         }
     }
-});
-
-document.addEventListener('DOMContentLoaded', () => {
-    // Toggle Favorite
-    const favBtn = document.getElementById('detailFavBtn');
-    if (favBtn) {
-        favBtn.addEventListener('click', async () => {
-            const body = new URLSearchParams({ restaurantId: favBtn.dataset.restaurantId });
-            try {
-                const res = await App.fetchJson('/api/favorites/restaurant', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: body.toString()
-                });
-                const isFav = res.data && res.data.favorited;
-                favBtn.className = 'btn btn-sm ' + (isFav ? 'btn-primary' : 'btn-outline');
-                favBtn.innerHTML = (isFav ? '<i class="fa-solid fa-heart"></i> <span>Đã yêu thích</span>' : '<i class="fa-regular fa-heart"></i> <span>Yêu thích</span>');
-                App.toast(res.message, 'success');
-            } catch (err) {}
-        });
-    }
-
-    // Hold Table Temporarily (AJAX)
-    document.querySelectorAll('.btn-hold-table').forEach(btn => {
-        btn.addEventListener('click', async () => {
-            const tableId = btn.dataset.tableId;
-            const tableNumber = btn.dataset.tableNumber;
-            const slotId = btn.dataset.slotId;
-            const bookingDate = btn.dataset.bookingDate;
-
-            btn.disabled = true;
-            try {
-                const body = new URLSearchParams({ tableId, slotId, bookingDate });
-                const res = await App.fetchJson('/api/booking/hold', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: body.toString()
-                });
-                App.toast('Đã giữ tạm bàn ' + tableNumber + ' thành công! Bạn có thể tiếp tục đặt bàn ngay.', 'success');
-                const badge = document.getElementById('tableStatusBadge-' + tableId);
-                if (badge) {
-                    badge.className = 'badge badge-warning';
-                    badge.textContent = 'HOLD_TEMPORARY';
-                }
-                btn.textContent = 'Đã giữ chỗ';
-            } catch (err) {
-                btn.disabled = false;
-                if (err.message && err.message !== 'Unauthorized') {
-                    App.toast(err.message, 'error');
-                }
-            }
-        });
-    });
 });
 </script>
 

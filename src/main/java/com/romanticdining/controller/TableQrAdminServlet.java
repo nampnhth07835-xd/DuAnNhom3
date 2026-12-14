@@ -80,7 +80,8 @@ public class TableQrAdminServlet extends BaseAdminServlet {
                     throw new BusinessException("Yêu cầu vừa được nhân viên khác xử lý.");
                 }
                 try {
-                    new MenuComboDAO().addExtraItemByStaff(bookingId, (Integer) r.get("itemId"), (Integer) r.get("quantity"), actorId);
+                    new MenuComboDAO().addExtraItemByStaff(bookingId, (Integer) r.get("itemId"),
+                            (Integer) r.get("quantity"), (String) r.get("note"), actorId);
                     new EventOperationsDAO().syncMenuChecklist(bookingId, actorId);
                 } catch (Exception addEx) {
                     reopen(requestId);

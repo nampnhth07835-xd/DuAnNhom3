@@ -22,6 +22,7 @@ public class ComboDetail implements Serializable {
     private BigDecimal itemUnitPrice = BigDecimal.ZERO;
     private String itemStatus;
     private String allergenIngredients;
+    private String itemImageUrl;
 
     public int getComboDetailId() { return comboDetailId; }
     public void setComboDetailId(int comboDetailId) { this.comboDetailId = comboDetailId; }
@@ -44,4 +45,6 @@ public class ComboDetail implements Serializable {
     public void setItemStatus(String itemStatus) { this.itemStatus = itemStatus; }
     public String getAllergenIngredients() { return allergenIngredients; }
     public void setAllergenIngredients(String allergenIngredients) { this.allergenIngredients = allergenIngredients; }
+    public String getItemImageUrl() { return itemImageUrl; }
+    public void setItemImageUrl(String itemImageUrl) { this.itemImageUrl = itemImageUrl; }
 }

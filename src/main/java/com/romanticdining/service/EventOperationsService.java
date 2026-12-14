@@ -10,6 +10,7 @@ import com.romanticdining.entity.EventStaffAssignment;
 import com.romanticdining.entity.User;
 import com.romanticdining.util.ValidationUtil;
 
+import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
@@ -65,6 +66,27 @@ public class EventOperationsService {
         );
     }
 
+    public String assignmentBlockReason(Booking booking) {
+        if (booking == null) return "Không tìm thấy đơn đặt bàn.";
+        String st = booking.getBookingStatus() != null ? booking.getBookingStatus().trim().toUpperCase() : "";
+        if ("CANCELLED".equals(st)) return "Đơn đã hủy, không thể phân công nhân sự.";
+        if ("COMPLETED".equals(st)) return "Đơn đã hoàn tất, không thể phân công thêm nhân sự.";
+        BigDecimal deposit = booking.getDepositAmount() != null ? booking.getDepositAmount() : BigDecimal.ZERO;
+        BigDecimal paid = booking.getTotalPaid() != null ? booking.getTotalPaid() : BigDecimal.ZERO;
+        if (deposit.signum() > 0 && paid.compareTo(deposit) < 0) {
+            return "Chưa thể phân công nhân sự: đơn cần đặt cọc " + formatVnd(deposit)
+                    + " (khách mới thanh toán " + formatVnd(paid) + ").";
+        }
+        if (!"CONFIRMED".equals(st) && !"ARRIVED".equals(st)) {
+            return "Chỉ phân công nhân sự sau khi đơn đã đặt cọc / được xác nhận.";
+        }
+        return null;
+    }
+
+    private static String formatVnd(BigDecimal v) {
+        return String.format("%,d", (v == null ? BigDecimal.ZERO : v).longValue()).replace(',', '.') + "đ";
+    }
+
     public void assignStaffToEvent(int bookingId, int staffId, String assignedRole, int actorStaffId)
             throws SQLException {
         if (staffId <= 0) {
@@ -73,6 +95,11 @@ public class EventOperationsService {
         String role = assignedRole != null ? assignedRole.trim().toUpperCase() : "";
         if (!VALID_ASSIGNED_ROLES.contains(role)) {
             throw new BusinessException("Vai trò phân công không hợp lệ.");
+        }
+        Booking booking = bookingDAO.findBookingById(bookingId);
+        String block = assignmentBlockReason(booking);
+        if (block != null) {
+            throw new BusinessException(block);
         }
         try {
             dao.assignStaff(bookingId, staffId, role, actorStaffId);

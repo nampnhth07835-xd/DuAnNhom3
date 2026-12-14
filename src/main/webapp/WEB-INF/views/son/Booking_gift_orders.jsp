@@ -109,7 +109,7 @@
     .cake-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
     .cake-card { display: flex; flex-direction: column; }
     .cake-card .card-body { display: flex; flex-direction: column; flex: 1; padding: 16px; }
-    .cake-img { background: linear-gradient(135deg, #6A1833, #C8A26A); }
+    .cake-img { background: #FAF5F6; }
     .gift-badge { position: absolute; top: 12px; left: 12px; background-color: #8b1e45; color: #fff; padding: 6px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
     .pill-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .pill-row .pill-label { font-weight: 700; font-size: 13px; min-width: 100px; }

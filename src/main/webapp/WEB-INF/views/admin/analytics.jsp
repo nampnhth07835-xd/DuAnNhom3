@@ -54,65 +54,90 @@
                     <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-filter"></i> Lọc</button>
                     <a href="${ctx}/admin/analytics" class="btn btn-ghost btn-sm">Đặt lại</a>
                 </form>
-                <c:set var="anFilterQs" value="restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}&amp;channel=${channelFilter}&amp;status=${statusFilter}"/>
-                <%-- Xuat bao cao: 1 nut tha xuong (Excel dang bang 5 sheet / PDF / ban in) --%>
-                <details class="an-dd an-export-dd">
-                    <summary class="btn btn-success btn-sm"><i class="fa-solid fa-file-arrow-down"></i> Xuất báo cáo <i class="fa-solid fa-chevron-down" style="font-size: .7rem;"></i></summary>
-                    <div class="dropdown-panel open">
-                        <a class="dropdown-item" href="${ctx}/admin/reports?format=xlsx&amp;${anFilterQs}"><i class="fa-solid fa-file-excel" style="color: #15803D;"></i> Excel (.xlsx)</a>
-                        <a class="dropdown-item" href="${ctx}/admin/reports?format=pdf&amp;${anFilterQs}"><i class="fa-solid fa-file-pdf" style="color: #B91C1C;"></i> PDF (.pdf)</a>
-                        <a class="dropdown-item" href="${ctx}/admin/reports?format=print&amp;${anFilterQs}" target="_blank"><i class="fa-solid fa-print"></i> Bản in</a>
-                    </div>
-                </details>
-                <%-- Khoang thoi gian: gop "Chon nhanh" va cac tab ky cua Tong quan thanh 1 dropdown --%>
+                <c:set var="anFilterQs" value="restaurantId=${restaurantIdFilter}&amp;fromDate=${fromDate}&amp;toDate=${toDate}&amp;channel=${channelFilter}&amp;status=${statusFilter}&amp;range=${isAllTime ? 'all' : ''}"/>
+                <%-- Xuat bao cao: nut bam truc tiep gon gang (khong dropdown trong dropdown) --%>
+                <div class="an-export-row">
+                    <a class="btn btn-outline btn-sm" href="${ctx}/admin/reports?format=xlsx&amp;${anFilterQs}"><i class="fa-solid fa-file-excel" style="color: #15803D;"></i> Excel</a>
+                    <a class="btn btn-outline btn-sm" href="${ctx}/admin/reports?format=pdf&amp;${anFilterQs}"><i class="fa-solid fa-file-pdf" style="color: #B91C1C;"></i> PDF</a>
+                    <a class="btn btn-outline btn-sm" href="${ctx}/admin/reports?format=print&amp;${anFilterQs}" target="_blank"><i class="fa-solid fa-print"></i> In</a>
+                </div>
+                <%-- Khoang thoi gian: mac dinh la Hom nay (da bo dong "Mac dinh" trung lap) --%>
                 <div class="an-quick">
                     <span class="an-filter-label" title="Bộ lọc đang áp dụng cho chỉ số, biểu đồ, bảng đơn và file xuất">
                         <i class="fa-solid fa-sliders"></i> <c:out value="${filterLabel}"/></span>
-                    <label class="an-range-pick"><i class="fa-regular fa-clock"></i>
+                    <span class="an-range-pick"><i class="fa-regular fa-clock"></i>
                         <select class="form-select" aria-label="Chọn nhanh khoảng thời gian" onchange="if (this.value) location.href = this.value;">
-                            <option value="${ctx}/admin/analytics?channel=${channelFilter}&amp;status=${statusFilter}" ${empty fromDate and empty toDate ? 'selected' : ''}>Mặc định (tổng quan hôm nay)</option>
                             <c:set var="anyQuick" value="${false}"/>
                             <c:forEach var="qr" items="${quickRanges}">
                                 <c:if test="${qr.active}"><c:set var="anyQuick" value="${true}"/></c:if>
-                                <option value="${ctx}/admin/analytics?fromDate=${qr.from}&amp;toDate=${qr.to}&amp;channel=${channelFilter}&amp;status=${statusFilter}" ${qr.active ? 'selected' : ''}><c:out value="${qr.label}"/></option>
+                                <c:choose>
+                                    <c:when test="${qr.rangeParam == 'all'}">
+                                        <option value="${ctx}/admin/analytics?range=all&amp;channel=${channelFilter}&amp;status=${statusFilter}" ${qr.active ? 'selected' : ''}><c:out value="${qr.label}"/></option>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <option value="${ctx}/admin/analytics?fromDate=${qr.from}&amp;toDate=${qr.to}&amp;channel=${channelFilter}&amp;status=${statusFilter}" ${qr.active ? 'selected' : ''}><c:out value="${qr.label}"/></option>
+                                    </c:otherwise>
+                                </c:choose>
                             </c:forEach>
-                            <c:if test="${(not empty fromDate or not empty toDate) and not anyQuick}"><option value="" selected>Khoảng tự chọn</option></c:if>
+                            <c:if test="${not isAllTime and (not empty fromDate or not empty toDate) and not anyQuick}"><option value="" selected>Khoảng tự chọn</option></c:if>
                         </select>
-                    </label>
+                    </span>
                 </div>
                 <style>
-                    .an-dd { position: relative; }
-                    .an-dd > summary { list-style: none; cursor: pointer; }
-                    .an-dd > summary::-webkit-details-marker { display: none; }
-                    .an-dd:not([open]) .dropdown-panel { display: none; }
-                    .an-dd .dropdown-panel { right: 0; left: auto; top: calc(100% + 6px); min-width: 190px; }
+                    .an-export-row { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
                     .an-toolbar .an-quick { justify-content: space-between; }
                     .an-range-pick { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 auto; color: var(--color-text-muted); }
-                    .an-range-pick .form-select { min-height: 34px; padding-top: 4px; padding-bottom: 4px; font-size: .84rem; min-width: 210px; }
+                    .an-range-pick .form-select { min-height: 34px; padding-top: 4px; padding-bottom: 4px; font-size: .84rem; min-width: 195px; }
                     .an-view-tabs { display: flex; gap: 4px; }
                 </style>
-                <script>
-                    document.addEventListener('click', function (e) {
-                        document.querySelectorAll('details.an-dd[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
-                    });
-                </script>
             </div>
         </div>
 
-        <div class="flex flex-wrap gap-sm mb-3" id="anFocusBar">
-            <button type="button" class="btn btn-primary btn-sm an-focus-btn" data-mode="overview" onclick="setAnalyticsFocus('overview', this)">Chế độ gọn (Tổng quan)</button>
+        <div class="flex flex-wrap gap-sm mb-2" id="anFocusBar">
+            <button type="button" class="btn btn-primary btn-sm an-focus-btn" data-mode="overview" onclick="setAnalyticsFocus('overview', this)">Bức tranh kinh doanh</button>
             <button type="button" class="btn btn-outline btn-sm an-focus-btn" data-mode="all" onclick="setAnalyticsFocus('all', this)">Xem tất cả chi tiết</button>
         </div>
+        <div class="an-detail-tabs mb-3" id="anDetailTabs" style="display: none;">
+            <button type="button" class="btn btn-primary btn-sm an-dtab-btn" data-tab="orders" onclick="setAnalyticsDetailTab('orders', this)"><i class="fa-solid fa-receipt"></i> Đơn &amp; so sánh kỳ</button>
+            <button type="button" class="btn btn-outline btn-sm an-dtab-btn" data-tab="top" onclick="setAnalyticsDetailTab('top', this)"><i class="fa-solid fa-trophy"></i> Top món &amp; combo</button>
+            <button type="button" class="btn btn-outline btn-sm an-dtab-btn" data-tab="trends" onclick="setAnalyticsDetailTab('trends', this)"><i class="fa-solid fa-arrow-trend-up"></i> Xu hướng &amp; KM</button>
+            <button type="button" class="btn btn-outline btn-sm an-dtab-btn" data-tab="daily" onclick="setAnalyticsDetailTab('daily', this)"><i class="fa-solid fa-screwdriver-wrench"></i> Theo ngày &amp; công cụ</button>
+        </div>
+        <style>
+            .an-detail-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; background: #FFF; border: 1px solid var(--color-border); border-radius: 12px; }
+        </style>
         <script>
+        var AN_DETAIL_TAB = 'orders';
+        function setAnalyticsDetailTab(tab, btn) {
+            AN_DETAIL_TAB = tab || 'orders';
+            document.querySelectorAll('.an-dtab-btn').forEach(function (b) {
+                var active = btn ? (b === btn) : (b.getAttribute('data-tab') === AN_DETAIL_TAB);
+                b.className = 'btn ' + (active ? 'btn-primary' : 'btn-outline') + ' btn-sm an-dtab-btn';
+            });
+            document.querySelectorAll('[data-an-group="detail"]').forEach(function (el) {
+                var t = el.getAttribute('data-an-tab') || 'orders';
+                el.style.display = (t === AN_DETAIL_TAB) ? '' : 'none';
+            });
+        }
         function setAnalyticsFocus(mode, btn) {
             document.querySelectorAll('.an-focus-btn').forEach(function (b) {
                 b.className = 'btn ' + (b === btn ? 'btn-primary' : 'btn-outline') + ' btn-sm an-focus-btn';
             });
-            var cards = Array.from(document.querySelectorAll('.admin-content > .card, .admin-content > .grid'));
-            cards.forEach(function (el, idx) {
-                if (idx <= 2) return; // giu bo loc + tong quan + bieu do chinh
-                el.style.display = (mode === 'all') ? '' : 'none';
+            var showAll = (mode === 'all');
+            var dtabs = document.getElementById('anDetailTabs');
+            if (dtabs) dtabs.style.display = showAll ? 'flex' : 'none';
+            document.querySelectorAll('[data-an-group="overview"]').forEach(function (el) {
+                el.style.display = showAll ? 'none' : '';
             });
+            document.querySelectorAll('[data-an-group="detail"]').forEach(function (el) {
+                if (!showAll) { el.style.display = 'none'; return; }
+                var t = el.getAttribute('data-an-tab') || 'orders';
+                el.style.display = (t === AN_DETAIL_TAB) ? '' : 'none';
+            });
+            if (showAll) setAnalyticsDetailTab(AN_DETAIL_TAB);
+            if (window.Chart && Chart.instances) {
+                setTimeout(function () { Object.values(Chart.instances).forEach(function (c) { c.resize(); }); }, 30);
+            }
         }
         document.addEventListener('DOMContentLoaded', function () {
             var firstBtn = document.querySelector('.an-focus-btn[data-mode="overview"]');
@@ -120,115 +145,201 @@
         });
         </script>
 
-        <%-- Tong quan theo ky: chon ky -> 6 chi so chinh --%>
-        <div class="card mb-3">
+        <%-- ==================== BUC TRANH KINH DOANH (L'Amour Dining Style) ==================== --%>
+        <div class="card mb-3 an-biz-shell" data-an-group="overview">
             <div class="card-header">
-                <h3 class="mb-0"><i class="fa-solid fa-chart-simple"></i> Tổng quan</h3>
-                <%-- Ky thoi gian chon o o "Khoang thoi gian" tren thanh loc; Tong quan gom 2 phan: So lieu / Bieu do --%>
-                <div class="an-tabs" role="tablist">
-                    <button type="button" class="an-tab an-view-tab active" data-view="stats" onclick="selectOverviewView('stats')"><i class="fa-solid fa-table-cells-large"></i> Số liệu</button>
-                    <button type="button" class="an-tab an-view-tab" data-view="charts" onclick="selectOverviewView('charts')"><i class="fa-solid fa-chart-column"></i> Biểu đồ</button>
-                </div>
+                <h3 class="mb-0"><i class="fa-solid fa-chart-line"></i> Bức tranh kinh doanh <small class="text-muted" style="font-weight: 500; font-size: .82rem;">(<c:out value="${activePeriodLabel}"/>)</small></h3>
+                <span class="text-muted" style="font-size: 0.78rem;"><i class="fa-regular fa-calendar"></i> <c:out value="${not empty activeSummary.range ? activeSummary.range : listRangeLabel}"/></span>
             </div>
-            <div class="card-body">
-                <div class="an-view" data-view="stats">
-                <c:set var="anPanelKey" value="${not empty fromDate or not empty toDate ? 'custom' : 'today'}"/>
-                <c:forEach var="ps" items="${periodSummaries}">
-                    <c:if test="${ps.key == anPanelKey}">
-                    <div class="an-panel" data-period="${ps.key}">
-                        <div class="an-range"><i class="fa-regular fa-calendar"></i> <c:out value="${ps.range}"/></div>
-                        <div class="stat-grid">
-                            <div class="stat-tile">
-                                <span class="stat-icon" style="background: var(--color-primary-soft); color: var(--color-primary);"><i class="fa-solid fa-sack-dollar"></i></span>
-                                <div>
-                                    <div class="stat-label">Doanh thu</div>
-                                    <div class="stat-value"><fmt:formatNumber value="${ps.revenue}" type="number" groupingUsed="true"/> đ</div>
-                                </div>
-                            </div>
-                            <div class="stat-tile">
-                                <span class="stat-icon" style="background: var(--color-success-bg); color: var(--color-success);"><i class="fa-solid fa-wallet"></i></span>
-                                <div>
-                                    <div class="stat-label">Thực thu</div>
-                                    <div class="stat-value" style="color: var(--color-success);"><fmt:formatNumber value="${ps.netCollected}" type="number" groupingUsed="true"/> đ</div>
-                                    <c:if test="${ps.refunded > 0}"><div class="stat-sub">Đã hoàn <fmt:formatNumber value="${ps.refunded}" type="number" groupingUsed="true"/> đ</div></c:if>
-                                </div>
-                            </div>
-                            <div class="stat-tile">
-                                <span class="stat-icon" style="background: var(--color-warning-bg); color: var(--color-warning);"><i class="fa-solid fa-hourglass-half"></i></span>
-                                <div>
-                                    <div class="stat-label">Chưa thanh toán</div>
-                                    <div class="stat-value" style="color: var(--color-warning);"><fmt:formatNumber value="${ps.unpaid}" type="number" groupingUsed="true"/> đ</div>
-                                </div>
-                            </div>
-                            <div class="stat-tile">
-                                <span class="stat-icon" style="background: var(--color-info-bg); color: var(--color-info);"><i class="fa-solid fa-piggy-bank"></i></span>
-                                <div>
-                                    <div class="stat-label">Tiền cọc đã nhận</div>
-                                    <div class="stat-value"><fmt:formatNumber value="${ps.deposits}" type="number" groupingUsed="true"/> đ</div>
-                                </div>
-                            </div>
-                            <div class="stat-tile">
-                                <span class="stat-icon" style="background: var(--color-accent-soft); color: var(--color-accent-dark);"><i class="fa-solid fa-calendar-check"></i></span>
-                                <div>
-                                    <div class="stat-label">Số đơn</div>
-                                    <div class="stat-value">${ps.bookings}</div>
-                                    <div class="stat-sub"><span style="color: var(--color-success);">${ps.completed} hoàn tất</span> · <span style="color: var(--color-danger);">${ps.cancelled} hủy</span></div>
-                                </div>
-                            </div>
-                            <div class="stat-tile">
-                                <span class="stat-icon" style="background: var(--color-surface-alt); color: var(--color-text-muted);"><i class="fa-solid fa-user-group"></i></span>
-                                <div>
-                                    <div class="stat-label">Số khách</div>
-                                    <div class="stat-value">${ps.guests}</div>
-                                </div>
-                            </div>
+            <div class="card-body" style="display: grid; gap: 18px;">
+                <%-- Hang 1: 3 the KPI pastel (Doanh thu · So luong don · Ty le phu ban) --%>
+                <div class="an-biz-kpis">
+                    <div class="an-kpi-card is-rose">
+                        <div class="an-kpi-top">
+                            <span>Doanh thu <c:out value="${activePeriodLabel}"/></span>
+                            <span class="an-kpi-chip" title="Doanh thu các đơn không hủy (kèm phụ thu &amp; giữ cọc hủy nếu có)">Tổng hóa đơn</span>
+                        </div>
+                        <div class="an-kpi-main"><fmt:formatNumber value="${activeSummary.revenue}" type="number" groupingUsed="true"/> đ</div>
+                        <div class="an-kpi-delta">
+                            <c:choose>
+                                <c:when test="${empty overviewDelta.revChangePct}"><span class="is-flat">— <c:out value="${not empty overviewDelta.compareLabel ? overviewDelta.compareLabel : 'Chưa có dữ liệu kỳ trước'}"/></span></c:when>
+                                <c:when test="${overviewDelta.revChangePct >= 0}"><span class="is-up">▲ ${overviewDelta.revChangePct}%</span> <span><c:out value="${overviewDelta.compareLabel}"/></span></c:when>
+                                <c:otherwise><span class="is-down">▼ ${-overviewDelta.revChangePct}%</span> <span><c:out value="${overviewDelta.compareLabel}"/></span></c:otherwise>
+                            </c:choose>
+                        </div>
+                        <div class="an-kpi-rows">
+                            <div><span>Thực thu (đã nhận - hoàn)</span><strong><fmt:formatNumber value="${activeSummary.netCollected}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div><span>Giảm giá coupon</span><strong><fmt:formatNumber value="${not empty activeSummary.discountTotal ? activeSummary.discountTotal : 0}" type="number" groupingUsed="true"/> đ</strong></div>
                         </div>
                     </div>
-                    </c:if>
-                </c:forEach>
 
-                <div class="an-quality">
-                    <div><span class="text-muted">Chi tiêu TB / cặp</span>
-                        <strong><fmt:formatNumber value="${not empty kpis.avgSpendingPerCouple ? kpis.avgSpendingPerCouple : 0}" type="number" groupingUsed="true"/> đ</strong></div>
-                    <div><span class="text-muted">Tỷ lệ hủy</span>
-                        <strong style="color: var(--color-danger);">${not empty kpis.cancellationRate ? kpis.cancellationRate : 0}%</strong></div>
-                    <div><span class="text-muted">Điểm hài lòng</span>
-                        <strong><fmt:formatNumber value="${not empty kpis.avgRating ? kpis.avgRating : 0}" maxFractionDigits="2"/> ★</strong></div>
-                    <div><span class="text-muted">Khiếu nại đang mở</span>
-                        <strong>${not empty kpis.openComplaints ? kpis.openComplaints : 0}</strong></div>
-                </div>
+                    <div class="an-kpi-card is-sage">
+                        <div class="an-kpi-top">
+                            <span>Số lượng đơn <c:out value="${activePeriodLabel}"/></span>
+                            <span class="an-kpi-chip">${activeSummary.completed} hoàn tất · ${activeSummary.cancelled} hủy</span>
+                        </div>
+                        <div class="an-kpi-main">${activeSummary.bookings}</div>
+                        <div class="an-kpi-delta">
+                            <c:choose>
+                                <c:when test="${empty overviewDelta.bkChangePct}"><span class="is-flat">— <c:out value="${not empty overviewDelta.compareLabel ? overviewDelta.compareLabel : 'Chưa có dữ liệu kỳ trước'}"/></span></c:when>
+                                <c:when test="${overviewDelta.bkChangePct >= 0}"><span class="is-up">▲ ${overviewDelta.bkChangePct}%</span> <span><c:out value="${overviewDelta.compareLabel}"/></span></c:when>
+                                <c:otherwise><span class="is-down">▼ ${-overviewDelta.bkChangePct}%</span> <span><c:out value="${overviewDelta.compareLabel}"/></span></c:otherwise>
+                            </c:choose>
+                        </div>
+                        <div class="an-kpi-rows">
+                            <div><span>Trung bình đơn</span><strong><fmt:formatNumber value="${not empty overviewDelta.avgPerBooking ? overviewDelta.avgPerBooking : 0}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div><span>Số khách / đơn (${activeSummary.guests} khách)</span><strong>${not empty overviewDelta.guestsPerBooking ? overviewDelta.guestsPerBooking : 0}</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="an-kpi-card is-gold">
+                        <div class="an-kpi-top">
+                            <span>Tỷ lệ phủ bàn</span>
+                            <span class="an-kpi-chip is-live"><i class="fa-solid fa-circle"></i> Trực tiếp</span>
+                        </div>
+                        <div class="an-kpi-main">${floorOccupancy.occupancyPct}%</div>
+                        <div class="an-kpi-delta"><span><strong>${floorOccupancy.occupiedTables}/${floorOccupancy.totalTables}</strong> bàn đang sử dụng</span></div>
+                        <div class="an-kpi-rows">
+                            <div><span>Đơn đang phục vụ (${floorOccupancy.activeBookings})</span><strong><fmt:formatNumber value="${floorOccupancy.activeRevenue}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div><span>Khách đang phục vụ</span><strong>${floorOccupancy.activeGuests}</strong></div>
+                        </div>
+                    </div>
                 </div>
 
-                <%-- Bieu do: doanh thu theo dich vu, tang truong theo ky, xu huong dat theo gio --%>
-                <div class="an-view" data-view="charts" hidden>
-                    <div class="an-charts">
-                        <div class="card">
-                            <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-column"></i> Doanh thu theo dịch vụ</h3></div>
-                            <div class="card-body"><div class="an-chart-box"><canvas id="dailyRevenueChart"></canvas></div></div>
+                <%-- Hang 2: 2 bieu do chinh song song (Doanh thu thuan & Luong khach hang) co tab Theo gio / Theo ngay / Theo thu --%>
+                <div class="an-biz-charts">
+                    <div class="an-subcard">
+                        <div class="an-subhead">
+                            <div>
+                                <div class="an-subtitle">Doanh thu thuần</div>
+                                <div class="an-subval" id="bizRevHeading">—</div>
+                            </div>
+                            <span class="badge badge-neutral" id="bizRevRange"></span>
                         </div>
-                        <div class="card">
-                            <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-arrow-trend-up"></i> Tăng trưởng doanh thu &amp; lượt đặt</h3></div>
-                            <div class="card-body"><div class="an-chart-box"><canvas id="periodGrowthChart"></canvas></div></div>
+                        <div class="an-subtabs" data-biz-tabs="rev">
+                            <button type="button" class="is-active" data-gran="byHour">Theo giờ</button>
+                            <button type="button" data-gran="byDay">Theo ngày</button>
+                            <button type="button" data-gran="byWeekday">Theo thứ</button>
                         </div>
-                        <div class="card">
-                            <div class="card-header"><h3 class="mb-0"><i class="fa-regular fa-clock"></i> Xu hướng đặt theo giờ</h3>
-                                <span class="text-muted" style="font-size: 0.76rem;"><c:out value="${hourChartRange}"/></span></div>
-                            <div class="card-body"><div class="an-chart-box"><canvas id="hourTrendChart"></canvas></div>
-                                <div id="hourTrendNote" class="text-muted" style="font-size: 0.78rem; margin-top: 6px;"></div></div>
+                        <div class="an-chart-box"><canvas id="bizRevenueChart"></canvas></div>
+                    </div>
+
+                    <div class="an-subcard">
+                        <div class="an-subhead">
+                            <div>
+                                <div class="an-subtitle">Lượng khách hàng</div>
+                                <div class="an-subval" id="bizGuestHeading">—</div>
+                            </div>
+                            <span class="badge badge-neutral" id="bizGuestRange"></span>
+                        </div>
+                        <div class="an-subtabs" data-biz-tabs="guest">
+                            <button type="button" class="is-active" data-gran="byHour">Theo giờ</button>
+                            <button type="button" data-gran="byDay">Theo ngày</button>
+                            <button type="button" data-gran="byWeekday">Theo thứ</button>
+                        </div>
+                        <div class="an-chart-box"><canvas id="bizGuestChart"></canvas></div>
+                    </div>
+                </div>
+
+                <%-- Hang 3: Hieu qua thuc don & dich vu --%>
+                <div class="an-biz-menu">
+                    <div class="an-menu-head">
+                        <strong><i class="fa-solid fa-utensils" style="color: var(--color-primary);"></i> Hiệu quả thực đơn &amp; dịch vụ</strong>
+                        <span class="text-muted" style="font-size: 0.78rem;">Tổng hợp theo kỳ đang lọc · Chưa thanh toán: <strong style="color: #8A5A00;"><fmt:formatNumber value="${activeSummary.unpaid}" type="number" groupingUsed="true"/> đ</strong></span>
+                    </div>
+                    <div class="an-menu-grid">
+                        <div class="an-menu-tile">
+                            <span class="an-mt-icon" style="background: #F8E8EE; color: #7B1E3B;"><i class="fa-solid fa-bowl-food"></i></span>
+                            <div><div class="an-mt-lbl">Combo &amp; Món ăn (${activeSummary.dishesSold} phần)</div><strong><fmt:formatNumber value="${not empty activeSummary.menuRevenue ? activeSummary.menuRevenue : 0}" type="number" groupingUsed="true"/> đ</strong></div>
+                        </div>
+                        <div class="an-menu-tile">
+                            <span class="an-mt-icon" style="background: #FFF6E6; color: #A66E17;"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+                            <div><div class="an-mt-lbl">Trang trí không gian</div><strong><fmt:formatNumber value="${not empty activeSummary.decorRevenue ? activeSummary.decorRevenue : 0}" type="number" groupingUsed="true"/> đ</strong></div>
+                        </div>
+                        <div class="an-menu-tile">
+                            <span class="an-mt-icon" style="background: #EAF4EE; color: #1F6E4A;"><i class="fa-solid fa-cake-candles"></i></span>
+                            <div><div class="an-mt-lbl">Bánh sự kiện &amp; Hoa quà</div><strong><fmt:formatNumber value="${not empty activeSummary.cakeGiftRevenue ? activeSummary.cakeGiftRevenue : 0}" type="number" groupingUsed="true"/> đ</strong></div>
+                        </div>
+                        <div class="an-menu-tile">
+                            <span class="an-mt-icon" style="background: #F4EFEA; color: #5C4950;"><i class="fa-solid fa-coins"></i></span>
+                            <div><div class="an-mt-lbl">Giá trị TB / món · Tiền cọc</div><strong><fmt:formatNumber value="${not empty overviewDelta.avgPerDish ? overviewDelta.avgPerDish : 0}" type="number" groupingUsed="true"/> đ · <fmt:formatNumber value="${activeSummary.deposits}" type="number" groupingUsed="true"/> đ</strong></div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="an-stack mb-3">
+        <style>
+            .an-biz-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+            .an-kpi-card { border-radius: 16px; padding: 16px 18px; border: 1px solid #EDE2DB; display: grid; gap: 6px; }
+            .an-kpi-card.is-rose { background: linear-gradient(155deg, #FFF7F9 0%, #FFFFFF 100%); border-color: #F0D9E0; }
+            .an-kpi-card.is-sage { background: linear-gradient(155deg, #F3FAF6 0%, #FFFFFF 100%); border-color: #D5EADF; }
+            .an-kpi-card.is-gold { background: linear-gradient(155deg, #FFF9EE 0%, #FFFFFF 100%); border-color: #F0E0BE; }
+            .an-kpi-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .82rem; font-weight: 600; color: #5E4E54; }
+            .an-kpi-chip { font-size: .72rem; padding: 2px 8px; border-radius: 999px; background: rgba(123,30,59,.08); color: #7B1E3B; }
+            .an-kpi-chip.is-live { background: #E3F5EC; color: #16794B; display: inline-flex; align-items: center; gap: 5px; }
+            .an-kpi-chip.is-live i { font-size: .45rem; }
+            .an-kpi-main { font-size: 1.65rem; font-weight: 800; color: #24161B; line-height: 1.15; font-variant-numeric: tabular-nums; }
+            .an-kpi-card.is-rose .an-kpi-main { color: #7B1E3B; }
+            .an-kpi-card.is-sage .an-kpi-main { color: #166B43; }
+            .an-kpi-card.is-gold .an-kpi-main { color: #A66E17; }
+            .an-kpi-delta { font-size: .78rem; color: #7C6E74; display: flex; gap: 6px; align-items: center; }
+            .an-kpi-delta .is-up { color: #166B43; font-weight: 700; }
+            .an-kpi-delta .is-down { color: #B42318; font-weight: 700; }
+            .an-kpi-rows { margin-top: 6px; padding-top: 8px; border-top: 1px dashed rgba(0,0,0,.08); display: grid; gap: 4px; font-size: .8rem; }
+            .an-kpi-rows > div { display: flex; justify-content: space-between; gap: 8px; color: #6E6066; }
+            .an-kpi-rows strong { color: #24161B; font-variant-numeric: tabular-nums; }
+
+            .an-biz-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+            .an-subcard { border: 1px solid #EDE2DB; border-radius: 16px; padding: 14px 16px; background: #FFF; }
+            .an-subhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+            .an-subtitle { font-size: .82rem; font-weight: 600; color: #7C6E74; }
+            .an-subval { font-size: 1.25rem; font-weight: 800; color: #24161B; font-variant-numeric: tabular-nums; }
+            .an-subval small { font-weight: 500; font-size: .82rem; color: #7C6E74; }
+            .an-subtabs { display: flex; gap: 14px; border-bottom: 1px solid #F1E7E0; margin-bottom: 10px; }
+            .an-subtabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 2px; font: inherit; font-size: .8rem; font-weight: 600; color: #8A7A80; cursor: pointer; margin-bottom: -1px; }
+            .an-subtabs button:hover { color: #7B1E3B; }
+            .an-subtabs button.is-active { color: #7B1E3B; border-bottom-color: #7B1E3B; }
+
+            .an-biz-menu { border: 1px solid #EDE2DB; border-radius: 14px; padding: 12px 16px; background: #FCF9F7; }
+            .an-menu-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; font-size: .88rem; }
+            .an-menu-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+            .an-menu-tile { display: flex; align-items: center; gap: 10px; background: #FFF; border: 1px solid #EFE5DF; border-radius: 12px; padding: 10px 12px; }
+            .an-mt-icon { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; flex: none; font-size: .92rem; }
+            .an-mt-lbl { font-size: .74rem; color: #7C6E74; }
+            .an-menu-tile strong { font-size: .9rem; color: #24161B; font-variant-numeric: tabular-nums; }
+            @media (max-width: 1080px) { .an-biz-kpis, .an-biz-charts { grid-template-columns: 1fr; } .an-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+            @media (max-width: 560px) { .an-menu-grid { grid-template-columns: 1fr; } }
+        </style>
+
+        <%-- ==================== BIEU DO CHUYEN SAU (Doanh thu dich vu & Tang truong) ==================== --%>
+        <div class="card mb-3" data-an-group="overview">
+            <div class="card-header">
+                <h3 class="mb-0"><i class="fa-solid fa-chart-column"></i> Biểu đồ chi tiết dịch vụ &amp; tăng trưởng</h3>
+                <span class="text-muted" style="font-size: 0.78rem;">Số liệu thực tế từ hóa đơn (đơn vị trục tung: N = nghìn, Tr = triệu, Tỷ)</span>
+            </div>
+            <div class="card-body">
+                <div class="an-charts" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+                    <div class="card">
+                        <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-layer-group"></i> Doanh thu theo dịch vụ</h3>
+                            <span class="text-muted" style="font-size: .75rem;">Theo kỳ lọc</span></div>
+                        <div class="card-body"><div class="an-chart-box"><canvas id="dailyRevenueChart"></canvas></div></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-arrow-trend-up"></i> Tăng trưởng doanh thu &amp; lượt đặt</h3>
+                            <span class="text-muted" style="font-size: .75rem;">So sánh giữa các tháng</span></div>
+                        <div class="card-body"><div class="an-chart-box"><canvas id="periodGrowthChart"></canvas></div>
+                            <div class="text-muted" style="font-size: .75rem; margin-top: 6px;">Cột: Tổng doanh thu từng tháng · Đường: Tổng lượt đặt trong tháng (rê chuột để xem chi tiết).</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="an-stack mb-3" data-an-group="detail" data-an-tab="orders">
             <div class="card">
                 <div class="card-header">
                     <h3 class="mb-0"><i class="fa-solid fa-calendar-day"></i>
-                        <c:choose>
-                            <c:when test="${listIsToday}">Đơn hôm nay</c:when>
-                            <c:otherwise>Đơn trong kỳ (<c:out value="${listRangeLabel}"/>)</c:otherwise>
-                        </c:choose>
+                        <c:out value="${not empty ordersHeading ? ordersHeading : 'Đơn hôm nay'}"/>
                         <span class="badge badge-neutral" style="margin-left: 6px;">${fn:length(todayBookings)} đơn</span>
                     </h3>
                     <a href="${ctx}/admin/bookings?bookingDate=${listIsToday ? todayDate : ''}&amp;channel=${channelFilter}&amp;status=${statusFilter}" class="btn btn-ghost btn-sm">Mở quản lý đặt bàn</a>
@@ -237,20 +348,28 @@
                     <table class="data-table">
                         <thead>
                             <tr><th>Mã đơn</th><th>Ngày · Giờ</th><th>Khách</th><th>Bàn</th><th>Trạng thái</th>
-                                <th style="text-align: right;">Tổng</th><th style="text-align: right;">Tiền cọc</th><th style="text-align: right;">Đã trả</th><th style="text-align: right;">Chưa thanh toán</th><th></th></tr>
+                                <th style="text-align: right;">Tổng hóa đơn</th><th style="text-align: right;">Tiền cọc</th><th style="text-align: right;">Đã trả</th><th style="text-align: right;">Chưa thanh toán</th><th></th></tr>
                         </thead>
                         <tbody>
                             <c:if test="${empty todayBookings}">
                                 <tr><td colspan="10" class="text-center text-muted" style="padding: 18px;">Không có đơn nào khớp bộ lọc.</td></tr>
                             </c:if>
                             <c:forEach var="tb" items="${todayBookings}">
-                                <tr style="${tb.bookingStatus == 'CANCELLED' ? 'opacity: 0.55;' : ''}">
+                                <tr style="${tb.bookingStatus == 'CANCELLED' ? 'opacity: 0.65;' : ''}">
                                     <td><a href="${ctx}/admin/bookings/detail?id=${tb.bookingId}"><c:out value="${tb.bookingCode}"/></a></td>
                                     <td><c:if test="${not listIsToday}"><c:set var="tbd" value="${tb.bookingDate}"/>${fn:substring(tbd, 8, 10)}/${fn:substring(tbd, 5, 7)} · </c:if><c:out value="${tb.displayTime}"/></td>
                                     <td><c:out value="${tb.bookerName}"/></td>
                                     <td>Bàn <c:out value="${tb.tableNumber}"/></td>
                                     <td><c:choose><c:when test="${tb.bookingStatus == 'CONFIRMED'}"><span class="badge badge-info">Đã xác nhận</span></c:when><c:when test="${tb.bookingStatus == 'ARRIVED'}"><span class="badge badge-gold">Đang phục vụ</span></c:when><c:when test="${tb.bookingStatus == 'COMPLETED'}"><span class="badge badge-success">Hoàn tất</span></c:when><c:when test="${tb.bookingStatus == 'CANCELLED'}"><span class="badge badge-danger">Đã hủy</span></c:when><c:otherwise><span class="badge badge-warning">Chờ cọc</span></c:otherwise></c:choose></td>
-                                    <td style="text-align: right;"><fmt:formatNumber value="${tb.totalAmount}" type="number" groupingUsed="true"/></td>
+                                    <td style="text-align: right;">
+                                        <c:choose>
+                                            <c:when test="${tb.bookingStatus == 'CANCELLED'}">
+                                                <s class="text-muted"><fmt:formatNumber value="${tb.totalAmount}" type="number" groupingUsed="true"/></s>
+                                                <div class="text-muted" style="font-size: 0.7rem;">không tính doanh thu</div>
+                                            </c:when>
+                                            <c:otherwise><fmt:formatNumber value="${tb.totalAmount}" type="number" groupingUsed="true"/></c:otherwise>
+                                        </c:choose>
+                                    </td>
                                     <td style="text-align: right;"><fmt:formatNumber value="${tb.depositAmount}" type="number" groupingUsed="true"/></td>
                                     <td style="text-align: right; color: var(--color-success);"><fmt:formatNumber value="${tb.totalPaid}" type="number" groupingUsed="true"/></td>
                                     <td style="text-align: right; color: #8A5A00;"><strong><fmt:formatNumber value="${tb.bookingStatus == 'CANCELLED' ? 0 : tb.remainingAmount}" type="number" groupingUsed="true"/></strong></td>
@@ -304,7 +423,7 @@
 
 
         <%-- [VŨ - R274 & R277] Hàng 2: Tỷ lệ Trạng thái đơn đặt bàn (R274) và Điểm hài lòng khách hàng 5 tiêu chí (R277) --%>
-        <div class="grid grid-2 mb-3" style="gap: 20px;">
+        <div class="grid grid-2 mb-3" style="gap: 20px;" data-an-group="detail" data-an-tab="orders">
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-pie"></i> Tỷ lệ trạng thái đơn đặt bàn theo nhà hàng</h3></div>
                 <div class="table-responsive">
@@ -372,7 +491,7 @@
         </div>
 
         <%-- [VŨ - R281 & R282] Hàng 3: Top 10 Combo & Món bán chạy (R281) và Top 10 Món lẻ gọi thêm EXTRA_ITEM (R282) --%>
-        <div class="grid grid-2 mb-3" style="gap: 20px;">
+        <div class="grid grid-2 mb-3" style="gap: 20px;" data-an-group="detail" data-an-tab="top">
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-trophy" style="color: var(--color-accent-dark);"></i> Top 10 combo &amp; món ăn bán chạy nhất</h3></div>
                 <div class="table-responsive">
@@ -454,7 +573,7 @@
         </div>
 
         <%-- [VŨ - R276] Hàng 4: Xu hướng Cầu hôn / Kỷ niệm / Chủ đề Hot theo tháng & Hiệu quả Mã giảm giá Coupon --%>
-        <div class="grid grid-2 mb-3" style="gap: 20px;">
+        <div class="grid grid-2 mb-3" style="gap: 20px;" data-an-group="detail" data-an-tab="trends">
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-line"></i> Xu hướng cầu hôn, kỷ niệm &amp; chủ đề hot</h3></div>
                 <div class="card-body">
@@ -522,7 +641,7 @@
         </div>
 
         <%-- [VŨ - R283] Hàng 5: Bảng so sánh Tăng trưởng Doanh thu & Lượt đặt theo từng kỳ Năm-Tháng (% MoM) --%>
-        <div class="card mb-3">
+        <div class="card mb-3" data-an-group="detail" data-an-tab="trends">
             <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-calendar-days"></i> Bảng so sánh tăng trưởng doanh thu &amp; lượt đặt theo kỳ năm / tháng</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
@@ -576,7 +695,7 @@
         </div>
 
         <%-- [VŨ - R275] Hàng 6: Bảng báo cáo Doanh thu chi tiết theo Ngày (phân rã Trang trí, Bánh & Quà, Combo, TB/Cặp đôi) --%>
-        <div class="card mb-3">
+        <div class="card mb-3" data-an-group="detail" data-an-tab="daily">
             <div class="card-header"><h3 class="mb-0">Báo cáo doanh thu chi tiết theo ngày &amp; nhà hàng</h3></div>
             <div class="table-responsive">
                 <table class="data-table">
@@ -622,7 +741,7 @@
         </div>
 
         <%-- Cong cu he thong: dong bo, email bao cao, job ngam, SMTP --%>
-        <details class="card an-tools">
+        <details class="card an-tools" data-an-group="detail" data-an-tab="daily" open>
             <summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-screwdriver-wrench"></i> Công cụ hệ thống</h3><i class="fa-solid fa-chevron-down"></i></summary>
             <div class="card-body">
                 <div class="flex flex-wrap gap-sm mb-2">
@@ -826,25 +945,21 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script>
-// [VŨ - R275, R276, R283] Dữ liệu JSON do AdminAnalyticsServlet truyền sang để vẽ 3 biểu đồ Chart.js
 const DAILY_DATA = <c:out value="${not empty dailyChartJson ? dailyChartJson : '[]'}" escapeXml="false"/>;
-const TREND_DATA = <c:out value="${not empty trendChartJson ? trendChartJson : '[]'}" escapeXml="false"/>;
 const GROWTH_DATA = <c:out value="${not empty growthChartJson ? growthChartJson : '[]'}" escapeXml="false"/>;
+const PIC_DATA = <c:out value="${not empty pictureChartsJson ? pictureChartsJson : '{}'}" escapeXml="false"/>;
 
-// Tong quan: chuyen giua So lieu va Bieu do (nho lua chon trong phien)
-function selectOverviewView(view) {
-    document.querySelectorAll('.an-view-tab').forEach(function (b) { b.classList.toggle('active', b.dataset.view === view); });
-    document.querySelectorAll('.an-view').forEach(function (p) { p.hidden = p.dataset.view !== view; });
-    try { sessionStorage.setItem('anOverviewView', view); } catch (e) { /* bo qua */ }
-    // Bieu do ve luc dang an co kich thuoc 0 -> ve lai theo khung that khi hien
-    if (view === 'charts' && window.Chart && Chart.instances) Object.values(Chart.instances).forEach(function (c) { c.resize(); });
+function fmtCompactVnd(v) {
+    v = Number(v || 0);
+    if (v === 0) return '0';
+    if (Math.abs(v) >= 1e9) return (v / 1e9).toFixed(1).replace(/\.0$/, '') + ' Tỷ';
+    if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(1).replace(/\.0$/, '') + ' Tr';
+    if (Math.abs(v) >= 1e3) return Math.round(v / 1e3) + ' N';
+    return String(Math.round(v));
 }
-const HOUR_DATA = <c:out value="${not empty hourChartJson ? hourChartJson : '[]'}" escapeXml="false"/>;
-document.addEventListener('DOMContentLoaded', function () {
-    var v = null;
-    try { v = sessionStorage.getItem('anOverviewView'); } catch (e) { /* bo qua */ }
-    if (v === 'charts') selectOverviewView('charts');
-});
+function fmtFullVnd(v) {
+    return Math.round(Number(v || 0)).toLocaleString('vi-VN') + ' đ';
+}
 
 // [VŨ - R280] Điền nhanh cấu hình mẫu SMTP (Gmail 587 STARTTLS, Gmail 465 SSL, Outlook, Mailtrap)
 function applySmtpPreset(host, port, security) {
@@ -855,27 +970,149 @@ function applySmtpPreset(host, port, security) {
 
 document.addEventListener('DOMContentLoaded', function() {
     if (typeof Chart === 'undefined') return;
+    Chart.defaults.font.family = "'Be Vietnam Pro', system-ui, sans-serif";
+    Chart.defaults.color = '#7A6C72';
 
-    var revCanvas = document.getElementById('dailyRevenueChart');
-    if (revCanvas && DAILY_DATA.length > 0) {
-        new Chart(revCanvas, {
+    // 1. Bieu do Tong quan: Doanh thu thuan (Theo gio / Theo ngay / Theo thu)
+    var bizRevChart = null, bizGuestChart = null;
+    function getGranData(gran) {
+        var rows = PIC_DATA[gran] || [];
+        var revSum = rows.reduce(function (s, r) { return s + Number(r.revenue || 0); }, 0);
+        var bkSum = rows.reduce(function (s, r) { return s + Number(r.bookings || 0); }, 0);
+        var gSum = rows.reduce(function (s, r) { return s + Number(r.guests || 0); }, 0);
+        return {
+            labels: rows.map(function (r) { return r.label; }),
+            rev: rows.map(function (r) { return Number(r.revenue || 0); }),
+            guests: rows.map(function (r) { return Number(r.guests || 0); }),
+            revSum: revSum, bkSum: bkSum, gSum: gSum,
+            rangeText: gran === 'byHour' ? (PIC_DATA.hourRangeLabel || '') : (PIC_DATA.dayRangeLabel || '')
+        };
+    }
+
+    function renderBizRevenue(gran) {
+        var c = document.getElementById('bizRevenueChart');
+        if (!c) return;
+        var d = getGranData(gran);
+        var hd = document.getElementById('bizRevHeading'), rg = document.getElementById('bizRevRange');
+        if (hd) hd.innerHTML = fmtFullVnd(d.revSum) + ' <small>(' + d.bkSum + ' đơn)</small>';
+        if (rg) rg.textContent = d.rangeText;
+        if (bizRevChart) bizRevChart.destroy();
+        bizRevChart = new Chart(c, {
             type: 'bar',
             data: {
-                labels: DAILY_DATA.map(function(x) { return x.label; }),
-                datasets: [
-                    { label: 'Trang trí', data: DAILY_DATA.map(function(x) { return Number(x.decor || 0); }), backgroundColor: '#7B1E3B' },
-                    { label: 'Bánh & Quà', data: DAILY_DATA.map(function(x) { return Number(x.cakeGift || 0); }), backgroundColor: '#C8A26A' },
-                    { label: 'Combo / Menu', data: DAILY_DATA.map(function(x) { return Number(x.combo || 0); }), backgroundColor: '#4E79A7' }
-                ]
+                labels: d.labels.length ? d.labels : ['Chưa có đơn'],
+                datasets: [{
+                    label: 'Doanh thu thuần',
+                    data: d.labels.length ? d.rev : [0],
+                    backgroundColor: '#7B1E3B',
+                    hoverBackgroundColor: '#9E3B5C',
+                    borderRadius: 6,
+                    maxBarThickness: 28
+                }]
             },
             options: {
                 responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { position: 'bottom' } },
-                scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } }
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: { label: function (ctx) { return 'Doanh thu: ' + fmtFullVnd(ctx.parsed.y); } } }
+                },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { beginAtZero: true, ticks: { callback: fmtCompactVnd }, grid: { color: '#F3EAE4' } }
+                }
             }
         });
     }
 
+    function renderBizGuests(gran) {
+        var c = document.getElementById('bizGuestChart');
+        if (!c) return;
+        var d = getGranData(gran);
+        var hd = document.getElementById('bizGuestHeading'), rg = document.getElementById('bizGuestRange');
+        if (hd) hd.textContent = d.gSum + ' lượt khách';
+        if (rg) rg.textContent = d.rangeText;
+        if (bizGuestChart) bizGuestChart.destroy();
+        var ctx2d = c.getContext('2d');
+        var grad = ctx2d.createLinearGradient(0, 0, 0, 220);
+        grad.addColorStop(0, 'rgba(123, 30, 59, 0.25)');
+        grad.addColorStop(1, 'rgba(201, 154, 73, 0.02)');
+        bizGuestChart = new Chart(c, {
+            type: 'line',
+            data: {
+                labels: d.labels.length ? d.labels : ['Chưa có khách'],
+                datasets: [{
+                    label: 'Lượt khách',
+                    data: d.labels.length ? d.guests : [0],
+                    borderColor: '#7B1E3B',
+                    backgroundColor: grad,
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 3.5,
+                    pointBackgroundColor: '#C99A49',
+                    pointBorderColor: '#7B1E3B'
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: { label: function (ctx) { return ctx.parsed.y + ' khách'; } } }
+                },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#F3EAE4' } }
+                }
+            }
+        });
+    }
+
+    document.querySelectorAll('[data-biz-tabs="rev"] button[data-gran]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.querySelectorAll('[data-biz-tabs="rev"] button').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+            renderBizRevenue(btn.dataset.gran);
+        });
+    });
+    document.querySelectorAll('[data-biz-tabs="guest"] button[data-gran]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.querySelectorAll('[data-biz-tabs="guest"] button').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+            renderBizGuests(btn.dataset.gran);
+        });
+    });
+    renderBizRevenue('byHour');
+    renderBizGuests('byHour');
+
+    // 2. Doanh thu theo dich vu (chi hien ngay dd/MM/yyyy, bo ten nha hang)
+    var revCanvas = document.getElementById('dailyRevenueChart');
+    if (revCanvas) {
+        if (!DAILY_DATA.length) {
+            revCanvas.parentNode.innerHTML = '<div class="text-muted text-center" style="padding: 84px 12px; font-size: .85rem;">Chưa có doanh thu phát sinh trong khoảng thời gian đang chọn.</div>';
+        } else {
+            new Chart(revCanvas, {
+                type: 'bar',
+                data: {
+                    labels: DAILY_DATA.map(function(x) { return x.label; }),
+                    datasets: [
+                        { label: 'Trang trí', data: DAILY_DATA.map(function(x) { return Number(x.decor || 0); }), backgroundColor: '#7B1E3B', borderRadius: 4 },
+                        { label: 'Bánh & Quà', data: DAILY_DATA.map(function(x) { return Number(x.cakeGift || 0); }), backgroundColor: '#C99A49', borderRadius: 4 },
+                        { label: 'Combo / Menu', data: DAILY_DATA.map(function(x) { return Number(x.combo || 0); }), backgroundColor: '#B5637A', borderRadius: 4 }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        tooltip: { callbacks: { label: function (ctx) { return ctx.dataset.label + ': ' + fmtFullVnd(ctx.parsed.y); } } }
+                    },
+                    scales: {
+                        x: { stacked: true, grid: { display: false } },
+                        y: { stacked: true, beginAtZero: true, ticks: { callback: fmtCompactVnd }, grid: { color: '#F3EAE4' } }
+                    }
+                }
+            });
+        }
+    }
+
+    // 3. Tang truong doanh thu & luot dat theo thang (rut gon N/Tr/Ty de khong cat chu so 00.000.000.000)
     var growthCanvas = document.getElementById('periodGrowthChart');
     if (growthCanvas && GROWTH_DATA.length > 0) {
         new Chart(growthCanvas, {
@@ -885,79 +1122,47 @@ document.addEventListener('DOMContentLoaded', function() {
                 datasets: [
                     {
                         type: 'bar',
-                        label: 'Tổng doanh thu (VNĐ)',
+                        label: 'Tổng doanh thu',
                         data: GROWTH_DATA.map(function(x) { return Number(x.revenue || 0); }),
-                        backgroundColor: 'rgba(123, 30, 59, 0.78)',
+                        backgroundColor: 'rgba(123, 30, 59, 0.82)',
+                        borderRadius: 6,
+                        maxBarThickness: 44,
                         yAxisID: 'y'
                     },
                     {
                         type: 'line',
                         label: 'Tổng lượt đặt bàn',
                         data: GROWTH_DATA.map(function(x) { return Number(x.bookings || 0); }),
-                        borderColor: '#C8A26A',
-                        backgroundColor: '#C8A26A',
+                        borderColor: '#C99A49',
+                        backgroundColor: '#C99A49',
                         tension: 0.3,
+                        pointRadius: 4,
                         yAxisID: 'y1'
                     }
                 ]
             },
             options: {
                 responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { position: 'bottom' } },
+                layout: { padding: { left: 4, right: 4 } },
+                plugins: {
+                    legend: { position: 'bottom' },
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                return ctx.dataset.yAxisID === 'y'
+                                    ? 'Doanh thu: ' + fmtFullVnd(ctx.parsed.y)
+                                    : 'Lượt đặt: ' + ctx.parsed.y + ' đơn';
+                            }
+                        }
+                    }
+                },
                 scales: {
-                    y: { type: 'linear', position: 'left', beginAtZero: true },
-                    y1: { type: 'linear', position: 'right', beginAtZero: true, grid: { drawOnChartArea: false } }
+                    x: { grid: { display: false } },
+                    y: { type: 'linear', position: 'left', beginAtZero: true, ticks: { callback: fmtCompactVnd }, grid: { color: '#F3EAE4' } },
+                    y1: { type: 'linear', position: 'right', beginAtZero: true, ticks: { precision: 0 }, grid: { drawOnChartArea: false } }
                 }
             }
         });
-    }
-
-    // Xu huong dat theo gio den: cot = so don, duong = so khach; to dam gio cao diem
-    var hourCanvas = document.getElementById('hourTrendChart');
-    if (hourCanvas) {
-        var byHour = {};
-        HOUR_DATA.forEach(function (x) { byHour[Number(x.hour)] = x; });
-        var hours = HOUR_DATA.map(function (x) { return Number(x.hour); });
-        var hFrom = hours.length ? Math.min.apply(null, hours) : 10, hTo = hours.length ? Math.max.apply(null, hours) : 22;
-        var labels = [], bookings = [], guests = [];
-        for (var hh = hFrom; hh <= hTo; hh++) {
-            labels.push((hh < 10 ? '0' : '') + hh + 'h');
-            bookings.push(byHour[hh] ? Number(byHour[hh].bookings) : 0);
-            guests.push(byHour[hh] ? Number(byHour[hh].guests) : 0);
-        }
-        var peak = Math.max.apply(null, bookings.concat([0]));
-        var note = document.getElementById('hourTrendNote');
-        if (!HOUR_DATA.length) {
-            if (note) note.textContent = 'Chưa có đơn đặt bàn trong khoảng này.';
-        } else {
-            var peakHours = labels.filter(function (l, i) { return bookings[i] === peak && peak > 0; });
-            if (note) note.textContent = 'Giờ cao điểm: ' + peakHours.join(', ') + ' (' + peak + ' đơn). Không tính đơn đã hủy.';
-            new Chart(hourCanvas, {
-                type: 'bar',
-                data: {
-                    labels: labels,
-                    datasets: [
-                        {
-                            type: 'bar', label: 'Số đơn', data: bookings, yAxisID: 'y',
-                            backgroundColor: bookings.map(function (v) { return v === peak ? '#7B1E3B' : 'rgba(123, 30, 59, 0.35)'; }),
-                            borderRadius: 4
-                        },
-                        {
-                            type: 'line', label: 'Số khách', data: guests, yAxisID: 'y1',
-                            borderColor: '#C8A26A', backgroundColor: '#C8A26A', tension: 0.35, pointRadius: 3
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true, maintainAspectRatio: false,
-                    plugins: { legend: { position: 'bottom' } },
-                    scales: {
-                        y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Đơn' } },
-                        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { precision: 0 }, title: { display: true, text: 'Khách' } }
-                    }
-                }
-            });
-        }
     }
 });
 </script>

@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body>
 <%@ include file="/WEB-INF/views/layout/header.jspf" %>
@@ -75,26 +76,44 @@
                 <h2 class="mb-2" style="font-size: 1.45rem;">1. Danh mục bánh sự kiện</h2>
                 <div class="grid grid-3" style="gap: 16px;">
                     <c:forEach var="c" items="${cakes}">
-                        <div class="card card-hover" style="border-width: 2px; border-color: ${draft.cakeId == c.cakeId ? 'var(--color-primary)' : 'var(--color-border)'};">
-                            <div style="height: 135px; background: linear-gradient(135deg, #6A1833, #C8A26A); position: relative;">
-                                <c:if test="${not empty c.imageUrl}">
-                                    <img src="${ctx}${c.imageUrl}" alt="<c:out value='${c.cakeName}'/>"
-                                         style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none';">
-                                </c:if>
+                        <c:set var="cImg" value="${c.imageUrl}"/>
+                        <c:if test="${not empty cImg and not fn:startsWith(cImg, 'http') and not fn:startsWith(cImg, '//')}">
+                            <c:set var="cImg" value="${ctx}${cImg}"/>
+                        </c:if>
+                        <div class="card card-hover hover-pick-card" style="overflow: hidden; display: flex; flex-direction: column; border-width: 2px; border-color: ${draft.cakeId == c.cakeId ? 'var(--color-primary)' : 'var(--color-border)'};">
+                            <div style="height: 150px; background: #FAF5F6; position: relative; overflow: hidden;">
+                                <c:choose>
+                                    <c:when test="${not empty cImg}">
+                                        <img src="${cImg}" alt="<c:out value='${c.cakeName}'/>"
+                                             style="width: 100%; height: 100%; object-fit: cover; display: block;"
+                                             onerror="this.parentElement.innerHTML='<div class=\'img-placeholder\'><i class=\'fa-solid fa-cake-candles\'></i><span>Chưa có ảnh bánh</span></div>';">
+                                    </c:when>
+                                    <c:otherwise>
+                                        <div class="img-placeholder"><i class="fa-solid fa-cake-candles"></i><span>Chưa có ảnh bánh</span></div>
+                                    </c:otherwise>
+                                </c:choose>
                                 <span class="badge badge-gold" style="position: absolute; top: 10px; left: 10px;"><c:choose><c:when test="${c.category == 'BIRTHDAY'}">Sinh nhật</c:when><c:when test="${c.category == 'ANNIVERSARY'}">Kỷ niệm</c:when><c:when test="${c.category == 'VALENTINE'}">Valentine</c:when><c:when test="${c.category == 'CUSTOM'}">Thiết kế riêng</c:when><c:otherwise><c:out value="${c.category}"/></c:otherwise></c:choose></span>
+                                <c:if test="${draft.cakeId == c.cakeId}">
+                                    <span class="badge badge-success" style="position: absolute; bottom: 10px; left: 10px;"><i class="fa-solid fa-check"></i> Đang chọn</span>
+                                </c:if>
                             </div>
-                            <div class="card-body" style="padding: 16px;">
+                            <div class="card-body" style="padding: 16px; display: flex; flex-direction: column; flex: 1;">
                                 <h4 class="mb-1"><c:out value="${c.cakeName}"/></h4>
-                                <div class="text-muted" style="font-size: 0.82rem; margin-bottom: 10px;">
+                                <div class="text-muted" style="font-size: 0.82rem; margin-bottom: 12px;">
                                     Vị: <strong><c:out value="${c.flavor}"/></strong> · Cỡ: <strong><c:out value="${c.size}"/></strong>
                                 </div>
-                                <div class="flex-between">
+                                <div class="card-footer-cta">
                                     <strong style="color: var(--color-primary);">
                                         <fmt:formatNumber value="${c.basePrice}" type="number" groupingUsed="true"/> đ
                                     </strong>
-                                    <button type="button" class="btn btn-outline btn-sm"
+                                    <button type="button" class="btn ${draft.cakeId == c.cakeId ? 'btn-primary' : 'btn-outline'} btn-sm btn-quick-pick"
                                             data-id="${c.cakeId}" data-name="<c:out value='${c.cakeName}'/>"
-                                            onclick="selectCake(this)">Chọn / tùy chỉnh</button>
+                                            onclick="selectCake(this)">
+                                        <c:choose>
+                                            <c:when test="${draft.cakeId == c.cakeId}"><i class="fa-solid fa-sliders"></i> Đổi tùy chỉnh</c:when>
+                                            <c:otherwise><i class="fa-solid fa-plus"></i> Chọn / tùy chỉnh</c:otherwise>
+                                        </c:choose>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -109,16 +128,41 @@
                 <h2 class="mb-2" style="font-size: 1.45rem;">2. Hoa tươi &amp; quà tặng đi kèm</h2>
                 <div class="grid grid-3" style="gap: 16px;">
                     <c:forEach var="g" items="${gifts}">
-                        <div class="card card-hover" style="border-width: 2px; border-color: ${draft.giftId == g.giftId ? 'var(--color-primary)' : 'var(--color-border)'};">
-                            <div class="card-body" style="padding: 16px;">
-                                <span class="badge badge-primary mb-1"><c:choose><c:when test="${g.category == 'FLOWER_BOUQUET'}">Bó hoa tươi</c:when><c:when test="${g.category == 'ROSE_BOX'}">Hộp hoa hồng</c:when><c:when test="${g.category == 'GIFT_BOX'}">Hộp quà</c:when><c:when test="${g.category == 'CARD'}">Thiệp</c:when><c:otherwise><c:out value="${g.category}"/></c:otherwise></c:choose></span>
+                        <c:set var="gImg" value="${g.imageUrl}"/>
+                        <c:if test="${not empty gImg and not fn:startsWith(gImg, 'http') and not fn:startsWith(gImg, '//')}">
+                            <c:set var="gImg" value="${ctx}${gImg}"/>
+                        </c:if>
+                        <div class="card card-hover hover-pick-card" style="overflow: hidden; display: flex; flex-direction: column; border-width: 2px; border-color: ${draft.giftId == g.giftId ? 'var(--color-primary)' : 'var(--color-border)'};">
+                            <div style="height: 150px; background: #FAF5F6; position: relative; overflow: hidden;">
+                                <c:choose>
+                                    <c:when test="${not empty gImg}">
+                                        <img src="${gImg}" alt="<c:out value='${g.giftName}'/>"
+                                             style="width: 100%; height: 100%; object-fit: cover; display: block;"
+                                             onerror="this.parentElement.innerHTML='<div class=\'img-placeholder\'><i class=\'fa-solid fa-gift\'></i><span>Chưa có ảnh quà</span></div>';">
+                                    </c:when>
+                                    <c:otherwise>
+                                        <div class="img-placeholder"><i class="fa-solid fa-gift"></i><span>Chưa có ảnh hoa / quà</span></div>
+                                    </c:otherwise>
+                                </c:choose>
+                                <span class="badge badge-primary" style="position: absolute; top: 10px; left: 10px;"><c:choose><c:when test="${g.category == 'FLOWER_BOUQUET'}">Bó hoa tươi</c:when><c:when test="${g.category == 'ROSE_BOX'}">Hộp hoa hồng</c:when><c:when test="${g.category == 'GIFT_BOX'}">Hộp quà</c:when><c:when test="${g.category == 'CARD'}">Thiệp</c:when><c:otherwise><c:out value="${g.category}"/></c:otherwise></c:choose></span>
+                                <c:if test="${draft.giftId == g.giftId}">
+                                    <span class="badge badge-success" style="position: absolute; bottom: 10px; left: 10px;"><i class="fa-solid fa-check"></i> Đang chọn</span>
+                                </c:if>
+                            </div>
+                            <div class="card-body" style="padding: 16px; display: flex; flex-direction: column; flex: 1;">
                                 <h4 class="mb-1"><c:out value="${g.giftName}"/></h4>
                                 <p class="text-muted" style="font-size: 0.84rem; margin-bottom: 12px;"><c:out value="${g.description}"/></p>
-                                <div class="flex-between">
+                                <div class="card-footer-cta">
                                     <strong style="color: var(--color-primary);">
                                         <fmt:formatNumber value="${g.price}" type="number" groupingUsed="true"/> đ
                                     </strong>
-                                    <button type="button" class="btn btn-outline btn-sm" data-id="${g.giftId}" onclick="selectGift(this)">Chọn / tùy chỉnh</button>
+                                    <button type="button" class="btn ${draft.giftId == g.giftId ? 'btn-primary' : 'btn-outline'} btn-sm btn-quick-pick"
+                                            data-id="${g.giftId}" onclick="selectGift(this)">
+                                        <c:choose>
+                                            <c:when test="${draft.giftId == g.giftId}"><i class="fa-solid fa-sliders"></i> Đổi tùy chỉnh</c:when>
+                                            <c:otherwise><i class="fa-solid fa-plus"></i> Chọn / tùy chỉnh</c:otherwise>
+                                        </c:choose>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -131,23 +175,26 @@
 
 <!-- Modal: Tuy chinh banh su kien (chi hien khi bam Chon / tuy chinh) -->
 <div id="cakeCustomModal" class="modal-backdrop">
-    <div class="modal-dialog" style="max-width: 560px;">
+    <div class="modal-dialog" style="max-width: 820px; width: 95vw;">
         <div class="modal-header">
             <h3 class="mb-0"><i class="fa-solid fa-cake-candles"></i> Thiết kế riêng bánh</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
-        <div class="modal-body" id="cakeFormCard">
+        <div class="modal-body" id="cakeFormCard" style="max-height: 78vh; overflow-y: auto;">
             <form method="post" action="${ctx}/cakes-gifts" enctype="multipart/form-data" id="cakeForm" data-keep-draft>
                 <input type="hidden" name="action" value="saveCake">
                 <div class="form-group">
                     <label class="form-label">Mẫu bánh đã chọn <span class="required">*</span></label>
-                    <select id="selCakeId" name="cakeId" class="form-select" required>
+                    <select id="selCakeId" name="cakeId" class="form-select" required
+                            data-card-picker data-ctx="${ctx}" data-icon="fa-cake-candles" data-none="-- Chọn mẫu bánh --">
                         <option value="">-- Chọn mẫu bánh --</option>
                         <c:forEach var="c" items="${cakes}">
                             <option value="${c.cakeId}" ${draft.cakeId == c.cakeId ? 'selected' : ''}
+                                    data-img="<c:out value='${c.imageUrl}'/>"
+                                    data-sub="<c:out value='${c.size}'/> · <c:out value='${c.flavor}'/>"
                                     data-base="<fmt:formatNumber value='${c.basePrice}' groupingUsed='false' maxFractionDigits='0'/>"
                                     data-size="<c:out value='${c.size}'/>" data-flavor="<c:out value='${c.flavor}'/>">
-                                <c:out value="${c.cakeName}"/> (<c:out value="${c.size}"/>) — <fmt:formatNumber value="${c.basePrice}" type="number" groupingUsed="true"/>đ
+                                <c:out value="${c.cakeName}"/> — <fmt:formatNumber value="${c.basePrice}" type="number" groupingUsed="true"/>đ
                             </option>
                         </c:forEach>
                     </select>
@@ -229,20 +276,22 @@
 
 <!-- Modal: Tuy chinh hoa & qua tang (chi hien khi bam Chon / tuy chinh) -->
 <div id="giftCustomModal" class="modal-backdrop">
-    <div class="modal-dialog" style="max-width: 560px;">
+    <div class="modal-dialog" style="max-width: 820px; width: 95vw;">
         <div class="modal-header">
             <h3 class="mb-0"><i class="fa-solid fa-gift"></i> Thiết kế riêng hoa &amp; quà</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
-        <div class="modal-body" id="giftFormCard">
+        <div class="modal-body" id="giftFormCard" style="max-height: 78vh; overflow-y: auto;">
             <form method="post" action="${ctx}/cakes-gifts" id="giftForm" data-keep-draft>
                 <input type="hidden" name="action" value="saveGift">
                 <div class="form-group">
                     <label class="form-label">Hoa / quà tặng chọn kèm <span class="required">*</span></label>
-                    <select id="selGiftId" name="giftId" class="form-select" required>
+                    <select id="selGiftId" name="giftId" class="form-select" required
+                            data-card-picker data-ctx="${ctx}" data-icon="fa-gift" data-none="-- Chọn hoa / quà --">
                         <option value="">-- Chọn hoa / quà tặng --</option>
                         <c:forEach var="g" items="${gifts}">
                             <option value="${g.giftId}" ${draft.giftId == g.giftId ? 'selected' : ''}
+                                    data-img="<c:out value='${g.imageUrl}'/>"
                                     data-base="<fmt:formatNumber value='${empty g.price ? 0 : g.price}' groupingUsed='false' maxFractionDigits='0'/>"
                                     data-category="<c:out value='${g.category}'/>">
                                 <c:out value="${g.giftName}"/> — <fmt:formatNumber value="${g.price}" type="number" groupingUsed="true"/>đ
@@ -363,13 +412,19 @@ function calcGift() {
 function selectCake(btn) {
     switchCakeGiftTab('cake');
     const sel = document.getElementById('selCakeId');
-    if (sel) { sel.value = btn.dataset.id; calcCake(); }
+    if (sel) {
+        sel.value = btn.dataset.id;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     App.openModal('cakeCustomModal');
 }
 function selectGift(btn) {
     switchCakeGiftTab('gift');
     const sel = document.getElementById('selGiftId');
-    if (sel) { sel.value = btn.dataset.id; calcGift(); }
+    if (sel) {
+        sel.value = btn.dataset.id;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     App.openModal('giftCustomModal');
 }
 function switchCakeGiftTab(tab) {
@@ -392,5 +447,6 @@ calcCake();
 calcGift();
 if (new URLSearchParams(location.search).get('tab') === 'gifts') switchCakeGiftTab('gift');
 </script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261214d"></script>
 
 <%@ include file="/WEB-INF/views/layout/footer.jspf" %>

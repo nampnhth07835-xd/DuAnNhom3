@@ -12,6 +12,7 @@ import com.romanticdining.entity.User;
 import com.romanticdining.service.BusinessException;
 import com.romanticdining.service.MenuComboService;
 import com.romanticdining.service.RestaurantSpaceService;
+import com.romanticdining.util.FileUploadUtil;
 import com.romanticdining.util.FlashMessageUtil;
 import com.romanticdining.util.ValidationUtil;
 import jakarta.servlet.ServletException;
@@ -195,7 +196,7 @@ public class AdminMenuComboServlet extends HttpServlet {
                 item.setVegetarian("1".equals(req.getParameter("isVegetarian")) || "on".equals(req.getParameter("isVegetarian")));
                 item.setAllergenIngredients(req.getParameter("allergenIngredients"));
                 item.setStatus(req.getParameter("status"));
-                item.setImageUrl(ValidationUtil.trimOrNull(req.getParameter("imageUrl")));
+                item.setImageUrl(resolveImageUrl(req, "menu"));
                 menuService.saveMenuItem(item, actor.getUserId());
                 FlashMessageUtil.setSuccess(req, "Đã lưu món ăn '" + item.getItemName() + "' vào thực đơn.");
 
@@ -233,6 +234,7 @@ public class AdminMenuComboServlet extends HttpServlet {
                 c.setPromoStartDate(ValidationUtil.parseDateOrNull(req.getParameter("promoStartDate")));
                 c.setPromoEndDate(ValidationUtil.parseDateOrNull(req.getParameter("promoEndDate")));
                 c.setDescription(req.getParameter("description"));
+                c.setImageUrl(resolveImageUrl(req, "combos"));
                 c.setStatus(req.getParameter("status"));
                 // Danh sach mon trong form (moi o: detailItemId / detailQty / detailSwap cung thu tu); syncDetails=1 khi da chon mon
                 java.util.List<int[]> rows = null;
@@ -355,5 +357,17 @@ public class AdminMenuComboServlet extends HttpServlet {
         }
 
         resp.sendRedirect(req.getContextPath() + "/admin/menu");
+    }
+
+    private String resolveImageUrl(HttpServletRequest req, String folder) throws IOException, ServletException {
+        String existing = ValidationUtil.trimOrNull(req.getParameter("imageUrl"));
+        String ct = req.getContentType();
+        if (ct != null && ct.toLowerCase().contains("multipart/form-data")) {
+            Part part = req.getPart("imageFile");
+            if (part != null && part.getSize() > 0) {
+                return FileUploadUtil.saveImage(part, getServletContext(), folder);
+            }
+        }
+        return existing;
     }
 }

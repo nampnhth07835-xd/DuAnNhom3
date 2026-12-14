@@ -275,9 +275,10 @@ public class PaymentRefundDAO extends BaseDAO {
             String bookingStatus = null;
             java.sql.Timestamp deadline = null;
             BigDecimal remaining = BigDecimal.ZERO;
+            BigDecimal payAmount = BigDecimal.ZERO;
             // Khoa dong giao dich + don de tranh xac nhan trung / dua voi job tu huy don qua han
             String sel = """
-                    SELECT bp.[payment_id], bp.[booking_id], bp.[payment_status],
+                    SELECT bp.[payment_id], bp.[booking_id], bp.[payment_status], bp.[amount],
                            b.[booking_status], b.[payment_deadline], ISNULL(bs.[remaining_amount], 0) AS remaining_amount
                     FROM [booking_payments] bp WITH (UPDLOCK, ROWLOCK)
                     INNER JOIN [bookings] b WITH (UPDLOCK) ON b.[booking_id] = bp.[booking_id]
@@ -291,6 +292,7 @@ public class PaymentRefundDAO extends BaseDAO {
                         paymentId = rs.getInt("payment_id");
                         bookingId = rs.getInt("booking_id");
                         currentStatus = rs.getString("payment_status");
+                        payAmount = getBigDecimalOrZero(rs, "amount");
                         bookingStatus = rs.getNString("booking_status");
                         deadline = rs.getTimestamp("payment_deadline");
                         remaining = getBigDecimalOrZero(rs, "remaining_amount");
@@ -311,6 +313,10 @@ public class PaymentRefundDAO extends BaseDAO {
                 }
                 if (remaining.signum() <= 0) {
                     throw new IllegalArgumentException("Đơn đã được thanh toán đủ bằng hình thức khác, giao dịch QR này không còn hiệu lực.");
+                }
+                if (payAmount.compareTo(remaining) > 0) {
+                    throw new IllegalArgumentException("Số tiền QR (" + payAmount.longValue() + "đ) vượt quá số tiền còn phải trả ("
+                            + remaining.longValue() + "đ). Vui lòng tạo lại mã QR mới.");
                 }
                 String upd = "UPDATE [booking_payments] SET [payment_status] = 'PAID', [paid_at] = GETDATE() WHERE [payment_id] = ?";
                 try (PreparedStatement ps = conn.prepareStatement(upd)) {

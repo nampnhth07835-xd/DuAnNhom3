@@ -37,6 +37,9 @@ public class EventOperationsDAO extends BaseDAO {
                        b.[booker_name], b.[booker_phone], b.[partner_name], b.[guest_count],
                        r.[restaurant_name], ra.[area_name], t.[table_number],
                        ts.[slot_name], ts.[start_time], ts.[end_time],
+                       ISNULL(bs.[deposit_amount], 0) AS deposit_amount,
+                       ISNULL((SELECT SUM(bp.[amount]) FROM [booking_payments] bp
+                               WHERE bp.[booking_id] = b.[booking_id] AND bp.[payment_status] = 'PAID'), 0) AS total_paid,
                        (SELECT COUNT(*) FROM [event_staff_assignments] esa WHERE esa.[booking_id] = b.[booking_id]) AS staff_count,
                        (SELECT COUNT(*) FROM [event_prep_checklists] c WHERE c.[booking_id] = b.[booking_id]) AS checklist_total,
                        (SELECT COUNT(*) FROM [event_prep_checklists] c WHERE c.[booking_id] = b.[booking_id] AND c.[is_completed] = 1) AS checklist_done,
@@ -47,6 +50,7 @@ public class EventOperationsDAO extends BaseDAO {
                 INNER JOIN [tables] t ON b.[table_id] = t.[table_id]
                 INNER JOIN [restaurant_areas] ra ON t.[area_id] = ra.[area_id]
                 LEFT JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
+                LEFT JOIN [booking_bill_summaries] bs ON b.[booking_id] = bs.[booking_id]
                 WHERE 1=1
                 """);
         List<Object> params = new ArrayList<>();
@@ -54,11 +58,20 @@ public class EventOperationsDAO extends BaseDAO {
             sql.append(" AND b.[booking_date] = ? ");
             params.add(Date.valueOf(bookingDate));
         }
-        if (statusFilter != null && !statusFilter.isBlank()) {
-            sql.append(" AND b.[booking_status] = ? ");
-            params.add(statusFilter.trim());
-        } else {
+        String stFilter = statusFilter != null ? statusFilter.trim().toUpperCase() : "";
+        if ("ALL".equals(stFilter)) {
             sql.append(" AND b.[booking_status] <> 'CANCELLED' ");
+        } else if (!stFilter.isEmpty()) {
+            sql.append(" AND b.[booking_status] = ? ");
+            params.add(stFilter);
+        } else {
+            // Mac dinh chi hien don da xac nhan / dang phuc vu va da du coc de dieu phoi phan cong nhan su
+            sql.append("""
+                     AND b.[booking_status] IN ('CONFIRMED', 'ARRIVED')
+                     AND (ISNULL(bs.[deposit_amount], 0) <= 0
+                          OR ISNULL((SELECT SUM(bp.[amount]) FROM [booking_payments] bp
+                                     WHERE bp.[booking_id] = b.[booking_id] AND bp.[payment_status] = 'PAID'), 0) >= ISNULL(bs.[deposit_amount], 0))
+                    """);
         }
         if (keyword != null && !keyword.isBlank()) {
             sql.append(" AND (b.[booking_code] LIKE ? OR b.[booker_name] LIKE ? OR r.[restaurant_name] LIKE ?) ");
@@ -82,10 +95,18 @@ public class EventOperationsDAO extends BaseDAO {
                     int total = rs.getInt("checklist_total");
                     int done = rs.getInt("checklist_done");
                     int pct = total > 0 ? (int) Math.round((done * 100.0) / total) : 0;
+                    java.math.BigDecimal depositAmount = getBigDecimalOrZero(rs, "deposit_amount");
+                    java.math.BigDecimal totalPaid = getBigDecimalOrZero(rs, "total_paid");
+                    String bStatus = rs.getNString("booking_status");
+                    boolean awaitingDeposit = (depositAmount.signum() > 0 && totalPaid.compareTo(depositAmount) < 0)
+                            || "PENDING".equalsIgnoreCase(bStatus);
+                    boolean canAssignStaff = ("CONFIRMED".equalsIgnoreCase(bStatus) || "ARRIVED".equalsIgnoreCase(bStatus))
+                            && (depositAmount.signum() <= 0 || totalPaid.compareTo(depositAmount) >= 0);
+
                     m.put("bookingId", rs.getInt("booking_id"));
                     m.put("bookingCode", rs.getString("booking_code"));
                     m.put("bookingDate", getLocalDate(rs, "booking_date"));
-                    m.put("bookingStatus", rs.getNString("booking_status"));
+                    m.put("bookingStatus", bStatus);
                     m.put("bookerName", rs.getNString("booker_name"));
                     m.put("bookerPhone", rs.getString("booker_phone"));
                     m.put("partnerName", rs.getNString("partner_name"));
@@ -95,6 +116,10 @@ public class EventOperationsDAO extends BaseDAO {
                     m.put("tableNumber", rs.getString("table_number"));
                     m.put("slotName", rs.getNString("slot_name"));
                     m.put("slotStartTime", getLocalTime(rs, "start_time"));
+                    m.put("depositAmount", depositAmount);
+                    m.put("totalPaid", totalPaid);
+                    m.put("awaitingDeposit", awaitingDeposit);
+                    m.put("canAssignStaff", canAssignStaff);
                     m.put("staffCount", rs.getInt("staff_count"));
                     m.put("checklistTotal", total);
                     m.put("checklistDone", done);
