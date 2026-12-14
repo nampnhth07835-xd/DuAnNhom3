@@ -2,6 +2,10 @@ package com.romanticdining.controller;
 
 import com.romanticdining.config.AppConfig;
 import com.romanticdining.constant.SessionKeys;
+import com.romanticdining.dao.CakeGiftDAO;
+import com.romanticdining.dao.MenuComboDAO;
+import com.romanticdining.dao.SurpriseDAO;
+import com.romanticdining.dao.ThemeDecorDAO;
 import com.romanticdining.entity.BookingDraft;
 import com.romanticdining.entity.DiningTable;
 import com.romanticdining.entity.Restaurant;
@@ -11,8 +15,14 @@ import com.romanticdining.entity.User;
 import com.romanticdining.service.AuthService;
 import com.romanticdining.service.BookingService;
 import com.romanticdining.service.BusinessException;
+import com.romanticdining.service.CakeGiftOptions;
+import com.romanticdining.service.CakeGiftService;
+import com.romanticdining.service.MenuComboService;
 import com.romanticdining.service.PaymentCouponService;
 import com.romanticdining.service.RestaurantSpaceService;
+import com.romanticdining.service.SurpriseService;
+import com.romanticdining.service.ThemeDecorService;
+import com.romanticdining.util.CodeLabels;
 import com.romanticdining.util.FlashMessageUtil;
 import com.romanticdining.util.JsonResponseUtil;
 import com.romanticdining.util.ValidationUtil;
@@ -31,7 +41,11 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Master Booking Checkout Controller (/booking/create, /booking/checkout).
@@ -46,6 +60,14 @@ public class BookingCheckoutServlet extends HttpServlet {
     private final BookingService bookingService = new BookingService();
     private final AuthService authService = new AuthService();
     private final PaymentCouponService paymentCouponService = new PaymentCouponService();
+    private final MenuComboDAO menuComboDAO = new MenuComboDAO();
+    private final ThemeDecorDAO themeDecorDAO = new ThemeDecorDAO();
+    private final CakeGiftDAO cakeGiftDAO = new CakeGiftDAO();
+    private final SurpriseDAO surpriseDAO = new SurpriseDAO();
+    private final ThemeDecorService themeDecorService = new ThemeDecorService();
+    private final CakeGiftService cakeGiftService = new CakeGiftService();
+    private final MenuComboService menuComboService = new MenuComboService();
+    private final SurpriseService surpriseService = new SurpriseService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -154,6 +176,32 @@ public class BookingCheckoutServlet extends HttpServlet {
                 req.setAttribute("maxOpenBookings", com.romanticdining.dao.BookingDAO.maxOpenBookingsPerAccount());
             }
             req.setAttribute("policy", policy);
+            if (!restaurantClosed) {
+                Integer uid = currentUser != null ? currentUser.getUserId() : null;
+                req.setAttribute("combos", menuComboService.findCustomerCombos(primaryId, null, null, null, null, null, null, null, "price_asc", uid, draft.getFoodAllergies()));
+                req.setAttribute("menuItems", menuComboService.findCustomerMenuItems(primaryId, null, null, null, null, null, "name", uid, draft.getFoodAllergies()));
+                req.setAttribute("themes", themeDecorDAO.findAllThemes(null, null));
+                req.setAttribute("decorStyles", themeDecorDAO.findAllDecorStyles(true));
+                req.setAttribute("decorServices", themeDecorDAO.findDecorServices(null, null, null, null, "category"));
+                req.setAttribute("colorTones", themeDecorDAO.findDistinctColorTones());
+                req.setAttribute("cakes", cakeGiftDAO.findCakes(null, null, null, null, null, "price_asc"));
+                req.setAttribute("gifts", cakeGiftDAO.findGifts(null, null, null, "price_asc"));
+                req.setAttribute("cakeSizeFees", CakeGiftOptions.CAKE_SIZE_FEE);
+                req.setAttribute("cakeSizeLabels", CakeGiftOptions.CAKE_SIZE_LABEL);
+                req.setAttribute("candleFees", CakeGiftOptions.CANDLE_FEE);
+                req.setAttribute("cakeFlavors", CakeGiftOptions.CAKE_FLAVORS);
+                req.setAttribute("flavorLabels", CakeGiftOptions.CAKE_FLAVOR_LABEL);
+                req.setAttribute("giftSizeFactors", CakeGiftOptions.GIFT_SIZE_FACTOR);
+                req.setAttribute("giftSizeLabels", CakeGiftOptions.GIFT_SIZE_LABEL);
+                req.setAttribute("giftColorTones", CakeGiftOptions.GIFT_COLOR_TONES);
+                req.setAttribute("scripts", surpriseDAO.findAllScripts(null));
+                req.setAttribute("photoPricing", SurpriseDAO.photoPricing());
+                req.setAttribute("photoMaxMinutes", SurpriseDAO.photoMaxMinutes());
+                req.setAttribute("decorLeadHours", BookingService.decorLeadHours());
+                req.setAttribute("cakeCustomLeadHours", BookingService.cakeCustomLeadHours());
+                req.setAttribute("cakeModifyLeadHours", BookingService.cakeModifyLeadHours());
+                req.setAttribute("giftModifyLeadHours", BookingService.giftModifyLeadHours());
+            }
         } catch (SQLException ex) {
             LOGGER.error("Error loading booking checkout page", ex);
             FlashMessageUtil.setError(req, "Không thể tải dữ liệu đặt bàn lúc này.");
@@ -205,8 +253,13 @@ public class BookingCheckoutServlet extends HttpServlet {
         bindDraft(req, draft);
 
         // Luu tam lua chon (ngay, gio, so nguoi, ban) truoc khi khach di chon dich vu -> quay lai khong phai chon lai
-        if ("saveDraft".equals(req.getParameter("action"))) {
+        String action = req.getParameter("action");
+        if ("saveDraft".equals(action)) {
             JsonResponseUtil.sendSuccess(resp, "Đã lưu lựa chọn", null);
+            return;
+        }
+        if (action != null && action.startsWith("save") && action.endsWith("Popup")) {
+            handleServicePopupSave(req, resp, draft, action);
             return;
         }
 
@@ -291,6 +344,205 @@ public class BookingCheckoutServlet extends HttpServlet {
             BigDecimal dur = ValidationUtil.parseBigDecimalOrNull(req.getParameter("durationHours"));
             if (dur != null) draft.setDurationHours(dur);
         }
+    }
+
+    private void handleServicePopupSave(HttpServletRequest req, HttpServletResponse resp,
+                                        BookingDraft draft, String action) throws IOException {
+        try {
+            switch (action) {
+                case "saveDecorPopup": {
+                    Integer themeId = ValidationUtil.parseIntOrNull(req.getParameter("themeId"));
+                    if (themeId != null && themeId > 0) {
+                        themeDecorService.applyThemeToDraft(draft, themeId, req.getParameter("themeColorTone"));
+                    } else {
+                        themeDecorService.clearThemeFromDraft(draft);
+                    }
+                    Map<Integer, Integer> svcQty = new LinkedHashMap<>();
+                    for (String name : Collections.list(req.getParameterNames())) {
+                        if (!name.startsWith("svcQty_")) continue;
+                        Integer sid = ValidationUtil.parseIntOrNull(name.substring("svcQty_".length()));
+                        int q = ValidationUtil.parseIntOrDefault(req.getParameter(name), 0);
+                        if (sid != null && q > 0) svcQty.put(sid, q);
+                    }
+                    Integer decorStyleId = ValidationUtil.parseIntOrNull(req.getParameter("decorStyleId"));
+                    String colorTone = ValidationUtil.trimOrNull(req.getParameter("colorTone"));
+                    String customText = ValidationUtil.trimOrNull(req.getParameter("customTextContent"));
+                    LocalTime deadline = ValidationUtil.parseTimeOrNull(req.getParameter("setupDeadlineTime"));
+                    boolean keepSecret = "1".equals(req.getParameter("keepSecret"));
+                    if ((themeId == null || themeId <= 0)
+                            && (decorStyleId == null || decorStyleId <= 0)
+                            && svcQty.isEmpty()
+                            && colorTone == null
+                            && customText == null
+                            && deadline == null) {
+                        themeDecorService.clearDecorFromDraft(draft);
+                    } else {
+                        themeDecorService.applyDecorServicesToDraft(draft, decorStyleId, null,
+                                colorTone, null, customText, null, keepSecret, deadline, svcQty, true);
+                    }
+                    break;
+                }
+                case "saveCakePopup": {
+                    cakeGiftService.applyCakeToDraft(draft,
+                            ValidationUtil.parseIntOrNull(req.getParameter("cakeId")),
+                            req.getParameter("cakeWrittenText"), null,
+                            req.getParameter("candleType"),
+                            ValidationUtil.parseTimeOrNull(req.getParameter("cakeServingTime")),
+                            req.getParameter("cakeSize"), req.getParameter("cakeFlavor"),
+                            req.getParameter("cakeColor"), req.getParameter("cakeSpecialRequest"));
+                    break;
+                }
+                case "saveGiftPopup": {
+                    cakeGiftService.applyGiftToDraft(draft,
+                            ValidationUtil.parseIntOrNull(req.getParameter("giftId")),
+                            req.getParameter("giftCardMessage"),
+                            ValidationUtil.parseTimeOrNull(req.getParameter("giftDeliveryTime")),
+                            req.getParameter("giftSize"), req.getParameter("giftColorTone"),
+                            req.getParameter("giftSpecialRequest"));
+                    break;
+                }
+                case "saveMenuPopup": {
+                    Integer comboId = ValidationUtil.parseIntOrNull(req.getParameter("comboId"));
+                    Map<Integer, Integer> swaps = new LinkedHashMap<>();
+                    Map<Integer, Integer> swapQty = new LinkedHashMap<>();
+                    if (comboId != null && comboId > 0) {
+                        String prefix = "swap_" + comboId + "_";
+                        for (String name : Collections.list(req.getParameterNames())) {
+                            if (!name.startsWith(prefix)) continue;
+                            Integer orig = ValidationUtil.parseIntOrNull(name.substring(prefix.length()));
+                            Integer repl = ValidationUtil.parseIntOrNull(req.getParameter(name));
+                            if (orig != null && repl != null && repl > 0 && !repl.equals(orig)) {
+                                swaps.put(orig, repl);
+                                Integer portions = ValidationUtil.parseIntOrNull(req.getParameter("swapqty_" + comboId + "_" + orig));
+                                if (portions != null && portions > 0) swapQty.put(orig, portions);
+                            }
+                        }
+                    }
+                    draft.setSwappedComboQty(swapQty);
+
+                    Map<Integer, Integer> extras = new LinkedHashMap<>();
+                    String[] itemIds = req.getParameterValues("menuItemId");
+                    String[] qtys = req.getParameterValues("menuItemQty");
+                    String[] opts = req.getParameterValues("menuItemOption");
+                    StringBuilder optSummary = new StringBuilder();
+                    if (itemIds != null && qtys != null) {
+                        for (int i = 0; i < itemIds.length && i < qtys.length; i++) {
+                            Integer id = ValidationUtil.parseIntOrNull(itemIds[i]);
+                            int q = ValidationUtil.parseIntOrDefault(qtys[i], 0);
+                            if (id != null && q > 0) {
+                                extras.merge(id, Math.min(q, 20), Integer::sum);
+                                if (opts != null && i < opts.length && opts[i] != null && !opts[i].isBlank()) {
+                                    if (optSummary.length() > 0) optSummary.append("; ");
+                                    optSummary.append(opts[i].trim());
+                                }
+                            }
+                        }
+                    }
+                    String baseSeasoning = ValidationUtil.trimOrNull(req.getParameter("seasoningRequest"));
+                    String combinedSeasoning = optSummary.length() > 0
+                            ? ((baseSeasoning != null ? baseSeasoning + "; " : "") + optSummary)
+                            : baseSeasoning;
+                    menuComboService.applyMenuToDraft(draft, comboId, swaps, extras,
+                            req.getParameter("servingScheduleNote"),
+                            req.getParameter("foodAllergies"),
+                            "1".equals(req.getParameter("isVegetarian")),
+                            req.getParameter("excludedIngredients"),
+                            combinedSeasoning);
+                    break;
+                }
+                case "saveSurprisePopup": {
+                    surpriseService.applySurpriseToDraft(draft,
+                            ValidationUtil.parseIntOrNull(req.getParameter("scriptId")),
+                            req.getParameter("songTitle"),
+                            req.getParameter("artistName"),
+                            req.getParameter("customVideoUrl"),
+                            ValidationUtil.parseTimeOrNull(req.getParameter("playTimeSpot")),
+                            "1".equals(req.getParameter("useProjector")),
+                            req.getParameter("photoServiceType"),
+                            ValidationUtil.parseIntOrNull(req.getParameter("photoDurationMinutes")),
+                            req.getParameter("secretPasscode"));
+                    break;
+                }
+                default:
+                    JsonResponseUtil.sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Hành động không hợp lệ.");
+                    return;
+            }
+            JsonResponseUtil.sendSuccess(resp, "Đã cập nhật dịch vụ.", buildPopupPayload(draft));
+        } catch (BusinessException | IllegalArgumentException ex) {
+            JsonResponseUtil.sendError(resp, HttpServletResponse.SC_BAD_REQUEST, ex.getMessage());
+        } catch (SQLException ex) {
+            LOGGER.error("Save popup service error", ex);
+            JsonResponseUtil.sendError(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Không thể lưu dịch vụ lúc này.");
+        }
+    }
+
+    private Map<String, Object> buildPopupPayload(BookingDraft d) {
+        BigDecimal decorCost = nz(d.getEstimatedDecorCost());
+        BigDecimal cakeCost = nz(d.getCakePrice());
+        BigDecimal giftCost = nz(d.getGiftPrice());
+        BigDecimal menuCost = nz(d.getEstimatedMenuCost());
+        BigDecimal photoFee = nz(d.getPhotographyFee());
+        BigDecimal svcTotal = decorCost.add(cakeCost).add(giftCost).add(menuCost).add(photoFee);
+
+        List<String> reviewParts = new ArrayList<>();
+        if (d.hasDecorSelection()) reviewParts.add("Trang trí");
+        if (d.hasCakeSelection()) reviewParts.add("Bánh");
+        if (d.hasGiftSelection()) reviewParts.add("Hoa/quà");
+        if (d.hasMenuSelection()) reviewParts.add("Thực đơn");
+        if (d.hasSurpriseSelection()) reviewParts.add("Bất ngờ");
+
+        BookingService.LeadRequirement lead = BookingService.leadRequirement(d);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("hasServices", d.hasAnyServiceSelection());
+        out.put("decorCost", decorCost);
+        out.put("cakeCost", cakeCost);
+        out.put("giftCost", giftCost);
+        out.put("menuCost", menuCost);
+        out.put("photoFee", photoFee);
+        out.put("servicesTotal", svcTotal);
+
+        out.put("hasDecor", d.hasDecorSelection());
+        out.put("decorThemeName", d.getThemeName());
+        out.put("decorStyleName", d.getTableStyle());
+        out.put("decorColorTone", d.getColorTone());
+        out.put("decorKeepSecret", d.isKeepSecret());
+        out.put("decorText", d.getCustomTextContent());
+        out.put("decorSvcCount", d.getDecorServiceQuantities() != null ? d.getDecorServiceQuantities().size() : 0);
+
+        out.put("hasCake", d.hasCakeSelection());
+        out.put("cakeName", d.getCakeName());
+        out.put("cakeText", d.getCakeWrittenText());
+        out.put("cakeCandle", d.getCandleType());
+        out.put("cakeTime", d.getCakeSurpriseServingTime() != null ? d.getCakeSurpriseServingTime().toString() : null);
+
+        out.put("hasGift", d.hasGiftSelection());
+        out.put("giftName", d.getGiftName());
+        out.put("giftCardMsg", d.getGiftCardMessage());
+        out.put("giftTime", d.getGiftDeliveryTimeSpot() != null ? d.getGiftDeliveryTimeSpot().toString() : null);
+
+        out.put("hasMenu", d.hasMenuSelection());
+        out.put("menuComboName", d.getComboName());
+        out.put("menuExtrasCount", d.getExtraMenuItemQuantities() != null ? d.getExtraMenuItemQuantities().size() : 0);
+        out.put("menuSwapLines", describeSwaps(d));
+        out.put("menuSwapSurcharge", nz(d.getComboSwapSurcharge()));
+        out.put("menuAllergies", d.getFoodAllergies());
+        out.put("menuVegetarian", d.isVegetarian());
+
+        out.put("hasSurprise", d.hasSurpriseSelection());
+        out.put("surpriseScriptTitle", d.getScriptTitle());
+        out.put("surpriseSongTitle", d.getSongTitle());
+        out.put("surprisePhotoLabel", d.getPhotoServiceType() != null ? CodeLabels.of(d.getPhotoServiceType()) : null);
+        out.put("surprisePasscode", d.getSecretPasscode());
+
+        out.put("reviewServicesText", reviewParts.isEmpty() ? "Không chọn" : String.join(" · ", reviewParts));
+        out.put("minLeadMinutes", lead.minutes());
+        out.put("leadLabel", lead.label());
+        out.put("leadReason", lead.reason());
+        return out;
+    }
+
+    private static BigDecimal nz(BigDecimal v) {
+        return v != null ? v : BigDecimal.ZERO;
     }
 
     private BookingDraft getOrCreateDraft(HttpServletRequest req) {

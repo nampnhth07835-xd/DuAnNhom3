@@ -111,11 +111,9 @@
                                                 <c:out value="${ts.timeRangeLabel}"/><c:if test="${!st.last}">, </c:if>
                                             </c:forEach>
                                             <c:if test="${empty timeSlots}"><strong style="color: var(--color-danger);">Ngày này nhà hàng nghỉ</strong></c:if>
-                                            <c:if test="${minLeadMinutes > 0}">
-                                                <div><i class="fa-regular fa-clock"></i>
-                                                    <c:if test="${not empty leadReason}"><c:out value="${leadReason}"/>: </c:if>đặt trước ít nhất <strong><c:out value="${leadLabel}"/></strong><c:if test="${not empty leadReason}"> để nhà hàng kịp chuẩn bị</c:if>.
-                                                </div>
-                                            </c:if>
+                                            <div id="bkLeadReqBox" class="mt-1" style="${minLeadMinutes > 0 ? '' : 'display:none;'}"><i class="fa-regular fa-clock"></i>
+                                                <span id="bkLeadReasonTxt"><c:if test="${not empty leadReason}"><c:out value="${leadReason}"/>: </c:if></span>đặt trước ít nhất <strong id="bkLeadLabelTxt"><c:out value="${leadLabel}"/></strong><span id="bkLeadSuffixTxt"><c:if test="${not empty leadReason}"> để nhà hàng kịp chuẩn bị</c:if></span>.
+                                            </div>
                                         </div>
                                     </div>
                                     <div class="form-group">
@@ -173,25 +171,23 @@
                                 <div class="flex-between flex-wrap gap-sm">
                                     <div>
                                         <strong><i class="fa-solid fa-palette" style="color: var(--color-primary);"></i> Chủ đề &amp; trang trí bàn</strong>
-                                        <div class="text-muted" style="font-size: 0.84rem;">
+                                        <div class="text-muted" id="sumDecorText" style="font-size: 0.84rem;">
                                             <c:choose>
                                                 <c:when test="${draft.hasDecorSelection()}">
                                                     Chủ đề: <strong><c:out value="${not empty draft.themeName ? draft.themeName : 'Thiết kế riêng'}"/></strong>
                                                     <c:if test="${not empty draft.colorTone}"> · Tông: <c:out value="${draft.colorTone}"/></c:if>
                                                     <c:if test="${draft.keepSecret}"> · <span class="badge badge-warning">Giữ bí mật</span></c:if>
-                                                    <c:if test="${not empty draft.customTextContent}">
-                                                        <div class="mt-1">Lời chúc: &ldquo;<c:out value="${draft.customTextContent}"/>&rdquo;</div>
-                                                    </c:if>
+                                                    <c:if test="${not empty draft.customTextContent}"> · Lời chúc: &ldquo;<c:out value="${draft.customTextContent}"/>&rdquo;</c:if>
                                                 </c:when>
                                                 <c:otherwise>Chưa chọn gói trang trí bàn hẹn hò.</c:otherwise>
                                             </c:choose>
                                         </div>
                                     </div>
                                     <div style="text-align: right;">
-                                        <div class="bk-addon-price">
+                                        <div class="bk-addon-price" id="sumDecorPrice">
                                             <fmt:formatNumber value="${draft.estimatedDecorCost}" type="number" groupingUsed="true"/> đ
                                         </div>
-                                        <a href="${ctx}/themes" class="btn btn-ghost btn-sm js-service-link">${draft.hasDecorSelection() ? 'Chỉnh sửa' : '+ Chọn trang trí'}</a>
+                                        <button type="button" class="btn btn-ghost btn-sm" id="btnPickDecor" onclick="openServiceModal('bkDecorModal')">${draft.hasDecorSelection() ? 'Chỉnh sửa' : '+ Chọn trang trí'}</button>
                                     </div>
                                 </div>
                             </div>
@@ -201,7 +197,7 @@
                                 <div class="flex-between flex-wrap gap-sm">
                                     <div>
                                         <strong><i class="fa-solid fa-cake-candles" style="color: var(--color-primary);"></i> Bánh sự kiện</strong>
-                                        <div class="text-muted" style="font-size: 0.84rem;">
+                                        <div class="text-muted" id="sumCakeText" style="font-size: 0.84rem;">
                                             <c:choose>
                                                 <c:when test="${draft.hasCakeSelection()}">
                                                     <strong><c:out value="${draft.cakeName}"/></strong>
@@ -214,10 +210,10 @@
                                         </div>
                                     </div>
                                     <div style="text-align: right;">
-                                        <div class="bk-addon-price">
+                                        <div class="bk-addon-price" id="sumCakePrice">
                                             <fmt:formatNumber value="${draft.cakePrice}" type="number" groupingUsed="true"/> đ
                                         </div>
-                                        <a href="${ctx}/cakes-gifts?tab=cakes" class="btn btn-ghost btn-sm js-service-link">${draft.hasCakeSelection() ? 'Chỉnh sửa' : '+ Chọn bánh'}</a>
+                                        <button type="button" class="btn btn-ghost btn-sm" id="btnPickCake" onclick="openServiceModal('bkCakeModal')">${draft.hasCakeSelection() ? 'Chỉnh sửa' : '+ Chọn bánh'}</button>
                                     </div>
                                 </div>
                             </div>
@@ -227,7 +223,7 @@
                                 <div class="flex-between flex-wrap gap-sm">
                                     <div>
                                         <strong><i class="fa-solid fa-gift" style="color: var(--color-primary);"></i> Hoa tươi &amp; quà tặng</strong>
-                                        <div class="text-muted" style="font-size: 0.84rem;">
+                                        <div class="text-muted" id="sumGiftText" style="font-size: 0.84rem;">
                                             <c:choose>
                                                 <c:when test="${draft.hasGiftSelection()}">
                                                     <strong><c:out value="${draft.giftName}"/></strong>
@@ -239,10 +235,10 @@
                                         </div>
                                     </div>
                                     <div style="text-align: right;">
-                                        <div class="bk-addon-price">
+                                        <div class="bk-addon-price" id="sumGiftPrice">
                                             <fmt:formatNumber value="${draft.giftPrice}" type="number" groupingUsed="true"/> đ
                                         </div>
-                                        <a href="${ctx}/cakes-gifts?tab=gifts" class="btn btn-ghost btn-sm js-service-link">${draft.hasGiftSelection() ? 'Chỉnh sửa' : '+ Chọn hoa/quà'}</a>
+                                        <button type="button" class="btn btn-ghost btn-sm" id="btnPickGift" onclick="openServiceModal('bkGiftModal')">${draft.hasGiftSelection() ? 'Chỉnh sửa' : '+ Chọn hoa/quà'}</button>
                                     </div>
                                 </div>
                             </div>
@@ -252,15 +248,15 @@
                                 <div class="flex-between flex-wrap gap-sm">
                                     <div>
                                         <strong><i class="fa-solid fa-wine-glass" style="color: var(--color-primary);"></i> Thực đơn, combo cặp đôi &amp; dị ứng</strong>
-                                        <div class="text-muted" style="font-size: 0.84rem;">
+                                        <div class="text-muted" id="sumMenuText" style="font-size: 0.84rem;">
                                             <c:choose>
                                                 <c:when test="${draft.hasMenuSelection()}">
                                                     <c:if test="${not empty draft.comboName}">Combo: <strong><c:out value="${draft.comboName}"/></strong> · </c:if>
                                                     <c:if test="${not empty draft.extraMenuItemQuantities}">+${draft.extraMenuItemQuantities.size()} món gọi thêm</c:if>
                                                     <c:if test="${not empty comboSwapLines}">
-                                                        <div class="mt-1"><i class="fa-solid fa-right-left"></i> Đổi món trong combo:
+                                                        <div class="mt-1"><i class="fa-solid fa-right-left"></i> Đổi món:
                                                             <c:forEach var="sw" items="${comboSwapLines}" varStatus="st"><c:out value="${sw}"/><c:if test="${not st.last}">; </c:if></c:forEach>
-                                                            <c:if test="${draft.comboSwapSurcharge > 0}"> (phụ thu <fmt:formatNumber value="${draft.comboSwapSurcharge}" type="number" groupingUsed="true"/> đ)</c:if>
+                                                            <c:if test="${draft.comboSwapSurcharge > 0}"> (+<fmt:formatNumber value="${draft.comboSwapSurcharge}" type="number" groupingUsed="true"/> đ)</c:if>
                                                         </div>
                                                     </c:if>
                                                     <c:if test="${not empty draft.foodAllergies}">
@@ -273,10 +269,10 @@
                                         </div>
                                     </div>
                                     <div style="text-align: right;">
-                                        <div class="bk-addon-price">
+                                        <div class="bk-addon-price" id="sumMenuPrice">
                                             <fmt:formatNumber value="${draft.estimatedMenuCost}" type="number" groupingUsed="true"/> đ
                                         </div>
-                                        <a href="${ctx}/menu" class="btn btn-ghost btn-sm js-service-link">${draft.hasMenuSelection() ? 'Chỉnh sửa' : '+ Chọn thực đơn'}</a>
+                                        <button type="button" class="btn btn-ghost btn-sm" id="btnPickMenu" onclick="openServiceModal('bkMenuModal')">${draft.hasMenuSelection() ? 'Chỉnh sửa' : '+ Chọn thực đơn'}</button>
                                     </div>
                                 </div>
                             </div>
@@ -286,23 +282,23 @@
                                 <div class="flex-between flex-wrap gap-sm">
                                     <div>
                                         <strong><i class="fa-solid fa-heart" style="color: var(--color-primary);"></i> Kịch bản bất ngờ, nhạc/video &amp; chụp ảnh</strong>
-                                        <div class="text-muted" style="font-size: 0.84rem;">
+                                        <div class="text-muted" id="sumSurpriseText" style="font-size: 0.84rem;">
                                             <c:choose>
                                                 <c:when test="${draft.hasSurpriseSelection()}">
                                                     <c:if test="${not empty draft.scriptTitle}">Kịch bản: <strong><c:out value="${draft.scriptTitle}"/></strong></c:if>
                                                     <c:if test="${not empty draft.songTitle}"> · Nhạc: <c:out value="${draft.songTitle}"/></c:if>
                                                     <c:if test="${not empty draft.photoServiceType}"> · Quay/chụp: <span class="badge badge-info"><c:out value="${CodeLabels.of(draft.photoServiceType)}"/></span></c:if>
-                                                    <c:if test="${not empty draft.secretPasscode}"> · Mật mã bí mật: <code><c:out value="${draft.secretPasscode}"/></code></c:if>
+                                                    <c:if test="${not empty draft.secretPasscode}"> · Mật mã: <code><c:out value="${draft.secretPasscode}"/></code></c:if>
                                                 </c:when>
                                                 <c:otherwise>Chưa đăng ký kịch bản bất ngờ / nhiếp ảnh.</c:otherwise>
                                             </c:choose>
                                         </div>
                                     </div>
                                     <div style="text-align: right;">
-                                        <div class="bk-addon-price">
+                                        <div class="bk-addon-price" id="sumSurprisePrice">
                                             <fmt:formatNumber value="${draft.photographyFee}" type="number" groupingUsed="true"/> đ
                                         </div>
-                                        <a href="${ctx}/surprises" class="btn btn-ghost btn-sm js-service-link">${draft.hasSurpriseSelection() ? 'Chỉnh sửa' : '+ Lên kịch bản'}</a>
+                                        <button type="button" class="btn btn-ghost btn-sm" id="btnPickSurprise" onclick="openServiceModal('bkSurpriseModal')">${draft.hasSurpriseSelection() ? 'Chỉnh sửa' : '+ Lên kịch bản'}</button>
                                     </div>
                                 </div>
                             </div>
@@ -364,7 +360,7 @@
                                 <div class="bk-review-row"><span>Ngày</span><strong id="rvDate"></strong></div>
                                 <div class="bk-review-row"><span>Giờ đến</span><strong id="rvTime"></strong></div>
                                 <div class="bk-review-row"><span>Bàn</span><strong id="rvTable"></strong></div>
-                                <div class="bk-review-row"><span>Dịch vụ</span><strong>
+                                <div class="bk-review-row"><span>Dịch vụ</span><strong id="rvServices">
                                     <c:choose>
                                         <c:when test="${hasServices}">
                                             <c:if test="${draft.hasDecorSelection()}">Trang trí · </c:if>
@@ -415,16 +411,16 @@
                                 </select>
                                 <div id="tableDroppedNotice" class="alert alert-warning mt-2 mb-0" style="display: none; font-size: 0.8rem; padding: 8px 10px;"></div>
                                 <div id="liveTableStatusHint" class="text-muted mt-1" style="font-size: 0.78rem;">
-                                    Xem vị trí trên <a href="${ctx}/restaurants/detail?id=${draft.restaurantId}" class="js-service-link">sơ đồ bàn</a>.
+                                    Xem vị trí trên <button type="button" style="background:none;border:0;padding:0;color:var(--color-primary);cursor:pointer;text-decoration:underline;font:inherit;" onclick="goStep(2)">sơ đồ bàn</button>.
                                 </div>
                             </div>
                             <div class="bk-summary-nums" style="display: grid; gap: 10px; font-size: 0.92rem;">
                                 <div class="flex-between"><span class="text-muted">Phụ thu bàn &amp; giờ ngồi thêm</span><strong id="billTableSurcharge">0 đ</strong></div>
-                                <c:if test="${draft.estimatedDecorCost > 0}"><div class="flex-between"><span class="text-muted">Trang trí</span><strong><fmt:formatNumber value="${draft.estimatedDecorCost}" type="number" groupingUsed="true"/> đ</strong></div></c:if>
-                                <c:if test="${draft.cakePrice > 0}"><div class="flex-between"><span class="text-muted">Bánh</span><strong><fmt:formatNumber value="${draft.cakePrice}" type="number" groupingUsed="true"/> đ</strong></div></c:if>
-                                <c:if test="${draft.giftPrice > 0}"><div class="flex-between"><span class="text-muted">Hoa &amp; quà</span><strong><fmt:formatNumber value="${draft.giftPrice}" type="number" groupingUsed="true"/> đ</strong></div></c:if>
-                                <c:if test="${draft.estimatedMenuCost > 0}"><div class="flex-between"><span class="text-muted">Thực đơn</span><strong><fmt:formatNumber value="${draft.estimatedMenuCost}" type="number" groupingUsed="true"/> đ</strong></div></c:if>
-                                <c:if test="${draft.photographyFee > 0}"><div class="flex-between"><span class="text-muted">Chụp ảnh / quay phim</span><strong><fmt:formatNumber value="${draft.photographyFee}" type="number" groupingUsed="true"/> đ</strong></div></c:if>
+                                <div class="flex-between" id="billRowDecor" style="${draft.estimatedDecorCost > 0 ? '' : 'display:none;'}"><span class="text-muted">Trang trí</span><strong id="billDecorAmt"><fmt:formatNumber value="${draft.estimatedDecorCost}" type="number" groupingUsed="true"/> đ</strong></div>
+                                <div class="flex-between" id="billRowCake" style="${draft.cakePrice > 0 ? '' : 'display:none;'}"><span class="text-muted">Bánh</span><strong id="billCakeAmt"><fmt:formatNumber value="${draft.cakePrice}" type="number" groupingUsed="true"/> đ</strong></div>
+                                <div class="flex-between" id="billRowGift" style="${draft.giftPrice > 0 ? '' : 'display:none;'}"><span class="text-muted">Hoa &amp; quà</span><strong id="billGiftAmt"><fmt:formatNumber value="${draft.giftPrice}" type="number" groupingUsed="true"/> đ</strong></div>
+                                <div class="flex-between" id="billRowMenu" style="${draft.estimatedMenuCost > 0 ? '' : 'display:none;'}"><span class="text-muted">Thực đơn</span><strong id="billMenuAmt"><fmt:formatNumber value="${draft.estimatedMenuCost}" type="number" groupingUsed="true"/> đ</strong></div>
+                                <div class="flex-between" id="billRowPhoto" style="${draft.photographyFee > 0 ? '' : 'display:none;'}"><span class="text-muted">Chụp ảnh / quay phim</span><strong id="billPhotoAmt"><fmt:formatNumber value="${draft.photographyFee}" type="number" groupingUsed="true"/> đ</strong></div>
                             </div>
                             <hr style="border: 0; border-top: 1px dashed var(--color-border); margin: 14px 0;">
                             <div class="flex-between mb-2" style="font-size: 1.1rem;">
@@ -457,28 +453,561 @@
 </main>
 <c:if test="${not restaurantClosed}">
 
-<div id="servicePickerModal" class="modal-backdrop">
-    <div class="modal-dialog" style="max-width: 1120px; width: 95vw; height: 88vh; display: flex; flex-direction: column;">
-        <div class="modal-header" style="padding: 12px 18px;">
-            <h3 id="servicePickerTitle" class="mb-0"><i class="fa-solid fa-sparkles" style="color: var(--color-primary);"></i> Chọn dịch vụ</h3>
-            <div class="flex gap-sm" style="align-items: center;">
-                <button type="button" class="btn btn-primary btn-sm" onclick="closeServicePopup(true)">
-                    <i class="fa-solid fa-check"></i> Hoàn tất &amp; cập nhật đơn
-                </button>
-                <button type="button" class="toast-close" onclick="closeServicePopup(true)" style="font-size: 1.4rem;">&times;</button>
+<%-- POPUP 1: Chu de & Trang tri ban --%>
+<div id="bkDecorModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 1020px; width: 95vw;">
+        <div class="modal-header">
+            <h3 class="mb-0"><i class="fa-solid fa-palette" style="color: var(--color-primary);"></i> Chủ đề &amp; trang trí bàn</h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+        </div>
+        <form id="bkDecorForm">
+            <div class="modal-body" style="padding: 16px 20px; max-height: 75vh; overflow-y: auto; display: grid; gap: 14px;">
+                <div class="grid grid-2" style="gap: 14px;">
+                    <div>
+                        <label class="form-label" for="bkThemeId">Chủ đề trang trí</label>
+                        <select id="bkThemeId" name="themeId" class="form-select" data-card-picker data-ctx="${ctx}" data-icon="fa-wand-magic-sparkles" data-none="Không chọn chủ đề">
+                            <option value="" data-price="0">Không chọn</option>
+                            <c:forEach var="th" items="${themes}">
+                                <option value="${th.themeId}" data-price="${th.basePrice}" data-img="<c:out value='${th.coverImageUrl}'/>"
+                                        data-sub="<c:out value='${th.categoryLabel}'/>"
+                                        ${draft.themeId == th.themeId ? 'selected' : ''}>
+                                    <c:out value="${th.themeName}"/> · <fmt:formatNumber value="${th.basePrice}" type="number" groupingUsed="true"/>đ
+                                </option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkStyleId">Kiểu bày trí bàn</label>
+                        <select id="bkStyleId" name="decorStyleId" class="form-select" data-card-picker data-ctx="${ctx}" data-icon="fa-chair" data-none="Không chọn kiểu bày">
+                            <option value="" data-price="0">Không chọn</option>
+                            <c:forEach var="ds" items="${decorStyles}">
+                                <option value="${ds.styleId}" data-price="${ds.surchargePrice}" data-img="<c:out value='${ds.previewImageUrl}'/>"
+                                        ${draft.decorStyleId == ds.styleId ? 'selected' : ''}>
+                                    <c:out value="${ds.styleName}"/> · <fmt:formatNumber value="${ds.surchargePrice}" type="number" groupingUsed="true"/>đ
+                                </option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-3" style="gap: 12px;">
+                    <div>
+                        <label class="form-label" for="bkColorTone">Tông màu trang trí</label>
+                        <input id="bkColorTone" name="colorTone" type="text" class="form-control" maxlength="100"
+                               value="<c:out value='${not empty draft.colorTone ? draft.colorTone : draft.themeColorTone}'/>"
+                               placeholder="VD: Vàng Champagne, Đỏ rượu...">
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkSetupTime">Giờ hoàn tất trang trí</label>
+                        <input id="bkSetupTime" name="setupDeadlineTime" type="time" class="form-control"
+                               value="<c:out value='${draft.setupDeadlineTime}'/>">
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkDecorText">Lời chúc / chữ bảng tên</label>
+                        <input id="bkDecorText" name="customTextContent" type="text" class="form-control" maxlength="200"
+                               value="<c:out value='${draft.customTextContent}'/>" placeholder="VD: Happy Anniversary!">
+                    </div>
+                </div>
+                <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer;">
+                    <input type="checkbox" name="keepSecret" value="1" ${draft.keepSecret ? 'checked' : ''}>
+                    <span>Giữ bí mật tuyệt đối cho tới giờ bất ngờ</span>
+                </label>
+                <div>
+                    <label class="form-label mb-1">Phụ kiện trang trí chọn kèm</label>
+                    <div class="dc-svc-grid" style="max-height: 220px; overflow-y: auto; padding: 2px;">
+                        <c:forEach var="s" items="${decorServices}">
+                            <c:set var="dq" value="${not empty draft.decorServiceQuantities[s.serviceId] ? draft.decorServiceQuantities[s.serviceId] : 0}"/>
+                            <div class="dc-svc-card ${dq > 0 ? 'is-picked' : ''}">
+                                <div style="display: flex; justify-content: space-between; gap: 6px; align-items: flex-start;">
+                                    <strong style="font-size: 0.84rem; line-height: 1.3;"><c:out value="${s.serviceName}"/></strong>
+                                    <span class="badge badge-neutral" style="font-size: 0.68rem; flex-shrink: 0;"><c:out value="${s.categoryLabel}"/></span>
+                                </div>
+                                <div class="dc-svc-foot">
+                                    <strong style="color: var(--color-primary); font-size: 0.85rem;"><fmt:formatNumber value="${s.unitPrice}" type="number" groupingUsed="true"/>đ</strong>
+                                    <div class="flex" style="align-items: center; gap: 4px;">
+                                        <button type="button" class="btn btn-outline btn-sm" style="width: 28px; height: 28px; padding: 0;" onclick="stepBkSvcQty(this, -1)">&minus;</button>
+                                        <input type="number" name="svcQty_${s.serviceId}" min="0" max="50" value="${dq}" class="form-control bk-decor-qty"
+                                               data-price="${s.unitPrice}" style="width: 44px; min-height: 28px; padding: 2px; text-align: center;">
+                                        <button type="button" class="btn btn-outline btn-sm" style="width: 28px; height: 28px; padding: 0;" onclick="stepBkSvcQty(this, 1)">+</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </c:forEach>
+                    </div>
+                </div>
             </div>
+            <div class="modal-footer flex-between" style="width: 100%;">
+                <button type="button" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" onclick="clearDecorPopup()">Xóa chọn</button>
+                <div class="flex gap-sm" style="align-items: center;">
+                    <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Lưu trang trí</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<%-- POPUP 2: Banh su kien --%>
+<div id="bkCakeModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 860px; width: 95vw;">
+        <div class="modal-header">
+            <h3 class="mb-0"><i class="fa-solid fa-cake-candles" style="color: var(--color-primary);"></i> Bánh sự kiện</h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
-        <div class="modal-body" style="padding: 0; flex: 1; min-height: 0; overflow: hidden;">
-            <iframe id="servicePickerFrame" src="about:blank" style="width: 100%; height: 100%; border: 0; display: block;"></iframe>
+        <form id="bkCakeForm">
+            <div class="modal-body" style="padding: 16px 20px; max-height: 75vh; overflow-y: auto; display: grid; gap: 12px;">
+                <div>
+                    <label class="form-label" for="bkCakeId">Mẫu bánh sự kiện</label>
+                    <select id="bkCakeId" name="cakeId" class="form-select" data-card-picker data-ctx="${ctx}" data-icon="fa-cake-candles" data-none="Không chọn bánh">
+                        <option value="" data-price="0">Không chọn</option>
+                        <c:forEach var="ck" items="${cakes}">
+                            <option value="${ck.cakeId}" data-price="${ck.basePrice}" data-img="<c:out value='${ck.imageUrl}'/>"
+                                    data-sub="<c:out value='${ck.size}'/> · <c:out value='${ck.flavor}'/>"
+                                    data-size="<c:out value='${ck.size}'/>" data-category="<c:out value='${ck.category}'/>"
+                                    ${draft.cakeId == ck.cakeId ? 'selected' : ''}>
+                                <c:out value="${ck.cakeName}"/> · <fmt:formatNumber value="${ck.basePrice}" type="number" groupingUsed="true"/>đ
+                            </option>
+                        </c:forEach>
+                    </select>
+                </div>
+                <div class="grid grid-3" style="gap: 10px;">
+                    <div>
+                        <label class="form-label" for="bkCakeSize">Kích cỡ</label>
+                        <select id="bkCakeSize" name="cakeSize" class="form-select">
+                            <option value="">Giữ cỡ mẫu</option>
+                            <c:forEach var="sz" items="${cakeSizeFees}">
+                                <option value="${sz.key}" ${draft.cakeSize == sz.key ? 'selected' : ''}><c:out value="${cakeSizeLabels[sz.key]}"/></option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkCakeFlavor">Vị bánh</label>
+                        <select id="bkCakeFlavor" name="cakeFlavor" class="form-select">
+                            <option value="">Giữ vị mẫu</option>
+                            <c:forEach var="fl" items="${cakeFlavors}">
+                                <option value="${fl}" ${draft.cakeFlavor == fl ? 'selected' : ''}><c:out value="${flavorLabels[fl]}"/></option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkCandle">Nến</label>
+                        <select id="bkCandle" name="candleType" class="form-select">
+                            <c:forEach var="cd" items="${candleFees}">
+                                <option value="${cd.key}" ${(empty draft.candleType and cd.key == 'Không dùng nến') or draft.candleType == cd.key ? 'selected' : ''}>
+                                    <c:out value="${cd.key}"/><c:if test="${cd.value > 0}"> (+<fmt:formatNumber value="${cd.value}" type="number" groupingUsed="true"/>đ)</c:if>
+                                </option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkCakeText">Chữ viết trên bánh</label>
+                        <input id="bkCakeText" name="cakeWrittenText" type="text" class="form-control" maxlength="40"
+                               value="<c:out value='${draft.cakeWrittenText}'/>" placeholder="VD: Happy Anniversary">
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkCakeTime">Giờ mang bánh ra</label>
+                        <input id="bkCakeTime" name="cakeServingTime" type="time" class="form-control" value="<c:out value='${draft.cakeSurpriseServingTime}'/>">
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkCakeColor">Màu kem</label>
+                        <input id="bkCakeColor" name="cakeColor" type="text" class="form-control" maxlength="50"
+                               value="<c:out value='${draft.cakeColor}'/>" placeholder="VD: hồng pastel">
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label" for="bkCakeReq">Yêu cầu thêm</label>
+                    <input id="bkCakeReq" name="cakeSpecialRequest" type="text" class="form-control" maxlength="300"
+                           value="<c:out value='${draft.cakeSpecialRequest}'/>" placeholder="VD: ít ngọt, trang trí thêm dâu">
+                </div>
+            </div>
+            <div class="modal-footer flex-between" style="width: 100%;">
+                <button type="button" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" onclick="clearSimplePopup('bkCakeForm', 'bkCakeId', 'saveCakePopup', 'bkCakeModal')">Gỡ bánh</button>
+                <div class="flex gap-sm">
+                    <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Lưu bánh</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<%-- POPUP 3: Hoa tuoi & Qua tang --%>
+<div id="bkGiftModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 860px; width: 95vw;">
+        <div class="modal-header">
+            <h3 class="mb-0"><i class="fa-solid fa-gift" style="color: var(--color-primary);"></i> Hoa tươi &amp; quà tặng</h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
+        <form id="bkGiftForm">
+            <div class="modal-body" style="padding: 16px 20px; max-height: 75vh; overflow-y: auto; display: grid; gap: 12px;">
+                <div>
+                    <label class="form-label" for="bkGiftId">Hoa / quà tặng</label>
+                    <select id="bkGiftId" name="giftId" class="form-select" data-card-picker data-ctx="${ctx}" data-icon="fa-gift" data-none="Không chọn hoa / quà">
+                        <option value="" data-price="0">Không chọn</option>
+                        <c:forEach var="gf" items="${gifts}">
+                            <option value="${gf.giftId}" data-price="${gf.price}" data-img="<c:out value='${gf.imageUrl}'/>"
+                                    data-category="<c:out value='${gf.category}'/>"
+                                    ${draft.giftId == gf.giftId ? 'selected' : ''}>
+                                <c:out value="${gf.giftName}"/> · <fmt:formatNumber value="${gf.price}" type="number" groupingUsed="true"/>đ
+                            </option>
+                        </c:forEach>
+                    </select>
+                </div>
+                <div class="grid grid-3" style="gap: 10px;">
+                    <div>
+                        <label class="form-label" for="bkGiftSize">Cỡ bó hoa</label>
+                        <select id="bkGiftSize" name="giftSize" class="form-select">
+                            <c:forEach var="gs" items="${giftSizeFactors}">
+                                <option value="${gs.key}" ${draft.giftSize == gs.key ? 'selected' : ''}><c:out value="${giftSizeLabels[gs.key]}"/></option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkGiftTone">Tông màu</label>
+                        <select id="bkGiftTone" name="giftColorTone" class="form-select">
+                            <option value="">Như mẫu</option>
+                            <c:forEach var="tn" items="${giftColorTones}">
+                                <option value="${tn}" ${draft.giftColorTone == tn ? 'selected' : ''}><c:out value="${tn}"/></option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkGiftTime">Giờ trao hoa / quà</label>
+                        <input id="bkGiftTime" name="giftDeliveryTime" type="time" class="form-control" value="<c:out value='${draft.giftDeliveryTimeSpot}'/>">
+                    </div>
+                </div>
+                <div class="grid grid-2" style="gap: 10px;">
+                    <div>
+                        <label class="form-label" for="bkGiftMsg">Lời nhắn trên thiệp</label>
+                        <input id="bkGiftMsg" name="giftCardMessage" type="text" class="form-control" maxlength="500"
+                               value="<c:out value='${draft.giftCardMessage}'/>" placeholder="Lời chúc gửi người thương...">
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkGiftReq">Yêu cầu thêm</label>
+                        <input id="bkGiftReq" name="giftSpecialRequest" type="text" class="form-control" maxlength="300"
+                               value="<c:out value='${draft.giftSpecialRequest}'/>" placeholder="VD: giấy gói màu kem">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer flex-between" style="width: 100%;">
+                <button type="button" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" onclick="clearSimplePopup('bkGiftForm', 'bkGiftId', 'saveGiftPopup', 'bkGiftModal')">Gỡ hoa / quà</button>
+                <div class="flex gap-sm">
+                    <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Lưu hoa / quà</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<%-- POPUP 4: Thuc don & Combo (Mon chinh co dinh | Mon phu doi duoc + POS goi mon co anh) --%>
+<div id="bkMenuModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 1060px; width: 95vw;">
+        <div class="modal-header">
+            <h3 class="mb-0"><i class="fa-solid fa-utensils" style="color: var(--color-primary);"></i> Thực đơn, combo cặp đôi &amp; dị ứng</h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+        </div>
+        <form id="bkMenuForm">
+            <div class="modal-body" style="padding: 16px 20px; max-height: 75vh; overflow-y: auto; display: grid; gap: 14px;">
+                <div>
+                    <label class="form-label">Combo cặp đôi (món chính cố định, món phụ có thể đổi nếu cho phép)</label>
+                    <select id="bkComboId" name="comboId" class="form-select" style="display: none;">
+                        <option value="" ${empty draft.comboId ? 'selected' : ''}>Không chọn</option>
+                        <c:forEach var="cb" items="${combos}">
+                            <option value="${cb.comboId}" ${draft.comboId == cb.comboId ? 'selected' : ''}><c:out value="${cb.comboName}"/></option>
+                        </c:forEach>
+                    </select>
+                    <div class="nb-combo-cards" id="bkComboCards">
+                        <button type="button" class="nb-combo-card ${empty draft.comboId ? 'is-picked' : ''}" data-combo-pick="">
+                            <div class="nb-combo-head">
+                                <span class="nb-combo-thumb"><i class="fa-solid fa-ban"></i></span>
+                                <div>
+                                    <strong style="font-size: 0.9rem;">Không chọn combo</strong>
+                                    <div class="text-muted" style="font-size: 0.76rem;">Chỉ chọn món lẻ hoặc gọi tại quán</div>
+                                </div>
+                                <span class="badge badge-neutral">0 đ</span>
+                            </div>
+                        </button>
+                        <c:forEach var="cb" items="${combos}">
+                            <c:set var="cbImg" value="${cb.imageUrl}"/>
+                            <c:if test="${not empty cbImg and not fn:startsWith(cbImg, 'http') and not fn:startsWith(cbImg, '//')}">
+                                <c:set var="cbImg" value="${ctx}${cbImg}"/>
+                            </c:if>
+                            <button type="button" class="nb-combo-card ${draft.comboId == cb.comboId ? 'is-picked' : ''}" data-combo-pick="${cb.comboId}">
+                                <div class="nb-combo-head">
+                                    <span class="nb-combo-thumb">
+                                        <c:choose>
+                                            <c:when test="${not empty cbImg}"><img src="${cbImg}" alt="<c:out value='${cb.comboName}'/>" loading="lazy" onerror="this.parentElement.innerHTML='<i class=\'fa-solid fa-plate-wheat\'></i>';"></c:when>
+                                            <c:otherwise><i class="fa-solid fa-plate-wheat"></i></c:otherwise>
+                                        </c:choose>
+                                    </span>
+                                    <div style="min-width: 0;">
+                                        <strong style="font-size: 0.9rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"><c:out value="${cb.comboName}"/></strong>
+                                        <div class="text-muted" style="font-size: 0.75rem;">${cb.totalItemsCount} món · <c:out value="${cb.cuisineType}"/></div>
+                                    </div>
+                                    <strong style="color: var(--color-primary); font-size: 0.88rem; white-space: nowrap;"><fmt:formatNumber value="${cb.effectivePrice}" type="number" groupingUsed="true"/>đ</strong>
+                                </div>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.75rem; color: var(--color-text-muted); border-top: 1px solid #F3ECE7; padding-top: 6px;">
+                                    <div style="min-width: 0;">
+                                        <strong style="color: #2B1B21; display: block;">Món chính (cố định)</strong>
+                                        <c:forEach var="cd" items="${cb.details}">
+                                            <c:if test="${fn:toUpperCase(fn:trim(cd.itemCategory)) == 'MAIN_COURSE'}">
+                                                <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">• ${cd.quantity}x <c:out value="${cd.itemName}"/></div>
+                                            </c:if>
+                                        </c:forEach>
+                                    </div>
+                                    <div style="min-width: 0;">
+                                        <strong style="color: #2B1B21; display: block;">Món phụ &amp; đồ uống</strong>
+                                        <c:forEach var="cd" items="${cb.details}">
+                                            <c:if test="${fn:toUpperCase(fn:trim(cd.itemCategory)) != 'MAIN_COURSE'}">
+                                                <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">• ${cd.quantity}x <c:out value="${cd.itemName}"/><c:if test="${cd.optionalSwap}"> <em>(đổi được)</em></c:if></div>
+                                            </c:if>
+                                        </c:forEach>
+                                    </div>
+                                </div>
+                            </button>
+                        </c:forEach>
+                    </div>
+                    <c:forEach var="cb" items="${combos}">
+                        <div class="nb-swap-box bk-combo-split" data-swap-combo="${cb.comboId}" style="${draft.comboId == cb.comboId ? '' : 'display: none;'} margin-top: 10px; padding: 12px; border: 1px solid var(--color-border); border-radius: 12px; background: #FFF;">
+                            <div style="font-weight: 700; font-size: 0.86rem; margin-bottom: 8px;"><i class="fa-solid fa-layer-group"></i> Thành phần combo <c:out value="${cb.comboName}"/></div>
+                            <div class="cd-split-grid">
+                                <div class="cd-split-col">
+                                    <div class="cd-split-head"><span><i class="fa-solid fa-utensils"></i> Món chính</span><span class="badge badge-neutral">Cố định</span></div>
+                                    <c:set var="hasMainCol" value="false"/>
+                                    <c:forEach var="cd" items="${cb.details}">
+                                        <c:if test="${fn:toUpperCase(fn:trim(cd.itemCategory)) == 'MAIN_COURSE'}">
+                                            <c:set var="hasMainCol" value="true"/>
+                                            <c:set var="cdImg" value="${cd.itemImageUrl}"/>
+                                            <c:if test="${not empty cdImg and not fn:startsWith(cdImg, 'http') and not fn:startsWith(cdImg, '//')}">
+                                                <c:set var="cdImg" value="${ctx}${cdImg}"/>
+                                            </c:if>
+                                            <div class="cd-dish-row">
+                                                <span class="cd-dish-thumb">
+                                                    <c:choose>
+                                                        <c:when test="${not empty cdImg}"><img src="${cdImg}" alt="<c:out value='${cd.itemName}'/>" loading="lazy" onerror="this.parentElement.innerHTML='<i class=\'fa-solid fa-utensils\'></i>';"></c:when>
+                                                        <c:otherwise><i class="fa-solid fa-utensils"></i></c:otherwise>
+                                                    </c:choose>
+                                                </span>
+                                                <div style="min-width: 0;">
+                                                    <strong style="font-size: 0.83rem; display: block;">${cd.quantity}x <c:out value="${cd.itemName}"/></strong>
+                                                    <span class="text-muted" style="font-size: 0.74rem;"><fmt:formatNumber value="${cd.itemUnitPrice}" type="number" groupingUsed="true"/>đ</span>
+                                                </div>
+                                                <span class="badge badge-neutral" style="font-size: 0.68rem;">Cố định</span>
+                                            </div>
+                                        </c:if>
+                                    </c:forEach>
+                                    <c:if test="${not hasMainCol}"><div class="text-muted" style="font-size: 0.8rem;">Không có món chính riêng.</div></c:if>
+                                </div>
+                                <div class="cd-split-col">
+                                    <div class="cd-split-head"><span><i class="fa-solid fa-bowl-food"></i> Món phụ &amp; đồ uống</span><span class="badge badge-info">Có thể đổi nếu cho phép</span></div>
+                                    <c:set var="hasSideCol" value="false"/>
+                                    <c:forEach var="cd" items="${cb.details}">
+                                        <c:if test="${fn:toUpperCase(fn:trim(cd.itemCategory)) != 'MAIN_COURSE'}">
+                                            <c:set var="hasSideCol" value="true"/>
+                                            <c:set var="cdImg" value="${cd.itemImageUrl}"/>
+                                            <c:if test="${not empty cdImg and not fn:startsWith(cdImg, 'http') and not fn:startsWith(cdImg, '//')}">
+                                                <c:set var="cdImg" value="${ctx}${cdImg}"/>
+                                            </c:if>
+                                            <div class="cd-dish-row">
+                                                <span class="cd-dish-thumb">
+                                                    <c:choose>
+                                                        <c:when test="${not empty cdImg}"><img src="${cdImg}" alt="<c:out value='${cd.itemName}'/>" loading="lazy" onerror="this.parentElement.innerHTML='<i class=\'fa-solid fa-bowl-food\'></i>';"></c:when>
+                                                        <c:otherwise><i class="fa-solid fa-bowl-food"></i></c:otherwise>
+                                                    </c:choose>
+                                                </span>
+                                                <div style="min-width: 0;">
+                                                    <strong style="font-size: 0.83rem; display: block;">${cd.quantity}x <c:out value="${cd.itemName}"/></strong>
+                                                    <span class="text-muted" style="font-size: 0.74rem;"><c:out value="${CodeLabels.of(cd.itemCategory)}"/> · <fmt:formatNumber value="${cd.itemUnitPrice}" type="number" groupingUsed="true"/>đ</span>
+                                                </div>
+                                                <span class="badge ${cd.optionalSwap ? 'badge-info' : 'badge-neutral'}" style="font-size: 0.68rem;">${cd.optionalSwap ? 'Đổi được' : 'Cố định'}</span>
+                                                <c:if test="${cd.optionalSwap}">
+                                                    <c:set var="curAlt" value="${draft.comboId == cb.comboId ? draft.swappedComboItems[cd.itemId] : ''}"/>
+                                                    <c:set var="curSq" value="${draft.comboId == cb.comboId and not empty draft.swappedComboQty[cd.itemId] ? draft.swappedComboQty[cd.itemId] : cd.quantity}"/>
+                                                    <div class="cd-dish-swap">
+                                                        <select name="swap_${cb.comboId}_${cd.itemId}" class="form-select bk-swap-sel" ${draft.comboId == cb.comboId ? '' : 'disabled'}>
+                                                            <option value="">Giữ nguyên: <c:out value="${cd.itemName}"/></option>
+                                                            <c:forEach var="alt" items="${menuItems}">
+                                                                <c:if test="${alt.itemId != cd.itemId and not empty alt.category and not empty cd.itemCategory
+                                                                              and fn:toUpperCase(fn:trim(alt.category)) == fn:toUpperCase(fn:trim(cd.itemCategory))}">
+                                                                    <c:set var="swapExtra" value="${alt.unitPrice - cd.itemUnitPrice}"/>
+                                                                    <c:if test="${swapExtra < 0}"><c:set var="swapExtra" value="0"/></c:if>
+                                                                    <option value="${alt.itemId}" ${curAlt == alt.itemId ? 'selected' : ''}>
+                                                                        Đổi sang: <c:out value="${alt.itemName}"/>
+                                                                        <c:choose>
+                                                                            <c:when test="${swapExtra > 0}">(+<fmt:formatNumber value="${swapExtra}" type="number" groupingUsed="true"/>đ/phần)</c:when>
+                                                                            <c:otherwise>(không phụ thu)</c:otherwise>
+                                                                        </c:choose>
+                                                                    </option>
+                                                                </c:if>
+                                                            </c:forEach>
+                                                        </select>
+                                                        <c:if test="${cd.quantity > 1}">
+                                                            <select name="swapqty_${cb.comboId}_${cd.itemId}" class="form-select bk-swap-qty mt-1" data-for="swap_${cb.comboId}_${cd.itemId}" ${not empty curAlt and draft.comboId == cb.comboId ? '' : 'disabled'} style="${not empty curAlt and draft.comboId == cb.comboId ? '' : 'display: none;'}">
+                                                                <c:forEach var="k" begin="1" end="${cd.quantity}">
+                                                                    <c:set var="kk" value="${cd.quantity - k + 1}"/>
+                                                                    <option value="${kk}" ${curSq == kk ? 'selected' : ''}>
+                                                                        <c:choose>
+                                                                            <c:when test="${kk == cd.quantity}">Đổi cả ${kk} phần</c:when>
+                                                                            <c:otherwise>Chỉ đổi ${kk} phần, giữ ${cd.quantity - kk} phần <c:out value="${cd.itemName}"/></c:otherwise>
+                                                                        </c:choose>
+                                                                    </option>
+                                                                </c:forEach>
+                                                            </select>
+                                                        </c:if>
+                                                    </div>
+                                                </c:if>
+                                            </div>
+                                        </c:if>
+                                    </c:forEach>
+                                    <c:if test="${not hasSideCol}"><div class="text-muted" style="font-size: 0.8rem;">Không có món phụ.</div></c:if>
+                                </div>
+                            </div>
+                        </div>
+                    </c:forEach>
+                </div>
+
+                <div class="menu-picker mp-pos" data-menu-picker data-ctx="${ctx}" id="bkMenuPicker">
+                    <div class="mp-head">
+                        <div>
+                            <label class="form-label mb-0">Món gọi thêm &amp; tùy chọn</label>
+                            <div class="mp-picked" data-mp-picked>Chưa chọn món nào</div>
+                        </div>
+                        <div class="mp-search">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="search" class="form-control" placeholder="Tìm món lẻ..." autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="mp-tabs" data-mp-tabs></div>
+                    <div class="mp-list" data-mp-list>
+                        <c:forEach var="mi" items="${menuItems}">
+                            <c:set var="mq" value="${not empty draft.extraMenuItemQuantities[mi.itemId] ? draft.extraMenuItemQuantities[mi.itemId] : 0}"/>
+                            <div class="mp-row" data-name="<c:out value='${mi.itemName}'/>" data-cat="<c:out value='${mi.category}'/>" data-img="<c:out value='${mi.imageUrl}'/>">
+                                <span class="mp-name"><c:out value="${mi.itemName}"/><c:if test="${mi.vegetarian}"> <i class="fa-solid fa-leaf mp-veg" title="Món chay"></i></c:if></span>
+                                <span class="mp-price"><fmt:formatNumber value="${mi.unitPrice}" type="number" groupingUsed="true"/>đ</span>
+                                <span class="mp-qty">
+                                    <input type="hidden" name="menuItemId" value="${mi.itemId}">
+                                    <button type="button" class="mp-step" data-step="-1" aria-label="Bớt"><i class="fa-solid fa-minus"></i></button>
+                                    <input type="number" name="menuItemQty" min="0" max="20" value="${mq}" class="form-control js-qty" data-price="${mi.unitPrice}" aria-label="Số lượng">
+                                    <button type="button" class="mp-step" data-step="1" aria-label="Thêm"><i class="fa-solid fa-plus"></i></button>
+                                </span>
+                            </div>
+                        </c:forEach>
+                    </div>
+                </div>
+
+                <div class="grid grid-2" style="gap: 10px;">
+                    <input type="text" name="foodAllergies" class="form-control" value="<c:out value='${draft.foodAllergies}'/>" placeholder="Dị ứng thực phẩm cần tránh (VD: Hải sản, đậu phộng)">
+                    <input type="text" name="excludedIngredients" class="form-control" value="<c:out value='${draft.excludedIngredients}'/>" placeholder="Nguyên liệu không sử dụng (VD: Không hành, không ngò)">
+                    <input type="text" name="seasoningRequest" class="form-control" value="<c:out value='${draft.seasoningRequest}'/>" placeholder="Gia vị / độ chín (VD: Bò chín vừa, ít cay)">
+                    <input type="text" name="servingScheduleNote" class="form-control" value="<c:out value='${draft.servingScheduleNote}'/>" placeholder="Lịch lên món (VD: Lên khai vị trước 15 phút)">
+                </div>
+                <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer;">
+                    <input type="checkbox" name="isVegetarian" value="1" ${draft.vegetarian ? 'checked' : ''}>
+                    <span>Yêu cầu chế biến theo chế độ ăn chay</span>
+                </label>
+            </div>
+            <div class="modal-footer flex-between" style="width: 100%;">
+                <button type="button" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" onclick="clearMenuPopup()">Xóa thực đơn</button>
+                <div class="flex gap-sm">
+                    <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Lưu thực đơn</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<%-- POPUP 5: Kich ban bat ngo & Chup anh --%>
+<div id="bkSurpriseModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 820px; width: 95vw;">
+        <div class="modal-header">
+            <h3 class="mb-0"><i class="fa-solid fa-heart" style="color: var(--color-primary);"></i> Kịch bản bất ngờ &amp; chụp ảnh</h3>
+            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
+        </div>
+        <form id="bkSurpriseForm">
+            <div class="modal-body" style="padding: 16px 20px; max-height: 75vh; overflow-y: auto; display: grid; gap: 12px;">
+                <div>
+                    <label class="form-label" for="bkScriptId">Kịch bản bất ngờ</label>
+                    <select id="bkScriptId" name="scriptId" class="form-select">
+                        <option value="">Không chọn kịch bản</option>
+                        <c:forEach var="sc" items="${scripts}">
+                            <option value="${sc.scriptId}" data-steps="${fn:escapeXml(sc.stepByStepInstructions)}"
+                                    ${draft.scriptId == sc.scriptId ? 'selected' : ''}>
+                                <c:out value="${sc.scriptTitle}"/> (<c:out value="${sc.scriptTypeLabel}"/>)
+                            </option>
+                        </c:forEach>
+                    </select>
+                    <div id="bkScriptPreview" class="text-muted mt-1" style="font-size: 0.8rem; display: none; background: #FFF8F5; padding: 8px 10px; border-radius: 8px; border: 1px solid #EFE2DA;"></div>
+                </div>
+                <div class="grid grid-2" style="gap: 10px;">
+                    <div>
+                        <label class="form-label" for="bkSong">Bài hát yêu cầu</label>
+                        <input id="bkSong" name="songTitle" type="text" class="form-control" maxlength="150"
+                               value="<c:out value='${draft.songTitle}'/>" placeholder="VD: Perfect, A Thousand Years">
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkArtist">Ca sĩ / bản phối</label>
+                        <input id="bkArtist" name="artistName" type="text" class="form-control" maxlength="150"
+                               value="<c:out value='${draft.artistName}'/>" placeholder="VD: Ed Sheeran (Acoustic)">
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkPlayTime">Thời điểm thực hiện</label>
+                        <input id="bkPlayTime" name="playTimeSpot" type="time" class="form-control" value="<c:out value='${draft.playTimeSpot}'/>">
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkVideoUrl">Link video / ảnh kỷ niệm</label>
+                        <input id="bkVideoUrl" name="customVideoUrl" type="text" class="form-control" maxlength="500"
+                               value="<c:out value='${draft.customVideoUrl}'/>" placeholder="Link Google Drive, YouTube...">
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkPhotoType">Chụp ảnh / quay phim</label>
+                        <select id="bkPhotoType" name="photoServiceType" class="form-select">
+                            <option value="">Không cần</option>
+                            <c:forEach var="e" items="${photoPricing}">
+                                <option value="${e.key}" ${draft.photoServiceType == e.key ? 'selected' : ''}>
+                                    <c:choose><c:when test="${e.key == 'STAFF_TAKE_PHOTO'}">Nhân viên hỗ trợ chụp (miễn phí ${e.value.included}p, thêm <fmt:formatNumber value="${e.value.extraPer30}" type="number" groupingUsed="true"/>đ/30p)</c:when><c:when test="${e.key == 'PRO_PHOTOGRAPHER'}">Nhiếp ảnh gia (<fmt:formatNumber value="${e.value.base}" type="number" groupingUsed="true"/>đ/${e.value.included}p)</c:when><c:otherwise>Quay phim (<fmt:formatNumber value="${e.value.base}" type="number" groupingUsed="true"/>đ/${e.value.included}p)</c:otherwise></c:choose>
+                                </option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkPhotoDur">Thời lượng</label>
+                        <select id="bkPhotoDur" name="photoDurationMinutes" class="form-select">
+                            <c:forEach var="m" begin="30" end="${photoMaxMinutes}" step="30">
+                                <option value="${m}" ${draft.photoDurationMinutes == m ? 'selected' : ''}>${m} phút</option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="bkSecretCode">Mật mã với nhân viên</label>
+                        <input id="bkSecretCode" name="secretPasscode" type="text" class="form-control" maxlength="20"
+                               value="<c:out value='${draft.secretPasscode}'/>" placeholder="VD: LOVE2026">
+                    </div>
+                    <div style="display: flex; align-items: flex-end;">
+                        <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer;">
+                            <input type="checkbox" name="useProjector" value="1" ${draft.useProjector ? 'checked' : ''}>
+                            <span>Dùng máy chiếu / màn hình</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer flex-between" style="width: 100%;">
+                <button type="button" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" onclick="clearSurprisePopup()">Xóa chọn</button>
+                <div class="flex gap-sm">
+                    <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Lưu kịch bản</button>
+                </div>
+            </div>
+        </form>
     </div>
 </div>
 
 <script src="${ctx}/assets/js/floor-map.js?v=20261214e"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261214d"></script>
 <script>
 const CTX = '${ctx}';
 const TODAY = '<c:out value="${todayDate}"/>';
-const HAS_SERVICES = ${hasServices ? 'true' : 'false'};
+let HAS_SERVICES = ${hasServices ? 'true' : 'false'};
 const DEPOSIT_PERCENT = Number('${not empty policy ? policy.depositRequirementPercent : 30}');
 const DEPOSIT_MINUTES = Number('${depositMinutes}');
 const MAX_ADVANCE_DAYS = Number('${maxAdvanceDays}') || 10;
@@ -486,11 +1015,11 @@ const MAX_STAY_HOURS = Number('${maxStayHours}') || 4;
 const FREE_STAY_HOURS = Number('${freeStayHours}') || 2;
 const EXTRA_HOUR_FEE = Number('${extraHourFee}') || 0;
 const MAX_GUESTS = Number('${maxOnlineGuests}') || 20;
-const MIN_LEAD = Math.max(0, Number('${minLeadMinutes}') || 0);
+let MIN_LEAD = Math.max(0, Number('${minLeadMinutes}') || 0);
 // Don co trang tri / banh / qua can chuan bi -> thoi gian dat truoc dai hon (tinh o may chu)
-const LEAD_LABEL = '${leadLabel}';
-const LEAD_REASON = '${leadReason}';
-const SERVICES_TOTAL = Number('${draft.estimatedDecorCost != null ? draft.estimatedDecorCost : 0}')
+let LEAD_LABEL = '${leadLabel}';
+let LEAD_REASON = '${leadReason}';
+let SERVICES_TOTAL = Number('${draft.estimatedDecorCost != null ? draft.estimatedDecorCost : 0}')
     + Number('${draft.cakePrice != null ? draft.cakePrice : 0}')
     + Number('${draft.giftPrice != null ? draft.giftPrice : 0}')
     + Number('${draft.estimatedMenuCost != null ? draft.estimatedMenuCost : 0}')
@@ -895,44 +1424,200 @@ document.addEventListener('DOMContentLoaded', function () {
     $('bkDuration').addEventListener('change', function () { refreshLiveTables(); recalcBillSummary(); saveDraft(); });
     $('bkTable').addEventListener('change', function () { if (this.value) $('tableDroppedNotice').style.display = 'none'; recalcBillSummary(); saveDraft(); if (guestFloorMap) guestFloorMap.select($('bkTable').value); });
 
-    // Di chon dich vu: mo popup modal ngay tren trang dat ban (khi chon xong bam Hoan tat de cap nhat the 3 + Tam tinh)
-    window.closeServicePopup = function (reloadNow) {
-        App.closeModal('servicePickerModal');
-        const fr = $('servicePickerFrame');
-        if (fr) fr.src = 'about:blank';
-        if (reloadNow) {
-            try {
-                sessionStorage.setItem('bk_step', String(currentStep >= 3 ? currentStep : 3));
-                sessionStorage.setItem('bk_resume', '1');
-            } catch (err) {}
-            window.location.href = CTX + '/booking/create';
+    // Mo popup dich vu truc tiep ngay tren trang dat ban (khong load ca trang khac vao iframe)
+    function esc(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    window.openServiceModal = function (modalId) {
+        if (window.MenuPicker) {
+            MenuPicker.init();
+            if (MenuPicker.syncPickers) MenuPicker.syncPickers();
         }
+        App.openModal(modalId);
     };
-    const POPUP_TITLES = {
-        '/themes': 'Chọn chủ đề hẹn hò',
-        '/decor': 'Chọn dịch vụ trang trí',
-        '/cakes-gifts': 'Chọn bánh sự kiện & hoa quà',
-        '/menu': 'Chọn thực đơn & combo',
-        '/surprises': 'Kịch bản bất ngờ & quay chụp'
+    window.stepBkSvcQty = function (btn, delta) {
+        const inp = btn.parentElement.querySelector('.bk-decor-qty');
+        if (!inp) return;
+        const v = Math.max(0, Math.min(50, (Number(inp.value) || 0) + delta));
+        inp.value = v;
+        const card = inp.closest('.dc-svc-card');
+        if (card) card.classList.toggle('is-picked', v > 0);
     };
-    document.querySelectorAll('.js-service-link').forEach(a => a.addEventListener('click', async function (e) {
-        e.preventDefault();
-        rememberContact();
+    function applyPopupResult(d) {
+        if (!d) return;
+        HAS_SERVICES = !!d.hasServices;
+        SERVICES_TOTAL = Number(d.servicesTotal || 0);
+        MIN_LEAD = Math.max(0, Number(d.minLeadMinutes || 0));
+        LEAD_LABEL = d.leadLabel || '';
+        LEAD_REASON = d.leadReason || '';
+        if ($('bkTime')) $('bkTime').dataset.lead = String(MIN_LEAD);
+        if ($('bkLeadReqBox')) {
+            $('bkLeadReqBox').style.display = MIN_LEAD > 0 ? '' : 'none';
+            $('bkLeadReasonTxt').textContent = LEAD_REASON ? (LEAD_REASON + ': ') : '';
+            $('bkLeadLabelTxt').textContent = LEAD_LABEL;
+            $('bkLeadSuffixTxt').textContent = LEAD_REASON ? ' để nhà hàng kịp chuẩn bị' : '';
+        }
+
+        // Cap nhat The 3 & Tam tinh & The 4
+        $('sumDecorPrice').textContent = fmtVnd(d.decorCost || 0);
+        $('btnPickDecor').textContent = d.hasDecor ? 'Chỉnh sửa' : '+ Chọn trang trí';
+        $('sumDecorText').innerHTML = d.hasDecor
+            ? ('Chủ đề: <strong>' + esc(d.decorThemeName || 'Thiết kế riêng') + '</strong>'
+                + (d.decorColorTone ? ' · Tông: ' + esc(d.decorColorTone) : '')
+                + (d.decorKeepSecret ? ' · <span class="badge badge-warning">Giữ bí mật</span>' : '')
+                + (d.decorText ? ' · Lời chúc: &ldquo;' + esc(d.decorText) + '&rdquo;' : ''))
+            : 'Chưa chọn gói trang trí bàn hẹn hò.';
+
+        $('sumCakePrice').textContent = fmtVnd(d.cakeCost || 0);
+        $('btnPickCake').textContent = d.hasCake ? 'Chỉnh sửa' : '+ Chọn bánh';
+        $('sumCakeText').innerHTML = d.hasCake
+            ? ('<strong>' + esc(d.cakeName) + '</strong>'
+                + (d.cakeText ? ' · Chữ viết: &ldquo;' + esc(d.cakeText) + '&rdquo;' : '')
+                + (d.cakeCandle ? ' · Nến: ' + esc(d.cakeCandle) : '')
+                + (d.cakeTime ? ' · Ra bánh: ' + esc(d.cakeTime) : ''))
+            : 'Chưa đặt bánh kỷ niệm.';
+
+        $('sumGiftPrice').textContent = fmtVnd(d.giftCost || 0);
+        $('btnPickGift').textContent = d.hasGift ? 'Chỉnh sửa' : '+ Chọn hoa/quà';
+        $('sumGiftText').innerHTML = d.hasGift
+            ? ('<strong>' + esc(d.giftName) + '</strong>'
+                + (d.giftCardMsg ? ' · Thiệp: &ldquo;' + esc(d.giftCardMsg) + '&rdquo;' : '')
+                + (d.giftTime ? ' · Trao lúc: ' + esc(d.giftTime) : ''))
+            : 'Chưa chọn hoa / quà tặng kèm thiệp.';
+
+        $('sumMenuPrice').textContent = fmtVnd(d.menuCost || 0);
+        $('btnPickMenu').textContent = d.hasMenu ? 'Chỉnh sửa' : '+ Chọn thực đơn';
+        if (d.hasMenu) {
+            let mh = '';
+            if (d.menuComboName) mh += 'Combo: <strong>' + esc(d.menuComboName) + '</strong> · ';
+            if (Number(d.menuExtrasCount || 0) > 0) mh += '+' + Number(d.menuExtrasCount) + ' món gọi thêm';
+            if (d.menuSwapLines && d.menuSwapLines.length) {
+                mh += '<div class="mt-1"><i class="fa-solid fa-right-left"></i> Đổi món: ' + d.menuSwapLines.map(esc).join('; ')
+                    + (Number(d.menuSwapSurcharge || 0) > 0 ? ' (+' + fmtVnd(d.menuSwapSurcharge) + ')' : '') + '</div>';
+            }
+            if (d.menuAllergies) mh += '<div class="mt-1" style="color: var(--color-danger);"><i class="fa-solid fa-triangle-exclamation"></i> Dị ứng: ' + esc(d.menuAllergies) + '</div>';
+            if (d.menuVegetarian) mh += ' <span class="badge badge-success">Thực đơn chay</span>';
+            $('sumMenuText').innerHTML = mh || 'Đã lưu ghi chú thực đơn.';
+        } else {
+            $('sumMenuText').textContent = 'Chưa đặt trước combo/món lẻ (có thể gọi món tại quán).';
+        }
+
+        $('sumSurprisePrice').textContent = fmtVnd(d.photoFee || 0);
+        $('btnPickSurprise').textContent = d.hasSurprise ? 'Chỉnh sửa' : '+ Lên kịch bản';
+        if (d.hasSurprise) {
+            let sh = '';
+            if (d.surpriseScriptTitle) sh += 'Kịch bản: <strong>' + esc(d.surpriseScriptTitle) + '</strong>';
+            if (d.surpriseSongTitle) sh += ' · Nhạc: ' + esc(d.surpriseSongTitle);
+            if (d.surprisePhotoLabel) sh += ' · Quay/chụp: <span class="badge badge-info">' + esc(d.surprisePhotoLabel) + '</span>';
+            if (d.surprisePasscode) sh += ' · Mật mã: <code>' + esc(d.surprisePasscode) + '</code>';
+            $('sumSurpriseText').innerHTML = sh || 'Đã lưu kịch bản bất ngờ.';
+        } else {
+            $('sumSurpriseText').textContent = 'Chưa đăng ký kịch bản bất ngờ / nhiếp ảnh.';
+        }
+
+        if ($('rvServices')) $('rvServices').textContent = d.reviewServicesText || 'Không chọn';
+
+        [['Decor', d.decorCost], ['Cake', d.cakeCost], ['Gift', d.giftCost], ['Menu', d.menuCost], ['Photo', d.photoFee]].forEach(pair => {
+            const row = $('billRow' + pair[0]), amt = $('bill' + pair[0] + 'Amt');
+            const v = Number(pair[1] || 0);
+            if (row && amt) { row.style.display = v > 0 ? '' : 'none'; amt.textContent = fmtVnd(v); }
+        });
+        recalcBillSummary();
+        refreshLiveTables();
+    }
+    async function submitPopupForm(action, formEl, modalId) {
+        const params = new URLSearchParams(new FormData(formEl));
+        params.set('action', action);
+        params.set('bookingDate', $('bkDate').value);
+        params.set('arrivalTime', $('bkTime').value);
+        params.set('durationHours', $('bkDuration').value);
         try {
-            sessionStorage.setItem('bk_step', String(currentStep === 1 ? 1 : (currentStep === 2 ? 2 : 3)));
-            sessionStorage.setItem('bk_resume', '1');
-        } catch (err) {}
-        await saveDraft();
-        const path = this.getAttribute('href') || '';
-        const matchKey = Object.keys(POPUP_TITLES).find(k => path.indexOf(k) >= 0);
-        if (matchKey && $('servicePickerFrame')) {
-            $('servicePickerTitle').innerHTML = '<i class="fa-solid fa-sparkles" style="color: var(--color-primary);"></i> ' + POPUP_TITLES[matchKey];
-            $('servicePickerFrame').src = this.href;
-            App.openModal('servicePickerModal');
-            return;
+            const res = await fetch(CTX + '/booking/create', {
+                method: 'POST', body: params, headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const json = await res.json();
+            if (!json.success) {
+                App.toast(json.message || 'Không thể lưu lựa chọn.', 'error');
+                return;
+            }
+            applyPopupResult(json.data);
+            App.closeModal(modalId);
+            App.toast(json.message || 'Đã cập nhật dịch vụ.', 'success');
+        } catch (err) {
+            App.toast('Lỗi kết nối khi lưu dịch vụ.', 'error');
         }
-        window.location.href = this.href;
+    }
+    window.clearSimplePopup = function (formId, selId, action, modalId) {
+        const f = $(formId);
+        if (!f) return;
+        f.reset();
+        if ($(selId)) { $(selId).value = ''; $(selId).dispatchEvent(new Event('change', { bubbles: true })); }
+        submitPopupForm(action, f, modalId);
+    };
+    window.clearDecorPopup = function () {
+        const f = $('bkDecorForm');
+        if (!f) return;
+        f.querySelectorAll('input[type="text"], input[type="time"]').forEach(i => i.value = '');
+        f.querySelectorAll('.bk-decor-qty').forEach(i => { i.value = '0'; const c = i.closest('.dc-svc-card'); if (c) c.classList.remove('is-picked'); });
+        ['bkThemeId', 'bkStyleId'].forEach(id => { if ($(id)) { $(id).value = ''; $(id).dispatchEvent(new Event('change', { bubbles: true })); } });
+        submitPopupForm('saveDecorPopup', f, 'bkDecorModal');
+    };
+    window.clearMenuPopup = function () {
+        const f = $('bkMenuForm');
+        if (!f) return;
+        if ($('bkComboId')) { $('bkComboId').value = ''; syncBkComboBoxes(); }
+        f.querySelectorAll('.js-qty').forEach(i => { i.value = '0'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+        f.querySelectorAll('input[type="text"]').forEach(i => i.value = '');
+        const veg = f.querySelector('input[name="isVegetarian"]');
+        if (veg) veg.checked = false;
+        submitPopupForm('saveMenuPopup', f, 'bkMenuModal');
+    };
+    window.clearSurprisePopup = function () {
+        const f = $('bkSurpriseForm');
+        if (!f) return;
+        f.querySelectorAll('select, input[type="text"], input[type="time"]').forEach(i => i.value = '');
+        const pj = f.querySelector('input[name="useProjector"]'); if (pj) pj.checked = false;
+        if ($('bkScriptPreview')) $('bkScriptPreview').style.display = 'none';
+        submitPopupForm('saveSurprisePopup', f, 'bkSurpriseModal');
+    };
+
+    function syncBkComboBoxes() {
+        const cid = $('bkComboId') ? $('bkComboId').value : '';
+        document.querySelectorAll('#bkComboCards .nb-combo-card').forEach(c => c.classList.toggle('is-picked', (c.dataset.comboPick || '') === cid));
+        document.querySelectorAll('#bkMenuModal .bk-combo-split').forEach(box => {
+            const on = box.dataset.swapCombo === cid;
+            box.style.display = on ? '' : 'none';
+            box.querySelectorAll('select.bk-swap-sel').forEach(s => { s.disabled = !on; if (!on) s.value = ''; });
+        });
+        document.querySelectorAll('#bkMenuModal select.bk-swap-qty').forEach(q => {
+            const s = document.querySelector('#bkMenuModal select[name="' + q.dataset.for + '"]');
+            const on = !!(s && !s.disabled && s.value);
+            q.disabled = !on;
+            q.style.display = on ? '' : 'none';
+            if (!on) q.selectedIndex = 0;
+        });
+    }
+    document.querySelectorAll('#bkComboCards .nb-combo-card').forEach(card => card.addEventListener('click', () => {
+        if ($('bkComboId')) { $('bkComboId').value = card.dataset.comboPick || ''; syncBkComboBoxes(); }
     }));
+    document.querySelectorAll('#bkMenuModal select.bk-swap-sel').forEach(s => s.addEventListener('change', syncBkComboBoxes));
+    if ($('bkScriptId')) {
+        const updScript = () => {
+            const o = $('bkScriptId').selectedOptions[0];
+            const steps = o ? (o.dataset.steps || '').trim() : '';
+            if ($('bkScriptPreview')) {
+                $('bkScriptPreview').textContent = steps;
+                $('bkScriptPreview').style.display = steps ? '' : 'none';
+            }
+        };
+        $('bkScriptId').addEventListener('change', updScript);
+        updScript();
+    }
+    if ($('bkDecorForm')) $('bkDecorForm').addEventListener('submit', e => { e.preventDefault(); submitPopupForm('saveDecorPopup', e.target, 'bkDecorModal'); });
+    if ($('bkCakeForm')) $('bkCakeForm').addEventListener('submit', e => { e.preventDefault(); submitPopupForm('saveCakePopup', e.target, 'bkCakeModal'); });
+    if ($('bkGiftForm')) $('bkGiftForm').addEventListener('submit', e => { e.preventDefault(); submitPopupForm('saveGiftPopup', e.target, 'bkGiftModal'); });
+    if ($('bkMenuForm')) $('bkMenuForm').addEventListener('submit', e => { e.preventDefault(); submitPopupForm('saveMenuPopup', e.target, 'bkMenuModal'); });
+    if ($('bkSurpriseForm')) $('bkSurpriseForm').addEventListener('submit', e => { e.preventDefault(); submitPopupForm('saveSurprisePopup', e.target, 'bkSurpriseModal'); });
 
     $('masterBookingForm').addEventListener('submit', function (e) {
         if (!validateStep(4)) { e.preventDefault(); return; }
