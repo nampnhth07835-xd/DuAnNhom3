@@ -25,17 +25,21 @@
     .tq-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .tq-actions button { border: 1px solid #E9D5DC; background: #FFF7FA; color: #7B1E3B; border-radius: 12px; padding: 12px 8px; font-weight: 700; font-size: .88rem; cursor: pointer; }
     .tq-actions button i { display: block; font-size: 1.2rem; margin-bottom: 4px; }
-    .tq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+    .tq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; padding-bottom: 12px; }
     @media (max-width: 480px) { .tq-grid { grid-template-columns: 1fr; } }
-    .tq-item { display: grid; grid-template-columns: 54px minmax(0, 1fr); grid-template-rows: auto auto; gap: 6px 10px; align-items: center; padding: 10px; border: 1px solid #EEE2D8; border-radius: 12px; background: #FFF; }
-    .tq-thumb { grid-column: 1; grid-row: 1 / span 2; width: 54px; height: 54px; border-radius: 10px; overflow: hidden; border: 1px solid #EEE2D8; background: #FBF6F3; display: flex; align-items: center; justify-content: center; color: #B49A8E; }
+    .tq-item { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1.5px solid #EEE2D8; border-radius: 14px; background: #FFF; transition: border-color .15s, background .15s; }
+    .tq-item.is-picked { border-color: #7B1E3B; background: #FFF7FA; }
+    .tq-thumb { width: 100%; height: 120px; border-radius: 10px; overflow: hidden; border: 1px solid #EEE2D8; background: #FBF6F3; display: flex; align-items: center; justify-content: center; color: #B49A8E; }
     .tq-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .tq-item-info { grid-column: 2; grid-row: 1; min-width: 0; }
-    .tq-item .nm { font-weight: 600; font-size: .88rem; display: block; line-height: 1.3; }
-    .tq-item .pr { color: #7B1E3B; font-size: .84rem; font-weight: 700; }
-    .tq-qty { grid-column: 2; grid-row: 2; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+    .tq-item-info { min-width: 0; }
+    .tq-item .nm { font-weight: 700; font-size: .9rem; display: block; line-height: 1.3; color: #2D1F24; }
+    .tq-item .pr { color: #7B1E3B; font-size: .86rem; font-weight: 700; margin-top: 2px; display: block; }
+    .tq-qty { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; }
+    .tq-step-btn { width: 32px; height: 32px; border: 1px solid #E5D5CC; border-radius: 9px; background: #FFF; color: #7B1E3B; font-weight: 800; font-size: 1rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .tq-step-btn.plus { background: #7B1E3B; border-color: #7B1E3B; color: #FFF; }
     .tq-qty input { width: 46px; text-align: center; padding: 5px; border: 1px solid #E5D5CC; border-radius: 8px; font-weight: 700; }
-    .tq-add-btn { width: 32px; height: 32px; border: 0; border-radius: 9px; background: #16A34A; color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: .86rem; }
+    .tq-cart-bar { position: sticky; bottom: -18px; margin: 12px -18px -18px; padding: 12px 18px; background: #FFF; border-top: 1px solid #EEE2D8; box-shadow: 0 -6px 18px rgba(0,0,0,.06); display: grid; gap: 8px; }
+    .tq-cart-sum { display: flex; justify-content: space-between; align-items: center; font-size: .9rem; }
     .tq-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 6px; }
     .tq-tab { flex: none; padding: 5px 12px; border-radius: 999px; border: 1px solid #E9D5DC; background: #FFF; color: #5E4B52; font-size: .8rem; font-weight: 600; cursor: pointer; }
     .tq-tab.is-active { background: #7B1E3B; border-color: #7B1E3B; color: #FFF; }
@@ -141,44 +145,66 @@
     </c:if>
     <p class="tq-muted" style="text-align: center; margin-top: 14px;">Mã đơn <c:out value="${qb.bookingCode}"/> · trang tự cập nhật khi bếp lên món</p>
 
-    <%-- Goi them mon --%>
+    <%-- Goi them mon (chon nhieu mon cung luc + hien thi day du hinh anh mon an) --%>
     <div class="tq-modal" id="tqOrder" onclick="if (event.target === this) tqClose(this.id)">
-        <div class="tq-sheet" style="max-width: 720px;">
+        <form method="post" action="${ctx}/table-qr" class="tq-sheet" id="tqBatchForm" style="max-width: 720px;">
+            <input type="hidden" name="token" value="${fn:escapeXml(qb.token)}">
+            <input type="hidden" name="action" value="orderBatch">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <h2 style="margin: 0; color: #7B1E3B; font-size: 1.05rem;">Gọi thêm món</h2>
                 <button type="button" onclick="tqClose('tqOrder')" style="border: 0; background: none; font-size: 1.4rem;">&times;</button>
             </div>
-            <p class="tq-muted">Món gọi thêm sẽ được nhân viên xác nhận rồi chuyển bếp.</p>
+            <p class="tq-muted">Chọn số lượng cho nhiều món cùng lúc rồi bấm gửi một lần. Nhân viên sẽ xác nhận và lên món nhanh.</p>
             <input type="search" class="tq-search" id="tqSearch" placeholder="Tìm món..." autocomplete="off">
             <div class="tq-tabs" id="tqCatTabs">
                 <button type="button" class="tq-tab is-active" data-filter="ALL">Tất cả</button>
             </div>
             <div class="tq-grid" id="tqGrid">
                 <c:forEach var="mi" items="${menuItems}">
-                    <form method="post" action="${ctx}/table-qr" class="tq-item" data-name="${fn:escapeXml(fn:toLowerCase(mi.itemName))}"
-                          data-item-cat="<c:out value='${mi.category}'/>" data-label="${fn:escapeXml(mi.itemName)}"
-                          onsubmit="return App.confirmSubmit(this, 'Gọi ' + this.quantity.value + ' × ' + this.getAttribute('data-label') + '?', { okText: 'Gọi món' });">
-                        <input type="hidden" name="token" value="${fn:escapeXml(qb.token)}">
-                        <input type="hidden" name="action" value="order">
+                    <c:set var="imgSrc" value=""/>
+                    <c:if test="${not empty mi.imageUrl}">
+                        <c:choose>
+                            <c:when test="${fn:startsWith(mi.imageUrl, 'http')}"><c:set var="imgSrc" value="${mi.imageUrl}"/></c:when>
+                            <c:when test="${fn:startsWith(mi.imageUrl, '/')}"><c:set var="imgSrc" value="${ctx}${mi.imageUrl}"/></c:when>
+                            <c:otherwise><c:set var="imgSrc" value="${ctx}/${mi.imageUrl}"/></c:otherwise>
+                        </c:choose>
+                    </c:if>
+                    <div class="tq-item" data-name="${fn:escapeXml(fn:toLowerCase(mi.itemName))}"
+                         data-item-cat="<c:out value='${mi.category}'/>" data-price="${mi.unitPrice}">
                         <input type="hidden" name="itemId" value="${mi.itemId}">
-                        <span class="tq-thumb">
+                        <div class="tq-thumb">
                             <c:choose>
-                                <c:when test="${not empty mi.imageUrl}"><img src="${fn:startsWith(mi.imageUrl, 'http') ? mi.imageUrl : ctx.concat(mi.imageUrl)}" alt="" loading="lazy"></c:when>
-                                <c:otherwise><i class="fa-solid fa-utensils"></i></c:otherwise>
+                                <c:when test="${not empty imgSrc}">
+                                    <img src="${imgSrc}" alt="<c:out value='${mi.itemName}'/>" loading="lazy"
+                                         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                                    <span style="display:none; align-items:center; justify-content:center; width:100%; height:100%; font-size:1.6rem;"><i class="fa-solid fa-utensils"></i></span>
+                                </c:when>
+                                <c:otherwise><i class="fa-solid fa-utensils" style="font-size: 1.6rem;"></i></c:otherwise>
                             </c:choose>
-                        </span>
+                        </div>
                         <div class="tq-item-info">
                             <span class="nm"><c:out value="${mi.itemName}"/></span>
                             <span class="pr"><fmt:formatNumber value="${mi.unitPrice}" type="number" groupingUsed="true"/> đ</span>
                         </div>
-                        <span class="tq-qty">
-                            <input type="number" name="quantity" min="1" max="20" value="1" aria-label="Số lượng">
-                            <button type="submit" class="tq-add-btn" title="Gọi món"><i class="fa-solid fa-plus"></i></button>
-                        </span>
-                    </form>
+                        <div class="tq-qty">
+                            <button type="button" class="tq-step-btn" onclick="tqStepQty(this, -1)" aria-label="Giảm">&minus;</button>
+                            <input type="number" name="quantity" min="0" max="20" value="0" aria-label="Số lượng" oninput="tqUpdateCart()">
+                            <button type="button" class="tq-step-btn plus" onclick="tqStepQty(this, 1)" aria-label="Tăng">+</button>
+                        </div>
+                    </div>
                 </c:forEach>
             </div>
-        </div>
+            <div class="tq-cart-bar">
+                <input type="text" name="note" maxlength="200" class="tq-search" style="margin: 0;" placeholder="Ghi chú cho bếp (VD: ít cay, không hành...)">
+                <div class="tq-cart-sum">
+                    <span>Đã chọn: <strong id="tqCartCount">0 món</strong></span>
+                    <strong id="tqCartTotal" style="color: #7B1E3B;">0 đ</strong>
+                </div>
+                <button type="submit" class="tq-btn" id="tqCartSubmit" disabled>
+                    <i class="fa-solid fa-paper-plane"></i> Gửi gọi món
+                </button>
+            </div>
+        </form>
     </div>
 
     <%-- Goi nhan vien --%>
@@ -221,6 +247,38 @@
 <script>
 function tqOpen(id) { document.getElementById(id).classList.add('open'); }
 function tqClose(id) { document.getElementById(id).classList.remove('open'); }
+function tqStepQty(btn, delta) {
+    var inp = btn.parentElement.querySelector('input[name="quantity"]');
+    if (!inp) return;
+    var v = Math.max(0, Math.min(20, (parseInt(inp.value, 10) || 0) + delta));
+    inp.value = v;
+    tqUpdateCart();
+}
+function tqUpdateCart() {
+    var items = document.querySelectorAll('#tqGrid .tq-item');
+    var totalQty = 0, totalMoney = 0, kinds = 0;
+    items.forEach(function (card) {
+        var inp = card.querySelector('input[name="quantity"]');
+        var q = Math.max(0, Math.min(20, parseInt(inp && inp.value, 10) || 0));
+        card.classList.toggle('is-picked', q > 0);
+        if (q > 0) {
+            kinds++;
+            totalQty += q;
+            totalMoney += q * (parseFloat(card.getAttribute('data-price')) || 0);
+        }
+    });
+    var cEl = document.getElementById('tqCartCount');
+    var tEl = document.getElementById('tqCartTotal');
+    var sEl = document.getElementById('tqCartSubmit');
+    if (cEl) cEl.textContent = kinds + ' món (' + totalQty + ' phần)';
+    if (tEl) tEl.textContent = Math.round(totalMoney).toLocaleString('vi-VN') + ' đ';
+    if (sEl) {
+        sEl.disabled = totalQty === 0;
+        sEl.innerHTML = totalQty > 0
+            ? '<i class="fa-solid fa-paper-plane"></i> Gửi gọi ' + totalQty + ' phần (' + Math.round(totalMoney).toLocaleString('vi-VN') + ' đ)'
+            : '<i class="fa-solid fa-paper-plane"></i> Gửi gọi món';
+    }
+}
 (function () {
     var s = document.getElementById('tqSearch');
     var catTabs = document.getElementById('tqCatTabs');

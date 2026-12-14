@@ -179,10 +179,12 @@ public class TableOpsDAO extends BaseDAO {
         String bEnd = BookingDAO.B_END_MIN.replace("tsb.[", "tsx.[");
         String sql = """
                 SELECT t.[table_id], t.[table_number], t.[capacity], t.[surcharge],
-                       ra.[area_name], ra.[floor_number], ra.[floor_name],
+                       t.[area_id], ra.[area_name], ra.[floor_number], ra.[floor_name],
                        CASE WHEN ra.[floor_number] = (SELECT ra2.[floor_number] FROM [tables] t2
                                                       INNER JOIN [restaurant_areas] ra2 ON ra2.[area_id] = t2.[area_id]
-                                                      WHERE t2.[table_id] = b.[table_id]) THEN 1 ELSE 0 END AS same_floor
+                                                      WHERE t2.[table_id] = b.[table_id]) THEN 1 ELSE 0 END AS same_floor,
+                       CASE WHEN t.[area_id] = (SELECT t2.[area_id] FROM [tables] t2
+                                                WHERE t2.[table_id] = b.[table_id]) THEN 1 ELSE 0 END AS same_area
                 FROM [bookings] b
                 LEFT JOIN [time_slots] tsx ON tsx.[slot_id] = b.[slot_id]
                 INNER JOIN [restaurant_areas] ra ON ra.[restaurant_id] = b.[restaurant_id]
@@ -222,6 +224,7 @@ public class TableOpsDAO extends BaseDAO {
                     String floorName = rs.getNString("floor_name");
                     m.put("floorName", floorName != null && !floorName.isBlank() ? floorName : "Tầng " + Math.max(1, floor));
                     m.put("sameFloor", rs.getInt("same_floor") == 1);
+                    m.put("sameArea", rs.getInt("same_area") == 1);
                     list.add(m);
                 }
             }
@@ -528,7 +531,7 @@ public class TableOpsDAO extends BaseDAO {
             if (Integer.valueOf(toId).equals(m.get("bookingId"))) { sameGroup = true; break; }
         }
         if (!sameGroup) throw new IllegalArgumentException("Chỉ chuyển được giữa các bàn trong cùng một nhóm (đơn gốc, bàn tách, khách đến thêm).");
-        int maxChairs = Math.max(0, Math.min(2, SystemParameterDAO.getInt("max_extra_chairs", 2)));
+        int maxChairs = com.romanticdining.service.BookingService.maxExtraChairs();
         return DBContext.executeInTransaction(conn -> {
             BookingRow from = lockBooking(conn, fromId);
             BookingRow to = lockBooking(conn, toId);
@@ -1027,7 +1030,7 @@ public class TableOpsDAO extends BaseDAO {
      */
     public int addCompanionGuests(int bookingId, String mode, int extraGuests, Integer targetTableId,
                                   String representativeName, int actorStaffId) throws SQLException {
-        int maxChairs = Math.max(0, Math.min(2, SystemParameterDAO.getInt("max_extra_chairs", 2)));
+        int maxChairs = com.romanticdining.service.BookingService.maxExtraChairs();
         return DBContext.executeInTransaction(conn -> {
             BookingRow src = lockBooking(conn, bookingId);
             requireServing(src, "nhận khách đến thêm");
@@ -1038,12 +1041,57 @@ public class TableOpsDAO extends BaseDAO {
             if (rep != null && rep.isEmpty()) rep = null;
             if (rep != null && rep.length() > 100) rep = rep.substring(0, 100);
 
-            if ("JOIN".equalsIgnoreCase(mode)) {
+            if ("JOIN".equalsIgnoreCase(mode) || "MERGE_TABLE".equalsIgnoreCase(mode)) {
+                boolean mergeTable = "MERGE_TABLE".equalsIgnoreCase(mode)
+                        || (targetTableId != null && targetTableId > 0);
                 int seats = seatCapacity(conn, bookingId);
                 int newCount = src.guestCount + extraGuests;
+                if (mergeTable && targetTableId != null && targetTableId > 0) {
+                    if (src.tableId == targetTableId || isExtraTable(conn, bookingId, targetTableId)) {
+                        throw new IllegalArgumentException("Bàn này đã thuộc đơn " + src.code + ".");
+                    }
+                    if (floorOf(conn, targetTableId) != floorOf(conn, src.tableId)) {
+                        throw new IllegalArgumentException("Chỉ ghép được bàn trống cùng tầng với bàn chính (Bàn "
+                                + tableNumber(conn, src.tableId) + " · " + floorLabel(conn, src.tableId) + ").");
+                    }
+                    int addCap = tableCapacity(conn, targetTableId);
+                    int combinedSeats = seats + addCap;
+                    if (newCount > combinedSeats + maxChairs) {
+                        throw new IllegalArgumentException("Sau khi gộp Bàn " + tableNumber(conn, targetTableId)
+                                + " (tổng " + combinedSeats + " chỗ" + (maxChairs > 0 ? " + tối đa " + maxChairs + " ghế kê thêm" : "")
+                                + ") vẫn chưa đủ cho " + newCount + " khách. Hãy chọn bàn lớn hơn.");
+                    }
+                    BigDecimal extraSurcharge = tableSurchargeInRestaurant(conn, targetTableId, src.restaurantId);
+                    bookingDAO.lockTableForBooking(conn, targetTableId, src.slotId, src.date, bookingId);
+                    insertExtraTable(conn, bookingId, targetTableId, extraSurcharge, null);
+                    addToBill(conn, bookingId, "table_surcharge", extraSurcharge);
+                    recalcBillTotals(conn, bookingId);
+                    int chairs = Math.max(0, newCount - combinedSeats);
+                    String mergedNo = tableNumber(conn, targetTableId);
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE [bookings] SET [guest_count] = ?, [special_notes] = CONCAT(ISNULL([special_notes], N''), "
+                                    + "CASE WHEN ISNULL([special_notes], N'') = N'' THEN N'' ELSE N' | ' END, ?) WHERE [booking_id] = ?")) {
+                        ps.setInt(1, newCount);
+                        ps.setNString(2, "Khách đến thêm " + extraGuests + " người" + (rep != null ? " (" + rep + ")" : "")
+                                + ", gộp thêm Bàn " + mergedNo
+                                + (chairs > 0 ? ", kê thêm " + chairs + " ghế miễn phí" : "") + ".");
+                        ps.setInt(3, bookingId);
+                        ps.executeUpdate();
+                    }
+                    progressLog(conn, bookingId, "COMPANION_MERGE", "Khách đến thêm " + extraGuests + " người"
+                            + (rep != null ? " (" + rep + ")" : "") + ": gộp thêm Bàn " + mergedNo
+                            + " (+" + addCap + " chỗ, phụ phí " + vnd(extraSurcharge) + "), tổng " + newCount + " khách"
+                            + (chairs > 0 ? ", kê thêm " + chairs + " ghế miễn phí" : "") + ".");
+                    logStaffAudit(conn, actorStaffId, "COMPANION_MERGE", "bookings", bookingId,
+                            "Đơn " + src.code + " thêm " + extraGuests + " khách và gộp thêm Bàn " + mergedNo);
+                    return bookingId;
+                }
+                if ("MERGE_TABLE".equalsIgnoreCase(mode)) {
+                    throw new IllegalArgumentException("Hãy chọn một bàn trống cùng tầng để gộp vào đơn.");
+                }
                 if (newCount > seats + maxChairs) {
                     throw new IllegalArgumentException("Bàn hiện có " + seats + " chỗ" + (maxChairs > 0 ? " (+ tối đa " + maxChairs + " ghế kê thêm)" : "")
-                            + ", không đủ cho " + newCount + " khách. Hãy ghép thêm bàn trống cùng tầng trước, hoặc chọn \"Mở bàn mới\" cho khách đến thêm.");
+                            + ", không đủ cho " + newCount + " khách. Hãy chọn \"Gộp thêm bàn trống cùng tầng\" hoặc \"Mở bàn mới liên kết\".");
                 }
                 int chairs = Math.max(0, newCount - seats);
                 try (PreparedStatement ps = conn.prepareStatement(
@@ -1160,7 +1208,7 @@ public class TableOpsDAO extends BaseDAO {
      * @return {soBanCu, soBanMoi}
      */
     public String[] moveServingTable(int bookingId, int targetTableId, int actorStaffId) throws SQLException {
-        int maxChairs = Math.max(0, Math.min(2, SystemParameterDAO.getInt("max_extra_chairs", 2)));
+        int maxChairs = com.romanticdining.service.BookingService.maxExtraChairs();
         return DBContext.executeInTransaction(conn -> {
             BookingRow b = lockBooking(conn, bookingId);
             if (!BookingStatus.ARRIVED.equalsIgnoreCase(b.status())) {
@@ -1174,6 +1222,25 @@ public class TableOpsDAO extends BaseDAO {
             }
             String oldNo = tableNumber(conn, b.tableId());
             String newNo = tableNumber(conn, targetTableId);
+            // Rang buoc doi ban: chi duoc doi sang ban trong cung tang va cung khu vuc
+            int oldFloor = -1, oldArea = -1, newFloor = -1, newArea = -1;
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT t.[table_id], t.[area_id], ra.[floor_number]
+                    FROM [tables] t INNER JOIN [restaurant_areas] ra ON ra.[area_id] = t.[area_id]
+                    WHERE t.[table_id] IN (?, ?)""")) {
+                ps.setInt(1, b.tableId());
+                ps.setInt(2, targetTableId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        int tid = rs.getInt("table_id");
+                        if (tid == b.tableId()) { oldArea = rs.getInt("area_id"); oldFloor = rs.getInt("floor_number"); }
+                        if (tid == targetTableId) { newArea = rs.getInt("area_id"); newFloor = rs.getInt("floor_number"); }
+                    }
+                }
+            }
+            if (oldFloor != newFloor || oldArea != newArea) {
+                throw new IllegalArgumentException("Chỉ được đổi sang bàn trống cùng tầng và cùng khu vực với Bàn " + oldNo + ".");
+            }
             BigDecimal newSurcharge = tableSurchargeInRestaurant(conn, targetTableId, b.restaurantId());
             try (PreparedStatement ps = conn.prepareStatement(
                     "SELECT CASE WHEN [cleaning_until] > SYSDATETIME() THEN 1 ELSE 0 END FROM [tables] WHERE [table_id] = ?")) {
@@ -1188,13 +1255,6 @@ public class TableOpsDAO extends BaseDAO {
             int extraCap = Math.max(0, seatCapacity(conn, bookingId) - oldCap);
             int newCap = tableCapacity(conn, targetTableId);
             if (extraCap > 0) {
-                int newFloor = -1;
-                try (PreparedStatement ps = conn.prepareStatement("""
-                        SELECT ra.[floor_number] FROM [tables] t INNER JOIN [restaurant_areas] ra ON ra.[area_id] = t.[area_id]
-                        WHERE t.[table_id] = ?""")) {
-                    ps.setInt(1, targetTableId);
-                    try (ResultSet rs = ps.executeQuery()) { if (rs.next()) newFloor = rs.getInt(1); }
-                }
                 try (PreparedStatement ps = conn.prepareStatement("""
                         SELECT TOP 1 t.[table_number], ra.[floor_number]
                         FROM [booking_extra_tables] e

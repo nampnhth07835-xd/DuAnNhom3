@@ -62,48 +62,23 @@ public class BookingService {
         return Math.max(0, Math.min(240, com.romanticdining.dao.SystemParameterDAO.getInt("checkin_early_minutes", 15)));
     }
 
-    /** So gio ngoi mien phi ban (mac dinh 2 gio). */
-    public static int freeStayHours() { return Math.max(1, com.romanticdining.dao.SystemParameterDAO.getInt("free_stay_hours", 2)); }
+    /** Bo phu phi ngoi them gio: toan bo thoi luong hop le deu khong thu phu phi gio. */
+    public static int freeStayHours() { return maxStayHours(); }
 
-    /** Phu phi moi gio ngoi them (tinh theo tung 30 phut). */
-    public static int extraHourFee() { return Math.max(0, com.romanticdining.dao.SystemParameterDAO.getInt("extra_hour_fee", 100000)); }
+    /** Bo phu phi ngoi them gio -> luon 0. */
+    public static int extraHourFee() { return 0; }
 
-    /** Thoi luong vuot qua so gio mien phi? */
-    public static boolean isOvertime(BigDecimal hours) {
-        return hours != null && hours.compareTo(BigDecimal.valueOf(freeStayHours())) > 0;
-    }
+    /** Khong con tinh phu phi ngoi qua gio. */
+    public static boolean isOvertime(BigDecimal hours) { return false; }
 
-    /** Phu phi ngoi qua gio mien phi: moi 30 phut vuot = nua muc phi gio (lam tron len 30 phut). */
-    public static BigDecimal overtimeFee(BigDecimal hours) {
-        if (!isOvertime(hours)) return BigDecimal.ZERO;
-        BigDecimal extra = hours.subtract(BigDecimal.valueOf(freeStayHours()));
-        BigDecimal halfHours = extra.multiply(BigDecimal.valueOf(2)).setScale(0, java.math.RoundingMode.CEILING);
-        return BigDecimal.valueOf(extraHourFee()).multiply(halfHours).divide(BigDecimal.valueOf(2), 0, java.math.RoundingMode.HALF_UP);
-    }
+    /** Bo phu phi ngoi qua gio -> luon 0. */
+    public static BigDecimal overtimeFee(BigDecimal hours) { return BigDecimal.ZERO; }
 
-    /** So phut an han sau gio ket thuc du kien truoc khi tinh phu phi ngoi qua gio (Admin chinh tai Tham so he thong). */
-    public static int overtimeGraceMinutes() {
-        return Math.max(0, Math.min(120, com.romanticdining.dao.SystemParameterDAO.getInt("overtime_grace_minutes", 10)));
-    }
+    /** Khong tinh phi ngoi qua gio. */
+    public static int overtimeGraceMinutes() { return 0; }
 
-    /**
-     * Phu phi PHAT SINH khi khach ngoi lau hon so gio da dat.
-     * Tong phi gio = overtimeFee(thoi gian ngoi thuc te) - phan da tinh luc dat (overtimeFee(so gio da dat)).
-     * Ngoi trong (so gio da dat + so phut an han) thi khong tinh. VD: mien phi 2 gio, 100.000d/gio, dat 2 gio, ngoi 3 gio -> 100.000d;
-     * ngoi 2 gio 20 phut -> 50.000d (tinh tron 30 phut).
-     */
-    public static BigDecimal stayOvertimeExtra(BigDecimal bookedHours, long stayedMinutes) {
-        BigDecimal booked = bookedHours != null && bookedHours.signum() > 0 ? bookedHours : BigDecimal.valueOf(defaultStayHours());
-        long bookedMin = booked.multiply(BigDecimal.valueOf(60)).longValue();
-        // Tran: tinh toi da den thoi luong ngoi toi da (max_stay_hours) - nhan vien quen bam Hoan tat thi phi khong tang vo han
-        long capMin = Math.max(bookedMin, maxStayHours() * 60L) + overtimeGraceMinutes();
-        stayedMinutes = Math.min(stayedMinutes, capMin);
-        if (stayedMinutes <= bookedMin + overtimeGraceMinutes()) return BigDecimal.ZERO;
-        // Tru so phut an han o moi moc 30 phut (ngoi 3 gio 01 phut khong bi nhay sang moc 3 gio 30)
-        BigDecimal actualHours = BigDecimal.valueOf(stayedMinutes - overtimeGraceMinutes()).divide(BigDecimal.valueOf(60), 4, java.math.RoundingMode.HALF_UP);
-        BigDecimal extra = overtimeFee(actualHours).subtract(overtimeFee(booked));
-        return extra.signum() > 0 ? extra : BigDecimal.ZERO;
-    }
+    /** Bo phu phi ngoi qua gio -> luon 0. */
+    public static BigDecimal stayOvertimeExtra(BigDecimal bookedHours, long stayedMinutes) { return BigDecimal.ZERO; }
 
     public static int maxStayHours() { return Math.max(1, com.romanticdining.dao.SystemParameterDAO.getInt("max_stay_hours", 4)); }
     /** Khach dat online phai dat truoc gio den it nhat bao nhieu phut - Admin chinh tai Tham so he thong. */
@@ -569,9 +544,9 @@ public class BookingService {
         return null;
     }
 
-    /** So ghe ke them toi da cho 1 ban khi het ban phu hop (mien phi, toi da 2). */
+    /** So ghe ke them toi da cho 1 ban khi het ban phu hop (mien phi, Admin chinh 0-10). */
     public static int maxExtraChairs() {
-        return Math.max(0, Math.min(2, com.romanticdining.dao.SystemParameterDAO.getInt("max_extra_chairs", 2)));
+        return Math.max(0, Math.min(10, com.romanticdining.dao.SystemParameterDAO.getInt("max_extra_chairs", 2)));
     }
 
     /** Gan ca phuc vu theo gio khach chon va kiem tra ban con trong + du cho ngoi. */

@@ -1074,41 +1074,33 @@
     }
 
     const FREE_STAY_HOURS = Number('${freeStayHours}') || 2;
-    const EXTRA_HOUR_FEE = Number('${extraHourFee}') || 0;
-    function nbHours() { return el('nbDuration') ? (Number(el('nbDuration').value) || FREE_STAY_HOURS) : FREE_STAY_HOURS; }
-    function nbOvertime() { return nbHours() > FREE_STAY_HOURS; }
-    function nbOvertimeFee() { return nbOvertime() ? Math.round(EXTRA_HOUR_FEE * Math.ceil((nbHours() - FREE_STAY_HOURS) * 2) / 2) : 0; }
+    const EXTRA_HOUR_FEE = 0;
+    function nbHours() { return el('nbDuration') ? (Number(el('nbDuration').value) || 2) : 2; }
+    function nbOvertime() { return false; }
+    function nbOvertimeFee() { return 0; }
     function nbDurLabel(h) { const w = Math.floor(h), m = Math.round((h - w) * 60); return (w ? w + ' giờ' : '') + (m ? (w ? ' ' : '') + m + ' phút' : ''); }
     function nbRenderDuration() {
         const sel = el('nbDuration'), note = el('nbDurationNote');
         if (!sel) return;
-        Array.from(sel.options).forEach(o => { const h = Number(o.value); o.textContent = nbDurLabel(h) + (h <= FREE_STAY_HOURS ? ' · miễn phí' : ' · +phụ phí'); });
+        Array.from(sel.options).forEach(o => { const h = Number(o.value); o.textContent = nbDurLabel(h); });
         if (!note) return;
-        if (nbOvertime()) {
-            note.className = 'bk-duration-note is-warn';
-            note.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Vượt ' + nbDurLabel(nbHours() - FREE_STAY_HOURS)
-                + ': +<strong>' + fmt(nbOvertimeFee()) + '</strong>' + (IS_STAFF ? '' : ' (cần cọc)');
-        } else {
-            note.className = 'bk-duration-note';
-            note.innerHTML = '<i class="fa-regular fa-clock"></i> Miễn phí ≤ ' + nbDurLabel(FREE_STAY_HOURS) + ' · +' + fmt(EXTRA_HOUR_FEE) + '/giờ sau đó';
-        }
+        note.className = 'bk-duration-note';
+        note.innerHTML = '<i class="fa-regular fa-clock"></i> Thời lượng ngồi tối đa ${maxStayHours} giờ · không phụ phí giờ.';
     }
 
     function recalc() {
         const t = el('nbTable').selectedOptions[0];
         nbRenderDuration();
-        const tableFee = (t ? Number(t.dataset.surcharge || 0) : 0) + nbOvertimeFee()
+        const tableFee = (t ? Number(t.dataset.surcharge || 0) : 0)
             + checkedExtras().reduce((s, x) => s + Number(x.dataset.surcharge || 0), 0);
         const svc = servicesTotal();
         const total = tableFee + svc;
         renderSummary(tableFee);
         el('sumTotal').textContent = fmt(total);
-        // Phu thu cua ban chinh + ban ghep (khong tinh phi ngoi qua gio)
-        const tableSurcharge = tableFee - nbOvertimeFee();
+        const tableSurcharge = tableFee;
         const depositReasons = [];
         if (hasServices()) depositReasons.push('có chọn dịch vụ');
         if (tableSurcharge > 0) depositReasons.push('bàn có phụ thu ' + fmt(tableSurcharge));
-        if (nbOvertime()) depositReasons.push('ngồi quá ' + nbDurLabel(FREE_STAY_HOURS));
         const needDeposit = !IS_STAFF && depositReasons.length > 0 && DEPOSIT_PCT > 0;
         el('nbSumDepositRow').style.display = needDeposit ? '' : 'none';
         el('sumDeposit').textContent = fmt(total * DEPOSIT_PCT / 100);

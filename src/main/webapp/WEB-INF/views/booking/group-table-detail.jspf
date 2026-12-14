@@ -15,19 +15,6 @@
                 <td class="num"><fmt:formatNumber value="${sec.tableFee}" type="number" groupingUsed="true"/></td>
             </tr>
         </c:if>
-        <c:if test="${sec.overtimeFee > 0}">
-            <c:set var="anyRow" value="true"/>
-            <tr>
-                <td><strong>Phụ phí ngồi quá giờ</strong></td>
-                <td>
-                    <c:choose>
-                        <c:when test="${not empty sec.stayInfo and not empty sec.stayInfo.checkInText}">Vào bàn <c:out value="${sec.stayInfo.checkInText}"/>, quá giờ đã đặt</c:when>
-                        <c:otherwise>Ngồi quá thời gian đã đặt</c:otherwise>
-                    </c:choose>
-                </td>
-                <td class="num"><fmt:formatNumber value="${sec.overtimeFee}" type="number" groupingUsed="true"/></td>
-            </tr>
-        </c:if>
         <c:if test="${bl.decorCost > 0 or not empty sv.decor}">
             <c:set var="anyRow" value="true"/>
             <tr>

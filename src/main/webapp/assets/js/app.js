@@ -104,7 +104,8 @@ const App = (() => {
 
     function paginateTable(table) {
         if (table.dataset.paged === '1' || table.hasAttribute('data-no-paging')) return;
-        if (table.closest('.modal-backdrop, .no-paging')) return;
+        if (table.closest('.modal-backdrop, .no-paging, .invoice-sheet')) return;
+        if (table.classList.contains('cg-recap') || table.classList.contains('gb-table')) return;
         const tbody = table.tBodies[0];
         if (!tbody) return;
         const rows = Array.from(tbody.rows).filter(r => !(r.cells.length === 1 && r.cells[0].colSpan > 1));
@@ -217,8 +218,63 @@ const App = (() => {
         nodes.forEach(n => { n.nodeValue = n.nodeValue.replace(ISO_DT, (m, y, mo, d, h, mi) => d + '/' + mo + '/' + y + ' ' + h + ':' + mi); });
     }
 
+    /** Phan trang tu dong (10 muc/trang) cho luoi/danh sach card lon chua co phan trang rieng. */
+    function paginateCardContainer(container) {
+        if (container.dataset.paged === '1' || container.hasAttribute('data-no-paging')) return;
+        if (container.id === 'themesGrid' || container.id === 'decorServiceGrid') return;
+        if (container.closest('.modal-backdrop, .no-paging, .invoice-sheet, form[data-keep-draft]')) return;
+        const cards = Array.from(container.children).filter(el => el.classList && (el.classList.contains('card') || el.classList.contains('menu-card') || el.classList.contains('voucher-card') || el.classList.contains('bk-card')));
+        if (cards.length <= PAGE_SIZE) return;
+        container.dataset.paged = '1';
+
+        const pager = document.createElement('div');
+        pager.className = 'table-pager';
+        const info = document.createElement('span');
+        info.className = 'pager-info';
+        const buttons = document.createElement('div');
+        buttons.className = 'pager-buttons';
+        pager.appendChild(info);
+        pager.appendChild(buttons);
+        container.insertAdjacentElement('afterend', pager);
+
+        const pages = Math.ceil(cards.length / PAGE_SIZE);
+        let current = 1;
+        function btn(label, page, opts = {}) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.innerHTML = label;
+            if (opts.active) b.className = 'active';
+            if (opts.disabled) b.disabled = true;
+            if (opts.title) b.title = opts.title;
+            b.addEventListener('click', () => show(page));
+            return b;
+        }
+        function show(page) {
+            current = Math.max(1, Math.min(pages, page));
+            const from = (current - 1) * PAGE_SIZE;
+            cards.forEach((c, idx) => { c.hidden = idx < from || idx >= from + PAGE_SIZE; });
+            info.innerHTML = `Hiển thị <strong>${from + 1}–${Math.min(from + PAGE_SIZE, cards.length)}</strong> trong <strong>${cards.length}</strong> mục`;
+            buttons.innerHTML = '';
+            buttons.appendChild(btn('<i class="fa-solid fa-chevron-left"></i>', current - 1, { disabled: current === 1, title: 'Trang trước' }));
+            const windowStart = Math.max(1, Math.min(current - 2, pages - 4));
+            const windowEnd = Math.min(pages, windowStart + 4);
+            if (windowStart > 1) {
+                buttons.appendChild(btn('1', 1));
+                if (windowStart > 2) { const s = document.createElement('span'); s.className = 'pager-gap'; s.textContent = '…'; buttons.appendChild(s); }
+            }
+            for (let p = windowStart; p <= windowEnd; p++) buttons.appendChild(btn(String(p), p, { active: p === current }));
+            if (windowEnd < pages) {
+                if (windowEnd < pages - 1) { const s = document.createElement('span'); s.className = 'pager-gap'; s.textContent = '…'; buttons.appendChild(s); }
+                buttons.appendChild(btn(String(pages), pages));
+            }
+            buttons.appendChild(btn('<i class="fa-solid fa-chevron-right"></i>', current + 1, { disabled: current === pages, title: 'Trang sau' }));
+        }
+        show(1);
+    }
+
     function paginateAll(root = document) {
-        root.querySelectorAll('table.data-table').forEach(paginateTable);
+        root.querySelectorAll('table').forEach(paginateTable);
+        root.querySelectorAll('.grid, .bk-list, .card-list, .menu-grid').forEach(paginateCardContainer);
     }
 
     /** Loi validate duoi o nhap tu an sau thoi luong toi da. */

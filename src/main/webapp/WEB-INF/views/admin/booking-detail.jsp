@@ -21,11 +21,8 @@
                 <i class="fa-solid fa-arrow-left"></i> Danh sách đặt bàn
             </a>
             <div class="flex flex-wrap gap-sm">
-                <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}" target="_blank" class="btn btn-outline btn-sm">
-                    <i class="fa-solid fa-print"></i> In hóa đơn
-                </a>
                 <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}&download=pdf" target="_blank" class="btn btn-outline btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> Tải PDF
+                    <i class="fa-solid fa-print"></i> In hóa đơn
                 </a>
                 <c:if test="${isArrived and not empty bill and bill.remainingAmount > 0}">
                     <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}&provisional=1" target="_blank" class="btn btn-outline btn-sm" title="Phiếu tạm tính kèm mã QR chuyển khoản, đưa khách kiểm tra trước khi thanh toán">
@@ -111,31 +108,28 @@
                     </ol>
                 </c:if>
 
-                <%-- ============ Thoi gian dung bua: vao ban luc nao, het gio luc nao, da ngoi bao lau, phu phi qua gio ============ --%>
+                <%-- ============ Thoi gian dung bua: vao ban luc nao, het gio luc nao (khong thu phu phi qua gio) ============ --%>
                 <c:if test="${not empty stayInfo}">
                     <c:set var="stayOver" value="${stayInfo.overMinutes > 0}"/>
-                    <c:set var="stayCharged" value="${stayInfo.extraFee > 0}"/>
-                    <div class="bd-stay ${stayCharged ? 'is-charged' : (stayOver ? 'is-over' : '')}" id="bdStay"
+                    <div class="bd-stay ${stayOver ? 'is-over' : ''}" id="bdStay"
                          data-live="${stayInfo.live}" data-checkin="${stayInfo.checkInIso}" data-booked="${stayInfo.bookedMinutes}"
-                         data-grace="${stayInfo.graceMinutes}">
+                         data-grace="0">
                         <div class="bd-stay-title"><i class="fa-regular fa-clock"></i> Thời gian dùng bữa
                             <c:if test="${stayInfo.live}"><span class="bd-stay-live"><span></span> Đang tính giờ</span></c:if>
                         </div>
                         <div class="bd-stay-grid">
                             <div><span>Vào bàn lúc</span><strong>${stayInfo.checkInText}</strong></div>
                             <div><span>Thời gian đã đặt</span><strong>${stayInfo.bookedLabel}</strong></div>
-                            <div><span>Hết giờ dự kiến</span><strong>${stayInfo.plannedEndText}</strong></div>
+                            <div><span>Hết giờ quy định</span><strong>${stayInfo.plannedEndText}</strong></div>
                             <div><span>${stayInfo.live ? 'Đã ngồi' : 'Tổng thời gian ngồi'}</span><strong id="bdStayElapsed">${stayInfo.stayedLabel}</strong>
-                                <c:if test="${not stayInfo.live and not empty stayInfo.endText}"><small>Rời bàn ${stayInfo.endText}</small></c:if></div>
-                            <div><span id="bdStayLeftLabel">${stayOver ? 'Quá giờ' : 'Còn lại'}</span>
+                                <c:if test="${not stayInfo.live and not empty stayInfo.endText}"><small>Giờ ra ${stayInfo.endText}</small></c:if></div>
+                            <div><span id="bdStayLeftLabel">${stayOver ? 'Hết giờ' : 'Còn lại'}</span>
                                 <strong id="bdStayLeft" class="${stayOver ? 'is-over' : ''}">${stayOver ? stayInfo.overLabel : stayInfo.remainingLabel}</strong></div>
-                            <div><span>Phụ phí quá giờ</span><strong class="${stayCharged ? 'is-over' : ''}"><fmt:formatNumber value="${stayInfo.extraFee}" type="number" groupingUsed="true"/> đ</strong></div>
                         </div>
                         <div class="bd-stay-bar"><span id="bdStayBar" style="width: ${stayInfo.bookedMinutes > 0 ? (stayInfo.stayedMinutes * 100 / stayInfo.bookedMinutes > 100 ? 100 : stayInfo.stayedMinutes * 100 / stayInfo.bookedMinutes) : 0}%;"></span></div>
                         <div class="bd-stay-rule">
                             <i class="fa-solid fa-circle-info"></i>
-                            Quá giờ hơn <strong>${stayInfo.graceMinutes} phút</strong>: phụ phí <strong><fmt:formatNumber value="${stayInfo.extraHourFee}" type="number" groupingUsed="true"/> đ/giờ</strong> (tính theo block 30 phút).
-                            <c:if test="${stayInfo.live}"><span id="bdStayReload" hidden> · <a href="#" onclick="if (typeof App !== 'undefined' && App.softReload) App.softReload(); else location.reload(); return false;">Cập nhật phí</a></span></c:if>
+                            Hết thời lượng quy định, hệ thống tự động giải phóng bàn và chuyển sang dọn dẹp. Giờ ra được tự động ghi nhận khi thanh toán.
                         </div>
                     </div>
                 </c:if>
@@ -213,7 +207,7 @@
                         </c:when>
                         <c:otherwise>
                             <div><strong>Đơn đã thanh toán đủ, hoàn tất và trả bàn</strong> — không cần xác nhận gì thêm.
-                                <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}" target="_blank" style="font-weight: 700;">In hóa đơn chi tiết</a></div>
+                                <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}&download=pdf" target="_blank" style="font-weight: 700;"><i class="fa-solid fa-file-pdf"></i> In hóa đơn PDF</a></div>
                         </c:otherwise>
                     </c:choose>
                 </div>
@@ -515,16 +509,7 @@
                         <div class="card-header" style="gap: 10px; flex-wrap: wrap;">
                             <div>
                                 <h3 class="mb-0"><i class="fa-solid fa-link"></i> Bàn liên kết</h3>
-                                <span class="text-muted" style="font-size: 0.78rem;">Các bàn tách ra / khách đến thêm của cùng một nhóm · có thể in chung một hóa đơn</span>
-                            </div>
-                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                                <c:set var="groupDue" value="${0}"/>
-                                <c:forEach var="lk" items="${linkedBookings}"><c:if test="${lk.status != 'CANCELLED'}"><c:set var="groupDue" value="${groupDue + lk.remaining}"/></c:if></c:forEach>
-                                <c:if test="${groupDue > 0}">
-                                    <a class="btn btn-success btn-sm" href="${ctx}${portalBase}/bookings/checkout?id=${booking.bookingId}&group=1"><i class="fa-solid fa-cash-register"></i> Thanh toán cả nhóm · <fmt:formatNumber value="${groupDue}" type="number" groupingUsed="true"/> đ</a>
-                                </c:if>
-                                <a class="btn btn-primary btn-sm" target="_blank" href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}&group=1"><i class="fa-solid fa-print"></i> In hóa đơn gộp cả nhóm</a>
-                                <a class="btn btn-ghost btn-sm" target="_blank" href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}&group=1&download=pdf"><i class="fa-solid fa-file-pdf"></i> PDF</a>
+                                <span class="text-muted" style="font-size: 0.78rem;">Các bàn cùng một nhóm · khi bấm Thanh toán hoặc In hóa đơn sẽ tự động tính tổng toàn bộ tất cả các bàn trong 1 hóa đơn duy nhất</span>
                             </div>
                         </div>
                         <div class="card-body" style="display: grid; gap: 10px; font-size: 0.85rem;">
@@ -668,8 +653,24 @@
 
                 <c:if test="${booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED'}">
                     <div class="card" id="companion-guests">
-                        <details class="bd-collapse" ${param.companion == '1' ? 'open' : ''}><summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-user-plus"></i> Khách đến thêm</h3><span class="text-muted" style="font-size: 0.78rem;">Bạn bè / người quen của khách đến sau · bấm để mở <i class="fa-solid fa-chevron-down"></i></span></summary>
-                        <div class="card-body" style="font-size: 0.86rem;">
+                        <details class="bd-collapse" ${param.companion == '1' ? 'open' : ''}><summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-user-plus"></i> Khách đến thêm &amp; Gộp bàn</h3><span class="text-muted" style="font-size: 0.78rem;">Kê thêm ghế, ghép bàn trống cùng tầng hoặc mở bàn mới · bấm để mở <i class="fa-solid fa-chevron-down"></i></span></summary>
+                        <div class="card-body" style="font-size: 0.86rem; display: grid; gap: 10px;">
+                            <c:if test="${not empty extraTables}">
+                                <div style="display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px dashed var(--color-border);">
+                                    <div class="text-muted" style="font-size: 0.78rem; font-weight: 600;">Bàn đang gộp cùng đơn này:</div>
+                                    <c:forEach var="et" items="${extraTables}">
+                                        <form method="post" action="${ctx}${portalBase}/bookings" class="flex-between" style="gap: 8px;"
+                                              data-confirm="Trả lại bàn ${et.tableNumber}? Phụ phí bàn sẽ bị trừ khỏi hóa đơn.">
+                                            <input type="hidden" name="action" value="removeExtraTable">
+                                            <input type="hidden" name="returnTo" value="${rt}">
+                                            <input type="hidden" name="bookingId" value="${booking.bookingId}">
+                                            <input type="hidden" name="tableId" value="${et.tableId}">
+                                            <span>Bàn gộp <strong><c:out value="${et.tableNumber}"/></strong> · <c:out value="${et.floorName}"/> · ${et.capacity} chỗ · +<fmt:formatNumber value="${et.surcharge}" type="number" groupingUsed="true"/> đ</span>
+                                            <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">Trả bàn</button>
+                                        </form>
+                                    </c:forEach>
+                                </div>
+                            </c:if>
                             <form method="post" action="${ctx}${portalBase}/bookings" style="display: grid; gap: 8px;"
                                   data-confirm="Xác nhận xếp chỗ cho khách đến thêm của đơn ${bkRef}?">
                                 <input type="hidden" name="action" value="companionGuests">
@@ -685,18 +686,36 @@
                                 </div>
                                 <label style="display: flex; gap: 8px; align-items: flex-start;">
                                     <input type="radio" name="companionMode" value="JOIN" checked>
-                                    <span><strong>Gộp chung vào đơn này</strong> (ngồi cùng bàn).
+                                    <span><strong>Gộp chung vào đơn này</strong> (ngồi cùng bàn / kê thêm ghế miễn phí).
                                         <span class="text-muted" id="cgJoinInfo" style="display: block; font-size: 0.78rem;"></span></span>
                                 </label>
                                 <label style="display: flex; gap: 8px; align-items: flex-start;">
-                                    <input type="radio" name="companionMode" value="NEW_TABLE">
-                                    <span><strong>Mở bàn mới liên kết</strong> <i class="fa-solid fa-link"></i> (hóa đơn riêng, gọi món riêng).</span>
+                                    <input type="radio" name="companionMode" value="MERGE_TABLE">
+                                    <span><strong>Gộp thêm bàn trống cùng tầng</strong> <i class="fa-solid fa-object-group"></i> (ghép bàn cho đủ chỗ, chung 1 đơn &amp; 1 hóa đơn).
+                                        <span class="text-muted" id="cgMergeSub" style="display: block; font-size: 0.78rem;"></span></span>
                                 </label>
-                                <div id="cgTableBox" style="display: none; gap: 4px;">
+                                <div id="cgMergeBox" style="display: none; gap: 4px; padding-left: 22px;">
+                                    <c:set var="hasSameFloorFree" value="false"/>
+                                    <c:forEach var="ft" items="${freeTables}"><c:if test="${ft.sameFloor}"><c:set var="hasSameFloorFree" value="true"/></c:if></c:forEach>
+                                    <select name="mergeTableId" id="cgMergeTable" class="form-select">
+                                        <option value="">${hasSameFloorFree ? '-- Chọn bàn trống cùng tầng để gộp --' : '-- Không còn bàn trống cùng tầng --'}</option>
+                                        <c:forEach var="ft" items="${freeTables}">
+                                            <c:if test="${ft.sameFloor}">
+                                                <option value="${ft.tableId}" data-cap="${ft.capacity}">Bàn <c:out value="${ft.tableNumber}"/> · <c:out value="${ft.floorName}"/> · ${ft.capacity} chỗ<c:if test="${ft.surcharge > 0}"> · +<fmt:formatNumber value="${ft.surcharge}" type="number" groupingUsed="true"/>đ</c:if></option>
+                                            </c:if>
+                                        </c:forEach>
+                                    </select>
+                                    <div class="text-muted" id="cgMergeHint" style="font-size: 0.78rem;"></div>
+                                </div>
+                                <label style="display: flex; gap: 8px; align-items: flex-start;">
+                                    <input type="radio" name="companionMode" value="NEW_TABLE">
+                                    <span><strong>Mở bàn mới liên kết</strong> <i class="fa-solid fa-link"></i> (gọi món riêng theo bàn, chung 1 hóa đơn tổng).</span>
+                                </label>
+                                <div id="cgTableBox" style="display: none; gap: 4px; padding-left: 22px;">
                                     <select name="tableId" id="cgTable" class="form-select">
                                         <option value="">-- Chọn bàn trống cho khách đến thêm --</option>
                                         <c:forEach var="ft" items="${freeTables}">
-                                            <option value="${ft.tableId}" data-cap="${ft.capacity}">Bàn <c:out value="${ft.tableNumber}"/> · <c:out value="${ft.floorName}"/> · ${ft.capacity} chỗ · +<fmt:formatNumber value="${ft.surcharge}" type="number" groupingUsed="true"/>đ</option>
+                                            <option value="${ft.tableId}" data-cap="${ft.capacity}">Bàn <c:out value="${ft.tableNumber}"/> · <c:out value="${ft.floorName}"/> · ${ft.capacity} chỗ<c:if test="${ft.surcharge > 0}"> · +<fmt:formatNumber value="${ft.surcharge}" type="number" groupingUsed="true"/>đ</c:if></option>
                                         </c:forEach>
                                     </select>
                                     <div class="text-muted" id="cgHint" style="font-size: 0.78rem;"></div>
@@ -706,40 +725,96 @@
                             <script>
                             (function () {
                                 var cur = ${booking.guestCount}, seats = ${empty seatCapacity ? 0 : seatCapacity}, chairs = ${empty maxExtraChairs ? 0 : maxExtraChairs};
-                                var g = document.getElementById('cgGuests'), box = document.getElementById('cgTableBox'),
-                                    sel = document.getElementById('cgTable'), hint = document.getElementById('cgHint'),
+                                var g = document.getElementById('cgGuests'),
+                                    box = document.getElementById('cgTableBox'), sel = document.getElementById('cgTable'), hint = document.getElementById('cgHint'),
+                                    mBox = document.getElementById('cgMergeBox'), mSel = document.getElementById('cgMergeTable'), mHint = document.getElementById('cgMergeHint'), mSub = document.getElementById('cgMergeSub'),
                                     join = document.getElementById('cgJoinInfo');
-                                var base = {};
-                                Array.prototype.forEach.call(sel.options, function (o) { base[o.value] = o.text; });
+                                var rJoin = document.querySelector('input[name=companionMode][value=JOIN]');
+                                var rMerge = document.querySelector('input[name=companionMode][value=MERGE_TABLE]');
+                                var baseNew = {}, baseMerge = {};
+                                Array.prototype.forEach.call(sel.options, function (o) { baseNew[o.value] = o.text; });
+                                Array.prototype.forEach.call(mSel.options, function (o) { baseMerge[o.value] = o.text; });
                                 function mode() { var r = document.querySelector('input[name=companionMode]:checked'); return r ? r.value : 'JOIN'; }
-                                function upd() {
-                                    var n = parseInt(g.value, 10) || 0, total = cur + n, best = null;
+                                function pickBestMerge(need, total) {
+                                    var bestExact = null, bestWithChairs = null;
+                                    Array.prototype.forEach.call(mSel.options, function (o) {
+                                        if (!o.value) return;
+                                        o.text = baseMerge[o.value];
+                                        var c = parseInt(o.getAttribute('data-cap'), 10) || 0;
+                                        if (seats + c >= total) {
+                                            if (!bestExact || c < (parseInt(bestExact.getAttribute('data-cap'), 10) || 0)) bestExact = o;
+                                        } else if (seats + c + chairs >= total) {
+                                            if (!bestWithChairs || c > (parseInt(bestWithChairs.getAttribute('data-cap'), 10) || 0)) bestWithChairs = o;
+                                        }
+                                    });
+                                    return bestExact || bestWithChairs;
+                                }
+                                function upd(fromGuests) {
+                                    var n = parseInt(g.value, 10) || 0, total = cur + n, need = Math.max(0, total - seats);
+                                    var bestMerge = pickBestMerge(need, total);
                                     if (seats > 0) {
-                                        join.textContent = 'Sau khi gộp: ' + total + ' khách / ' + seats + ' chỗ'
-                                            + (total > seats + chairs ? ' — KHÔNG ĐỦ CHỖ, hãy ghép thêm bàn hoặc mở bàn mới.'
-                                               : (total > seats ? ' — kê thêm ' + (total - seats) + ' ghế (miễn phí).' : ' — đủ chỗ.'));
+                                        if (total <= seats) {
+                                            join.textContent = 'Sau khi gộp: ' + total + ' khách / ' + seats + ' chỗ — đủ chỗ.';
+                                            join.style.color = 'var(--color-success)';
+                                        } else if (total <= seats + chairs) {
+                                            join.textContent = 'Sau khi gộp: ' + total + ' khách / ' + seats + ' chỗ — kê thêm ' + (total - seats) + ' ghế (miễn phí, tối đa ' + chairs + ' ghế).';
+                                            join.style.color = '#8A5A00';
+                                        } else {
+                                            join.textContent = 'Sau khi gộp: ' + total + ' khách / ' + seats + ' chỗ (+ tối đa ' + chairs + ' ghế) — KHÔNG ĐỦ CHỖ, cần gộp thêm bàn trống cùng tầng hoặc mở bàn mới.';
+                                            join.style.color = 'var(--color-danger)';
+                                            // Tu dong chuyen sang de cu gop ban cung tang neu con ban phu hop
+                                            if (fromGuests && mode() === 'JOIN' && bestMerge && rMerge) {
+                                                rMerge.checked = true;
+                                            }
+                                        }
                                     }
-                                    var nt = mode() === 'NEW_TABLE';
-                                    box.style.display = nt ? 'grid' : 'none';
-                                    sel.required = nt;
+                                    if (bestMerge) {
+                                        var mc = parseInt(bestMerge.getAttribute('data-cap'), 10) || 0;
+                                        var extraC = Math.max(0, total - (seats + mc));
+                                        bestMerge.text = '★ Gợi ý · ' + baseMerge[bestMerge.value];
+                                        if (!mSel.dataset.touched) mSel.value = bestMerge.value;
+                                        var msg = 'Đề cử gộp ' + baseMerge[bestMerge.value] + ' → tổng ' + (seats + mc) + ' chỗ'
+                                            + (extraC > 0 ? ' + kê thêm ' + extraC + ' ghế miễn phí' : '') + ' (đủ cho ' + total + ' khách).';
+                                        mHint.textContent = msg;
+                                        mHint.style.color = 'var(--color-success)';
+                                        if (mSub) mSub.textContent = msg;
+                                    } else {
+                                        var noMsg = mSel.options.length > 1
+                                            ? 'Chưa có 1 bàn trống cùng tầng nào đủ thêm ' + need + ' chỗ (có thể mở bàn mới liên kết hoặc chọn bàn lớn hơn).'
+                                            : 'Không còn bàn trống cùng tầng trong khung giờ này.';
+                                        mHint.textContent = noMsg;
+                                        mHint.style.color = 'var(--color-text-muted)';
+                                        if (mSub) mSub.textContent = noMsg;
+                                    }
+
+                                    var curMode = mode();
+                                    var isMerge = curMode === 'MERGE_TABLE';
+                                    var isNew = curMode === 'NEW_TABLE';
+                                    mBox.style.display = isMerge ? 'grid' : 'none';
+                                    mSel.required = isMerge;
+                                    box.style.display = isNew ? 'grid' : 'none';
+                                    sel.required = isNew;
+
+                                    var bestNew = null;
                                     Array.prototype.forEach.call(sel.options, function (o) {
                                         if (!o.value) return;
-                                        o.text = base[o.value];
+                                        o.text = baseNew[o.value];
                                         var c = parseInt(o.getAttribute('data-cap'), 10) || 0;
-                                        if (c >= n && (!best || c < (parseInt(best.getAttribute('data-cap'), 10) || 0))) best = o;
+                                        if (c >= n && (!bestNew || c < (parseInt(bestNew.getAttribute('data-cap'), 10) || 0))) bestNew = o;
                                     });
-                                    if (best) {
-                                        best.text = '★ Gợi ý · ' + base[best.value];
-                                        if (!sel.dataset.touched) sel.value = best.value;
-                                        hint.textContent = 'Gợi ý bàn vừa đủ ' + n + ' chỗ: ' + base[best.value] + '.';
+                                    if (bestNew) {
+                                        bestNew.text = '★ Gợi ý · ' + baseNew[bestNew.value];
+                                        if (!sel.dataset.touched) sel.value = bestNew.value;
+                                        hint.textContent = 'Gợi ý bàn vừa đủ ' + n + ' chỗ: ' + baseNew[bestNew.value] + '.';
                                     } else {
                                         hint.textContent = sel.options.length > 1 ? 'Không còn bàn trống đủ ' + n + ' chỗ (có thể kê thêm tối đa ' + chairs + ' ghế).' : 'Không còn bàn trống trong khung giờ này.';
                                     }
                                 }
                                 sel.addEventListener('change', function () { sel.dataset.touched = '1'; });
-                                g.addEventListener('input', upd);
-                                document.querySelectorAll('input[name=companionMode]').forEach(function (r) { r.addEventListener('change', upd); });
-                                upd();
+                                mSel.addEventListener('change', function () { mSel.dataset.touched = '1'; });
+                                g.addEventListener('input', function () { mSel.dataset.touched = ''; sel.dataset.touched = ''; upd(true); });
+                                document.querySelectorAll('input[name=companionMode]').forEach(function (r) { r.addEventListener('change', function () { upd(false); }); });
+                                upd(false);
                             })();
                             </script>
                         </div>
@@ -747,73 +822,53 @@
                     </div>
                 </c:if>
 
-                <c:if test="${(booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED')}">
-                    <div class="card" id="table-ops">
-                        <details class="bd-collapse"><summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-object-group"></i> Gộp / tách bàn</h3><span class="text-muted" style="font-size: 0.78rem;">Ghép bàn, gộp đơn hoặc tách hóa đơn · bấm để mở <i class="fa-solid fa-chevron-down"></i></span></summary>
-                        <div class="card-body" style="display: grid; gap: 12px; font-size: 0.86rem;">
-                            <c:forEach var="et" items="${extraTables}">
-                                <form method="post" action="${ctx}${portalBase}/bookings" class="flex-between" style="gap: 8px;"
-                                      data-confirm="Trả lại bàn ${et.tableNumber}? Phụ phí bàn sẽ bị trừ khỏi hóa đơn.">
-                                    <input type="hidden" name="action" value="removeExtraTable">
-                                    <input type="hidden" name="returnTo" value="${rt}">
-                                    <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                                    <input type="hidden" name="tableId" value="${et.tableId}">
-                                    <span>Bàn gộp <strong><c:out value="${et.tableNumber}"/></strong> · <c:out value="${et.floorName}"/> · phụ phí <fmt:formatNumber value="${et.surcharge}" type="number" groupingUsed="true"/> đ</span>
-                                    <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">Trả bàn</button>
-                                </form>
-                            </c:forEach>
-
-                            <form method="post" action="${ctx}${portalBase}/bookings" style="display: grid; gap: 6px;"
-                                  data-confirm="Gộp thêm bàn đã chọn vào đơn ${bkRef}? Phụ phí bàn sẽ được cộng vào hóa đơn.">
-                                <input type="hidden" name="action" value="addExtraTable">
+                <%-- ============ DOI BAN (cung tang, cung khu vuc) ============ --%>
+                <c:if test="${booking.bookingStatus == 'ARRIVED'}">
+                    <div class="card" id="move-table-box">
+                        <details class="bd-collapse"><summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-arrows-left-right"></i> Đổi bàn</h3><span class="text-muted" style="font-size: 0.78rem;">Đổi sang bàn trống cùng tầng, cùng khu vực · bấm để mở <i class="fa-solid fa-chevron-down"></i></span></summary>
+                        <div class="card-body" style="display: grid; gap: 10px; font-size: 0.86rem;">
+                            <form method="post" action="${ctx}${portalBase}/bookings" style="display: grid; gap: 8px;"
+                                  data-confirm="Đổi khách từ Bàn ${fn:escapeXml(booking.tableNumber)} sang bàn đã chọn? Bàn cũ sẽ chuyển sang trạng thái đang dọn.">
+                                <input type="hidden" name="action" value="moveTable">
                                 <input type="hidden" name="returnTo" value="${rt}">
                                 <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                                <label class="form-label mb-0"><strong>Ghép thêm bàn trống</strong> (khách đông hơn, chỉ bàn cùng tầng)</label>
-                                <c:set var="hasSameFloorFree" value="false"/>
-                                <c:forEach var="ft" items="${freeTables}"><c:if test="${ft.sameFloor}"><c:set var="hasSameFloorFree" value="true"/></c:if></c:forEach>
+                                <c:set var="hasSameAreaFree" value="false"/>
+                                <c:forEach var="ft" items="${freeTables}"><c:if test="${ft.sameFloor and ft.sameArea}"><c:set var="hasSameAreaFree" value="true"/></c:if></c:forEach>
+                                <label class="form-label mb-0"><strong>Chọn bàn trống cùng tầng, cùng khu vực</strong></label>
                                 <div style="display: grid; grid-template-columns: 1fr auto; gap: 6px;">
-                                    <select name="tableId" class="form-select" required>
-                                        <option value="">${hasSameFloorFree ? '-- Chọn bàn trống cùng tầng --' : '-- Không còn bàn trống cùng tầng --'}</option>
+                                    <select name="targetTableId" class="form-select" required>
+                                        <option value="">${hasSameAreaFree ? '-- Chọn bàn trống cùng tầng, cùng khu vực --' : '-- Không còn bàn trống cùng tầng, cùng khu vực --'}</option>
                                         <c:forEach var="ft" items="${freeTables}">
-                                            <c:if test="${ft.sameFloor}">
-                                                <option value="${ft.tableId}">Bàn <c:out value="${ft.tableNumber}"/> · <c:out value="${ft.floorName}"/> · ${ft.capacity} chỗ · +<fmt:formatNumber value="${ft.surcharge}" type="number" groupingUsed="true"/>đ</option>
+                                            <c:if test="${ft.sameFloor and ft.sameArea}">
+                                                <option value="${ft.tableId}">Bàn <c:out value="${ft.tableNumber}"/> · <c:out value="${ft.floorName}"/> · <c:out value="${ft.areaName}"/> · ${ft.capacity} chỗ<c:if test="${ft.surcharge > 0}"> · +<fmt:formatNumber value="${ft.surcharge}" type="number" groupingUsed="true"/>đ</c:if></option>
                                             </c:if>
                                         </c:forEach>
                                     </select>
-                                    <button type="submit" class="btn btn-outline btn-sm">Gộp bàn</button>
+                                    <button type="submit" class="btn btn-primary btn-sm" ${hasSameAreaFree ? '' : 'disabled'}>Đổi bàn</button>
                                 </div>
                             </form>
+                        </div>
+                        </details>
+                    </div>
+                </c:if>
 
-                            <form method="post" action="${ctx}${portalBase}/bookings" style="display: grid; gap: 6px;"
-                                  data-confirm="Gộp đơn đã chọn vào đơn ${bkRef}? Món, dịch vụ và tiền đã trả chuyển về một hóa đơn chung, đơn kia đóng lại. Nếu đơn kia ở tầng khác, khách bên đó chuyển sang ngồi cùng bàn ${fn:escapeXml(booking.tableNumber)} và bàn cũ được trả lại.">
-                                <input type="hidden" name="action" value="mergeBooking">
-                                <input type="hidden" name="returnTo" value="${rt}">
-                                <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                                <label class="form-label mb-0"><strong>Gộp đơn khác vào đơn này</strong> (gộp bàn + gộp hóa đơn)</label>
-                                <div style="display: grid; grid-template-columns: 1fr auto; gap: 6px;">
-                                    <select name="sourceBookingId" class="form-select" required>
-                                        <option value="">-- Chọn đơn cùng ngày --</option>
-                                        <c:forEach var="mc" items="${mergeCandidates}">
-                                            <option value="${mc.bookingId}">Bàn <c:out value="${mc.tableNumber}"/> · <c:out value="${mc.floorName}"/> · <c:out value="${mc.bookingCode}"/> · <c:out value="${mc.bookerName}"/> (${mc.guestCount} khách, <fmt:formatNumber value="${mc.total}" type="number" groupingUsed="true"/>đ)${mc.sameFloor ? '' : ' · khác tầng: khách chuyển sang bàn này'}</option>
-                                        </c:forEach>
-                                    </select>
-                                    <button type="submit" class="btn btn-outline btn-sm">Gộp đơn</button>
-                                </div>
-                            </form>
-
+                <%-- ============ TACH BAN (rieng biet; Gop ban da tich hop truc tiep vao Khach den them) ============ --%>
+                <c:if test="${(booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED')}">
+                    <div class="card" id="split-table-box">
+                        <details class="bd-collapse"><summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-table-columns"></i> Tách bàn</h3><span class="text-muted" style="font-size: 0.78rem;">Tách khách &amp; món sang bàn mới (chung 1 hóa đơn tổng) · bấm để mở <i class="fa-solid fa-chevron-down"></i></span></summary>
+                        <div class="card-body" style="display: grid; gap: 12px; font-size: 0.86rem;">
                             <c:choose>
                                 <c:when test="${booking.guestCount <= splitMinGuests}">
-                                    <div class="text-muted" style="font-size: 0.82rem; border-top: 1px dashed var(--color-border); padding-top: 12px;">
+                                    <div class="text-muted" style="font-size: 0.82rem;">
                                         <i class="fa-solid fa-circle-info"></i> <strong>Tách bàn</strong>: đơn có ${booking.guestCount} khách. Chỉ tách được khi đơn có từ <strong>${splitMinGuests + 1} khách</strong> trở lên.
                                     </div>
                                 </c:when>
                                 <c:otherwise>
-                                <form method="post" action="${ctx}${portalBase}/bookings" id="splitForm" style="display: grid; gap: 8px; border-top: 1px dashed var(--color-border); padding-top: 12px;"
-                                      data-confirm="Tách khách và các món / dịch vụ đã chọn sang bàn mới với hóa đơn riêng?">
+                                <form method="post" action="${ctx}${portalBase}/bookings" id="splitForm" style="display: grid; gap: 8px;"
+                                      data-confirm="Tách khách và các món / dịch vụ đã chọn sang bàn mới? Tất cả vẫn tính chung trong 1 hóa đơn tổng duy nhất.">
                                     <input type="hidden" name="action" value="splitBooking">
                                     <input type="hidden" name="returnTo" value="${rt}">
                                     <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                                    <label class="form-label mb-0"><strong>Tách bàn</strong> — hóa đơn riêng, liên kết 2 bàn <i class="fa-solid fa-link"></i></label>
                                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
                                         <label style="font-size: 0.8rem;">Số khách tách sang
                                             <input type="number" name="guestCount" id="splitGuests" min="1" max="${booking.guestCount - 1}" value="${booking.guestCount > 3 ? 2 : 1}" class="form-control" required>
@@ -859,7 +914,7 @@
                                             <label style="font-size: 0.82rem;"><input type="checkbox" name="moveGift" value="1"> Hoa &amp; quà (<fmt:formatNumber value="${bill.giftCost}" type="number" groupingUsed="true"/> đ) trao ở bàn mới</label>
                                         </c:if>
                                     </c:if>
-                                    <button type="submit" class="btn btn-outline btn-sm">Tách bàn &amp; tạo hóa đơn riêng</button>
+                                    <button type="submit" class="btn btn-outline btn-sm">Tách bàn</button>
                                 </form>
                                 <script>
                                 (function () {
@@ -943,7 +998,9 @@
                                 <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portal}" target="_blank" class="btn btn-outline btn-sm">
                                     <i class="fa-solid fa-file-invoice"></i> ${isCancelled ? 'Xem hóa đơn hủy' : 'Xem chi tiết hóa đơn'}
                                 </a>
-                                <c:if test="${not isCancelled and bill.remainingAmount > 0}">
+                                <c:set var="anyGroupDue" value="${bill.remainingAmount}"/>
+                                <c:forEach var="lk" items="${linkedBookings}"><c:if test="${lk.status != 'CANCELLED'}"><c:set var="anyGroupDue" value="${anyGroupDue + (lk.current ? 0 : lk.remaining)}"/></c:if></c:forEach>
+                                <c:if test="${not isCancelled and anyGroupDue > 0}">
                                     <a href="${ctx}${portalBase}/bookings/checkout?id=${booking.bookingId}" class="btn btn-success btn-sm">
                                         <i class="fa-solid fa-cash-register"></i> Thanh toán
                                     </a>

@@ -62,11 +62,8 @@
         <i class="fa-solid fa-arrow-left"></i> Quay lại chi tiết đơn
     </a>
     <div class="print-actions">
-        <button type="button" class="btn-p outline" onclick="window.print()">
-            <i class="fa-solid fa-print"></i> In ${provisional ? 'phiếu tạm tính' : 'hóa đơn'}
-        </button>
         <button type="button" class="btn-p" id="btnPdf">
-            <i class="fa-solid fa-file-pdf"></i> Tải ${provisional ? 'phiếu tạm tính' : 'hóa đơn'} PDF
+            <i class="fa-solid fa-print"></i> In ${provisional ? 'phiếu tạm tính' : 'hóa đơn'}
         </button>
     </div>
 </div>

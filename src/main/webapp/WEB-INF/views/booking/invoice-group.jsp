@@ -86,14 +86,8 @@
         <i class="fa-solid fa-arrow-left"></i> Quay lại chi tiết đơn
     </a>
     <div class="print-actions">
-        <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${param.portal}" class="btn-p outline">
-            <i class="fa-solid fa-file-lines"></i> Chỉ hóa đơn bàn <c:out value="${booking.tableNumber}"/>
-        </a>
-        <button type="button" class="btn-p outline" onclick="window.print()">
-            <i class="fa-solid fa-print"></i> In ${provisional ? 'phiếu tạm tính' : 'hóa đơn'}
-        </button>
         <button type="button" class="btn-p" id="btnPdf">
-            <i class="fa-solid fa-file-pdf"></i> Tải ${provisional ? 'phiếu tạm tính' : 'hóa đơn'} PDF
+            <i class="fa-solid fa-print"></i> In ${provisional ? 'phiếu tạm tính' : 'hóa đơn'}
         </button>
     </div>
 </div>
@@ -107,8 +101,8 @@
             <div style="font-size: 0.82rem; color: #666;"><c:out value="${root.restaurantAddress}"/></div>
         </div>
         <div class="inv-meta">
-            <div style="font-size: 1.2rem; font-weight: 800; color: #3A0D1D;">${provisional ? 'PHIẾU TẠM TÍNH (nhóm bàn)' : 'Hóa đơn gộp nhóm bàn'}</div>
-            <div>Mã nhóm: <strong><c:out value="${root.bookingCode}"/></strong></div>
+            <div style="font-size: 1.2rem; font-weight: 800; color: #3A0D1D;">${provisional ? 'PHIẾU TẠM TÍNH' : 'Hóa đơn đặt bàn'}</div>
+            <div>Mã đơn: <strong><c:out value="${root.bookingCode}"/></strong></div>
             <div>Ngày hẹn: <strong><c:out value="${root.bookingDate}"/></strong></div>
             <div>Gồm <strong>${groupTotals.count} bàn</strong> · <strong>${groupTotals.guests} khách</strong></div>
         </div>
@@ -137,8 +131,8 @@
         <div class="inv-box">
             <div class="inv-box-title">Các bàn trong nhóm</div>
             <div>Bàn: <strong><c:out value="${groupTotals.tables}"/></strong></div>
-            <div>Giờ đến: <strong><c:out value="${root.displayTime}"/></strong> · <c:out value="${root.durationHours}"/> giờ</div>
-            <div class="muted" style="font-size: 0.84rem; margin-top: 4px;">Các bàn dưới đây là cùng một nhóm khách, gộp chung một hóa đơn.</div>
+            <div>Giờ vào: <strong><c:out value="${not empty root.checkInDisplay ? root.checkInDisplay : root.displayTime}"/></strong> · Thời lượng: <c:out value="${root.durationHours}"/> giờ</div>
+            <div>Giờ ra: <strong><c:choose><c:when test="${not empty root.checkOutDisplay}"><c:out value="${root.checkOutDisplay}"/></c:when><c:otherwise><span class="muted">Chưa thanh toán</span></c:otherwise></c:choose></strong></div>
         </div>
     </div>
 
@@ -198,15 +192,9 @@
 
     <div class="totals">
         <div class="totals-row">
-            <span>Tạm tính cả nhóm:</span>
+            <span>Tạm tính:</span>
             <strong><fmt:formatNumber value="${groupTotals.subtotal}" type="number" groupingUsed="true"/> đ</strong>
         </div>
-        <c:if test="${groupTotals.overtime > 0}">
-            <div class="totals-row muted" style="font-size: 0.88em;">
-                <span>trong đó phụ phí ngồi quá giờ:</span>
-                <span><fmt:formatNumber value="${groupTotals.overtime}" type="number" groupingUsed="true"/> đ</span>
-            </div>
-        </c:if>
         <c:if test="${groupTotals.discount > 0}">
             <div class="totals-row" style="color: #1A7F37;">
                 <span>Giảm giá:</span>

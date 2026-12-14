@@ -783,7 +783,7 @@
                 if ('${not empty historyKeyword ? "1" : ""}' === '1' && typeof App !== 'undefined') App.openModal('historyModal');
                 if ('${not empty budgetFilter ? "1" : ""}' === '1' && typeof App !== 'undefined') App.openModal('recommendModal');
                 const items = Array.from(document.querySelectorAll('.hist-order-item'));
-                const pageSize = 5;
+                const pageSize = 10;
                 if (items.length <= pageSize) return;
                 let page = 1;
                 const totalPages = Math.ceil(items.length / pageSize);

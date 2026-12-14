@@ -26,7 +26,7 @@
                     </c:if>
                 </div>
             </div>
-            <form id="decorFilterForm" method="get" action="${ctx}/decor" class="flex flex-wrap gap-sm"
+            <form id="decorFilterForm" method="get" action="${ctx}/decor" data-no-auto class="flex flex-wrap gap-sm"
                   style="align-items: center; border-top: 1px dashed rgba(123,30,59,0.16); padding-top: 14px; margin-top: 14px;">
                 <select name="category" class="form-select" style="width: 195px;">
                     <option value="">Tất cả nhóm dịch vụ</option>
@@ -118,6 +118,7 @@
                                             </div>
                                         </c:forEach>
                                     </div>
+                                    <div id="decorPagination" class="flex-between flex-wrap gap-sm mt-3" style="display: none; align-items: center;"></div>
                                 </c:otherwise>
                             </c:choose>
                         </div>
@@ -511,8 +512,47 @@ function stepDecorQty(btn, delta) {
     inp.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-function filterDecorRows() {
+let decorPage = 1;
+const DECOR_PAGE_SIZE = 10;
+
+function renderDecorPagination(matchedRows) {
+    const pager = document.getElementById('decorPagination');
+    const total = matchedRows.length;
+    const totalPages = Math.max(1, Math.ceil(total / DECOR_PAGE_SIZE));
+    if (decorPage > totalPages) decorPage = totalPages;
+    if (decorPage < 1) decorPage = 1;
+    const from = (decorPage - 1) * DECOR_PAGE_SIZE;
+    const to = from + DECOR_PAGE_SIZE;
+    matchedRows.forEach((r, idx) => {
+        r.style.display = (idx >= from && idx < to) ? '' : 'none';
+    });
+    if (!pager) return;
+    if (total <= DECOR_PAGE_SIZE) {
+        pager.style.display = 'none';
+        pager.innerHTML = '';
+        return;
+    }
+    pager.style.display = 'flex';
+    let html = '<span class="text-muted" style="font-size: 0.82rem;">Hiển thị <strong>'
+        + (from + 1) + '–' + Math.min(to, total) + '</strong> / <strong>' + total + '</strong> dịch vụ</span>'
+        + '<div class="flex gap-sm" style="flex-wrap: wrap;">'
+        + '<button type="button" class="btn btn-outline btn-sm" ' + (decorPage <= 1 ? 'disabled' : '') + ' onclick="goDecorPage(' + (decorPage - 1) + ')">&lsaquo; Trước</button>';
+    for (let p = 1; p <= totalPages; p++) {
+        html += '<button type="button" class="btn ' + (p === decorPage ? 'btn-primary' : 'btn-outline') + ' btn-sm" onclick="goDecorPage(' + p + ')">' + p + '</button>';
+    }
+    html += '<button type="button" class="btn btn-outline btn-sm" ' + (decorPage >= totalPages ? 'disabled' : '') + ' onclick="goDecorPage(' + (decorPage + 1) + ')">Sau &rsaquo;</button></div>';
+    pager.innerHTML = html;
+}
+
+function goDecorPage(p) {
+    decorPage = p;
+    filterDecorRows(false);
+}
+
+function filterDecorRows(resetPage) {
+    if (resetPage !== false) decorPage = 1;
     const f = document.getElementById('decorFilterForm');
+    if (f) f.classList.remove('is-filtering');
     const cat = f ? (f.elements.category.value || '') : '';
     const kw = f ? (f.elements.keyword.value || '').trim().toLowerCase() : '';
     const maxPrice = f && f.elements.maxPrice ? Number(f.elements.maxPrice.value || 0) : 0;
@@ -527,17 +567,18 @@ function filterDecorRows() {
         return a.dataset.order - b.dataset.order;
     });
     if (grid) sorted.forEach(r => grid.appendChild(r));
-    let shown = 0;
-    rows.forEach(r => {
+    const matched = [];
+    sorted.forEach(r => {
         const hay = (r.dataset.name || '').toLowerCase();
         const match = (!kw || hay.includes(kw))
             && (!cat || r.dataset.category === cat)
             && (!maxPrice || Number(r.dataset.price) <= maxPrice);
-        r.style.display = match ? '' : 'none';
-        if (match) shown++;
+        if (match) matched.push(r);
+        else r.style.display = 'none';
     });
+    renderDecorPagination(matched);
     const cnt = document.getElementById('decorVisibleCount');
-    if (cnt && rows.length) cnt.textContent = shown + '/' + rows.length + ' dịch vụ';
+    if (cnt && rows.length) cnt.textContent = matched.length + '/' + rows.length + ' dịch vụ';
     const reset = document.getElementById('decorFilterReset');
     if (reset) reset.style.display = (cat || kw || maxPrice || sortBy !== 'category') ? '' : 'none';
 }

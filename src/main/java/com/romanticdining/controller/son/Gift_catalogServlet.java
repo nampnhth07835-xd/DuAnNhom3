@@ -32,7 +32,7 @@ public class Gift_catalogServlet extends BaseAdminServlet {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Gift_catalogServlet.class);
     private static final String LIST_URL = "/admin/gift_catalog/hien-thi";
-    private static final int PAGE_SIZE = 5;
+    private static final int PAGE_SIZE = 10;
 
     private final Gift_catalogRepository giftCataRepo = new Gift_catalogRepository();
     private final Booking_gift_ordersResponsitory giftOrderRepo = new Booking_gift_ordersResponsitory();

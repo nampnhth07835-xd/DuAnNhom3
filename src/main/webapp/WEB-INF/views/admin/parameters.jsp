@@ -69,133 +69,41 @@
             </div>
         </form>
 
-        <!-- Chon nha hang -->
-        <div class="card mb-3">
-            <form method="get" action="${ctx}/admin/parameters" class="card-body flex-between flex-wrap gap-md">
-                <div class="flex gap-sm" style="align-items: center;">
-                    <label class="form-label mb-0" for="restaurantId">Nhà hàng áp dụng</label>
-                    <select class="form-control" id="restaurantId" name="restaurantId" onchange="this.form.submit()">
-                        <c:forEach var="r" items="${restaurants}">
-                            <option value="${r.restaurantId}" ${r.restaurantId == selectedRestaurantId ? 'selected' : ''}><c:out value="${r.restaurantName}"/></option>
-                        </c:forEach>
-                    </select>
-                </div>
-                <a class="btn btn-ghost btn-sm" href="${ctx}/admin/slots?restaurantId=${selectedRestaurantId}">
-                    <i class="fa-solid fa-calendar-days"></i> Lịch mở bàn theo ngày
-                </a>
-            </form>
-        </div>
-
         <c:if test="${not empty selectedRestaurantId}">
-        <div class="grid grid-2" style="align-items: start;">
-            <!-- Chinh sach coc / huy -->
-            <form method="post" action="${ctx}/admin/parameters" class="card">
-                <input type="hidden" name="action" value="savePolicy">
-                <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
-                <div class="card-header flex-between">
-                    <h3 class="mb-0"><i class="fa-solid fa-file-shield"></i> Chính sách cọc & hủy</h3>
-                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i> Lưu</button>
-                </div>
-                <div class="card-body">
-                    <div class="grid grid-2" style="gap: 12px;">
-                        <div class="form-group">
-                            <label class="form-label">Tỷ lệ cọc (%)</label>
-                            <input type="number" step="0.01" min="0" max="100" class="form-control" name="depositRequirementPercent" value="${policy.depositRequirementPercent}">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Hoàn tiền khi hủy đúng hạn (%)</label>
-                            <input type="number" step="0.01" min="0" max="100" class="form-control" name="refundPercentage" value="${policy.refundPercentage}">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Hủy trước tối thiểu (giờ)</label>
-                            <input type="number" min="0" class="form-control" name="cancellationLeadHours" value="${policy.cancellationLeadHours}">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Giữ bàn khi khách đến trễ (phút)</label>
-                            <input type="number" min="0" class="form-control" name="maxHoldTimeMinutes" value="${policy.maxHoldTimeMinutes}">
-                        </div>
+        <form method="post" action="${ctx}/admin/parameters" class="card">
+            <input type="hidden" name="action" value="savePolicy">
+            <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
+            <div class="card-header flex-between">
+                <h3 class="mb-0"><i class="fa-solid fa-file-shield"></i> Chính sách cọc &amp; hủy</h3>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i> Lưu</button>
+            </div>
+            <div class="card-body">
+                <div class="grid grid-2" style="gap: 12px;">
+                    <div class="form-group">
+                        <label class="form-label">Tỷ lệ cọc (%)</label>
+                        <input type="number" step="0.01" min="0" max="100" class="form-control" name="depositRequirementPercent" value="${policy.depositRequirementPercent}">
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Điều khoản hiển thị cho khách</label>
-                        <textarea class="form-control" name="policyTerms" rows="4"><c:out value="${policy.policyTerms}"/></textarea>
+                        <label class="form-label">Hoàn tiền khi hủy đúng hạn (%)</label>
+                        <input type="number" step="0.01" min="0" max="100" class="form-control" name="refundPercentage" value="${policy.refundPercentage}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Hủy trước tối thiểu (giờ)</label>
+                        <input type="number" min="0" class="form-control" name="cancellationLeadHours" value="${policy.cancellationLeadHours}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Giữ bàn khi khách đến trễ (phút)</label>
+                        <input type="number" min="0" class="form-control" name="maxHoldTimeMinutes" value="${policy.maxHoldTimeMinutes}">
                     </div>
                 </div>
-            </form>
-
-            <!-- Khung gio phuc vu -->
-            <div class="card">
-                <div class="card-header flex-between">
-                    <h3 class="mb-0"><i class="fa-solid fa-clock"></i> Khung giờ phục vụ</h3>
-                    <button type="button" class="btn btn-ghost btn-sm" onclick="fillSlot()"><i class="fa-solid fa-plus"></i> Thêm mới</button>
+                <div class="form-group mb-0">
+                    <label class="form-label">Điều khoản hiển thị cho khách</label>
+                    <textarea class="form-control" name="policyTerms" rows="4"><c:out value="${policy.policyTerms}"/></textarea>
                 </div>
-                <div class="table-responsive">
-                    <table class="data-table">
-                        <thead><tr><th>Tên ca</th><th>Giờ</th><th style="text-align:right;">Thao tác</th></tr></thead>
-                        <tbody>
-                        <c:forEach var="s" items="${timeSlots}">
-                            <tr>
-                                <td><strong><c:out value="${s.slotName}"/></strong></td>
-                                <td><c:out value="${s.timeRangeLabel}"/></td>
-                                <td style="text-align:right; white-space:nowrap;">
-                                    <button type="button" class="btn btn-ghost btn-sm"
-                                            data-id="${s.slotId}" data-name="<c:out value='${s.slotName}'/>"
-                                            data-start="<c:out value='${s.startTime}'/>" data-end="<c:out value='${s.endTime}'/>"
-                                            data-surcharge="${s.slotSurcharge}" onclick="fillSlot(this)">
-                                        <i class="fa-solid fa-pen"></i>
-                                    </button>
-                                    <form method="post" action="${ctx}/admin/parameters" style="display:inline;" data-confirm="Xóa khung giờ này?">
-                                        <input type="hidden" name="action" value="deleteSlot">
-                                        <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
-                                        <input type="hidden" name="slotId" value="${s.slotId}">
-                                        <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-trash"></i></button>
-                                    </form>
-                                </td>
-                            </tr>
-                        </c:forEach>
-                        <c:if test="${empty timeSlots}">
-                            <tr><td colspan="3" class="text-muted">Chưa có khung giờ nào.</td></tr>
-                        </c:if>
-                        </tbody>
-                    </table>
-                </div>
-                <form method="post" action="${ctx}/admin/parameters" class="card-body" id="slotForm" style="border-top: 1px solid var(--color-border, #eee);">
-                    <input type="hidden" name="action" value="saveSlot">
-                    <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
-                    <input type="hidden" name="slotId" id="slotId" value="0">
-                    <h4 class="mb-2" id="slotFormTitle">Thêm khung giờ</h4>
-                    <div class="grid grid-2" style="gap: 12px;">
-                        <div class="form-group" style="grid-column: 1 / -1;">
-                            <label class="form-label">Tên ca</label>
-                            <input type="text" class="form-control" name="slotName" id="slotName" required maxlength="100">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Bắt đầu</label>
-                            <input type="time" class="form-control" name="startTime" id="slotStart" required>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Kết thúc</label>
-                            <input type="time" class="form-control" name="endTime" id="slotEnd" required>
-                        </div>
-                    </div>
-                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i> Lưu khung giờ</button>
-                </form>
             </div>
-        </div>
+        </form>
         </c:if>
     </main>
 </div>
-
-<script>
-function fillSlot(btn) {
-    var d = btn ? btn.dataset : {};
-    document.getElementById('slotId').value = d.id || 0;
-    document.getElementById('slotName').value = d.name || '';
-    document.getElementById('slotStart').value = (d.start || '').substring(0, 5);
-    document.getElementById('slotEnd').value = (d.end || '').substring(0, 5);
-
-    document.getElementById('slotFormTitle').textContent = btn ? 'Sửa khung giờ' : 'Thêm khung giờ';
-    document.getElementById('slotName').focus();
-}
-</script>
 
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

@@ -41,7 +41,7 @@
         { key: 'ALL', label: 'Mọi cỡ bàn' },
         { key: '2', label: 'Bàn 2' },
         { key: '4', label: 'Bàn 4' },
-        { key: '6', label: 'Bàn 6+' }
+        { key: '6', label: 'Bàn 6' }
     ];
     var FONT_SCALES = [[0.85, 'Chữ nhỏ'], [1, 'Chữ vừa'], [1.15, 'Chữ lớn'], [1.3, 'Chữ rất lớn'], [1.5, 'Chữ cực lớn']];
 
@@ -485,7 +485,7 @@
             var seg = h('div', 'lfm-seg');
             seg.setAttribute('role', 'group');
             seg.setAttribute('aria-label', 'Cỡ bàn');
-            [['ALL', 'Mọi cỡ'], ['2', '2 chỗ'], ['4', '4 chỗ'], ['6', '6+ chỗ']].forEach(function (s) {
+            [['ALL', 'Mọi cỡ'], ['2', '2 chỗ'], ['4', '4 chỗ'], ['6', '6 chỗ']].forEach(function (s) {
                 var b = h('button', 'lfm-seg-btn' + (state.size === s[0] ? ' is-on' : ''), s[1]);
                 b.type = 'button';
                 b.setAttribute('aria-pressed', state.size === s[0] ? 'true' : 'false');

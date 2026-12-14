@@ -41,8 +41,8 @@
                 <i class="fa-solid fa-arrow-left"></i> Quay lại đơn
             </a>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portalBase == '/staff' ? 'staff' : 'admin'}&group=1" target="_blank" class="btn btn-outline btn-sm">
-                    <i class="fa-solid fa-print"></i> Xem / in hóa đơn gộp
+                <a href="${ctx}/booking/invoice?id=${booking.bookingId}&portal=${portalBase == '/staff' ? 'staff' : 'admin'}" target="_blank" class="btn btn-outline btn-sm">
+                    <i class="fa-solid fa-file-invoice"></i> Xem chi tiết hóa đơn
                 </a>
             </div>
         </div>
@@ -126,6 +126,83 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- ===== VOUCHER GOI Y TOT NHAT ===== -->
+                <c:if test="${not empty voucherTargetId}">
+                    <div class="card">
+                        <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-ticket"></i> Voucher</h3></div>
+                        <div class="card-body">
+                            <c:choose>
+                                <c:when test="${groupTotals.remaining <= 0}">
+                                    <p class="text-muted mb-0">Hóa đơn đã thanh toán đủ.
+                                        <c:if test="${groupTotals.discount > 0}">Đã giảm <fmt:formatNumber value="${groupTotals.discount}" type="number" groupingUsed="true"/> đ<c:if test="${not empty appliedCouponCode}"> (mã <c:out value="${appliedCouponCode}"/>)</c:if>.</c:if></p>
+                                </c:when>
+                                <c:otherwise>
+                                    <p class="text-muted mb-2" style="font-size: 0.8rem;"><i class="fa-solid fa-circle-info"></i> Gợi ý voucher giảm nhiều nhất cho khách. Có thể đổi sang mã tốt hơn trước khi thu tiền.</p>
+                                    <c:if test="${not empty appliedCouponCode}">
+                                        <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid rgba(22, 128, 80, 0.3); background: var(--color-success-bg); border-radius: 10px; margin-bottom: 10px;">
+                                            <span style="flex: 1;">
+                                                Đang dùng mã <strong><c:out value="${appliedCouponCode}"/></strong>
+                                                <c:choose>
+                                                    <c:when test="${voucherTargetBill.discountAmount > 0}"> · giảm <strong style="color: var(--color-success);"><fmt:formatNumber value="${voucherTargetBill.discountAmount}" type="number" groupingUsed="true"/> đ</strong></c:when>
+                                                    <c:otherwise><div class="text-muted" style="font-size: 0.8rem;">Đơn đang dưới mức tối thiểu của mã nên chưa được giảm.</div></c:otherwise>
+                                                </c:choose>
+                                            </span>
+                                            <form method="post" action="${ctx}${portalBase}/bookings" style="margin: 0;" data-confirm="Bỏ mã ${appliedCouponCode} khỏi hóa đơn? Mã được trả lại lượt cho khách.">
+                                                <input type="hidden" name="action" value="removeCoupon">
+                                                <input type="hidden" name="returnTo" value="checkout">
+                                                <input type="hidden" name="bookingId" value="${voucherTargetId}">
+                                                <button type="submit" class="btn btn-ghost btn-sm"><i class="fa-solid fa-xmark"></i> Bỏ mã</button>
+                                            </form>
+                                        </div>
+                                        <div class="text-muted mb-1" style="font-size: 0.84rem; font-weight: 600;">Đổi sang mã khác (mã cũ được trả lại lượt):</div>
+                                    </c:if>
+                                    <form method="post" action="${ctx}${portalBase}/bookings">
+                                        <input type="hidden" name="action" value="applyCoupon">
+                                        <input type="hidden" name="returnTo" value="checkout">
+                                        <input type="hidden" name="bookingId" value="${voucherTargetId}">
+                                        <c:if test="${empty coupons}"><p class="text-muted" style="font-size: 0.86rem;">Khách chưa có voucher phù hợp.</p></c:if>
+                                        <div style="display: grid; gap: 8px; margin-bottom: 10px;">
+                                            <c:set var="cpMarked" value="false"/>
+                                            <c:forEach var="cp" items="${coupons}" varStatus="st">
+                                                <c:if test="${cp.code ne appliedCouponCode}">
+                                                <c:set var="cpTop" value="${not cpMarked and cp.estimatedDiscount > 0 and (empty appliedCouponCode or cp.estimatedDiscount > voucherTargetBill.discountAmount)}"/>
+                                                <label class="${st.index >= 5 ? 'cp-more-row' : ''}" style="display: ${st.index >= 5 ? 'none' : 'flex'}; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 10px; cursor: pointer; ${cp.estimatedDiscount <= 0 ? 'opacity: 0.5;' : ''}">
+                                                    <input type="radio" name="couponCode" value="<c:out value='${cp.code}'/>" ${cpTop ? 'checked' : ''} ${cp.estimatedDiscount <= 0 ? 'disabled' : ''}>
+                                                    <span style="flex: 1;">
+                                                        <strong><c:out value="${cp.code}"/></strong>
+                                                        <c:if test="${cp.personal}"><span class="badge badge-gold" style="font-size: 0.68rem;">Của khách</span></c:if>
+                                                        <c:if test="${cpTop}"><span class="badge badge-success" style="font-size: 0.68rem;">${empty appliedCouponCode ? 'Tốt nhất' : 'Giảm nhiều hơn mã đang dùng'}</span></c:if>
+                                                        <div class="text-muted" style="font-size: 0.8rem;"><c:out value="${cp.discountLabel}"/>
+                                                            <c:if test="${cp.minOrderValue > 0}"> · đơn từ <fmt:formatNumber value="${cp.minOrderValue}" type="number" groupingUsed="true"/> đ</c:if>
+                                                            <c:if test="${not empty cp.maxDiscountAmount}"> · tối đa <fmt:formatNumber value="${cp.maxDiscountAmount}" type="number" groupingUsed="true"/> đ</c:if>
+                                                            · còn ${cp.userRemainingUses} lần
+                                                        </div>
+                                                    </span>
+                                                    <strong style="color: var(--color-success);">
+                                                        <c:choose>
+                                                            <c:when test="${cp.estimatedDiscount > 0}">-<fmt:formatNumber value="${cp.estimatedDiscount}" type="number" groupingUsed="true"/> đ</c:when>
+                                                            <c:otherwise>Chưa đủ điều kiện</c:otherwise>
+                                                        </c:choose>
+                                                    </strong>
+                                                </label>
+                                                <c:if test="${cpTop}"><c:set var="cpMarked" value="true"/></c:if>
+                                                </c:if>
+                                            </c:forEach>
+                                        </div>
+                                        <c:if test="${coupons.size() > 5}">
+                                            <button type="button" class="btn btn-ghost btn-sm mb-2" onclick="this.form.querySelectorAll('.cp-more-row').forEach(function (r) { r.style.display = 'flex'; }); this.remove();">Xem thêm ${coupons.size() - 5} mã khác</button>
+                                        </c:if>
+                                        <div style="display: flex; gap: 8px;">
+                                            <input type="text" id="manualCoupon" class="form-control" placeholder="Hoặc nhập mã khác" style="text-transform: uppercase;">
+                                            <button type="submit" class="btn btn-outline btn-sm" onclick="useManualCoupon(this.form)">Áp dụng</button>
+                                        </div>
+                                    </form>
+                                </c:otherwise>
+                            </c:choose>
+                        </div>
+                    </div>
+                </c:if>
 
                 <c:if test="${groupTotals.remaining > 0 and unservedTotal > 0}">
                     <div class="card cg-warn">
@@ -236,6 +313,15 @@
 <script>
 const DUE = Number('${groupTotals.remaining}');
 const fmt = (n) => Math.round(n).toLocaleString('vi-VN') + ' đ';
+
+function useManualCoupon(form) {
+    const v = (document.getElementById('manualCoupon').value || '').trim().toUpperCase();
+    if (!v) return;
+    form.querySelectorAll('input[name="couponCode"]').forEach(r => r.checked = false);
+    const hidden = document.createElement('input');
+    hidden.type = 'hidden'; hidden.name = 'couponCode'; hidden.value = v;
+    form.appendChild(hidden);
+}
 
 function currentMethod() { return document.getElementById('payMethod') ? document.getElementById('payMethod').value : 'CASH'; }
 

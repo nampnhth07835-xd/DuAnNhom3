@@ -65,7 +65,7 @@ public class DiningTable implements Serializable {
     public void setCapacity(int capacity) {
         this.capacity = capacity;
         this.tableType = capacity >= 6 ? "SIX_PLUS" : (capacity >= 3 ? "FOUR_SEAT" : "TWO_SEAT");
-        this.tableTypeLabel = capacity >= 6 ? "Bàn nhóm 6+ người" : (capacity >= 3 ? "Bàn 4 người" : "Bàn đôi 2 người");
+        this.tableTypeLabel = capacity >= 6 ? "Bàn nhóm 6 người" : (capacity >= 3 ? "Bàn 4 người" : "Bàn đôi 2 người");
     }
     public boolean isWindowSide() { return windowSide; }
     public void setWindowSide(boolean windowSide) { this.windowSide = windowSide; }

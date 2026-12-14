@@ -102,27 +102,24 @@ public class CustomerBookingServlet extends HttpServlet {
             req.setAttribute("paySplit", paymentSplit(bundle.payments()));
             setServingStaff(req, java.util.List.of(bookingId));
 
-            boolean wantGroup = "1".equals(req.getParameter("group")) || provisional;
-            if ("/booking/invoice".equals(path) && wantGroup
-                    && buildGroupInvoice(req, bookingId, ownerGuard, provisional && ownerGuard == null)) {
-                // Hoa don gop: ca nhom ban lien ket (don goc + khach den them + ban tach) in chung 1 to
-                java.util.Map<?, ?> totals = (java.util.Map<?, ?>) req.getAttribute("groupTotals");
-                Object rootCode = totals.get("rootCode");
-                if (provisional) {
-                    java.math.BigDecimal remain = (java.math.BigDecimal) totals.get("remaining");
-                    setTransferQr(req, remain, String.valueOf(rootCode));
-                }
-                req.setAttribute("pageTitle", (provisional ? "Phiếu tạm tính " : "Hóa đơn gộp ") + rootCode + " | L'Amour Dining");
-                req.getRequestDispatcher("/WEB-INF/views/booking/invoice-group.jsp").forward(req, resp);
-                return;
-            }
-            if (provisional) {
-                setTransferQr(req, bundle.bill() != null ? bundle.bill().getRemainingAmount() : null,
-                        bundle.booking().getBookingCode());
-            }
-
+            // Nguyen tac 1 hoa don duy nhat: luon tu dong gop tat ca cac ban lien ket vao 1 hoa don tong
+            boolean isGroup = "/booking/invoice".equals(path) && buildGroupInvoice(req, bookingId, ownerGuard, false);
             if ("/booking/invoice".equals(path)) {
-                // Hoa don chi tiet: liet ke tung mon da goi
+                if (isGroup) {
+                    java.util.Map<?, ?> totals = (java.util.Map<?, ?>) req.getAttribute("groupTotals");
+                    Object rootCode = totals.get("rootCode");
+                    if (provisional) {
+                        java.math.BigDecimal remain = (java.math.BigDecimal) totals.get("remaining");
+                        setTransferQr(req, remain, String.valueOf(rootCode));
+                    }
+                    req.setAttribute("pageTitle", (provisional ? "Phiếu tạm tính " : "Hóa đơn ") + rootCode + " | L'Amour Dining");
+                    req.getRequestDispatcher("/WEB-INF/views/booking/invoice-group.jsp").forward(req, resp);
+                    return;
+                }
+                if (provisional) {
+                    setTransferQr(req, bundle.bill() != null ? bundle.bill().getRemainingAmount() : null,
+                            bundle.booking().getBookingCode());
+                }
                 try {
                     req.setAttribute("menuLines", new com.romanticdining.dao.MenuComboDAO().findBookingMenuLines(bookingId));
                     try { req.setAttribute("extraTables", new com.romanticdining.dao.TableOpsDAO().findExtraTables(bookingId)); } catch (java.sql.SQLException ignoredExtra) { /* chua co bang ban gop */ }
@@ -130,7 +127,6 @@ public class CustomerBookingServlet extends HttpServlet {
                     // khong chan in hoa don neu khong doc duoc chi tiet mon
                 }
                 if ("CANCELLED".equals(bundle.booking().getBookingStatus())) {
-                    // Hoa don huy: in kem chinh sach hoan coc cua nha hang
                     try { req.setAttribute("restaurantPolicy", spaceService.getRestaurantPolicy(bundle.booking().getRestaurantId())); } catch (Exception ignoredPolicy) { /* dung mac dinh */ }
                 }
                 req.setAttribute("pageTitle", (provisional ? "Phiếu tạm tính " : "Hóa đơn ") + bundle.booking().getBookingCode() + " | L'Amour Dining");
