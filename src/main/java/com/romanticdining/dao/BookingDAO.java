@@ -969,11 +969,15 @@ public class BookingDAO extends BaseDAO {
                     "INSERT INTO [event_progress_logs] ([booking_id], [status_step], [note]) VALUES (?, ?, ?)")) {
                 ps.setInt(1, bookingId);
                 ps.setNString(2, "STATUS_" + newStatus);
-                ps.setNString(3, "Nhân sự #" + actorStaffId + " cập nhật trạng thái đơn sang " + newStatus);
+                ps.setNString(3, actorStaffId > 0
+                        ? "Nhân sự #" + actorStaffId + " cập nhật trạng thái đơn sang " + newStatus
+                        : "Hệ thống cập nhật trạng thái đơn sang " + newStatus);
                 ps.executeUpdate();
             }
-            logStaffAudit(conn, actorStaffId, "UPDATE_STATUS", "bookings", bookingId,
-                    "Cập nhật trạng thái booking #" + bookingId + " -> " + newStatus);
+            if (actorStaffId > 0) {
+                logStaffAudit(conn, actorStaffId, "UPDATE_STATUS", "bookings", bookingId,
+                        "Cập nhật trạng thái booking #" + bookingId + " -> " + newStatus);
+            }
         });
         afterStatusChanged(bookingId, newStatus);
     }
@@ -2239,6 +2243,7 @@ public class BookingDAO extends BaseDAO {
     public boolean recordAutoCheckoutOnFullPayment(int bookingId, Integer actorStaffId) throws SQLException {
         Booking b = findBookingById(bookingId);
         if (b == null || b.getRemainingAmount().signum() > 0) return false;
+        if (countIncompleteChecklist(bookingId, false) > 0) return false;
         if (BookingStatus.ARRIVED.equalsIgnoreCase(b.getBookingStatus())) {
             try (Connection conn = DBContext.getConnection();
                  PreparedStatement ps = conn.prepareStatement("""
@@ -2250,9 +2255,6 @@ public class BookingDAO extends BaseDAO {
                 ps.setInt(1, bookingId);
                 ps.executeUpdate();
             }
-        }
-        if (countIncompleteChecklist(bookingId, false) > 0) return false;
-        if (BookingStatus.ARRIVED.equalsIgnoreCase(b.getBookingStatus())) {
             updateBookingStatus(bookingId, BookingStatus.COMPLETED, actorStaffId != null ? actorStaffId : 0);
         }
         return true;
@@ -2297,13 +2299,13 @@ public class BookingDAO extends BaseDAO {
     // ---------- Internal Transaction Helpers ----------
 
     // ---------- Ban trong theo GIO THAT (khong theo ca) ----------
-    // Phut trong ngay cua gio bat dau / ket thuc cua don b (tsb = ca cua don). Don qua nua dem -> ket thuc 24:00.
+    // Phut tu 00:00 cua b.booking_date; don qua nua dem -> 1440 + gio ket thuc sang hom sau.
     // Don cu chua co gio ket thuc -> mac dinh ngoi 2 tieng.
     public static final String B_START_MIN =
             "(DATEPART(HOUR, COALESCE(b.[start_time], tsb.[start_time])) * 60 + DATEPART(MINUTE, COALESCE(b.[start_time], tsb.[start_time])))";
     public static final String B_END_MIN =
             "(CASE WHEN b.[end_time] IS NULL THEN " + B_START_MIN + " + 120"
-            + " WHEN b.[end_time] <= COALESCE(b.[start_time], tsb.[start_time]) THEN 1440"
+            + " WHEN b.[end_time] <= COALESCE(b.[start_time], tsb.[start_time]) THEN 1440 + DATEPART(HOUR, b.[end_time]) * 60 + DATEPART(MINUTE, b.[end_time])"
             + " ELSE DATEPART(HOUR, b.[end_time]) * 60 + DATEPART(MINUTE, b.[end_time]) END)";
 
     /**
@@ -2352,18 +2354,56 @@ public class BookingDAO extends BaseDAO {
             String tableNo = (String) row[2];
             BigDecimal rem = (BigDecimal) row[3];
             try {
+                if (rem.signum() > 0) {
+                    boolean alertNeeded = DBContext.executeInTransaction(conn -> {
+                        try (PreparedStatement chk = conn.prepareStatement(
+                                "SELECT 1 FROM [event_progress_logs] WHERE [booking_id] = ? AND [status_step] = N'OVERSTAY_UNPAID_ALERT'")) {
+                            chk.setInt(1, bid);
+                            try (ResultSet rs = chk.executeQuery()) {
+                                if (rs.next()) return false;
+                            }
+                        }
+                        try (PreparedStatement ins = conn.prepareStatement(
+                                "INSERT INTO [event_progress_logs] ([booking_id], [status_step], [note], [logged_at]) VALUES (?, N'OVERSTAY_UNPAID_ALERT', ?, SYSDATETIME())")) {
+                            ins.setInt(1, bid);
+                            ins.setNString(2, "Hết giờ quy định nhưng còn "
+                                    + String.format("%,d", rem.longValue()).replace(',', '.') + " đ chưa thu — chờ thu tiền để hoàn tất.");
+                            ins.executeUpdate();
+                        }
+                        return true;
+                    });
+                    if (alertNeeded) {
+                        StaffNotificationDAO.notifyQuietly(bid, tableNo, "AUTO_RELEASE",
+                                "Bàn " + tableNo + " hết giờ · CHƯA THANH TOÁN",
+                                "Đơn " + code + " đã hết giờ ngồi nhưng vẫn còn "
+                                        + String.format("%,d", rem.longValue()).replace(',', '.')
+                                        + " đ chưa thu. Vui lòng thu tiền trước khi hoàn tất.",
+                                "/bookings/detail?id=" + bid);
+                    }
+                    continue;
+                }
                 boolean ok = DBContext.executeInTransaction(conn -> {
                     try (PreparedStatement ps = conn.prepareStatement("""
-                            UPDATE [bookings]
-                            SET [booking_status] = 'COMPLETED',
-                                [checked_out_at] = COALESCE([checked_out_at], SYSDATETIME()),
-                                [end_time] = CAST(COALESCE([checked_out_at], SYSDATETIME()) AS TIME)
-                            WHERE [booking_id] = ? AND [booking_status] = 'ARRIVED'
+                            UPDATE b
+                            SET b.[booking_status] = 'COMPLETED',
+                                b.[checked_out_at] = COALESCE(b.[checked_out_at], SYSDATETIME()),
+                                b.[end_time] = CAST(COALESCE(b.[checked_out_at], SYSDATETIME()) AS TIME)
+                            FROM [bookings] b
+                            WHERE b.[booking_id] = ? AND b.[booking_status] = 'ARRIVED'
+                              AND NOT EXISTS (
+                                    SELECT 1 FROM [booking_bill_summaries] s
+                                    WHERE s.[booking_id] = b.[booking_id] AND s.[remaining_amount] > 0
+                              )
                             """)) {
                         ps.setInt(1, bid);
                         if (ps.executeUpdate() == 0) return false;
                     }
                     markBookingTablesCleaning(conn, bid);
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE [event_staff_assignments] SET [completed_at] = SYSDATETIME() WHERE [booking_id] = ? AND [completed_at] IS NULL")) {
+                        ps.setInt(1, bid);
+                        ps.executeUpdate();
+                    }
                     try (PreparedStatement ps = conn.prepareStatement(
                             "INSERT INTO [event_progress_logs] ([booking_id], [status_step], [note], [logged_at]) "
                                     + "VALUES (?, N'STATUS_COMPLETED', N'Tự động giải phóng bàn và chuyển dọn dẹp khi hết giờ quy định', SYSDATETIME())")) {
@@ -2374,12 +2414,7 @@ public class BookingDAO extends BaseDAO {
                 });
                 if (ok) {
                     released++;
-                    if (rem.signum() > 0) {
-                        StaffNotificationDAO.notifyQuietly(bid, tableNo, "AUTO_RELEASE",
-                                "Bàn " + tableNo + " hết giờ · đã tự giải phóng",
-                                "Đơn " + code + " đã hết giờ quy định, bàn chuyển sang dọn dẹp (còn "
-                                        + String.format("%,d", rem.longValue()).replace(',', '.') + " đ chưa thu).", null);
-                    }
+                    afterStatusChanged(bid, BookingStatus.COMPLETED);
                 }
             } catch (SQLException ex) {
                 // bo qua tung don loi de khong chan cac don khac, nhung ghi log de con biet
@@ -2432,19 +2467,23 @@ public class BookingDAO extends BaseDAO {
      */
     public static String activeOverlapSql(String tableExpr) {
         int buf = bufferMinutes();
-        return "EXISTS (SELECT 1 FROM [bookings] b LEFT JOIN [time_slots] tsb ON tsb.[slot_id] = b.[slot_id]"
-                + " WHERE b.[booking_date] = ? AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')"
+        return "EXISTS (SELECT 1 FROM [bookings] b"
+                + " CROSS APPLY (SELECT CONVERT(DATE, ?) AS td) p"
+                + " LEFT JOIN [time_slots] tsb ON tsb.[slot_id] = b.[slot_id]"
+                + " WHERE b.[booking_date] BETWEEN DATEADD(DAY, -1, p.td) AND DATEADD(DAY, 1, p.td)"
+                + " AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')"
                 + " AND (b.[table_id] = " + tableExpr
                 + " OR EXISTS (SELECT 1 FROM [booking_extra_tables] x WHERE x.[booking_id] = b.[booking_id] AND x.[table_id] = " + tableExpr + "))"
-                + " AND " + B_START_MIN + " < ? + " + buf + " AND " + B_END_MIN + " + " + buf + " > ?)";
+                + " AND (" + B_START_MIN + " + DATEDIFF(DAY, p.td, b.[booking_date]) * 1440) < ? + " + buf
+                + " AND (" + B_END_MIN + " + DATEDIFF(DAY, p.td, b.[booking_date]) * 1440) + " + buf + " > ?)";
     }
 
-    /** Phut trong ngay; gio ket thuc qua nua dem / truoc gio bat dau -> 1440 (het ngay). */
+    /** Phut tu 00:00 ngay bat dau; gio ket thuc qua nua dem -> cong them 1440 phut sang hom sau. */
     public static int[] windowMinutes(LocalTime start, LocalTime end) {
         int s = start.getHour() * 60 + start.getMinute();
         int e = end == null ? s + 120 : end.getHour() * 60 + end.getMinute();
-        if (end != null && !end.isAfter(start)) e = 1440;
-        return new int[]{s, Math.min(e, 1440)};
+        if (end != null && !end.isAfter(start)) e += 1440;
+        return new int[]{s, e};
     }
 
     /** Khoang gio cua ca (dung khi chua biet gio den cu the). */
@@ -2548,12 +2587,15 @@ public class BookingDAO extends BaseDAO {
             String sql = """
                     SELECT TOP 1 b.[booking_code], COALESCE(b.[start_time], tsb.[start_time]) AS s, b.[end_time] AS e
                     FROM [bookings] b
+                    CROSS APPLY (SELECT CONVERT(DATE, ?) AS td) p
                     LEFT JOIN [time_slots] tsb ON tsb.[slot_id] = b.[slot_id]
-                    WHERE b.[booking_date] = ? AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
+                    WHERE b.[booking_date] BETWEEN DATEADD(DAY, -1, p.td) AND DATEADD(DAY, 1, p.td)
+                      AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
                       AND b.[booking_id] <> ?
                       AND (b.[table_id] = ? OR EXISTS (SELECT 1 FROM [booking_extra_tables] x
                                                         WHERE x.[booking_id] = b.[booking_id] AND x.[table_id] = ?))
-                      AND """ + " " + B_START_MIN + " < ? + " + buf + " AND " + B_END_MIN + " + " + buf + " > ?";
+                      AND (""" + B_START_MIN + " + DATEDIFF(DAY, p.td, b.[booking_date]) * 1440) < ? + " + buf
+                    + " AND (" + B_END_MIN + " + DATEDIFF(DAY, p.td, b.[booking_date]) * 1440) + " + buf + " > ?";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setDate(1, Date.valueOf(bookingDate));
                 ps.setInt(2, excludeBookingId);

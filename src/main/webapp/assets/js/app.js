@@ -830,6 +830,13 @@ const App = (() => {
         } catch (err) {}
     }, true);
 
+    document.addEventListener('submit', function (e) {
+        const f = e.target;
+        if (f && f.classList && f.classList.contains('logout-form')) {
+            try { Object.keys(sessionStorage).forEach(k => { if (k.indexOf('bk_') === 0) sessionStorage.removeItem(k); }); } catch (err) {}
+        }
+    });
+
     document.addEventListener('click', function (e) {
         const logoutLink = e.target && e.target.closest ? e.target.closest('a[href*="/auth/logout"]') : null;
         if (logoutLink) {

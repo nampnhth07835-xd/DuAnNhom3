@@ -103,28 +103,54 @@ public class EventOperationsService {
         }
         try {
             dao.assignStaff(bookingId, staffId, role, actorStaffId);
+            String roleLabel = "EVENT_LEAD".equals(role) ? "Phụ trách chính" : "Nhân viên hỗ trợ";
+            com.romanticdining.dao.StaffNotificationDAO.notifyStaffQuietly(
+                    staffId,
+                    bookingId,
+                    booking.getTableNumber(),
+                    com.romanticdining.dao.StaffNotificationDAO.TYPE_STAFF_TASK,
+                    "Bạn được phân công · Đơn " + booking.getBookingCode(),
+                    "Vai trò: " + roleLabel + " · Bàn " + booking.getTableNumber()
+                            + (booking.getBookingDate() != null ? " · " + booking.getBookingDate() : ""),
+                    "/events/detail?id=" + bookingId);
         } catch (IllegalArgumentException ex) {
             throw new BusinessException(ex.getMessage());
         }
     }
 
     public void removeAssignment(int assignmentId, int actorStaffId) throws SQLException {
-        dao.removeAssignment(assignmentId, actorStaffId);
+        try {
+            dao.removeAssignment(assignmentId, actorStaffId);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ex.getMessage());
+        }
     }
 
     public void addChecklistItem(int bookingId, String itemName, int actorStaffId) throws SQLException {
         if (ValidationUtil.isBlank(itemName)) {
             throw new BusinessException("Tên hạng mục kiểm tra không được để trống.");
         }
-        dao.addChecklistItem(bookingId, itemName.trim(), actorStaffId);
+        try {
+            dao.addChecklistItem(bookingId, itemName.trim(), actorStaffId);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ex.getMessage());
+        }
     }
 
     public void toggleChecklistItem(int checklistId, boolean completed, int actorStaffId) throws SQLException {
-        dao.toggleChecklistItem(checklistId, completed, actorStaffId);
+        try {
+            dao.toggleChecklistItem(checklistId, completed, actorStaffId);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ex.getMessage());
+        }
     }
 
     public void deleteChecklistItem(int checklistId, int actorStaffId) throws SQLException {
-        dao.deleteChecklistItem(checklistId, actorStaffId);
+        try {
+            dao.deleteChecklistItem(checklistId, actorStaffId);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ex.getMessage());
+        }
     }
 
     public void recordProofPhoto(int bookingId, String photoUrl, boolean sendToCustomer, int actorStaffId)

@@ -66,13 +66,14 @@ public class LiveSyncServlet extends HttpServlet {
         }
         try {
             StaffNotificationDAO dao = new StaffNotificationDAO();
+            Integer opsUserId = resolveOpsUserId(req);
             if ("1".equals(req.getParameter("all"))) {
-                dao.markAllRead();
+                dao.markAllRead(opsUserId);
             } else {
                 String id = req.getParameter("id");
                 if (id != null && id.matches("\\d{1,9}")) dao.markRead(Integer.parseInt(id));
             }
-            JsonResponseUtil.sendSuccess(resp, Map.of("unread", dao.countUnread()));
+            JsonResponseUtil.sendSuccess(resp, Map.of("unread", dao.countUnread(opsUserId)));
         } catch (Exception ex) {
             LOGGER.warn("Mark notification read failed: {}", ex.getMessage());
             JsonResponseUtil.sendError(resp, HttpServletResponse.SC_SERVICE_UNAVAILABLE, "Không cập nhật được thông báo.");
@@ -85,13 +86,21 @@ public class LiveSyncServlet extends HttpServlet {
         return (admin != null && admin.isActive()) || (staff != null && staff.isActive());
     }
 
+    private static Integer resolveOpsUserId(HttpServletRequest req) {
+        boolean staffPortal = !"admin".equals(req.getParameter("portal")) || SessionKeys.getAdminUser(req) == null;
+        User u = staffPortal ? SessionKeys.getStaffUser(req) : SessionKeys.getAdminUser(req);
+        if (u == null) u = SessionKeys.getAdminUser(req) != null ? SessionKeys.getAdminUser(req) : SessionKeys.getStaffUser(req);
+        return u != null && u.isActive() ? u.getUserId() : null;
+    }
+
     private static Map<String, Object> notifications(HttpServletRequest req) throws Exception {
         boolean staffPortal = !"admin".equals(req.getParameter("portal")) || SessionKeys.getAdminUser(req) == null;
+        Integer opsUserId = resolveOpsUserId(req);
         String ctx = req.getContextPath();
         String base = ctx + (staffPortal ? "/staff" : "/admin");
         String detail = ctx + (staffPortal ? "/staff/bookings/detail" : "/admin/checkin/detail");
         StaffNotificationDAO dao = new StaffNotificationDAO();
-        List<Map<String, Object>> items = dao.findLatest(15);
+        List<Map<String, Object>> items = dao.findLatest(15, opsUserId);
         for (Map<String, Object> m : items) {
             String link = (String) m.get("linkPath");
             Object bid = m.get("bookingId");
@@ -108,7 +117,7 @@ public class LiveSyncServlet extends HttpServlet {
             m.remove("linkPath");
         }
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("unread", dao.countUnread());
+        data.put("unread", dao.countUnread(opsUserId));
         data.put("items", items);
         data.put("chatUnread", com.romanticdining.dao.ChatDAO.countStaffUnreadQuietly());
         return data;

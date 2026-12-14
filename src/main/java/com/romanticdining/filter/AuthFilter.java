@@ -15,8 +15,11 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Set;
@@ -43,6 +46,11 @@ public class AuthFilter implements Filter {
         }
 
         ensureCsrfToken(req);
+
+        if (isStateChangingMethod(req.getMethod()) && !passesCsrfCheck(req, path)) {
+            handleForbidden(req, resp, "Phiên làm việc hoặc mã bảo mật không hợp lệ. Vui lòng tải lại trang và thử lại.");
+            return;
+        }
 
         // Tai khoan vua bi khoa / vua doi mat khau o noi khac -> dang xuat ngay cong tuong ung (kiem tra DB, cache 5 giay)
         String kickedMessage = enforceActiveAccounts(req, SessionKeys.resolvePortal(path));
@@ -279,6 +287,76 @@ public class AuthFilter implements Filter {
             byte[] bytes = new byte[24];
             SECURE_RANDOM.nextBytes(bytes);
             session.setAttribute(SessionKeys.CSRF_TOKEN, Base64.getUrlEncoder().withoutPadding().encodeToString(bytes));
+        }
+    }
+
+    private static boolean isStateChangingMethod(String method) {
+        if (method == null) return false;
+        return "POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method)
+                || "DELETE".equalsIgnoreCase(method) || "PATCH".equalsIgnoreCase(method);
+    }
+
+    private static boolean isPreAuthForm(String path) {
+        return "/auth/login".equals(path) || "/auth/register".equals(path) || "/auth/forgot-password".equals(path)
+                || "/admin/login".equals(path) || "/staff/login".equals(path);
+    }
+
+    private boolean passesCsrfCheck(HttpServletRequest req, String path) {
+        HttpSession session = req.getSession(false);
+        String expected = session != null ? (String) session.getAttribute(SessionKeys.CSRF_TOKEN) : null;
+        String provided = extractCsrfToken(req);
+        if (expected != null && provided != null
+                && MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), provided.getBytes(StandardCharsets.UTF_8))) {
+            return true;
+        }
+        // Form dang nhap / dang ky cong khai: neu phien cu het han (hoac chua co cookie), cho phep neu dung cung nguon (Origin/Referer)
+        if (isPreAuthForm(path) && isSameOriginHeader(req)) {
+            return true;
+        }
+        // Cac route can dang nhap nhung het phien -> de bo loc auth phia duoi chuyen ve trang dang nhap thay vi bao 403
+        User portalUser = SessionKeys.resolvePortalUser(req);
+        if ((portalUser == null || !portalUser.isActive())
+                && (path.equals("/admin") || path.startsWith("/admin/")
+                    || path.equals("/staff") || path.startsWith("/staff/")
+                    || requiresCustomerLogin(path))) {
+            return true;
+        }
+        return false;
+    }
+
+    private static String extractCsrfToken(HttpServletRequest req) {
+        String header = req.getHeader("X-CSRF-Token");
+        if (header != null && !header.isBlank()) return header.trim();
+        String ct = req.getContentType();
+        if (ct != null && ct.toLowerCase().startsWith("multipart/form-data")) {
+            return queryParam(req.getQueryString(), "_csrf");
+        }
+        String param = req.getParameter("_csrf");
+        if (param != null && !param.isBlank()) return param.trim();
+        return queryParam(req.getQueryString(), "_csrf");
+    }
+
+    private static String queryParam(String qs, String name) {
+        if (qs == null || qs.isEmpty()) return null;
+        for (String pair : qs.split("&")) {
+            int eq = pair.indexOf('=');
+            if (eq > 0 && name.equals(pair.substring(0, eq))) {
+                return URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8);
+            }
+        }
+        return null;
+    }
+
+    private static boolean isSameOriginHeader(HttpServletRequest req) {
+        String origin = req.getHeader("Origin");
+        String ref = req.getHeader("Referer");
+        String candidate = (origin != null && !origin.isBlank() && !"null".equalsIgnoreCase(origin)) ? origin : ref;
+        if (candidate == null || candidate.isBlank()) return false;
+        try {
+            URI u = URI.create(candidate);
+            return u.getHost() != null && u.getHost().equalsIgnoreCase(req.getServerName());
+        } catch (Exception ex) {
+            return false;
         }
     }
 }

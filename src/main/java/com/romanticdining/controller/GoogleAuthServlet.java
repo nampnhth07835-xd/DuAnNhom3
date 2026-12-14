@@ -133,8 +133,18 @@ public class GoogleAuthServlet extends BaseServlet {
             }
 
             JsonObject profile = JsonParser.parseString(userInfoResp.body()).getAsJsonObject();
-            String email = profile.has("email") ? profile.get("email").getAsString() : null;
-            String name = profile.has("name") ? profile.get("name").getAsString() : null;
+            boolean emailVerified = (profile.has("email_verified") && !profile.get("email_verified").isJsonNull()
+                    && profile.get("email_verified").getAsBoolean())
+                    || (profile.has("verified_email") && !profile.get("verified_email").isJsonNull()
+                    && profile.get("verified_email").getAsBoolean());
+            String email = profile.has("email") && !profile.get("email").isJsonNull()
+                    ? profile.get("email").getAsString() : null;
+            String name = profile.has("name") && !profile.get("name").isJsonNull()
+                    ? profile.get("name").getAsString() : null;
+            if (!emailVerified || ValidationUtil.isBlank(email)) {
+                redirectError(req, resp, "/auth/login", "Tài khoản Google chưa xác minh địa chỉ email.");
+                return;
+            }
 
             User user = authService.loginOrRegisterWithGoogle(email, name);
             SessionKeys.setCustomerSession(req, user);

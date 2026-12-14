@@ -199,6 +199,8 @@ public final class SchemaUpgrader {
             """,
             // Duong dan rieng cho thong bao khong gan voi don (VD: tin nhan chat -> /chat?c=..)
             "IF COL_LENGTH('dbo.staff_notifications', 'link_path') IS NULL ALTER TABLE dbo.[staff_notifications] ADD [link_path] NVARCHAR(300) NULL",
+            // Thong bao gui rieng cho 1 nhan su cu the (VD: phan cong su kien); NULL = thong bao chung toan quan
+            "IF COL_LENGTH('dbo.staff_notifications', 'target_staff_id') IS NULL ALTER TABLE dbo.[staff_notifications] ADD [target_staff_id] INT NULL",
             // Kho voucher khach tu nhap ma luu ve tai khoan
             """
             IF OBJECT_ID('dbo.user_claimed_vouchers', 'U') IS NULL

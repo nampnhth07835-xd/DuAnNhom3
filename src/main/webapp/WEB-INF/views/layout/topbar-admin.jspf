@@ -38,7 +38,11 @@
                         <span><c:out value="${currentUser.staffRoleName}"/></span>
                     </div>
                     </a>
-                    <a href="${ctx}${portal == 'staff' ? '/staff/logout' : '/admin/logout'}" class="topbar-logout" title="Đăng xuất"><i class="fa-solid fa-right-from-bracket"></i></a>
+                    <form method="post" action="${ctx}${portal == 'staff' ? '/staff/logout' : '/admin/logout'}" class="logout-form" data-no-soft="1" style="margin: 0; display: inline-flex;">
+                        <button type="submit" class="topbar-logout" title="Đăng xuất" style="border: none; border-left: 1px solid #F1E8E3; background: transparent; cursor: pointer;">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                        </button>
+                    </form>
                 </div>
             </c:if>
         </div>

@@ -140,9 +140,11 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
         <a href="${ctx}/staff/checkin" class="sidebar-link sidebar-foot-link" title="Mở trang nhân viên">
             <i class="fa-solid fa-bell-concierge"></i> Trang nhân viên
         </a>
-        <a href="${ctx}/admin/logout" class="sidebar-logout" title="Đăng xuất Quản lý">
-            <i class="fa-solid fa-right-from-bracket"></i>
-        </a>
+        <form method="post" action="${ctx}/admin/logout" class="logout-form" data-no-soft="1" style="margin: 0; display: inline-flex;">
+            <button type="submit" class="sidebar-logout" title="Đăng xuất Quản lý" style="border: none; background: transparent; cursor: pointer; font: inherit;">
+                <i class="fa-solid fa-right-from-bracket"></i>
+            </button>
+        </form>
     </div>
 </aside>
 <script>

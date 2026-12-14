@@ -37,6 +37,7 @@ public final class ScheduledJobsManager {
     private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
 
     private static ScheduledExecutorService executor;
+    private static ScheduledExecutorService emailExecutor;
 
     private static volatile String analyticsLastRun = "Chưa chạy";
     private static volatile String analyticsLastStatus = "Sẵn sàng (Chu kỳ: mỗi 6 giờ)";
@@ -49,8 +50,14 @@ public final class ScheduledJobsManager {
 
     public static void start() {
         if (!RUNNING.compareAndSet(false, true)) return;
-        executor = Executors.newScheduledThreadPool(2, r -> {
-            Thread t = new Thread(r, "romantic-dining-scheduler");
+        executor = Executors.newScheduledThreadPool(3, r -> {
+            Thread t = new Thread(r, "romantic-dining-ops-scheduler");
+            t.setDaemon(true);
+            return t;
+        });
+        // Tach rieng pool gui email (SMTP co the cho timeout 15s/nguoi) de khong lam nghen job huy don 30s / giai phong ban
+        emailExecutor = Executors.newScheduledThreadPool(2, r -> {
+            Thread t = new Thread(r, "romantic-dining-mail-scheduler");
             t.setDaemon(true);
             return t;
         });
@@ -61,8 +68,8 @@ public final class ScheduledJobsManager {
         // 2. R208: Combo promo expiry & affected stock scan (initial delay 45s, then every 1 hour)
         executor.scheduleAtFixedRate(() -> runComboMaintenanceJob(null), 45, 3600, TimeUnit.SECONDS);
 
-        // 3. R280: Periodic email revenue report to ADMIN (initial delay 90s, then every 24 hours)
-        executor.scheduleAtFixedRate(() -> runPeriodicEmailReportJob(null, "SCHEDULED_AUTO"), 90, 24 * 3600, TimeUnit.SECONDS);
+        // 3. R280: Periodic email revenue report to ADMIN (initial delay 90s, then every 24 hours) - chay tren emailExecutor
+        emailExecutor.scheduleAtFixedRate(() -> runPeriodicEmailReportJob(null, "SCHEDULED_AUTO"), 90, 24 * 3600, TimeUnit.SECONDS);
 
         // 4. Tu huy don qua han chuyen khoan tien coc (10 phut) va tra ban ve trang thai trong (moi 30 giay)
         executor.scheduleAtFixedRate(ScheduledJobsManager::runExpireUnpaidBookingsJob, 20, 30, TimeUnit.SECONDS);
@@ -71,10 +78,10 @@ public final class ScheduledJobsManager {
         // Don khach khong den (qua gio hen) tu huy, giu coc, tra ban: moi 5 phut
         executor.scheduleAtFixedRate(ScheduledJobsManager::runNoShowJob, 75, 300, TimeUnit.SECONDS);
 
-        // 5. Email nhac lich truoc gio hen (tham so remind_before_minutes, 0 = tat): quet moi 10 phut
-        executor.scheduleAtFixedRate(ScheduledJobsManager::runBookingReminderJob, 60, 600, TimeUnit.SECONDS);
+        // 5. Email nhac lich truoc gio hen (tham so remind_before_minutes, 0 = tat): quet moi 10 phut - chay tren emailExecutor
+        emailExecutor.scheduleAtFixedRate(ScheduledJobsManager::runBookingReminderJob, 60, 600, TimeUnit.SECONDS);
 
-        LOGGER.info("ScheduledJobsManager started with 6 background jobs.");
+        LOGGER.info("ScheduledJobsManager started with isolated ops (3 threads) and mail (2 threads) pools.");
     }
 
     public static void runAutoReleaseExpiredStaysJob() {
@@ -114,8 +121,15 @@ public final class ScheduledJobsManager {
     }
 
     public static void stop() {
-        if (RUNNING.compareAndSet(true, false) && executor != null) {
-            executor.shutdownNow();
+        if (RUNNING.compareAndSet(true, false)) {
+            if (executor != null) {
+                executor.shutdownNow();
+                executor = null;
+            }
+            if (emailExecutor != null) {
+                emailExecutor.shutdownNow();
+                emailExecutor = null;
+            }
             LOGGER.info("ScheduledJobsManager shut down cleanly.");
         }
     }

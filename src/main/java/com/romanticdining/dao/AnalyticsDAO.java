@@ -88,6 +88,7 @@ public class AnalyticsDAO extends BaseDAO {
                        COUNT(*) AS total_bookings,
                        SUM(CASE WHEN b.[booking_status] = 'COMPLETED' THEN 1 ELSE 0 END) AS completed_bookings,
                        SUM(CASE WHEN b.[booking_status] = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled_bookings,
+                       SUM(CASE WHEN b.[booking_status] = 'CANCELLED' AND b.[cancel_type] = 'NO_SHOW' THEN 1 ELSE 0 END) AS no_show_bookings,
                        SUM(CASE WHEN ra.[privacy_level] = 'EXCLUSIVE_PRIVATE' THEN 1 ELSE 0 END) AS private_room_bookings,
                        ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN bs.[decor_cost] ELSE 0 END), 0) AS total_decor_revenue,
                        ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN (bs.[cake_cost] + bs.[gift_cost]) ELSE 0 END), 0) AS total_cake_gift_revenue,
@@ -128,7 +129,7 @@ public class AnalyticsDAO extends BaseDAO {
                     d.setTotalBookings(rs.getInt("total_bookings"));
                     d.setCompletedBookings(rs.getInt("completed_bookings"));
                     d.setCancelledBookings(rs.getInt("cancelled_bookings"));
-                    d.setNoShowBookings(0);
+                    d.setNoShowBookings(rs.getInt("no_show_bookings"));
                     d.setPrivateRoomBookings(rs.getInt("private_room_bookings"));
                     d.setTotalDecorRevenue(getBigDecimalOrZero(rs, "total_decor_revenue"));
                     d.setTotalCakeGiftRevenue(getBigDecimalOrZero(rs, "total_cake_gift_revenue"));
@@ -327,7 +328,7 @@ public class AnalyticsDAO extends BaseDAO {
                        SUM(CASE WHEN b.[booking_status] = 'COMPLETED' THEN 1 ELSE 0 END) AS completed_count,
                        SUM(CASE WHEN b.[booking_status] = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled_count
                 FROM [restaurants] r
-                LEFT JOIN [bookings] b ON r.[restaurant_id] = b.[restaurant_id]
+                LEFT JOIN [bookings] b ON r.[restaurant_id] = b.[restaurant_id] AND b.[merged_into_booking_id] IS NULL
                 """);
         List<Object> params = new ArrayList<>();
         if (fromDate != null) {
@@ -448,7 +449,7 @@ public class AnalyticsDAO extends BaseDAO {
                        ISNULL(AVG(CAST(br.[decor_rating] AS FLOAT)), 0) AS avg_decor,
                        ISNULL(AVG(CAST(br.[privacy_rating] AS FLOAT)), 0) AS avg_privacy
                 FROM [restaurants] r
-                LEFT JOIN [bookings] b ON r.[restaurant_id] = b.[restaurant_id]
+                LEFT JOIN [bookings] b ON r.[restaurant_id] = b.[restaurant_id] AND b.[merged_into_booking_id] IS NULL
                 LEFT JOIN [booking_reviews] br ON b.[booking_id] = br.[booking_id]
                 WHERE 1=1
                 """);
@@ -488,14 +489,23 @@ public class AnalyticsDAO extends BaseDAO {
         StringBuilder sql = new StringBuilder("""
                 SELECT TOP (?)
                        r.[restaurant_name], c.[combo_name], m.[item_name],
-                       COUNT(o.[menu_order_id]) AS so_luot_dat,
-                       ISNULL(SUM(o.[total_menu_price]), 0) AS tong_doanh_thu
+                       COUNT(DISTINCT o.[menu_order_id]) AS so_luot_dat,
+                       ISNULL(SUM(
+                           CASE WHEN d.[item_source] = 'EXTRA_ITEM'
+                                THEN CAST(d.[quantity] * d.[unit_price] AS DECIMAL(18,2))
+                                ELSE CAST(o.[total_menu_price] AS DECIMAL(18,2)) /
+                                     NULLIF((SELECT COUNT(*) FROM [booking_menu_item_details] d2 WHERE d2.[menu_order_id] = o.[menu_order_id]), 0)
+                           END
+                       ), 0) AS tong_doanh_thu
                 FROM [booking_menu_orders] o
                 INNER JOIN [couple_combos] c ON o.[combo_id] = c.[combo_id]
                 INNER JOIN [restaurants] r ON c.[restaurant_id] = r.[restaurant_id]
+                INNER JOIN [booking_service_links] bsl ON o.[menu_order_id] = bsl.[menu_order_id]
+                INNER JOIN [bookings] b ON bsl.[booking_id] = b.[booking_id]
                 INNER JOIN [booking_menu_item_details] d ON o.[menu_order_id] = d.[menu_order_id]
                 INNER JOIN [menu_items] m ON d.[item_id] = m.[item_id]
-                WHERE 1=1
+                WHERE b.[booking_status] <> 'CANCELLED'
+                  AND b.[merged_into_booking_id] IS NULL
                 """);
         List<Object> params = new ArrayList<>();
         params.add(limit);
@@ -538,7 +548,11 @@ public class AnalyticsDAO extends BaseDAO {
                 INNER JOIN [menu_items] m ON d.[item_id] = m.[item_id]
                 INNER JOIN [restaurants] r ON m.[restaurant_id] = r.[restaurant_id]
                 INNER JOIN [booking_menu_orders] o ON d.[menu_order_id] = o.[menu_order_id]
+                INNER JOIN [booking_service_links] bsl ON o.[menu_order_id] = bsl.[menu_order_id]
+                INNER JOIN [bookings] b ON bsl.[booking_id] = b.[booking_id]
                 WHERE d.[item_source] = 'EXTRA_ITEM'
+                  AND b.[booking_status] <> 'CANCELLED'
+                  AND b.[merged_into_booking_id] IS NULL
                 """);
         List<Object> params = new ArrayList<>();
         params.add(limit);
@@ -713,8 +727,9 @@ public class AnalyticsDAO extends BaseDAO {
 
     public List<Map<String, Object>> findTopThemesLive(Integer restaurantId, int limit) throws SQLException {
         StringBuilder sql = new StringBuilder("""
-                SELECT TOP (?) rt.[theme_name], rt.[theme_code], COUNT(bdr.[decor_request_id]) AS usage_count,
-                       ISNULL(SUM(bs.[decor_cost]), 0) AS revenue
+                SELECT TOP (?) rt.[theme_name], rt.[theme_code],
+                       COUNT(DISTINCT CASE WHEN b.[booking_status] <> 'CANCELLED' AND b.[merged_into_booking_id] IS NULL THEN b.[booking_id] END) AS usage_count,
+                       ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' AND b.[merged_into_booking_id] IS NULL THEN bs.[decor_cost] ELSE 0 END), 0) AS revenue
                 FROM [romantic_themes] rt
                 LEFT JOIN [booking_decor_requests] bdr ON rt.[theme_id] = bdr.[theme_id]
                 LEFT JOIN [booking_service_links] bsl ON bdr.[decor_request_id] = bsl.[decor_request_id]
@@ -755,11 +770,13 @@ public class AnalyticsDAO extends BaseDAO {
     public List<Map<String, Object>> findTopCombosLive(Integer restaurantId, int limit) throws SQLException {
         StringBuilder sql = new StringBuilder("""
                 SELECT TOP (?) cc.[combo_name], cc.[combo_type], r.[restaurant_name],
-                       COUNT(bmo.[menu_order_id]) AS usage_count,
-                       ISNULL(SUM(bmo.[total_menu_price]), 0) AS revenue
+                       COUNT(DISTINCT CASE WHEN b.[booking_status] <> 'CANCELLED' AND b.[merged_into_booking_id] IS NULL THEN bmo.[menu_order_id] END) AS usage_count,
+                       ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' AND b.[merged_into_booking_id] IS NULL THEN bmo.[total_menu_price] ELSE 0 END), 0) AS revenue
                 FROM [couple_combos] cc
                 INNER JOIN [restaurants] r ON cc.[restaurant_id] = r.[restaurant_id]
                 LEFT JOIN [booking_menu_orders] bmo ON cc.[combo_id] = bmo.[combo_id]
+                LEFT JOIN [booking_service_links] bsl ON bmo.[menu_order_id] = bsl.[menu_order_id]
+                LEFT JOIN [bookings] b ON bsl.[booking_id] = b.[booking_id]
                 WHERE 1=1
                 """);
         List<Object> params = new ArrayList<>();
@@ -1098,15 +1115,15 @@ public class AnalyticsDAO extends BaseDAO {
         boolean scoped = restaurantId != null && restaurantId > 0;
         String sql = scoped ? """
                 SELECT
-                    (SELECT COUNT(*) FROM [bookings] WHERE [restaurant_id] = ?) AS total_bookings,
-                    (SELECT COUNT(*) FROM [bookings] WHERE [restaurant_id] = ? AND [booking_status] = 'COMPLETED') AS completed_bookings,
-                    (SELECT COUNT(*) FROM [bookings] WHERE [restaurant_id] = ? AND [booking_status] = 'CANCELLED') AS cancelled_bookings,
+                    (SELECT COUNT(*) FROM [bookings] WHERE [restaurant_id] = ? AND [merged_into_booking_id] IS NULL) AS total_bookings,
+                    (SELECT COUNT(*) FROM [bookings] WHERE [restaurant_id] = ? AND [merged_into_booking_id] IS NULL AND [booking_status] = 'COMPLETED') AS completed_bookings,
+                    (SELECT COUNT(*) FROM [bookings] WHERE [restaurant_id] = ? AND [merged_into_booking_id] IS NULL AND [booking_status] = 'CANCELLED') AS cancelled_bookings,
                     (SELECT ISNULL(SUM([total_amount]), 0) FROM [booking_bill_summaries] bs
                      INNER JOIN [bookings] b ON bs.[booking_id] = b.[booking_id]
-                     WHERE b.[restaurant_id] = ? AND b.[booking_status] <> 'CANCELLED') AS gross_booked_revenue,
+                     WHERE b.[restaurant_id] = ? AND b.[merged_into_booking_id] IS NULL AND b.[booking_status] <> 'CANCELLED') AS gross_booked_revenue,
                     (SELECT ISNULL(AVG(bs.[total_amount]), 0) FROM [booking_bill_summaries] bs
                      INNER JOIN [bookings] b ON bs.[booking_id] = b.[booking_id]
-                     WHERE b.[restaurant_id] = ? AND b.[booking_status] <> 'CANCELLED') AS avg_spending_per_couple,
+                     WHERE b.[restaurant_id] = ? AND b.[merged_into_booking_id] IS NULL AND b.[booking_status] <> 'CANCELLED') AS avg_spending_per_couple,
                     (SELECT ISNULL(SUM(bp.[amount]), 0) FROM [booking_payments] bp
                      INNER JOIN [bookings] b ON bp.[booking_id] = b.[booking_id]
                      WHERE b.[restaurant_id] = ? AND bp.[payment_status] = 'PAID') AS collected_revenue,
@@ -1124,15 +1141,15 @@ public class AnalyticsDAO extends BaseDAO {
                      WHERE b.[restaurant_id] = ? AND cc.[status] IN ('OPEN', 'INVESTIGATING')) AS open_complaints
                 """ : """
                 SELECT
-                    (SELECT COUNT(*) FROM [bookings]) AS total_bookings,
-                    (SELECT COUNT(*) FROM [bookings] WHERE [booking_status] = 'COMPLETED') AS completed_bookings,
-                    (SELECT COUNT(*) FROM [bookings] WHERE [booking_status] = 'CANCELLED') AS cancelled_bookings,
+                    (SELECT COUNT(*) FROM [bookings] WHERE [merged_into_booking_id] IS NULL) AS total_bookings,
+                    (SELECT COUNT(*) FROM [bookings] WHERE [merged_into_booking_id] IS NULL AND [booking_status] = 'COMPLETED') AS completed_bookings,
+                    (SELECT COUNT(*) FROM [bookings] WHERE [merged_into_booking_id] IS NULL AND [booking_status] = 'CANCELLED') AS cancelled_bookings,
                     (SELECT ISNULL(SUM([total_amount]), 0) FROM [booking_bill_summaries] bs
                      INNER JOIN [bookings] b ON bs.[booking_id] = b.[booking_id]
-                     WHERE b.[booking_status] <> 'CANCELLED') AS gross_booked_revenue,
+                     WHERE b.[merged_into_booking_id] IS NULL AND b.[booking_status] <> 'CANCELLED') AS gross_booked_revenue,
                     (SELECT ISNULL(AVG(bs.[total_amount]), 0) FROM [booking_bill_summaries] bs
                      INNER JOIN [bookings] b ON bs.[booking_id] = b.[booking_id]
-                     WHERE b.[booking_status] <> 'CANCELLED') AS avg_spending_per_couple,
+                     WHERE b.[merged_into_booking_id] IS NULL AND b.[booking_status] <> 'CANCELLED') AS avg_spending_per_couple,
                     (SELECT ISNULL(SUM([amount]), 0) FROM [booking_payments] WHERE [payment_status] = 'PAID') AS collected_revenue,
                     (SELECT COUNT(*) FROM [booking_payments] WHERE [payment_status] = 'PAID') AS paid_tx_count,
                     (SELECT ISNULL(AVG(CAST([overall_rating] AS DECIMAL(10,2))), 0) FROM [booking_reviews]) AS avg_rating,
@@ -1185,7 +1202,7 @@ public class AnalyticsDAO extends BaseDAO {
                             COUNT(*) AS total_bookings,
                             SUM(CASE WHEN b.[booking_status] = 'COMPLETED' THEN 1 ELSE 0 END) AS completed_bookings,
                             SUM(CASE WHEN b.[booking_status] = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled_bookings,
-                            0 AS no_show_bookings,
+                            SUM(CASE WHEN b.[booking_status] = 'CANCELLED' AND b.[cancel_type] = 'NO_SHOW' THEN 1 ELSE 0 END) AS no_show_bookings,
                             SUM(CASE WHEN ra.[privacy_level] = 'EXCLUSIVE_PRIVATE' THEN 1 ELSE 0 END) AS private_room_bookings,
                             ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN bs.[decor_cost] ELSE 0 END), 0) AS total_decor_revenue,
                             ISNULL(SUM(CASE WHEN b.[booking_status] <> 'CANCELLED' THEN (bs.[cake_cost] + bs.[gift_cost]) ELSE 0 END), 0) AS total_cake_gift_revenue,
@@ -1209,6 +1226,7 @@ public class AnalyticsDAO extends BaseDAO {
                         tgt.[total_bookings] = src.[total_bookings],
                         tgt.[completed_bookings] = src.[completed_bookings],
                         tgt.[cancelled_bookings] = src.[cancelled_bookings],
+                        tgt.[no_show_bookings] = src.[no_show_bookings],
                         tgt.[private_room_bookings] = src.[private_room_bookings],
                         tgt.[total_decor_revenue] = src.[total_decor_revenue],
                         tgt.[total_cake_gift_revenue] = src.[total_cake_gift_revenue],
@@ -1318,7 +1336,10 @@ public class AnalyticsDAO extends BaseDAO {
                 FROM [bookings] b
                 INNER JOIN [booking_service_links] bsl ON b.[booking_id] = bsl.[booking_id]
                 INNER JOIN [booking_decor_requests] bdr ON bsl.[decor_request_id] = bdr.[decor_request_id]
-                WHERE FORMAT(b.[booking_date], 'yyyy-MM') = ? AND bdr.[theme_id] IS NOT NULL
+                WHERE FORMAT(b.[booking_date], 'yyyy-MM') = ?
+                  AND b.[booking_status] <> 'CANCELLED'
+                  AND b.[merged_into_booking_id] IS NULL
+                  AND bdr.[theme_id] IS NOT NULL
                 GROUP BY bdr.[theme_id]
                 ORDER BY COUNT(*) DESC
                 """;
@@ -1334,7 +1355,10 @@ public class AnalyticsDAO extends BaseDAO {
                 FROM [bookings] b
                 INNER JOIN [booking_service_links] bsl ON b.[booking_id] = bsl.[booking_id]
                 INNER JOIN [booking_menu_orders] bmo ON bsl.[menu_order_id] = bmo.[menu_order_id]
-                WHERE FORMAT(b.[booking_date], 'yyyy-MM') = ? AND bmo.[combo_id] IS NOT NULL
+                WHERE FORMAT(b.[booking_date], 'yyyy-MM') = ?
+                  AND b.[booking_status] <> 'CANCELLED'
+                  AND b.[merged_into_booking_id] IS NULL
+                  AND bmo.[combo_id] IS NOT NULL
                 GROUP BY bmo.[combo_id]
                 ORDER BY COUNT(*) DESC
                 """;
@@ -1351,7 +1375,10 @@ public class AnalyticsDAO extends BaseDAO {
                 INNER JOIN [booking_service_links] bsl ON b.[booking_id] = bsl.[booking_id]
                 INNER JOIN [booking_surprise_executions] bse ON bsl.[surprise_execution_id] = bse.[execution_id]
                 INNER JOIN [surprise_scripts] sc ON bse.[script_id] = sc.[script_id]
-                WHERE FORMAT(b.[booking_date], 'yyyy-MM') = ? AND sc.[script_type] = ?
+                WHERE FORMAT(b.[booking_date], 'yyyy-MM') = ?
+                  AND b.[booking_status] <> 'CANCELLED'
+                  AND b.[merged_into_booking_id] IS NULL
+                  AND sc.[script_type] = ?
                 """;
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, ym);
@@ -1368,7 +1395,9 @@ public class AnalyticsDAO extends BaseDAO {
                 LEFT JOIN [booking_decor_requests] bdr ON bsl.[decor_request_id] = bdr.[decor_request_id]
                 LEFT JOIN [romantic_themes] rt ON bdr.[theme_id] = rt.[theme_id]
                 WHERE FORMAT(b.[booking_date], 'yyyy-MM') = ?
-                  AND (rt.[theme_code] LIKE '%ANNIVERSARY%' OR b.[booking_status] <> 'CANCELLED')
+                  AND b.[booking_status] <> 'CANCELLED'
+                  AND b.[merged_into_booking_id] IS NULL
+                  AND (rt.[theme_code] LIKE '%ANNIVERSARY%' OR rt.[theme_category] = 'ANNIVERSARY')
                 """;
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, ym);

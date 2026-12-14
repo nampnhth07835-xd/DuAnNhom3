@@ -203,7 +203,12 @@ public class EventOperationsDAO extends BaseDAO {
                 INNER JOIN [tables] t ON b.[table_id] = t.[table_id]
                 LEFT JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
                 WHERE a.[staff_id] = ?
-                ORDER BY b.[booking_date] ASC, a.[assigned_at] DESC
+                  AND (b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
+                       OR b.[booking_date] >= CAST(GETDATE() AS DATE))
+                ORDER BY CASE WHEN a.[completed_at] IS NULL AND b.[booking_status] IN ('CONFIRMED', 'ARRIVED') THEN 0
+                              WHEN a.[completed_at] IS NULL AND b.[booking_status] = 'PENDING' THEN 1
+                              ELSE 2 END ASC,
+                         b.[booking_date] ASC, a.[assigned_at] DESC
                 """;
         List<EventStaffAssignment> list = new ArrayList<>();
         try (Connection conn = DBContext.getConnection();
@@ -273,6 +278,15 @@ public class EventOperationsDAO extends BaseDAO {
 
     public void removeAssignment(int assignmentId, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
+            Integer bookingId = null;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [booking_id] FROM [event_staff_assignments] WHERE [assignment_id] = ?")) {
+                ps.setInt(1, assignmentId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) bookingId = rs.getInt(1);
+                }
+            }
+            if (bookingId != null) requireEditableBooking(conn, bookingId);
             try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [event_staff_assignments] WHERE [assignment_id] = ?")) {
                 ps.setInt(1, assignmentId);
                 ps.executeUpdate();
@@ -280,6 +294,19 @@ public class EventOperationsDAO extends BaseDAO {
             logStaffAudit(conn, actorStaffId, "DELETE", "event_staff_assignments", assignmentId,
                     "Gỡ phân công nhân sự #" + assignmentId);
         });
+    }
+
+    private static void requireEditableBooking(Connection conn, int bookingId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT [booking_status] FROM [bookings] WHERE [booking_id] = ?")) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new IllegalArgumentException("Đơn đặt bàn không tồn tại.");
+                String st = rs.getString(1);
+                if ("COMPLETED".equalsIgnoreCase(st) || "CANCELLED".equalsIgnoreCase(st)) {
+                    throw new IllegalArgumentException("Đơn đã hoàn tất hoặc hủy, không thể sửa phân công hoặc checklist.");
+                }
+            }
+        }
     }
 
     // ---------- 2. Preparation Checklists ----------
@@ -315,6 +342,7 @@ public class EventOperationsDAO extends BaseDAO {
 
     public void addChecklistItem(int bookingId, String itemName, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
+            requireEditableBooking(conn, bookingId);
             try (PreparedStatement ps = conn.prepareStatement(
                     "INSERT INTO [event_prep_checklists] ([booking_id], [item_name], [is_completed]) VALUES (?, ?, 0)")) {
                 ps.setInt(1, bookingId);
@@ -453,15 +481,9 @@ public class EventOperationsDAO extends BaseDAO {
                     INNER JOIN [booking_service_links] l ON l.[gift_order_id] = o.[gift_order_id]
                     WHERE l.[booking_id] = ?
                     """, bookingId);
-        } else if (SVC_MENU.equals(serviceType)) {
-            // Hoan tac "da len mon" ca thuc don -> cac mon quay ve chua len (hien "Dang lam" vi khach dang ngoi)
-            execForBooking(conn, """
-                    UPDATE d SET d.[prep_status] = 'PENDING'
-                    FROM [booking_menu_item_details] d
-                    INNER JOIN [booking_service_links] l ON l.[menu_order_id] = d.[menu_order_id]
-                    WHERE l.[booking_id] = ? AND d.[prep_status] = 'COMPLETED'
-                    """, bookingId);
         }
+        // Khong ha prep_status = 'COMPLETED' -> 'PENDING' cho SVC_MENU vi bep da nau/len mon cho ban,
+        // bo tick nham checklist chuan bi khong duoc lam mat dau cac mon da phuc vu.
     }
 
     // ---------- Tien do dich vu tu dong: Cho lam -> Dang lam -> Da xong ----------
@@ -606,6 +628,9 @@ public class EventOperationsDAO extends BaseDAO {
                 }
             }
             if (bookingId == null) return;
+            if ("COMPLETED".equalsIgnoreCase(bookingStatus) || "CANCELLED".equalsIgnoreCase(bookingStatus)) {
+                throw new IllegalArgumentException("Đơn đã hoàn tất hoặc hủy, không thể thay đổi checklist chuẩn bị.");
+            }
 
             String sql = """
                     UPDATE [event_prep_checklists]
@@ -643,6 +668,15 @@ public class EventOperationsDAO extends BaseDAO {
 
     public void deleteChecklistItem(int checklistId, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
+            Integer bookingId = null;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT [booking_id] FROM [event_prep_checklists] WHERE [checklist_id] = ?")) {
+                ps.setInt(1, checklistId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) bookingId = rs.getInt(1);
+                }
+            }
+            if (bookingId != null) requireEditableBooking(conn, bookingId);
             try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [event_prep_checklists] WHERE [checklist_id] = ?")) {
                 ps.setInt(1, checklistId);
                 ps.executeUpdate();

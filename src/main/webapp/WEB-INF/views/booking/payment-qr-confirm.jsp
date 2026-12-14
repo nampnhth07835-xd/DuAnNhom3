@@ -43,6 +43,7 @@
             <div class="amount"><fmt:formatNumber value="${payment.amount}" type="number" groupingUsed="true"/> đ</div>
             <div style="color: #6B575E; font-size: 0.82rem; margin-bottom: 18px;">Mã giao dịch: <c:out value="${payment.transactionCode}"/></div>
             <form method="post" action="${pageContext.request.contextPath}/payments/qr-confirm">
+                <input type="hidden" name="_csrf" value="<c:out value='${sessionScope.csrfToken}'/>">
                 <input type="hidden" name="code" value="<c:out value='${payment.transactionCode}'/>">
                 <button type="submit" class="btn-confirm">
                     <i class="fa-solid fa-check"></i> Xác nhận đã thanh toán

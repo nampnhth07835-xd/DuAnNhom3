@@ -15,6 +15,7 @@ public final class DBContext {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DBContext.class);
     private static final String DRIVER_CLASS = "com.microsoft.sqlserver.jdbc.SQLServerDriver";
+    private static final ThreadLocal<Connection> JOINED_TX = new ThreadLocal<>();
     private static volatile HikariDataSource dataSource;
 
     static {
@@ -62,6 +63,14 @@ public final class DBContext {
     }
 
     public static Connection getConnection() throws SQLException {
+        Connection joined = JOINED_TX.get();
+        if (joined != null) {
+            return nonClosingProxy(joined);
+        }
+        return openPhysicalConnection();
+    }
+
+    private static Connection openPhysicalConnection() throws SQLException {
         HikariDataSource ds;
         try {
             ds = getOrInitDataSource();
@@ -72,11 +81,34 @@ public final class DBContext {
         return ds.getConnection();
     }
 
+    /** Wrap connection so inner DAO try-with-resources / commit / rollback do not close or split a joined TX. */
+    private static Connection nonClosingProxy(Connection target) {
+        return (Connection) java.lang.reflect.Proxy.newProxyInstance(
+                DBContext.class.getClassLoader(),
+                new Class<?>[]{Connection.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "close", "commit", "rollback", "setAutoCommit" -> null;
+                    case "equals" -> args != null && args.length == 1 && (proxy == args[0] || target.equals(args[0]));
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    default -> {
+                        try {
+                            yield method.invoke(target, args);
+                        } catch (java.lang.reflect.InvocationTargetException ite) {
+                            throw ite.getCause();
+                        }
+                    }
+                });
+    }
+
     public static <T> T executeInTransaction(TransactionCallback<T> callback) throws SQLException {
+        Connection joined = JOINED_TX.get();
+        if (joined != null) {
+            return callback.execute(joined);
+        }
         Connection conn = null;
         boolean previousAutoCommit = true;
         try {
-            conn = getConnection();
+            conn = openPhysicalConnection();
             previousAutoCommit = conn.getAutoCommit();
             conn.setAutoCommit(false);
             T result = callback.execute(conn);
@@ -92,6 +124,40 @@ public final class DBContext {
             }
             throw ex;
         } finally {
+            if (conn != null) {
+                try { conn.setAutoCommit(previousAutoCommit); } catch (SQLException ignored) {}
+                closeQuietly(conn);
+            }
+        }
+    }
+
+    /** Run multi-service/DAO operations inside a single atomic commit/rollback boundary. */
+    public static <T> T executeInJoinedTransaction(TransactionCallback<T> callback) throws SQLException {
+        Connection existing = JOINED_TX.get();
+        if (existing != null) {
+            return callback.execute(existing);
+        }
+        Connection conn = null;
+        boolean previousAutoCommit = true;
+        try {
+            conn = openPhysicalConnection();
+            previousAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            JOINED_TX.set(conn);
+            T result = callback.execute(conn);
+            conn.commit();
+            return result;
+        } catch (SQLException | RuntimeException ex) {
+            if (conn != null) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackEx) {
+                    ex.addSuppressed(rollbackEx);
+                }
+            }
+            throw ex;
+        } finally {
+            JOINED_TX.remove();
             if (conn != null) {
                 try { conn.setAutoCommit(previousAutoCommit); } catch (SQLException ignored) {}
                 closeQuietly(conn);

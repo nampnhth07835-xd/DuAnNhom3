@@ -135,6 +135,7 @@ com\romanticdining\dao\TableQrDAO.class
 com\romanticdining\dao\PartnerPreferenceDAO.class
 com\romanticdining\service\BookingService$OnlineBookingResult.class
 com\romanticdining\service\EventOperationsService.class
+com\romanticdining\controller\UploadAssetServlet.class
 com\romanticdining\dao\SurpriseDAO.class
 com\romanticdining\repository\Cake_catalogRepository.class
 com\romanticdining\service\AdminUserService.class

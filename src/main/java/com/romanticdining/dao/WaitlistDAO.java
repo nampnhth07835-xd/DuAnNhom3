@@ -85,18 +85,41 @@ public class WaitlistDAO extends BaseDAO {
         }
     }
 
-    /** Phieu dang cho (WAITING) hom nay cua SDT nay, null neu khong co - moi SDT chi giu 1 so cho. */
+    /** Phieu dang cho (WAITING) hom nay cua SDT nay (chuan hoa 0/+84/khoang trang), null neu khong co. */
     public Map<String, Object> findWaitingByPhone(String phone) throws SQLException {
-        if (phone == null || phone.isBlank()) return null;
+        String target = normalizePhone(phone);
+        if (target.isEmpty()) return null;
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(SELECT_BASE + """
-                     WHERE w.[status] = 'WAITING' AND w.[phone_number] = ?
+                     WHERE w.[status] = 'WAITING'
                        AND CAST(w.[created_at] AS DATE) = CAST(GETDATE() AS DATE)
                      ORDER BY w.[created_at] ASC
                      """)) {
-            ps.setString(1, phone.trim());
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? map(rs) : null;
+                while (rs.next()) {
+                    if (target.equals(normalizePhone(rs.getString("phone_number")))) {
+                        return map(rs);
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String normalizePhone(String phone) {
+        if (phone == null) return "";
+        String d = phone.replaceAll("\\D", "");
+        if (d.startsWith("84") && d.length() == 11) d = "0" + d.substring(2);
+        return d;
+    }
+
+    /** Khoa dong phieu dang WAITING trong transaction de chong 2 nhan vien bam xep ban dong thoi. */
+    public boolean lockWaitingForSeat(Connection conn, int id) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT 1 FROM [waitlist_entries] WITH (UPDLOCK, HOLDLOCK) WHERE [waitlist_id] = ? AND [status] = 'WAITING'")) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
             }
         }
     }
@@ -272,13 +295,26 @@ public class WaitlistDAO extends BaseDAO {
                 INNER JOIN [restaurant_areas] ra ON ra.[area_id] = t.[area_id]
                 WHERE ra.[restaurant_id] = ? AND t.[status] = 'AVAILABLE'
                   AND NOT EXISTS (
+                      SELECT 1 FROM [table_availability_slots] tas
+                      INNER JOIN [time_slots] ts ON ts.[slot_id] = tas.[slot_id]
+                      WHERE tas.[table_id] = t.[table_id]
+                        AND tas.[booking_date] = CAST(GETDATE() AS DATE)
+                        AND (tas.[status] = 'BLOCKED'
+                             OR (tas.[status] = 'HOLD_TEMPORARY' AND tas.[hold_expires_at] >= GETDATE()))
+                        AND (CASE WHEN ts.[end_time] > ts.[start_time]
+                                  THEN CASE WHEN CAST(GETDATE() AS TIME) >= ts.[start_time] AND CAST(GETDATE() AS TIME) < ts.[end_time] THEN 1 ELSE 0 END
+                                  ELSE CASE WHEN CAST(GETDATE() AS TIME) >= ts.[start_time] OR CAST(GETDATE() AS TIME) < ts.[end_time] THEN 1 ELSE 0 END
+                             END) = 1
+                  )
+                  AND NOT EXISTS (
                       SELECT 1 FROM [bookings] b LEFT JOIN [time_slots] tsb ON tsb.[slot_id] = b.[slot_id]
-                      WHERE b.[booking_date] = CAST(GETDATE() AS DATE)
+                      WHERE b.[booking_date] BETWEEN DATEADD(DAY, -1, CAST(GETDATE() AS DATE)) AND DATEADD(DAY, 1, CAST(GETDATE() AS DATE))
                         AND (b.[table_id] = t.[table_id]
                              OR EXISTS (SELECT 1 FROM [booking_extra_tables] e WHERE e.[booking_id] = b.[booking_id] AND e.[table_id] = t.[table_id]))
                         AND (b.[booking_status] = 'ARRIVED'
                              OR (b.[booking_status] IN ('PENDING', 'CONFIRMED')
-                                 AND BSTART < ? AND BEND + ? > ?))
+                                 AND (BSTART + DATEDIFF(DAY, CAST(GETDATE() AS DATE), b.[booking_date]) * 1440) < ?
+                                 AND (BEND + DATEDIFF(DAY, CAST(GETDATE() AS DATE), b.[booking_date]) * 1440) + ? > ?))
                   )
                 ORDER BY ra.[floor_number], t.[table_number]
                 """.replace("BSTART", BookingDAO.B_START_MIN).replace("BEND", BookingDAO.B_END_MIN);

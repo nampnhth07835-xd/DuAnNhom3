@@ -50,20 +50,9 @@ public class PortalAuthServlet extends HttpServlet {
                         + (isSafeRelativeReturnUrl(returnUrl) ? "&returnUrl=" + URLEncoder.encode(returnUrl, StandardCharsets.UTF_8) : "");
                 resp.sendRedirect(target);
             }
-            case "/admin/logout" -> {
-                User admin = SessionKeys.getAdminUser(req);
-                authService.logStaffLogout(admin);
-                SessionKeys.clearPortalSession(req, "admin");
-                FlashMessageUtil.setInfo(req, "Đã đăng xuất khỏi trang Quản lý.");
-                resp.sendRedirect(req.getContextPath() + "/admin/login");
-            }
-            case "/staff/logout" -> {
-                User staff = SessionKeys.getStaffUser(req);
-                authService.logStaffLogout(staff);
-                SessionKeys.clearPortalSession(req, "staff");
-                FlashMessageUtil.setInfo(req, "Đã đăng xuất khỏi trang Nhân viên.");
-                resp.sendRedirect(req.getContextPath() + "/admin/login?portal=staff");
-            }
+            // Dang xuat bat buoc qua POST (co CSRF token); GET chi chuyen ve trang dang nhap ma khong huy phien
+            case "/admin/logout" -> resp.sendRedirect(req.getContextPath() + "/admin/login");
+            case "/staff/logout" -> resp.sendRedirect(req.getContextPath() + "/admin/login?portal=staff");
             default -> resp.sendRedirect(req.getContextPath() + "/home");
         }
     }
@@ -71,8 +60,20 @@ public class PortalAuthServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         String path = req.getServletPath();
-        if ("/admin/logout".equals(path) || "/staff/logout".equals(path)) {
-            doGet(req, resp);
+        if ("/admin/logout".equals(path)) {
+            User admin = SessionKeys.getAdminUser(req);
+            authService.logStaffLogout(admin);
+            SessionKeys.clearPortalSession(req, "admin");
+            FlashMessageUtil.setInfo(req, "Đã đăng xuất khỏi trang Quản lý.");
+            resp.sendRedirect(req.getContextPath() + "/admin/login");
+            return;
+        }
+        if ("/staff/logout".equals(path)) {
+            User staff = SessionKeys.getStaffUser(req);
+            authService.logStaffLogout(staff);
+            SessionKeys.clearPortalSession(req, "staff");
+            FlashMessageUtil.setInfo(req, "Đã đăng xuất khỏi trang Nhân viên.");
+            resp.sendRedirect(req.getContextPath() + "/admin/login?portal=staff");
             return;
         }
 

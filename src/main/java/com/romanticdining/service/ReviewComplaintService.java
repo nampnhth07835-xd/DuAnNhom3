@@ -75,8 +75,16 @@ public class ReviewComplaintService {
         rv.setFoodRating(food);
         rv.setDecorRating(decor);
         rv.setServiceRating(service);
-        rv.setComment(ValidationUtil.trimOrNull(comment));
-        return dao.createReviewWithPhotos(rv, photoUrls, booking.getRestaurantId());
+        String cleanComment = ValidationUtil.trimOrNull(comment);
+        if (cleanComment != null && cleanComment.length() > 2000) {
+            throw new BusinessException("Nội dung đánh giá tối đa 2000 ký tự.");
+        }
+        rv.setComment(cleanComment);
+        try {
+            return dao.createReviewWithPhotos(rv, photoUrls, booking.getRestaurantId());
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ex.getMessage(), ex);
+        }
     }
 
     public void deleteReviewByAdmin(int reviewId, int actorStaffId) throws SQLException {
@@ -98,6 +106,10 @@ public class ReviewComplaintService {
         Booking booking = bookingDAO.findBookingById(bookingId);
         if (booking == null || booking.getUserId() != userId) {
             throw new BusinessException("Không tìm thấy đơn đặt bàn thuộc tài khoản của bạn.");
+        }
+        String st = booking.getBookingStatus() != null ? booking.getBookingStatus().trim().toUpperCase() : "";
+        if (BookingStatus.PENDING.equals(st) || BookingStatus.CANCELLED.equals(st)) {
+            throw new BusinessException("Chỉ có thể gửi khiếu nại cho đơn đặt bàn đã xác nhận, đang phục vụ hoặc đã hoàn tất.");
         }
         String type = complaintType != null ? complaintType.trim().toUpperCase() : "OTHER";
         if (!VALID_COMPLAINT_TYPES.contains(type)) {

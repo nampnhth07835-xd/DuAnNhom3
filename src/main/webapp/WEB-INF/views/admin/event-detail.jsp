@@ -121,15 +121,25 @@
             </div>
 
             <!-- 2. PREPARATION CHECKLIST -->
+            <c:set var="bookingLocked" value="${booking.bookingStatus == 'COMPLETED' or booking.bookingStatus == 'CANCELLED'}"/>
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-list-check"></i> 2. Danh mục kiểm tra</h3></div>
                 <div class="card-body">
-                    <form method="post" action="${ctx}${portal == 'staff' ? '/staff/assignments' : '/admin/events'}" class="mb-3" style="display: flex; gap: 8px;">
-                        <input type="hidden" name="action" value="addChecklist">
-                        <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                        <input name="itemName" type="text" class="form-control" required placeholder="VD: Kiểm tra máy chiếu video, Đặt nhẫn vào hộp hoa...">
-                        <button type="submit" class="btn btn-primary btn-sm" style="white-space: nowrap;"><i class="fa-solid fa-plus"></i> Thêm</button>
-                    </form>
+                    <c:choose>
+                        <c:when test="${bookingLocked}">
+                            <div class="alert alert-info mb-3" style="font-size: 0.84rem; padding: 8px 12px;">
+                                <i class="fa-solid fa-lock"></i> Đơn đã kết thúc (${booking.bookingStatusLabel}), checklist được khóa để giữ nguyên trạng thái bàn giao.
+                            </div>
+                        </c:when>
+                        <c:otherwise>
+                            <form method="post" action="${ctx}${portal == 'staff' ? '/staff/assignments' : '/admin/events'}" class="mb-3" style="display: flex; gap: 8px;">
+                                <input type="hidden" name="action" value="addChecklist">
+                                <input type="hidden" name="bookingId" value="${booking.bookingId}">
+                                <input name="itemName" type="text" class="form-control" required placeholder="VD: Kiểm tra máy chiếu video, Đặt nhẫn vào hộp hoa...">
+                                <button type="submit" class="btn btn-primary btn-sm" style="white-space: nowrap;"><i class="fa-solid fa-plus"></i> Thêm</button>
+                            </form>
+                        </c:otherwise>
+                    </c:choose>
 
                     <div style="display: grid; gap: 8px;">
                         <c:choose>
@@ -140,15 +150,24 @@
                                 <c:forEach var="ck" items="${checklists}">
                                     <div class="flex-between" style="padding: 9px 12px; border: 1px solid var(--color-border); border-radius: 8px; background: ${ck.completed ? '#F0FFF4' : '#FFF'};">
                                         <div style="display: flex; gap: 10px; align-items: center;">
-                                            <form method="post" action="${ctx}${portal == 'staff' ? '/staff/assignments' : '/admin/events'}">
-                                                <input type="hidden" name="action" value="toggleChecklist">
-                                                <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                                                <input type="hidden" name="checklistId" value="${ck.checklistId}">
-                                                <input type="hidden" name="completed" value="${ck.completed ? '0' : '1'}">
-                                                <button type="submit" class="btn btn-sm ${ck.completed ? 'btn-success' : 'btn-outline'}" title="Đổi trạng thái">
-                                                    <i class="fa-solid ${ck.completed ? 'fa-check' : 'fa-circle'}"></i>
-                                                </button>
-                                            </form>
+                                            <c:choose>
+                                                <c:when test="${bookingLocked}">
+                                                    <span class="btn btn-sm ${ck.completed ? 'btn-success' : 'btn-outline'}" style="pointer-events: none; opacity: 0.75;" title="Đã khóa">
+                                                        <i class="fa-solid ${ck.completed ? 'fa-check' : 'fa-circle'}"></i>
+                                                    </span>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <form method="post" action="${ctx}${portal == 'staff' ? '/staff/assignments' : '/admin/events'}">
+                                                        <input type="hidden" name="action" value="toggleChecklist">
+                                                        <input type="hidden" name="bookingId" value="${booking.bookingId}">
+                                                        <input type="hidden" name="checklistId" value="${ck.checklistId}">
+                                                        <input type="hidden" name="completed" value="${ck.completed ? '0' : '1'}">
+                                                        <button type="submit" class="btn btn-sm ${ck.completed ? 'btn-success' : 'btn-outline'}" title="Đổi trạng thái">
+                                                            <i class="fa-solid ${ck.completed ? 'fa-check' : 'fa-circle'}"></i>
+                                                        </button>
+                                                    </form>
+                                                </c:otherwise>
+                                            </c:choose>
                                             <div>
                                                 <div style="font-weight: 600; font-size: 0.88rem; text-decoration: ${ck.completed ? 'line-through' : 'none'};">
                                                     <c:out value="${ck.itemName}"/>
@@ -160,7 +179,7 @@
                                                 </c:if>
                                             </div>
                                         </div>
-                                        <c:if test="${portal == 'admin'}">
+                                        <c:if test="${portal == 'admin' and not bookingLocked}">
                                         <form method="post" action="${ctx}${portal == 'staff' ? '/staff/assignments' : '/admin/events'}" data-confirm="Xóa hạng mục này?">
                                             <input type="hidden" name="action" value="deleteChecklist">
                                             <input type="hidden" name="bookingId" value="${booking.bookingId}">

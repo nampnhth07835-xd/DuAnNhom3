@@ -68,7 +68,13 @@ public class AuthServlet extends HttpServlet {
                 req.setAttribute("pageTitle", "Khôi phục mật khẩu | L'Amour Dining");
                 req.getRequestDispatcher("/WEB-INF/views/auth/forgot-password.jsp").forward(req, resp);
             }
-            case "/logout" -> handleLogout(req, resp);
+            // Khong cho phep dang xuat qua GET (chong CSRF qua the img/link); luon dung form POST
+            case "/logout" -> {
+                String portal = req.getParameter("portal");
+                String dest = "admin".equalsIgnoreCase(portal) ? "/admin/login"
+                        : ("staff".equalsIgnoreCase(portal) ? "/admin/login?portal=staff" : "/home");
+                resp.sendRedirect(req.getContextPath() + dest);
+            }
             default -> resp.sendRedirect(req.getContextPath() + "/auth/login");
         }
     }

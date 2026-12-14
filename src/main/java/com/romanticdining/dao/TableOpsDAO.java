@@ -200,11 +200,12 @@ public class TableOpsDAO extends BaseDAO {
                   AND NOT EXISTS (
                       SELECT 1 FROM [bookings] o
                       LEFT JOIN [time_slots] tso ON tso.[slot_id] = o.[slot_id]
-                      WHERE o.[booking_date] = b.[booking_date]
+                      WHERE o.[booking_date] BETWEEN DATEADD(DAY, -1, b.[booking_date]) AND DATEADD(DAY, 1, b.[booking_date])
                         AND o.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
                         AND (o.[table_id] = t.[table_id]
                              OR EXISTS (SELECT 1 FROM [booking_extra_tables] e WHERE e.[booking_id] = o.[booking_id] AND e.[table_id] = t.[table_id]))
-                        AND OSTART < BEND AND OEND > BSTART
+                        AND (OSTART + DATEDIFF(DAY, b.[booking_date], o.[booking_date]) * 1440) < BEND
+                        AND (OEND + DATEDIFF(DAY, b.[booking_date], o.[booking_date]) * 1440) > BSTART
                   )
                 ORDER BY ra.[floor_number] ASC, t.[table_number] ASC
                 """.replace("OSTART", oStart).replace("OEND", oEnd).replace("BSTART", bStart).replace("BEND", bEnd);
@@ -263,11 +264,13 @@ public class TableOpsDAO extends BaseDAO {
                   AND NOT EXISTS (
                       SELECT 1 FROM [bookings] o
                       LEFT JOIN [time_slots] tso ON tso.[slot_id] = o.[slot_id]
-                      WHERE o.[booking_date] = b.[booking_date] AND o.[booking_id] <> b.[booking_id]
+                      WHERE o.[booking_date] BETWEEN DATEADD(DAY, -1, b.[booking_date]) AND DATEADD(DAY, 1, b.[booking_date])
+                        AND o.[booking_id] <> b.[booking_id]
                         AND o.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
                         AND (o.[table_id] = t.[table_id]
                              OR EXISTS (SELECT 1 FROM [booking_extra_tables] e WHERE e.[booking_id] = o.[booking_id] AND e.[table_id] = t.[table_id]))
-                        AND OSTART < BEND + BUF AND OEND + BUF > BSTART
+                        AND (OSTART + DATEDIFF(DAY, b.[booking_date], o.[booking_date]) * 1440) < BEND + BUF
+                        AND (OEND + DATEDIFF(DAY, b.[booking_date], o.[booking_date]) * 1440) + BUF > BSTART
                   )
                 ORDER BY is_current DESC, ra.[floor_number] ASC, t.[table_number] ASC
                 """.replace("OSTART", oStart).replace("OEND", oEnd).replace("BSTART", bStart).replace("BEND", bEnd)

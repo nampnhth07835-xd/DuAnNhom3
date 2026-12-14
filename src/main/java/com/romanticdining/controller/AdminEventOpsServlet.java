@@ -60,6 +60,10 @@ public class AdminEventOpsServlet extends BaseAdminServlet {
                 return;
             }
             try {
+                if (staffPortal && currentUserId > 0) {
+                    new com.romanticdining.dao.StaffNotificationDAO().markReadForBooking(
+                            bookingId, com.romanticdining.dao.StaffNotificationDAO.TYPE_STAFF_TASK, currentUserId);
+                }
                 EventOperationsService.EventDetailBundle bundle = service.getEventDetail(bookingId);
                 String assignBlockReason = service.assignmentBlockReason(bundle.booking());
                 req.setAttribute("booking", bundle.booking());

@@ -78,6 +78,46 @@ public class PaymentRefundDAO extends BaseDAO {
     private int recordPaymentTx(int bookingId, String paymentType, String paymentMethod, String transactionCode,
                                 BigDecimal amount, String paymentStatus, Integer actorStaffId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
+            String chkSql = """
+                    SELECT b.[booking_status], ISNULL(bs.[remaining_amount], 0) AS remaining_amount
+                    FROM [bookings] b WITH (UPDLOCK, HOLDLOCK)
+                    LEFT JOIN [booking_bill_summaries] bs WITH (UPDLOCK, HOLDLOCK) ON bs.[booking_id] = b.[booking_id]
+                    WHERE b.[booking_id] = ?
+                    """;
+            String bStatus = null;
+            BigDecimal remaining = BigDecimal.ZERO;
+            try (PreparedStatement ps = conn.prepareStatement(chkSql)) {
+                ps.setInt(1, bookingId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        bStatus = rs.getNString("booking_status");
+                        remaining = getBigDecimalOrZero(rs, "remaining_amount");
+                    }
+                }
+            }
+            if (bStatus == null) {
+                throw new IllegalArgumentException("Đơn đặt bàn không tồn tại.");
+            }
+            if (BookingStatus.CANCELLED.equalsIgnoreCase(bStatus)) {
+                throw new IllegalArgumentException("Đơn đã hủy, không thể ghi nhận thanh toán.");
+            }
+            if (remaining.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException("Đơn đặt bàn này đã được thanh toán đủ.");
+            }
+            if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException("Số tiền thanh toán phải lớn hơn 0.");
+            }
+            if (amount.compareTo(remaining) > 0) {
+                throw new IllegalArgumentException("Số tiền thanh toán (" + amount.longValue()
+                        + "đ) vượt quá số tiền còn phải trả (" + remaining.longValue() + "đ).");
+            }
+
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE [booking_payments] SET [payment_status] = 'FAILED' WHERE [booking_id] = ? AND [payment_status] = 'PENDING'")) {
+                ps.setInt(1, bookingId);
+                ps.executeUpdate();
+            }
+
             String insSql = """
                     INSERT INTO [booking_payments]
                         ([booking_id], [payment_type], [payment_method], [transaction_code], [amount], [payment_status], [paid_at], [collected_by_staff_id])
@@ -110,6 +150,102 @@ public class PaymentRefundDAO extends BaseDAO {
             }
             return paymentId;
         });
+    }
+
+    /**
+     * Thanh toan hon hop (MIXED) nguyen tu trong 1 transaction: ghi phan tien mat PAID + tao giao dich QR PENDING cho phan con lai.
+     */
+    public int recordCounterMixedPayment(int bookingId, String cashTxnCode, BigDecimal cashPart,
+                                         String qrTxnCode, int actorStaffId) throws SQLException {
+        beginConfirmTracking();
+        boolean committed = false;
+        try {
+            int qrPaymentId = DBContext.executeInTransaction(conn -> {
+                String chkSql = """
+                        SELECT b.[booking_status], ISNULL(bs.[remaining_amount], 0) AS remaining_amount
+                        FROM [bookings] b WITH (UPDLOCK, HOLDLOCK)
+                        LEFT JOIN [booking_bill_summaries] bs WITH (UPDLOCK, HOLDLOCK) ON bs.[booking_id] = b.[booking_id]
+                        WHERE b.[booking_id] = ?
+                        """;
+                String bStatus = null;
+                BigDecimal due = BigDecimal.ZERO;
+                try (PreparedStatement ps = conn.prepareStatement(chkSql)) {
+                    ps.setInt(1, bookingId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            bStatus = rs.getNString("booking_status");
+                            due = getBigDecimalOrZero(rs, "remaining_amount");
+                        }
+                    }
+                }
+                if (bStatus == null) throw new IllegalArgumentException("Đơn đặt bàn không tồn tại.");
+                if (BookingStatus.CANCELLED.equalsIgnoreCase(bStatus)) {
+                    throw new IllegalArgumentException("Đơn đã hủy, không thể thanh toán.");
+                }
+                if (BookingStatus.PENDING.equalsIgnoreCase(bStatus)) {
+                    throw new IllegalArgumentException("Đơn chưa được xác nhận / chưa thanh toán cọc, không thể thu tiền tại quầy.");
+                }
+                if (due.compareTo(BigDecimal.ZERO) <= 0) {
+                    throw new IllegalArgumentException("Đơn đã được thanh toán đủ.");
+                }
+                if (cashPart == null || cashPart.signum() <= 0 || cashPart.compareTo(due) >= 0) {
+                    throw new IllegalArgumentException("Phần tiền mặt phải lớn hơn 0 và nhỏ hơn số tiền cần thu.");
+                }
+                BigDecimal qrAmount = due.subtract(cashPart);
+
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE [booking_payments] SET [payment_status] = 'FAILED' WHERE [booking_id] = ? AND [payment_status] = 'PENDING'")) {
+                    ps.setInt(1, bookingId);
+                    ps.executeUpdate();
+                }
+
+                String insCash = """
+                        INSERT INTO [booking_payments]
+                            ([booking_id], [payment_type], [payment_method], [transaction_code], [amount], [payment_status], [paid_at], [collected_by_staff_id], [cash_received], [change_amount])
+                        VALUES (?, 'REMAINING_AT_STORE', 'CASH', ?, ?, 'PAID', GETDATE(), ?, ?, 0)
+                        """;
+                int cashId;
+                try (PreparedStatement ps = conn.prepareStatement(insCash, Statement.RETURN_GENERATED_KEYS)) {
+                    ps.setInt(1, bookingId);
+                    setNullableNString(ps, 2, cashTxnCode);
+                    ps.setBigDecimal(3, cashPart);
+                    ps.setInt(4, actorStaffId);
+                    ps.setBigDecimal(5, cashPart);
+                    ps.executeUpdate();
+                    try (ResultSet keys = ps.getGeneratedKeys()) {
+                        if (!keys.next()) throw new SQLException("Failed creating cash payment part.");
+                        cashId = keys.getInt(1);
+                    }
+                }
+                syncBillAndConfirmBooking(conn, bookingId);
+
+                String insQr = """
+                        INSERT INTO [booking_payments]
+                            ([booking_id], [payment_type], [payment_method], [transaction_code], [amount], [payment_status], [paid_at], [collected_by_staff_id])
+                        VALUES (?, 'REMAINING_AT_STORE', 'QR', ?, ?, 'PENDING', NULL, ?)
+                        """;
+                int qrId;
+                try (PreparedStatement ps = conn.prepareStatement(insQr, Statement.RETURN_GENERATED_KEYS)) {
+                    ps.setInt(1, bookingId);
+                    setNullableNString(ps, 2, qrTxnCode);
+                    ps.setBigDecimal(3, qrAmount);
+                    ps.setInt(4, actorStaffId);
+                    ps.executeUpdate();
+                    try (ResultSet keys = ps.getGeneratedKeys()) {
+                        if (!keys.next()) throw new SQLException("Failed creating QR payment part.");
+                        qrId = keys.getInt(1);
+                    }
+                }
+
+                logStaffAudit(conn, actorStaffId, "CREATE_PAYMENT", "booking_payments", cashId,
+                        "Thanh toán hỗn hợp: tiền mặt " + cashPart + "đ + chờ QR " + qrAmount + "đ cho booking #" + bookingId);
+                return qrId;
+            });
+            committed = true;
+            return qrPaymentId;
+        } finally {
+            flushConfirmedEmails(committed);
+        }
     }
 
     /**
@@ -181,8 +317,14 @@ public class PaymentRefundDAO extends BaseDAO {
             }
             if (bookingId == null) throw new IllegalArgumentException("Không tìm thấy giao dịch thanh toán #" + paymentId);
             if (newStatus.equalsIgnoreCase(oldStatus)) return;
+            if (BookingStatus.PAYMENT_PAID.equalsIgnoreCase(oldStatus)) {
+                throw new IllegalArgumentException("Giao dịch đã thu tiền, không thể đổi trạng thái trực tiếp. Hãy lập phiếu hoàn tiền nếu cần hoàn trả.");
+            }
             if (BookingStatus.CANCELLED.equalsIgnoreCase(bookingStatus)) {
                 throw new IllegalArgumentException("Đơn đã hủy, không thể đổi trạng thái giao dịch. Hãy xử lý qua phiếu hoàn tiền.");
+            }
+            if (BookingStatus.COMPLETED.equalsIgnoreCase(bookingStatus)) {
+                throw new IllegalArgumentException("Đơn đã hoàn tất, không thể sửa trạng thái giao dịch.");
             }
             if (BookingStatus.PAYMENT_PAID.equalsIgnoreCase(newStatus) && amount.compareTo(remaining) > 0) {
                 throw new IllegalArgumentException("Giao dịch " + amount.longValue() + "đ lớn hơn số tiền đơn còn phải trả ("
@@ -298,7 +440,7 @@ public class PaymentRefundDAO extends BaseDAO {
                            b.[booking_status], b.[payment_deadline], ISNULL(bs.[remaining_amount], 0) AS remaining_amount
                     FROM [booking_payments] bp WITH (UPDLOCK, ROWLOCK)
                     INNER JOIN [bookings] b WITH (UPDLOCK) ON b.[booking_id] = bp.[booking_id]
-                    LEFT JOIN [booking_bill_summaries] bs ON bs.[booking_id] = bp.[booking_id]
+                    LEFT JOIN [booking_bill_summaries] bs WITH (UPDLOCK, HOLDLOCK) ON bs.[booking_id] = bp.[booking_id]
                     WHERE bp.[transaction_code] = ?
                     """;
             try (PreparedStatement ps = conn.prepareStatement(sel)) {

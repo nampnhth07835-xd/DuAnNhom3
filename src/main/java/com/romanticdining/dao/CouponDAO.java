@@ -377,7 +377,7 @@ public class CouponDAO extends BaseDAO {
                                             WHERE rp.[restaurant_id] = b.[restaurant_id]), 30.00) AS pct,
                                     ISNULL((SELECT SUM(p.[amount]) FROM [booking_payments] p
                                             WHERE p.[booking_id] = s.[booking_id] AND p.[payment_status] = 'PAID'), 0) AS paid) x
-                WHERE s.[booking_id] = ? AND s.[deposit_amount] > 0
+                WHERE s.[booking_id] = ? AND (s.[deposit_amount] > 0 OR b.[booking_status] = 'PENDING')
                 """)) {
             ps.setInt(1, bookingId);
             ps.executeUpdate();

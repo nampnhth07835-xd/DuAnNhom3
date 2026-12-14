@@ -225,6 +225,15 @@ public class SonBookingLinkRepository {
                                          THEN s.[table_surcharge] + s.[decor_cost] + s.[cake_cost] + s.[gift_cost] + s.[menu_cost]
                                               + s.[photography_cost] - s.[discount_amount] ELSE 0 END AS total) x
                 WHERE s.[booking_id] = ?2""", paid, b.id);
+        s.doWork(conn -> {
+            com.romanticdining.dao.CouponDAO cdao = new com.romanticdining.dao.CouponDAO();
+            try {
+                cdao.resyncDiscountInTransaction(conn, b.id);
+                cdao.refreshDepositInTransaction(conn, b.id);
+            } catch (java.sql.SQLException ex) {
+                throw new RuntimeException("Không đồng bộ được khuyến mãi & tiền cọc: " + ex.getMessage(), ex);
+            }
+        });
     }
 
     private void prep(Session s, BookingRef b, String serviceType, String checklistItem, String logNote) {

@@ -286,68 +286,78 @@ public class WaitlistServlet extends BaseAdminServlet {
     }
 
     private String seat(Integer id, Integer tableId, int actorId, boolean collectDeposit) throws SQLException {
-        Map<String, Object> t = id != null ? waitlistDAO.find(id) : null;
-        if (t == null) throw new BusinessException("Không tìm thấy phiếu chờ.");
-        if (!WaitlistDAO.ST_WAITING.equals(t.get("status"))) {
-            throw new BusinessException("Phiếu " + t.get("ticketCode") + " không còn trong hàng chờ (" + t.get("statusLabel") + ").");
-        }
-        if (tableId == null) tableId = (Integer) t.get("assignedTableId");
-        if (tableId == null) throw new BusinessException("Vui lòng chọn bàn cho khách.");
+        if (id == null) throw new BusinessException("Không tìm thấy phiếu chờ.");
+        Object[] res = com.romanticdining.config.DBContext.executeInJoinedTransaction(conn -> {
+            if (!waitlistDAO.lockWaitingForSeat(conn, id)) {
+                Map<String, Object> cur = waitlistDAO.find(id);
+                if (cur == null) throw new BusinessException("Không tìm thấy phiếu chờ.");
+                throw new BusinessException("Phiếu " + cur.get("ticketCode") + " không còn trong hàng chờ (" + cur.get("statusLabel") + ").");
+            }
+            Map<String, Object> t = waitlistDAO.find(id);
+            if (t == null || !WaitlistDAO.ST_WAITING.equals(t.get("status"))) {
+                throw new BusinessException("Không tìm thấy phiếu chờ hợp lệ.");
+            }
+            Integer chosenTableId = tableId != null ? tableId : (Integer) t.get("assignedTableId");
+            if (chosenTableId == null) throw new BusinessException("Vui lòng chọn bàn cho khách.");
 
-        int bookingId;
-        String depositNote = "";
-        Integer priorityBookingId = (Integer) t.get("priorityBookingId");
-        if (priorityBookingId != null) {
-            Booking b = bookingDAO.findBookingById(priorityBookingId);
-            if (b == null) throw new BusinessException("Đơn đặt trước của phiếu không còn tồn tại.");
-            String st = b.getBookingStatus() == null ? "" : b.getBookingStatus().toUpperCase();
-            BigDecimal due = depositDue(priorityBookingId);
-            if (due.signum() > 0) {
-                // Don online chua chuyen khoan coc: khach da co mat tai quan -> thu coc tien mat tai quay roi moi nhan ban
-                if (!collectDeposit) {
-                    throw new BusinessException("Đơn " + b.getBookingCode() + " chưa trả tiền cọc " + vnd(due)
-                            + ". Bấm \"Thu cọc tiền mặt & vào bàn\" hoặc \"Mã QR cọc\" trên phiếu để thu cọc trước.");
+            int bookingId;
+            String depositNote = "";
+            Integer priorityBookingId = (Integer) t.get("priorityBookingId");
+            if (priorityBookingId != null) {
+                Booking b = bookingDAO.findBookingById(priorityBookingId);
+                if (b == null) throw new BusinessException("Đơn đặt trước của phiếu không còn tồn tại.");
+                String st = b.getBookingStatus() == null ? "" : b.getBookingStatus().toUpperCase();
+                BigDecimal due = depositDue(priorityBookingId);
+                if (due.signum() > 0) {
+                    if (!collectDeposit) {
+                        throw new BusinessException("Đơn " + b.getBookingCode() + " chưa trả tiền cọc " + vnd(due)
+                                + ". Bấm \"Thu cọc tiền mặt & vào bàn\" hoặc \"Mã QR cọc\" trên phiếu để thu cọc trước.");
+                    }
+                    if (b.getBookingDate() == null || !b.getBookingDate().isEqual(java.time.LocalDate.now())) {
+                        throw new BusinessException("Đơn " + b.getBookingCode() + " không hẹn hôm nay, chưa thu cọc.");
+                    }
+                    paymentCouponService.processPayment(priorityBookingId, null, "DEPOSIT", "CASH", null, actorId);
+                    depositNote = " Đã thu cọc tiền mặt " + vnd(due) + ".";
+                    Booking paid = bookingDAO.findBookingById(priorityBookingId);
+                    st = paid != null && paid.getBookingStatus() != null ? paid.getBookingStatus().toUpperCase() : st;
+                    if ("PENDING".equals(st)) {
+                        bookingService.updateBookingStatusByStaff(priorityBookingId, "CONFIRMED", actorId, null, null);
+                    }
                 }
-                // Kiem tra truoc dieu kien nhan ban (dung ngay, khong qua som) de khong thu tien roi moi bao loi
-                if (b.getBookingDate() == null || !b.getBookingDate().isEqual(java.time.LocalDate.now())) {
-                    throw new BusinessException("Đơn " + b.getBookingCode() + " không hẹn hôm nay, chưa thu cọc.");
+                if (!"ARRIVED".equals(st)) {
+                    bookingService.updateBookingStatusByStaff(priorityBookingId, "ARRIVED", actorId, b.getBookerPhone(),
+                            chosenTableId.equals(b.getTableId()) ? null : chosenTableId, true);
                 }
-                paymentCouponService.processPayment(priorityBookingId, null, "DEPOSIT", "CASH", null, actorId);
-                depositNote = " Đã thu cọc tiền mặt " + vnd(due) + ".";
-                // Ghi nhan coc thuong tu xac nhan don; con PENDING thi xac nhan tay (da du coc)
-                Booking paid = bookingDAO.findBookingById(priorityBookingId);
-                st = paid != null && paid.getBookingStatus() != null ? paid.getBookingStatus().toUpperCase() : st;
-                if ("PENDING".equals(st)) {
-                    bookingService.updateBookingStatusByStaff(priorityBookingId, "CONFIRMED", actorId, null, null);
-                    st = "CONFIRMED";
-                }
+                bookingId = priorityBookingId;
+            } else {
+                BookingDraft draft = new BookingDraft();
+                draft.setRestaurantId(AppConfig.getPrimaryRestaurantId());
+                draft.setTableId(chosenTableId);
+                draft.setBookingDate(java.time.LocalDate.now());
+                draft.setArrivalTime(LocalTime.now().withSecond(0).withNano(0));
+                draft.setGuestCount((Integer) t.get("guestCount"));
+                draft.setAllowExtraChairs(false);
+                draft.setDurationHours(BigDecimal.valueOf(BookingService.defaultStayHours()));
+                BookingService.CounterBookingResult r = bookingService.createCounterBooking("WALK_IN",
+                        (String) t.get("customerName"), (String) t.get("phone"), null, draft, null,
+                        "Khách từ hàng chờ số " + t.get("ticketCode")
+                                + (t.get("note") != null ? " · " + t.get("note") : ""), true);
+                bookingId = r.bookingId();
             }
-            if (!"ARRIVED".equals(st)) {
-            // Khach uu tien da co mat, co ban trong: cho vao ban ca khi som hon gio hen (danh sach hien truoc 60 phut)
-                bookingService.updateBookingStatusByStaff(priorityBookingId, "ARRIVED", actorId, b.getBookerPhone(),
-                        tableId.equals(b.getTableId()) ? null : tableId, true);
+            if (!waitlistDAO.markSeated(id, chosenTableId, bookingId)) {
+                throw new BusinessException("Phiếu vừa được nhân viên khác xử lý trước đó.");
             }
-            bookingId = priorityBookingId;
-        } else {
-            BookingDraft draft = new BookingDraft();
-            draft.setRestaurantId(AppConfig.getPrimaryRestaurantId());
-            draft.setTableId(tableId);
-            draft.setBookingDate(java.time.LocalDate.now());
-            draft.setArrivalTime(LocalTime.now().withSecond(0).withNano(0));
-            draft.setGuestCount((Integer) t.get("guestCount"));
-            draft.setAllowExtraChairs(false);
-            draft.setDurationHours(BigDecimal.valueOf(BookingService.defaultStayHours()));
-            BookingService.CounterBookingResult r = bookingService.createCounterBooking("WALK_IN",
-                    (String) t.get("customerName"), (String) t.get("phone"), null, draft, null,
-                    "Khách từ hàng chờ số " + t.get("ticketCode")
-                            + (t.get("note") != null ? " · " + t.get("note") : ""), true);
-            bookingId = r.bookingId();
-        }
+            return new Object[]{bookingId, depositNote, t, chosenTableId};
+        });
+        int bookingId = (Integer) res[0];
+        String depositNote = (String) res[1];
+        @SuppressWarnings("unchecked")
+        Map<String, Object> t = (Map<String, Object>) res[2];
+        int chosenTableId = (Integer) res[3];
         TableQrDAO.ensureTokensQuietly();
-        waitlistDAO.markSeated(id, tableId, bookingId);
         String preorderNote = transferPreorder(id, bookingId, actorId);
         Booking seated = bookingDAO.findBookingById(bookingId);
-        String tableNo = seated != null ? seated.getTableNumber() : String.valueOf(tableId);
+        String tableNo = seated != null ? seated.getTableNumber() : String.valueOf(chosenTableId);
         return "Đã xếp khách số " + t.get("ticketCode") + " (" + t.get("customerName") + ") vào Bàn " + tableNo
                 + (seated != null ? " · đơn " + seated.getBookingCode() : "") + "." + depositNote + preorderNote;
     }

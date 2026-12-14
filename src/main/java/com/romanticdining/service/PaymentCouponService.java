@@ -214,9 +214,13 @@ public class PaymentCouponService {
                 ? BookingStatus.PAYMENT_PAID
                 : BookingStatus.PAYMENT_PENDING;
 
-        // Moi lan tao giao dich moi thi vo hieu ma QR cu dang cho -> khong bi thu tien 2 lan
-        paymentRefundDAO.failPendingPayments(bookingId);
-        int savedId = paymentRefundDAO.recordPayment(bookingId, normType, normMethod, txnCode, amountToPay, status, actorStaffId);
+        // Ghi nhan giao dich & huy ma QR cu nguyen tu trong 1 transaction (chong thu trung)
+        int savedId;
+        try {
+            savedId = paymentRefundDAO.recordPayment(bookingId, normType, normMethod, txnCode, amountToPay, status, actorStaffId);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ex.getMessage(), ex);
+        }
         if (actorStaffId != null) {
             bookingDAO.recordAutoCheckoutOnFullPayment(bookingId, actorStaffId);
         }
@@ -420,34 +424,34 @@ public class PaymentCouponService {
             throw new BusinessException("Đơn chưa được xác nhận / chưa thanh toán cọc, không thể thu tiền tại quầy.");
         }
 
-        // Doi phuong thuc / tao ma QR moi: huy ma QR cu dang cho de khach khong bi tru tien 2 lan
-        paymentRefundDAO.failPendingPayments(bookingId);
+        try {
+            if ("CASH".equals(m)) {
+                validateCashReceivedBounds(cashReceived, due);
+                BigDecimal change = cashReceived.subtract(due);
+                int paymentId = paymentRefundDAO.recordPayment(bookingId, "REMAINING_AT_STORE", "CASH",
+                        "CASH-" + booking.getBookingCode() + "-" + ThreadLocalRandom.current().nextInt(100, 999),
+                        due, BookingStatus.PAYMENT_PAID, actorStaffId);
+                paymentRefundDAO.saveCashDetails(paymentId, cashReceived, change);
+                bookingDAO.recordAutoCheckoutOnFullPayment(bookingId, actorStaffId);
+                return new CounterPaymentResult(paymentId, "CASH", due, cashReceived, change);
+            }
 
-        if ("CASH".equals(m)) {
-            validateCashReceivedBounds(cashReceived, due);
-            BigDecimal change = cashReceived.subtract(due);
-            int paymentId = paymentRefundDAO.recordPayment(bookingId, "REMAINING_AT_STORE", "CASH",
-                    "CASH-" + booking.getBookingCode() + "-" + ThreadLocalRandom.current().nextInt(100, 999),
-                    due, BookingStatus.PAYMENT_PAID, actorStaffId);
-            paymentRefundDAO.saveCashDetails(paymentId, cashReceived, change);
-            bookingDAO.recordAutoCheckoutOnFullPayment(bookingId, actorStaffId);
-            return new CounterPaymentResult(paymentId, "CASH", due, cashReceived, change);
+            if ("MIXED".equals(m)) {
+                BigDecimal part = validateCashPart(cashPart, due);
+                String cashTxn = "CASH-" + booking.getBookingCode() + "-MIX" + ThreadLocalRandom.current().nextInt(100, 999);
+                String qrTxn = "QR-" + txnSuffix();
+                int qrId = paymentRefundDAO.recordCounterMixedPayment(bookingId, cashTxn, part, qrTxn, actorStaffId);
+                BigDecimal qrAmount = due.subtract(part);
+                return new CounterPaymentResult(qrId, "QR", qrAmount, part, null);
+            }
+
+            String txn = "QR-" + txnSuffix();
+            int paymentId = paymentRefundDAO.recordPayment(bookingId, "REMAINING_AT_STORE", "QR", txn, due,
+                    BookingStatus.PAYMENT_PENDING, actorStaffId);
+            return new CounterPaymentResult(paymentId, "QR", due, null, null);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ex.getMessage(), ex);
         }
-
-        BigDecimal qrAmount = due;
-        if ("MIXED".equals(m)) {
-            BigDecimal part = validateCashPart(cashPart, due);
-            int cashId = paymentRefundDAO.recordPayment(bookingId, "REMAINING_AT_STORE", "CASH",
-                    "CASH-" + booking.getBookingCode() + "-MIX" + ThreadLocalRandom.current().nextInt(100, 999),
-                    part, BookingStatus.PAYMENT_PAID, actorStaffId);
-            paymentRefundDAO.saveCashDetails(cashId, part, BigDecimal.ZERO);
-            qrAmount = due.subtract(part);
-        }
-
-        String txn = "QR-" + txnSuffix();
-        int paymentId = paymentRefundDAO.recordPayment(bookingId, "REMAINING_AT_STORE", "QR", txn, qrAmount,
-                BookingStatus.PAYMENT_PENDING, actorStaffId);
-        return new CounterPaymentResult(paymentId, "QR", qrAmount, "MIXED".equals(m) ? due.subtract(qrAmount) : null, null);
     }
 
     /** Phan tien mat cua thanh toan hon hop: lon hon 0, nho hon so can thu, lam tron den dong. */

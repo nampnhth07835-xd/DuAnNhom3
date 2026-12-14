@@ -94,9 +94,11 @@
                                 <i class="fa-solid fa-headset"></i> Khiếu nại &amp; hỗ trợ
                             </a>
                             <div class="dropdown-divider"></div>
-                            <a href="${ctx}/auth/logout" class="dropdown-item danger">
-                                <i class="fa-solid fa-right-from-bracket"></i> Đăng xuất
-                            </a>
+                            <form method="post" action="${ctx}/auth/logout" class="logout-form" data-no-soft="1" style="margin: 0;">
+                                <button type="submit" class="dropdown-item danger" style="width: 100%; border: none; background: transparent; cursor: pointer; font: inherit; text-align: left;">
+                                    <i class="fa-solid fa-right-from-bracket"></i> Đăng xuất
+                                </button>
+                            </form>
                         </div>
                     </div>
                 </c:when>

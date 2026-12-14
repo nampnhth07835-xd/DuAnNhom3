@@ -99,6 +99,21 @@ public class ReviewComplaintDAO extends BaseDAO {
      */
     public int createReviewWithPhotos(BookingReview review, List<String> photoUrls, int restaurantId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
+            // Khoa dong booking trong transaction de chan gui trung khi bam dup
+            try (PreparedStatement lock = conn.prepareStatement(
+                    "SELECT 1 FROM [bookings] WITH (UPDLOCK, HOLDLOCK) WHERE [booking_id] = ?")) {
+                lock.setInt(1, review.getBookingId());
+                try (ResultSet rs = lock.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("Đơn đặt bàn không tồn tại.");
+                }
+            }
+            try (PreparedStatement dup = conn.prepareStatement(
+                    "SELECT 1 FROM [booking_reviews] WHERE [booking_id] = ?")) {
+                dup.setInt(1, review.getBookingId());
+                try (ResultSet rs = dup.executeQuery()) {
+                    if (rs.next()) throw new IllegalArgumentException("Đơn đặt bàn này đã được bạn đánh giá trước đó.");
+                }
+            }
             String insSql = """
                     INSERT INTO [booking_reviews]
                         ([booking_id], [user_id], [overall_rating], [privacy_rating], [food_rating], [decor_rating], [service_rating], [comment])
@@ -304,6 +319,15 @@ public class ReviewComplaintDAO extends BaseDAO {
      */
     public void resolveWithCompensation(int complaintId, ComplaintCompensation comp, int actorStaffId) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
+            Integer complainantId = null;
+            try (PreparedStatement lock = conn.prepareStatement(
+                    "SELECT [user_id] FROM [customer_complaints] WITH (UPDLOCK, HOLDLOCK) WHERE [complaint_id] = ?")) {
+                lock.setInt(1, complaintId);
+                try (ResultSet rs = lock.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy khiếu nại #" + complaintId + ".");
+                    complainantId = rs.getInt(1);
+                }
+            }
             // Upsert [complaint_compensations] (complaint_id is UNIQUE)
             Integer existingId = null;
             try (PreparedStatement ps = conn.prepareStatement(
@@ -352,20 +376,17 @@ public class ReviewComplaintDAO extends BaseDAO {
             }
 
             // Cross-subsystem integration: issue usable single-use coupon if VOUCHER type
-            if (com.romanticdining.service.ReviewComplaintService.issuesCoupon(comp.getCompensationType())
+            boolean couponIssued = com.romanticdining.service.ReviewComplaintService.issuesCoupon(comp.getCompensationType())
                     && comp.getVoucherCode() != null && !comp.getVoucherCode().isBlank()
-                    && comp.getAmount() != null && comp.getAmount().compareTo(BigDecimal.ZERO) > 0) {
+                    && comp.getAmount() != null && comp.getAmount().compareTo(BigDecimal.ZERO) > 0;
+            if (couponIssued) {
                 String code = comp.getVoucherCode().trim().toUpperCase();
-                // Phieu boi hoan luon tru vao tong hoa don (da bo kieu phieu chi tru tien trang tri)
-                // Voucher boi thuong la voucher RIENG cua khach khieu nai -> gan assigned_user_id
-                // de khach thay trong muc "Phieu giam gia cua toi" va chi khach do moi dung duoc.
-                Integer complainantId = null;
-                try (PreparedStatement ps = conn.prepareStatement(
-                        "SELECT [user_id] FROM [customer_complaints] WHERE [complaint_id] = ?")) {
-                    ps.setInt(1, complaintId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) complainantId = rs.getInt(1);
-                    }
+                // Vo hieu hoa ma boi thuong cu khac code cua cung khieu nai nay (tranh cap trung nhieu voucher)
+                try (PreparedStatement deact = conn.prepareStatement(
+                        "UPDATE [coupons] SET [is_active] = 0 WHERE [source_complaint_id] = ? AND [code] <> ?")) {
+                    deact.setInt(1, complaintId);
+                    deact.setString(2, code);
+                    deact.executeUpdate();
                 }
                 Integer existingCouponId = null;
                 Integer existingOwner = null;
@@ -398,12 +419,12 @@ public class ReviewComplaintDAO extends BaseDAO {
                 } else if (existingOwner != null && complainantId != null && !existingOwner.equals(complainantId)) {
                     throw new IllegalArgumentException("Mã voucher " + code + " đã được cấp cho khách hàng khác, vui lòng dùng mã khác.");
                 } else {
-                    // Ma da ton tai (vd. cap nhat lai boi thuong): gan ve dung khach va cap nhat gia tri
+                    // Ma da ton tai (vd. cap nhat lai boi thuong): gan ve dung khach, bat lai hieu luc va cap nhat gia tri
                     try (PreparedStatement ps = conn.prepareStatement("""
                             UPDATE [coupons]
                             SET [assigned_user_id] = COALESCE([assigned_user_id], ?),
                                 [source_complaint_id] = COALESCE([source_complaint_id], ?),
-                                [discount_type] = 'FIXED', [discount_value] = ?, [applies_to] = ?
+                                [discount_type] = 'FIXED', [discount_value] = ?, [applies_to] = ?, [is_active] = 1
                             WHERE [coupon_id] = ?
                             """)) {
                         setNullableInt(ps, 1, complainantId);
@@ -413,6 +434,13 @@ public class ReviewComplaintDAO extends BaseDAO {
                         ps.setInt(5, existingCouponId);
                         ps.executeUpdate();
                     }
+                }
+            } else {
+                // Neu doi sang hinh thuc khong cap voucher (vd hoan tien mot phan) -> khoa voucher cu neu tung cap
+                try (PreparedStatement deact = conn.prepareStatement(
+                        "UPDATE [coupons] SET [is_active] = 0 WHERE [source_complaint_id] = ?")) {
+                    deact.setInt(1, complaintId);
+                    deact.executeUpdate();
                 }
             }
 

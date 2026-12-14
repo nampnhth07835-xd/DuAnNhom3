@@ -86,9 +86,12 @@ public class Booking_reviewsResponsitory {
         if (review.getComment() != null && review.getComment().length() > 2000) {
             throw new IllegalArgumentException("Nội dung đánh giá tối đa 2000 ký tự.");
         }
+        if (photoUrls != null && photoUrls.size() > 5) {
+            throw new IllegalArgumentException("Tối đa 5 ảnh cho mỗi đánh giá.");
+        }
         return HibernateUtils.inTransaction(s -> {
             List<Object[]> rows = SonSql.rows(s,
-                    "SELECT [user_id], [booking_status], [booking_code], [restaurant_id] FROM [bookings] WHERE [booking_id] = ?1",
+                    "SELECT [user_id], [booking_status], [booking_code], [restaurant_id] FROM [bookings] WITH (UPDLOCK, HOLDLOCK) WHERE [booking_id] = ?1",
                     review.getBookingId());
             if (rows.isEmpty() || !review.getUserId().equals(SonSql.toInt(rows.get(0)[0]))) {
                 throw new IllegalArgumentException("Không tìm thấy đơn đặt bàn hợp lệ thuộc tài khoản của bạn.");

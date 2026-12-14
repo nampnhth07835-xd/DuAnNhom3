@@ -11,7 +11,62 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="context-path" content="${ctx}">
-    <script>if (window.self !== window.top) document.documentElement.classList.add('in-service-popup');</script>
+    <meta name="csrf-token" content="<c:out value='${sessionScope.csrfToken}'/>">
+    <script>
+        if (window.self !== window.top) document.documentElement.classList.add('in-service-popup');
+        (function () {
+            if (window.__csrfWired) return;
+            window.__csrfWired = true;
+            var meta = document.querySelector('meta[name="csrf-token"]');
+            var token = meta ? meta.getAttribute('content') : '';
+            if (!token) return;
+            function sameOrigin(target) {
+                if (!target) return true;
+                try { return new URL(target, location.href).origin === location.origin; } catch (e) { return false; }
+            }
+            function injectFormCsrf(f) {
+                if (!f || (f.method || 'GET').toUpperCase() !== 'POST') return;
+                if (!sameOrigin(f.getAttribute('action'))) return;
+                var inp = f.querySelector('input[name="_csrf"]');
+                if (!inp) {
+                    inp = document.createElement('input');
+                    inp.type = 'hidden';
+                    inp.name = '_csrf';
+                    f.appendChild(inp);
+                }
+                inp.value = token;
+                if ((f.enctype || '').toLowerCase().indexOf('multipart/form-data') >= 0) {
+                    try {
+                        var u = new URL(f.getAttribute('action') || location.href, location.href);
+                        if (!u.searchParams.get('_csrf')) {
+                            u.searchParams.set('_csrf', token);
+                            f.setAttribute('action', u.pathname + u.search + u.hash);
+                        }
+                    } catch (e) {}
+                }
+            }
+            document.addEventListener('DOMContentLoaded', function () {
+                document.querySelectorAll('form').forEach(injectFormCsrf);
+            });
+            document.addEventListener('submit', function (e) {
+                injectFormCsrf(e.target);
+            }, true);
+            if (window.fetch) {
+                var origFetch = window.fetch;
+                window.fetch = function (input, init) {
+                    var reqUrl = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+                    var method = ((init && init.method) || (input && typeof input !== 'string' && input.method) || 'GET').toUpperCase();
+                    if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && sameOrigin(reqUrl)) {
+                        init = Object.assign({}, init);
+                        var hdrs = new Headers((init && init.headers) || (input && typeof input !== 'string' && input.headers ? input.headers : undefined));
+                        if (!hdrs.has('X-CSRF-Token')) hdrs.set('X-CSRF-Token', token);
+                        init.headers = hdrs;
+                    }
+                    return origFetch.call(this, input, init);
+                };
+            }
+        })();
+    </script>
     <title><c:choose><c:when test="${not empty pageTitle}"><c:out value="${pageTitle}"/></c:when><c:otherwise>L'Amour Dining — Đặt bàn nhà hàng hẹn hò &amp; kỷ niệm</c:otherwise></c:choose></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

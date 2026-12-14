@@ -75,6 +75,16 @@ public class CakeGiftService {
             throw new BusinessException(ex.getMessage(), ex);
         }
         boolean customized = size != null || flavor != null || color != null || req != null;
+        boolean customDesign = "CUSTOM".equalsIgnoreCase(cake.getCategory());
+        int needHours = customDesign ? BookingService.cakeCustomLeadHours()
+                : (customized ? BookingService.cakeModifyLeadHours() : 0);
+        if (needHours > 0 && draft.getBookingDate() != null && draft.getArrivalTime() != null) {
+            String err = BookingService.arrivalLeadError(draft.getBookingDate(), draft.getArrivalTime(), 5,
+                    new BookingService.LeadRequirement(needHours * 60,
+                            customDesign ? "Bánh thiết kế riêng" : "Bánh có chỉnh sửa (cỡ / vị / màu kem / yêu cầu riêng)"));
+            if (err != null) throw new BusinessException(err);
+        }
+        com.romanticdining.util.StayWindow.require(draft, surpriseServingTime, "Giờ mang bánh bất ngờ");
         draft.setCakeId(cake.getCakeId());
         draft.setCakeCategory(cake.getCategory());
         draft.setCakeName(cake.getCakeName() + " (" + (size != null ? size : cake.getSize()) + " - "
@@ -90,7 +100,6 @@ public class CakeGiftService {
             draft.setCakeReferenceImageUrl(refImageUrl);
         }
         draft.setCandleType(candle);
-        com.romanticdining.util.StayWindow.require(draft, surpriseServingTime, "Giờ mang bánh bất ngờ");
         draft.setCakeSurpriseServingTime(surpriseServingTime);
     }
 
@@ -141,6 +150,16 @@ public class CakeGiftService {
         } catch (IllegalArgumentException ex) {
             throw new BusinessException(ex.getMessage(), ex);
         }
+        boolean modifiedGift = size != null || tone != null || req != null;
+        if (modifiedGift && draft.getBookingDate() != null && draft.getArrivalTime() != null) {
+            int needHours = BookingService.giftModifyLeadHours();
+            if (needHours > 0) {
+                String err = BookingService.arrivalLeadError(draft.getBookingDate(), draft.getArrivalTime(), 5,
+                        new BookingService.LeadRequirement(needHours * 60, "Hoa / quà có chỉnh sửa (cỡ / tông màu / yêu cầu riêng)"));
+                if (err != null) throw new BusinessException(err);
+            }
+        }
+        com.romanticdining.util.StayWindow.require(draft, deliveryTime, "Giờ trao hoa / quà");
         draft.setGiftId(gift.getGiftId());
         draft.setGiftName(gift.getGiftName() + (size != null ? " (cỡ " + size + ")" : "")
                 + (tone != null ? " · tông " + tone : "") + (req != null ? " · có yêu cầu riêng" : ""));
@@ -149,7 +168,6 @@ public class CakeGiftService {
         draft.setGiftColorTone(tone);
         draft.setGiftSpecialRequest(req);
         draft.setGiftCardMessage(msg);
-        com.romanticdining.util.StayWindow.require(draft, deliveryTime, "Giờ trao hoa / quà");
         draft.setGiftDeliveryTimeSpot(deliveryTime);
     }
 
