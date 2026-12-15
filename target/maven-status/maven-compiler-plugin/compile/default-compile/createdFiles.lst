@@ -93,6 +93,7 @@ com\romanticdining\controller\MediaAssetServlet.class
 com\romanticdining\entity\RestaurantArea.class
 com\romanticdining\controller\WaitOrderServlet.class
 com\romanticdining\dao\TableOpsDAO$BookingRow.class
+com\romanticdining\dao\UploadedFileDAO$StoredFile.class
 com\romanticdining\entity\Coupon.class
 com\romanticdining\controller\AdminEventOpsServlet.class
 com\romanticdining\controller\CustomerReviewServlet.class
@@ -120,6 +121,7 @@ com\romanticdining\entity\BookingDecorRequest$DecorDetailItem.class
 com\romanticdining\controller\AccessDeniedServlet.class
 com\romanticdining\controller\RestaurantCatalogServlet.class
 com\romanticdining\entity\TablePhoto.class
+com\romanticdining\dao\UploadedFileDAO.class
 com\romanticdining\controller\TableQrAdminServlet.class
 com\romanticdining\entity\FloorPlanWall.class
 com\romanticdining\dao\MenuComboDAO$PersistedMenu.class
