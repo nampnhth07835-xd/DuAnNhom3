@@ -32,19 +32,31 @@
                         <i class="fa-solid fa-file-invoice"></i> Xem chi tiết hóa đơn
                     </a>
                 </div>
-                <div class="card-body" style="display: grid; gap: 8px; font-size: 0.92rem;">
-                    <c:if test="${bill.tableSurcharge > 0}">
-                        <div class="flex-between"><span>Phụ thu bàn</span><span><fmt:formatNumber value="${bill.tableSurcharge}" type="number" groupingUsed="true"/> đ</span></div>
+                <style>
+                    .inv { display: grid; gap: 0; font-size: 0.92rem; }
+                    .inv-sec { font-size: 0.72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-muted, #8a7f86); margin: 10px 0 2px; }
+                    .inv-sec:first-child { margin-top: 0; }
+                    .inv-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px dotted var(--color-border, #e8ddd6); }
+                    .inv-row .inv-name { grid-column: 1 / 3; }
+                    .inv-row .inv-qty + .inv-name { grid-column: 2; }
+                    .inv-qty { color: var(--color-text-muted, #8a7f86); font-variant-numeric: tabular-nums; }
+                    .inv-amt { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+                    .inv-sub { padding: 3px 0; font-size: 0.84em; color: var(--color-text-muted, #8a7f86); border-bottom: 0; }
+                    .inv-sub .inv-amt { font-weight: 400; }
+                    .inv-total { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--color-surface-alt, #faf6f3); display: grid; gap: 4px; }
+                    .inv-total .inv-row { border-bottom: 0; padding: 2px 0; }
+                    .inv-due { font-size: 1.25rem; padding-top: 6px !important; margin-top: 4px; border-top: 1px dashed var(--color-border, #e8ddd6) !important; }
+                    .inv-due .inv-amt { color: var(--color-primary); font-weight: 800; }
+                </style>
+                <div class="card-body inv">
+                    <c:if test="${bill.tableSurcharge > 0 or bill.decorCost > 0 or bill.cakeCost > 0 or bill.giftCost > 0 or bill.photographyCost > 0}">
+                        <div class="inv-sec">Bàn &amp; dịch vụ</div>
                     </c:if>
-                    <c:if test="${bill.decorCost > 0}">
-                        <div class="flex-between"><span>Trang trí</span><span><fmt:formatNumber value="${bill.decorCost}" type="number" groupingUsed="true"/> đ</span></div>
-                    </c:if>
-                    <c:if test="${bill.cakeCost > 0}">
-                        <div class="flex-between"><span>Bánh</span><span><fmt:formatNumber value="${bill.cakeCost}" type="number" groupingUsed="true"/> đ</span></div>
-                    </c:if>
-                    <c:if test="${bill.giftCost > 0}">
-                        <div class="flex-between"><span>Hoa &amp; quà</span><span><fmt:formatNumber value="${bill.giftCost}" type="number" groupingUsed="true"/> đ</span></div>
-                    </c:if>
+                    <c:if test="${bill.tableSurcharge > 0}"><div class="inv-row"><span class="inv-name">Phụ thu bàn</span><span class="inv-amt"><fmt:formatNumber value="${bill.tableSurcharge}" type="number" groupingUsed="true"/> đ</span></div></c:if>
+                    <c:if test="${bill.decorCost > 0}"><div class="inv-row"><span class="inv-name">Trang trí</span><span class="inv-amt"><fmt:formatNumber value="${bill.decorCost}" type="number" groupingUsed="true"/> đ</span></div></c:if>
+                    <c:if test="${bill.cakeCost > 0}"><div class="inv-row"><span class="inv-name">Bánh</span><span class="inv-amt"><fmt:formatNumber value="${bill.cakeCost}" type="number" groupingUsed="true"/> đ</span></div></c:if>
+                    <c:if test="${bill.giftCost > 0}"><div class="inv-row"><span class="inv-name">Hoa &amp; quà</span><span class="inv-amt"><fmt:formatNumber value="${bill.giftCost}" type="number" groupingUsed="true"/> đ</span></div></c:if>
+                    <c:if test="${bill.photographyCost > 0}"><div class="inv-row"><span class="inv-name">Chụp ảnh / quay phim</span><span class="inv-amt"><fmt:formatNumber value="${bill.photographyCost}" type="number" groupingUsed="true"/> đ</span></div></c:if>
                     <%-- Mon trong combo da nam trong gia combo -> hien 1 dong gia combo, mon le chi ghi "trong combo" --%>
                     <c:set var="coExtraSum" value="${0}"/>
                     <c:set var="coSwapSum" value="${0}"/>
@@ -55,34 +67,28 @@
                             <c:otherwise><c:set var="coExtraSum" value="${coExtraSum + ml.lineTotal}"/></c:otherwise>
                         </c:choose>
                     </c:forEach>
+                    <c:if test="${not empty menuLines or bill.menuCost > 0}"><div class="inv-sec">Thực đơn</div></c:if>
                     <c:if test="${coHasCombo}">
-                        <div class="flex-between"><span>Combo</span><span><fmt:formatNumber value="${bill.menuCost - coExtraSum - coSwapSum}" type="number" groupingUsed="true"/> đ</span></div>
+                        <div class="inv-row"><span class="inv-name">Combo</span><span class="inv-amt"><fmt:formatNumber value="${bill.menuCost - coExtraSum - coSwapSum}" type="number" groupingUsed="true"/> đ</span></div>
+                        <c:forEach var="ml" items="${menuLines}">
+                            <c:if test="${ml.inCombo}">
+                                <div class="inv-row inv-sub"><span class="inv-qty">${ml.quantity}×</span><span class="inv-name"><c:out value="${ml.itemName}"/><c:if test="${not empty ml.swappedFrom}"> (đổi từ <c:out value="${ml.swappedFrom}"/>)</c:if></span><span class="inv-amt"><c:choose><c:when test="${ml.lineTotal > 0}">+<fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ đổi món</c:when><c:otherwise>trong combo</c:otherwise></c:choose></span></div>
+                            </c:if>
+                        </c:forEach>
                     </c:if>
                     <c:forEach var="ml" items="${menuLines}">
-                        <c:choose>
-                            <c:when test="${ml.inCombo}">
-                                <div class="flex-between text-muted" style="font-size: 0.85em; padding-left: 12px;"><span>${ml.quantity} × <c:out value="${ml.itemName}"/><c:if test="${not empty ml.swappedFrom}"> (đổi từ <c:out value="${ml.swappedFrom}"/>)</c:if></span><span><c:choose><c:when test="${ml.lineTotal > 0}">+<fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ phụ thu đổi món</c:when><c:otherwise>trong combo</c:otherwise></c:choose></span></div>
-                            </c:when>
-                            <c:otherwise>
-                                <div class="flex-between"><span>${ml.quantity} × <c:out value="${ml.itemName}"/></span><span><c:choose><c:when test="${ml.lineTotal == 0}"><span class="text-muted">tính chung combo gộp</span></c:when><c:otherwise><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ</c:otherwise></c:choose></span></div>
-                            </c:otherwise>
-                        </c:choose>
+                        <c:if test="${not ml.inCombo}">
+                            <div class="inv-row"><span class="inv-qty">${ml.quantity}×</span><span class="inv-name"><c:out value="${ml.itemName}"/></span><span class="inv-amt"><c:choose><c:when test="${ml.lineTotal == 0}"><span class="text-muted" style="font-weight: 400;">tính chung combo gộp</span></c:when><c:otherwise><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ</c:otherwise></c:choose></span></div>
+                        </c:if>
                     </c:forEach>
-                    <c:if test="${empty menuLines and bill.menuCost > 0}">
-                        <div class="flex-between"><span>Thực đơn</span><span><fmt:formatNumber value="${bill.menuCost}" type="number" groupingUsed="true"/> đ</span></div>
-                    </c:if>
-                    <c:if test="${bill.photographyCost > 0}">
-                        <div class="flex-between"><span>Chụp ảnh / quay phim</span><span><fmt:formatNumber value="${bill.photographyCost}" type="number" groupingUsed="true"/> đ</span></div>
-                    </c:if>
+                    <c:if test="${empty menuLines and bill.menuCost > 0}"><div class="inv-row"><span class="inv-name">Thực đơn</span><span class="inv-amt"><fmt:formatNumber value="${bill.menuCost}" type="number" groupingUsed="true"/> đ</span></div></c:if>
                     <c:if test="${bill.discountAmount > 0}">
-                        <div class="flex-between" style="color: var(--color-success);"><span>Giảm giá</span><span>-<fmt:formatNumber value="${bill.discountAmount}" type="number" groupingUsed="true"/> đ</span></div>
+                        <div class="inv-row" style="color: var(--color-success);"><span class="inv-name">Giảm giá</span><span class="inv-amt">-<fmt:formatNumber value="${bill.discountAmount}" type="number" groupingUsed="true"/> đ</span></div>
                     </c:if>
-                    <hr style="border: 0; border-top: 1px dashed var(--color-border); margin: 6px 0;">
-                    <div class="flex-between"><strong>Tổng cộng</strong><strong><fmt:formatNumber value="${bill.totalAmount}" type="number" groupingUsed="true"/> đ</strong></div>
-                    <div class="flex-between" style="color: var(--color-success);"><span>Đã thanh toán</span><span><fmt:formatNumber value="${booking.totalPaid}" type="number" groupingUsed="true"/> đ</span></div>
-                    <div class="flex-between" style="font-size: 1.2rem;">
-                        <strong>Còn phải thu</strong>
-                        <strong style="color: var(--color-primary);"><fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ</strong>
+                    <div class="inv-total">
+                        <div class="inv-row"><span class="inv-name">Tổng cộng</span><span class="inv-amt"><fmt:formatNumber value="${bill.totalAmount}" type="number" groupingUsed="true"/> đ</span></div>
+                        <div class="inv-row" style="color: var(--color-success);"><span class="inv-name">Đã thanh toán</span><span class="inv-amt"><fmt:formatNumber value="${booking.totalPaid}" type="number" groupingUsed="true"/> đ</span></div>
+                        <div class="inv-row inv-due"><strong class="inv-name">Còn phải thu</strong><span class="inv-amt"><fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ</span></div>
                     </div>
                 </div>
             </div>
