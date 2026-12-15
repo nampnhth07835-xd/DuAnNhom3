@@ -70,6 +70,9 @@ public class AuthFilter implements Filter {
 
         req.setAttribute("brandName", com.romanticdining.service.RestaurantSpaceService.getPrimaryRestaurantName());
         req.setAttribute("openingHours", com.romanticdining.service.RestaurantSpaceService.getOpeningHoursText());
+        int[] guestRange = com.romanticdining.service.RestaurantSpaceService.getGuestRange();
+        req.setAttribute("guestMin", guestRange[0]);
+        req.setAttribute("guestMax", guestRange[1]);
         String brandImage = com.romanticdining.service.RestaurantSpaceService.getPrimaryRestaurantFeaturedImage();
         req.setAttribute("brandImageUrl", brandImage);
         // Anh chinh co the la video (.mp4...) -> khong dung lam anh dang nhap

@@ -159,10 +159,6 @@ public class BookingCheckoutServlet extends HttpServlet {
 
             req.setAttribute("timeSlots", slots);
             req.setAttribute("tables", tables);
-            // Dat online chi chon 1 ban -> so khach toi da = suc chua ban lon nhat dang phuc vu (doan dong hon goi hotline ghep ban)
-            // (tinh ca ban dang co khach luc nay vi khung gio khac van dat duoc)
-            int maxCap = tables.stream().mapToInt(DiningTable::getCapacity).max().orElse(20);
-            req.setAttribute("maxOnlineGuests", maxCap > 0 ? maxCap : 20);
             if (currentUser != null) {
                 // Tai khoan dang giu don chua hoan tat -> don moi la dat ho, nhac khach nhap ten + SDT nguoi dung bua
                 List<com.romanticdining.entity.Booking> openBookings = new java.util.ArrayList<>();

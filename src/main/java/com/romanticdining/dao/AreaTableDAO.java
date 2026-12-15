@@ -705,6 +705,25 @@ public class AreaTableDAO extends BaseDAO {
         return tables;
     }
 
+    /** {min, max} suc chua cac ban dang dung (AVAILABLE) cua nha hang; null neu chua co ban nao. */
+    public int[] findCapacityRange(int restaurantId) throws SQLException {
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement("""
+                     SELECT MIN(t.[capacity]) AS mn, MAX(t.[capacity]) AS mx
+                     FROM [tables] t INNER JOIN [restaurant_areas] ra ON ra.[area_id] = t.[area_id]
+                     WHERE ra.[restaurant_id] = ? AND t.[status] = 'AVAILABLE' AND t.[capacity] > 0
+                     """)) {
+            ps.setInt(1, restaurantId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    int mn = rs.getInt("mn");
+                    if (!rs.wasNull()) return new int[]{mn, rs.getInt("mx")};
+                }
+            }
+        }
+        return null;
+    }
+
     public DiningTable findTableById(int tableId) throws SQLException {
         ensureSvgSchemaReady();
         String sql = """

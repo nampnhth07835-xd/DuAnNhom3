@@ -296,6 +296,33 @@ public class RestaurantSpaceService {
         }
     }
 
+    private static volatile int[] cachedGuestRange;
+    private static volatile long cachedGuestRangeAt;
+
+    /** {min, max} so khach 1 don: theo ban nho nhat / lon nhat dang dung cua nha hang chinh (VD ban 2-6 cho -> 2..6), cache 60 giay. */
+    public static int[] getGuestRange() {
+        long now = System.currentTimeMillis();
+        int[] cached = cachedGuestRange;
+        if (cached != null && (now - cachedGuestRangeAt) < FILTER_CACHE_TTL_MS) return cached;
+        try {
+            int[] r = new AreaTableDAO().findCapacityRange(com.romanticdining.config.AppConfig.getPrimaryRestaurantId());
+            cached = r != null ? r : new int[]{1, 20};
+        } catch (SQLException ex) {
+            return cached != null ? cached : new int[]{1, 20};
+        }
+        cachedGuestRange = cached;
+        cachedGuestRangeAt = now;
+        return cached;
+    }
+
+    /** Chan so khach ngoai khoang suc chua ban (dung chung cho dat online, dat tai quay, doi lich). */
+    public static void requireGuestRange(int guests) {
+        int[] r = getGuestRange();
+        if (guests < r[0] || guests > r[1]) {
+            throw new BusinessException("Số khách phải từ " + r[0] + " đến " + r[1] + " người (theo bàn nhỏ nhất / lớn nhất của nhà hàng).");
+        }
+    }
+
     private static volatile String cachedOpeningHours;
     private static volatile long cachedOpeningHoursAt;
 

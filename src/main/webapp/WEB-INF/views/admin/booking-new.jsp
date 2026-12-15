@@ -217,7 +217,7 @@
                                 </c:choose>
                                 <div class="form-group mb-0">
                                     <label class="form-label" for="nbGuests">Số người</label>
-                                    <input id="nbGuests" name="guestCount" type="number" min="1" max="20" value="2" class="form-control" data-no-hint>
+                                    <input id="nbGuests" name="guestCount" type="number" min="${guestMin}" max="${guestMax}" value="${guestMin > 2 ? guestMin : (guestMax < 2 ? guestMax : 2)}" class="form-control" data-no-hint>
                                 </div>
                                         <div class="form-group mb-0">
                                             <label class="form-label" for="nbDuration">Thời gian dùng bữa</label>

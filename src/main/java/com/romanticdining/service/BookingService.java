@@ -212,9 +212,7 @@ public class BookingService {
         if (draft.getBookingDate().isAfter(LocalDate.now().plusDays(maxAdvanceDays()))) {
             throw new BusinessException("Chỉ được đặt bàn trước tối đa " + maxAdvanceDays() + " ngày kể từ hôm nay.");
         }
-        if (draft.getGuestCount() < 1 || draft.getGuestCount() > 20) {
-            throw new BusinessException("Số lượng khách tham dự phải từ 1 đến 20 người.");
-        }
+        RestaurantSpaceService.requireGuestRange(draft.getGuestCount());
         if (ValidationUtil.isBlank(bookerName) || bookerName.trim().length() < 2) {
             throw new BusinessException("Vui lòng nhập họ tên người đặt bàn.");
         }
@@ -295,9 +293,7 @@ public class BookingService {
         if (newDate.isAfter(LocalDate.now().plusDays(maxAdvanceDays()))) {
             throw new BusinessException("Chỉ được dời lịch trong vòng " + maxAdvanceDays() + " ngày kể từ hôm nay.");
         }
-        if (newGuestCount < 1 || newGuestCount > 20) {
-            throw new BusinessException("Số khách không hợp lệ.");
-        }
+        RestaurantSpaceService.requireGuestRange(newGuestCount);
         BigDecimal depositDue;
         try {
             // (khach) doi sang lua chon can coc nhieu hon so da tra -> tra ve so con thieu
@@ -974,9 +970,7 @@ public class BookingService {
         if (draft.getBookingDate().isAfter(LocalDate.now().plusDays(maxAdvanceDays()))) {
             throw new BusinessException("Chỉ được đặt bàn trước tối đa " + maxAdvanceDays() + " ngày.");
         }
-        if (draft.getGuestCount() < 1 || draft.getGuestCount() > 20) {
-            throw new BusinessException("Số người phải từ 1 đến 20.");
-        }
+        RestaurantSpaceService.requireGuestRange(draft.getGuestCount());
         if (draft.getDurationHours() == null || draft.getDurationHours().compareTo(new BigDecimal("0.5")) < 0) {
             draft.setDurationHours(new BigDecimal("2.0"));
         }

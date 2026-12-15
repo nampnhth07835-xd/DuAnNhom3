@@ -89,15 +89,15 @@
                                 <div class="grid grid-2" style="gap: 16px;">
                                     <div class="form-group">
                                         <label class="form-label" for="bkGuests">Số người <span class="required">*</span></label>
-                                        <input id="bkGuests" name="guestCount" type="number" min="1" max="${maxOnlineGuests}" class="form-control" data-no-hint
-                                               value="${draft.guestCount > 0 ? draft.guestCount : 2}">
+                                        <input id="bkGuests" name="guestCount" type="number" min="${guestMin}" max="${guestMax}" class="form-control" data-no-hint
+                                               value="${draft.guestCount > 0 ? draft.guestCount : (guestMin > 2 ? guestMin : (guestMax < 2 ? guestMax : 2))}">
                                         <div class="fc-chips" id="guestQuickChips">
                                             <button type="button" class="fc-chip" data-guests="2">2 người</button>
                                             <button type="button" class="fc-chip" data-guests="4">4 người</button>
                                             <button type="button" class="fc-chip" data-guests="6">6 người</button>
                                             <button type="button" class="fc-chip" data-guests="8">8 người</button>
                                         </div>
-                                        <div class="fe-hint">Tối đa <strong>${maxOnlineGuests} người</strong> online. Đoàn đông hơn gọi 1900 6868.</div>
+                                        <div class="fe-hint">Từ <strong>${guestMin} đến ${guestMax} người</strong> (theo bàn của nhà hàng). Đoàn đông hơn gọi 1900 6868.</div>
                                     </div>
                                     <div class="form-group">
                                         <label class="form-label" for="bkDate">Ngày hẹn <span class="required">*</span></label>
@@ -1048,7 +1048,8 @@ const MAX_ADVANCE_DAYS = Number('${maxAdvanceDays}') || 10;
 const MAX_STAY_HOURS = Number('${maxStayHours}') || 4;
 const FREE_STAY_HOURS = Number('${freeStayHours}') || 2;
 const EXTRA_HOUR_FEE = Number('${extraHourFee}') || 0;
-const MAX_GUESTS = Number('${maxOnlineGuests}') || 20;
+const MIN_GUESTS = Number('${guestMin}') || 1;
+const MAX_GUESTS = Number('${guestMax}') || 20;
 let MIN_LEAD = Math.max(0, Number('${minLeadMinutes}') || 0);
 // Don co trang tri / banh / qua can chuan bi -> thoi gian dat truoc dai hon (tinh o may chu)
 let LEAD_LABEL = '${leadLabel}';
@@ -1356,7 +1357,7 @@ function validateStep(step) {
         if (d < TODAY) return fail('Ngày đặt bàn không được là ngày trong quá khứ.', 1, 'bkDate');
         if (d > $('bkDate').max) return fail('Chỉ được đặt trước tối đa ' + MAX_ADVANCE_DAYS + ' ngày.', 1, 'bkDate');
         const g = Number($('bkGuests').value);
-        if (!g || g < 1) return fail('Số người phải từ 1 trở lên.', 1, 'bkGuests');
+        if (!g || g < MIN_GUESTS) return fail('Số người phải từ ' + MIN_GUESTS + ' trở lên (bàn nhỏ nhất ' + MIN_GUESTS + ' chỗ).', 1, 'bkGuests');
         if (g > MAX_GUESTS) return fail('Đặt online tối đa ' + MAX_GUESTS + ' người (bàn lớn nhất của nhà hàng). Đoàn ' + g + ' người vui lòng gọi Hotline 1900 6868 để nhà hàng ghép bàn.', 1, 'bkGuests');
         if (!t) return fail('Vui lòng chọn giờ đến.', 1, 'bkTime');
         if (!findSlot(t)) return fail('Giờ ' + t + ' nằm ngoài giờ mở cửa.', 1, 'bkTime');
@@ -1510,7 +1511,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (guestFloorMap) guestFloorMap.setGuestCount(Number($('bkGuests').value || 0));
         saveDraft();
     }));
-    document.querySelectorAll('#guestQuickChips .fc-chip').forEach(ch => { if (Number(ch.dataset.guests) > MAX_GUESTS) ch.remove(); });
+    document.querySelectorAll('#guestQuickChips .fc-chip').forEach(ch => { if (Number(ch.dataset.guests) > MAX_GUESTS || Number(ch.dataset.guests) < MIN_GUESTS) ch.remove(); });
     syncGuestChips();
     $('bkGuests').addEventListener('input', function () { syncGuestChips(); applyTableFilter(); if (guestFloorMap) guestFloorMap.setGuestCount(Number($('bkGuests').value || 0)); });
     $('bkGuests').addEventListener('change', saveDraft);

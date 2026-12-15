@@ -411,7 +411,7 @@
                 </div>
                 <div class="form-group mb-0">
                     <label class="form-label" for="rsGuests">Số lượng khách</label>
-                    <input id="rsGuests" name="newGuestCount" type="number" min="1" max="20" class="form-control" value="${booking.guestCount}">
+                    <input id="rsGuests" name="newGuestCount" type="number" min="${guestMin}" max="${guestMax}" class="form-control" value="${booking.guestCount}">
                 </div>
             </div>
             <div class="modal-footer">
