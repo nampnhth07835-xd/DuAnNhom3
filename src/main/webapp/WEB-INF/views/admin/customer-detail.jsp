@@ -111,7 +111,7 @@
         <div class="card mb-3">
             <div class="card-header"><h3 class="mb-0">Lịch sử đặt bàn</h3></div>
             <div class="table-responsive">
-                <table class="data-table">
+                <table class="data-table" data-pager="page">
                     <thead>
                         <tr>
                             <th>Mã booking</th>
@@ -151,7 +151,7 @@
         <div class="card">
             <div class="card-header"><h3 class="mb-0">Lịch sử thanh toán</h3></div>
             <div class="table-responsive">
-                <table class="data-table">
+                <table class="data-table" data-pager="page2">
                     <thead>
                         <tr>
                             <th>ID</th>

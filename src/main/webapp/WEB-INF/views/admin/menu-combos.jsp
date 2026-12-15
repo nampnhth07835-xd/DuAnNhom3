@@ -217,7 +217,7 @@
                                 </button>
                             </summary>
                             <div class="table-responsive">
-                                <table class="data-table">
+                                <table class="data-table" data-pager="page_${cCode}">
                                     <thead>
                                         <tr>
                                             <th>Món con &amp; dị ứng</th>
@@ -304,7 +304,7 @@
                 <span class="text-muted" style="font-size: 0.8rem;">Bấm nhãn món để bật/tắt đổi món · tải ảnh trực tiếp trong Sửa combo</span>
             </div>
             <div class="table-responsive">
-                <table class="data-table">
+                <table class="data-table" data-pager="page">
                     <thead>
                         <tr>
                             <th>Combo, trạng thái &amp; dịp ưu đãi</th>
@@ -471,7 +471,7 @@
                 </div>
             </div>
             <div class="table-responsive">
-                <table class="data-table">
+                <table class="data-table" data-pager="page2">
                     <thead>
                         <tr>
                             <th>Nhà hàng</th>
@@ -526,7 +526,7 @@
                 </form>
             </div>
             <div class="table-responsive">
-                <table class="data-table">
+                <table class="data-table" data-pager="page3">
                     <thead>
                         <tr>
                             <th>Booking &amp; nhà hàng</th>

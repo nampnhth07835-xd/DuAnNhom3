@@ -161,8 +161,11 @@ public class Booking_cake_ordersServlet extends BaseServlet {
         String color = limit(getStr(request, "cakeColor"), 50, "Màu sắc bánh");
         if (color == null) throw new IllegalArgumentException("Vui lòng nhập màu sắc bánh.");
         String design = limit(getStr(request, "specialRequest"), 500, "Mô tả thiết kế");
+        // 2 moc gio rieng: bep chuan bi xong banh luc servingTime, nhan vien mang ra tao bat ngo luc surpriseServingTime
         LocalTime serve = getTime(request, "servingTime");
-        if (serve == null) throw new IllegalArgumentException("Vui lòng chọn giờ mang bánh ra.");
+        if (serve == null) throw new IllegalArgumentException("Vui lòng chọn thời gian dự kiến phục vụ bánh.");
+        LocalTime surprise = getTime(request, "surpriseServingTime");
+        if (surprise == null) throw new IllegalArgumentException("Vui lòng chọn thời điểm mang bánh ra bất ngờ.");
         String candle = candle(getStr(request, "candleType"));
 
         Cake_catalog template = cakeCataRepo.searchAndFilter(null, "CUSTOM", null, null, null).stream().findFirst().orElse(null);
@@ -175,11 +178,15 @@ public class Booking_cake_ordersServlet extends BaseServlet {
         order.setCakeColor(color);
         order.setSpecialRequest(design);
         order.setCustomWrittenText(limit(getStr(request, "customWrittenText"), 40, "Chữ viết trên bánh"));
-        String ref = uploadImage(request, "referenceImage", "cakes", "referenceImageUrl");
-        order.setReferenceImageUrl(limit(ref, 500, "Link ảnh mẫu"));
+        String ref = limit(uploadImage(request, "referenceImage", "cakes", "referenceImageUrl"), 500, "Link ảnh mẫu");
+        // Link do khach nhap phai la http(s); anh tai len co duong dan noi bo "/uploads/..."
+        if (ref != null && !ref.startsWith("/") && !ref.matches("(?i)https?://\\S+")) {
+            throw new IllegalArgumentException("Link hình ảnh mẫu phải bắt đầu bằng http:// hoặc https://.");
+        }
+        order.setReferenceImageUrl(ref);
         order.setCandleType(candle);
         order.setServingTime(serve);
-        order.setSurpriseServingTime(serve);
+        order.setSurpriseServingTime(surprise);
         order.setPrice(CakeGiftOptions.customCakePrice(size, candle));
         order.setDesignConfirmed(false);
         return order;

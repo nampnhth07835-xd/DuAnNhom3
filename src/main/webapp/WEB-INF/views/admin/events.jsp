@@ -51,7 +51,7 @@
                 </a>
             </div>
             <div class="table-responsive">
-                <table class="data-table">
+                <table class="data-table" data-pager="page">
                     <thead>
                         <tr>
                             <th>Sự kiện &amp; thời gian</th>

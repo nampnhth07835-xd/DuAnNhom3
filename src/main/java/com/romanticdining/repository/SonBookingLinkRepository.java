@@ -84,7 +84,10 @@ public class SonBookingLinkRepository {
             if (cake == null) throw new IllegalArgumentException("Mẫu bánh không tồn tại.");
             boolean custom = "CUSTOM".equalsIgnoreCase(cake.getCategory()) && order.getCustomSize() != null && order.getCakeColor() != null;
             checkLeadTime(b, leadHours, custom ? "Bánh thiết kế riêng" : "Bánh có chỉnh sửa (đổi cỡ / cốt / màu / yêu cầu riêng)");
-            checkWithinStay(b, order.getSurpriseServingTime(), "Giờ mang bánh ra");
+            // Banh thiet ke rieng co 2 moc: gio phuc vu va gio mang ra bat ngo; banh co san 2 moc trung nhau
+            boolean twoTimes = order.getServingTime() != null && !order.getServingTime().equals(order.getSurpriseServingTime());
+            if (twoTimes) checkWithinStay(b, order.getServingTime(), "Thời gian dự kiến phục vụ bánh");
+            checkWithinStay(b, order.getSurpriseServingTime(), twoTimes ? "Thời điểm mang bánh ra bất ngờ" : "Giờ mang bánh ra");
             order.setCakeCatalog(cake);
             if (order.getPrice() == null || order.getPrice().signum() <= 0) order.setPrice(cake.getBasePrice());
             s.persist(order);
@@ -94,7 +97,9 @@ public class SonBookingLinkRepository {
             String what = cake.getCakeName() + cakeChanges(order, custom);
             prep(s, b, EventOperationsDAO.SVC_CAKE, "Chuẩn bị bánh " + what
                             + (order.getCustomWrittenText() != null ? " - chữ \"" + order.getCustomWrittenText() + "\"" : "")
-                            + (order.getSurpriseServingTime() != null ? ", mang ra lúc " + order.getSurpriseServingTime().toString().substring(0, 5) : ""),
+                            + (order.getCandleType() != null ? ", nến " + order.getCandleType() : "")
+                            + (twoTimes ? ", xong lúc " + fmt(order.getServingTime()) : "")
+                            + (order.getSurpriseServingTime() != null ? ", mang ra " + (twoTimes ? "bất ngờ " : "") + "lúc " + fmt(order.getSurpriseServingTime()) : ""),
                     "Khách đặt thêm bánh " + what + " (" + SonSql.vnd(order.getPrice()) + ")."
                             + (order.getSpecialRequest() != null ? " Yêu cầu: " + order.getSpecialRequest() : ""));
             SonSql.staffAudit(s, actorStaffId, "ADD_SERVICE", "bookings", bookingId, "Thêm bánh " + what + " vào đơn " + b.code);

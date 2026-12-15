@@ -204,7 +204,12 @@ public class WaitlistServlet extends BaseAdminServlet {
             }
         }
         if (note != null && note.length() > 500) note = note.substring(0, 500);
-        Map<String, Object> created = waitlistDAO.create(name, phone, guests, note, priorityBookingId);
+        Map<String, Object> created;
+        try {
+            created = waitlistDAO.create(name, phone, guests, note, priorityBookingId);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ex.getMessage(), ex);
+        }
         created.put("name", name);
         return created;
     }

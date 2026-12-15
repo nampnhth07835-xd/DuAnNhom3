@@ -20,7 +20,8 @@
 
     /* Hình ảnh */
     .cake-img {
-        height: 190px;
+        height: 155px;
+        flex: none;
         position: relative;
         overflow: hidden;
     }
@@ -29,49 +30,51 @@
         width: 100%;
         height: 100%;
         object-fit: cover;
+        object-position: center;
+        display: block;
     }
 
-    /* Tên quà tặng */
+    /* Tên quà tặng: tối đa 2 dòng, giữ cùng chiều cao để giá / nút thẳng hàng */
     .cake-title {
-        font-size: 17px;
+        font-size: 16px;
         font-weight: 700;
         color: #263238;
-        min-height: 42px;
+        line-height: 1.35;
+        min-height: 2.7em;
+        margin: 0 0 6px;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
     }
 
-    /* Thông tin quà tặng */
-    .cake-info {
-        display: flex;
-        flex-direction: column;
-        gap: 9px;
-        margin-top: 10px;
-    }
-
-    .cake-info div {
-        color: #777;
-        font-size: 14px;
-    }
-
-    .cake-info i {
-        color: #9b4765;
-        margin-right: 7px;
-    }
+    /* Mô tả ngắn: 1 hàng, quá dài thì "..." (di chuột để xem đủ) */
+    .cake-meta { display: flex; align-items: center; gap: 6px; color: #777; font-size: 13.5px; min-width: 0; }
+    .cake-meta i { color: #9b4765; font-size: 12px; flex: none; }
+    .cake-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     /* Giá quà tặng */
     .cake-price {
         display: flex;
         flex-direction: column;
-        margin-top: 18px;
+        margin: 8px 0 12px;
     }
 
     .cake-price strong {
-        font-size: 19px;
+        font-size: 18px;
         color: #8b1e45;
-        margin-top: 3px;
     }
 
-    /* Nút đặt quà */
+    /* Nút đẩy xuống đáy thẻ -> các thẻ cùng hàng cao bằng nhau, nút thẳng hàng */
     .btn-detail {
+        margin-top: auto;
+        width: 100%;
+        height: 38px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
         background-color: #8b1e45;
         color: white;
         border-radius: 8px;
@@ -106,9 +109,9 @@
         color: #ffffff;
         font-weight: 600;
     }
-    .cake-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
-    .cake-card { display: flex; flex-direction: column; }
-    .cake-card .card-body { display: flex; flex-direction: column; flex: 1; padding: 16px; }
+    .cake-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+    .cake-card { display: flex; flex-direction: column; height: 100%; }
+    .cake-card .card-body { display: flex; flex-direction: column; flex: 1; padding: 14px; }
     .cake-img { background: #FAF5F6; }
     .gift-badge { position: absolute; top: 12px; left: 12px; background-color: #8b1e45; color: #fff; padding: 6px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
     .pill-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -233,13 +236,10 @@
                 </div>
                 <div class="card-body">
                     <h5 class="cake-title"><c:out value="${gift.giftName}"/></h5>
-                    <div class="cake-info">
-                        <div><i class="fa-regular fa-note-sticky"></i><span><c:out value="${not empty gift.description ? gift.description : 'Quà tặng kỷ niệm'}"/></span></div>
-                    </div>
-                    <div class="cake-price" style="margin-top: auto; padding-top: 14px;">
+                    <div class="cake-meta" title="<c:out value='${gift.description}'/>"><i class="fa-regular fa-note-sticky"></i><span><c:out value="${not empty gift.description ? gift.description : 'Quà tặng kỷ niệm'}"/></span></div>
+                    <div class="cake-price">
                         <strong><fmt:formatNumber value="${gift.price}" type="number" groupingUsed="true"/> đ</strong>
                     </div>
-                    <hr style="margin: 12px 0;">
                     <button type="button" class="btn btn-detail" ${empty activeBookings ? 'disabled' : ''}
                             data-id="${gift.giftId}" data-name="<c:out value='${gift.giftName}'/>"
                             data-category="<c:out value='${gift.category}'/>" data-base="<fmt:formatNumber value='${empty gift.price ? 0 : gift.price}' groupingUsed='false' maxFractionDigits='0'/>"

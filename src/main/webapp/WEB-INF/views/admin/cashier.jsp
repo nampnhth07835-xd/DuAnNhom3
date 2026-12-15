@@ -57,7 +57,7 @@
                 </div>
             </div>
             <div class="table-responsive">
-                <table class="data-table" data-no-paging>
+                <table class="data-table" data-pager="page">
                     <thead><tr><th>Giờ</th><th>Đơn</th><th>Khách</th><th>Khoản</th><th>Hình thức</th><th class="num">Số tiền</th><th>Trạng thái</th></tr></thead>
                     <tbody>
                     <c:if test="${empty dayPayments}">

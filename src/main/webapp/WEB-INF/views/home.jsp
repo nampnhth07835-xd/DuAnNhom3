@@ -12,7 +12,20 @@
 
 <main>
     <!-- ============ Hero ============ -->
-    <section class="home-hero">
+    <section class="home-hero" id="homeHero">
+        <div class="home-hero-slides" aria-hidden="true">
+            <img class="home-hero-slide is-active" src="${ctx}/assets/img/hero/hero-banner-1.jpg" alt="" fetchpriority="high">
+            <img class="home-hero-slide" src="${ctx}/assets/img/hero/hero-banner-2.jpg" alt="" decoding="async">
+            <img class="home-hero-slide" src="${ctx}/assets/img/hero/hero-banner-3.jpg" alt="" decoding="async">
+            <img class="home-hero-slide" src="${ctx}/assets/img/hero/hero-banner-4.jpg" alt="" decoding="async">
+        </div>
+        <div class="home-hero-overlay" aria-hidden="true"></div>
+        <div class="home-hero-dots" aria-label="Chọn ảnh nền">
+            <button type="button" class="home-hero-dot is-active" aria-label="Ảnh 1" aria-current="true"></button>
+            <button type="button" class="home-hero-dot" aria-label="Ảnh 2"></button>
+            <button type="button" class="home-hero-dot" aria-label="Ảnh 3"></button>
+            <button type="button" class="home-hero-dot" aria-label="Ảnh 4"></button>
+        </div>
         <div class="container home-hero-grid">
             <div class="home-hero-copy">
                 <span class="home-pill"><i class="fa-solid fa-heart"></i> Nhà hàng dành riêng cho các cặp đôi</span>
@@ -170,5 +183,45 @@
         </section>
     </c:if>
 </main>
+
+<script>
+// Banner hero: tu chuyen anh moi 4.5s; dung khi re chuot vao hero hoac vua bam cham
+(function () {
+    var hero = document.getElementById('homeHero');
+    if (!hero) return;
+    var slides = hero.querySelectorAll('.home-hero-slide');
+    var dots = hero.querySelectorAll('.home-hero-dot');
+    if (slides.length < 2) return;
+    var cur = 0, timer = null, hovering = false, resumeTimer = null;
+
+    function show(i) {
+        slides[cur].classList.remove('is-active');
+        dots[cur].classList.remove('is-active');
+        dots[cur].removeAttribute('aria-current');
+        cur = (i + slides.length) % slides.length;
+        slides[cur].classList.add('is-active');
+        dots[cur].classList.add('is-active');
+        dots[cur].setAttribute('aria-current', 'true');
+    }
+    function stop() { clearInterval(timer); timer = null; }
+    function play() {
+        stop();
+        if (!hovering && !resumeTimer && !document.hidden) timer = setInterval(function () { show(cur + 1); }, 4500);
+    }
+
+    dots.forEach(function (dot, i) {
+        dot.addEventListener('click', function () {
+            show(i);
+            stop();
+            clearTimeout(resumeTimer);
+            resumeTimer = setTimeout(function () { resumeTimer = null; play(); }, 8000);
+        });
+    });
+    hero.addEventListener('mouseenter', function () { hovering = true; stop(); });
+    hero.addEventListener('mouseleave', function () { hovering = false; play(); });
+    document.addEventListener('visibilitychange', play);
+    play();
+})();
+</script>
 
 <%@ include file="/WEB-INF/views/layout/footer.jspf" %>

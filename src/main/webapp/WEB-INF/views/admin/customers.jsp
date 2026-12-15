@@ -43,7 +43,7 @@
                 <h3 class="mb-0">Danh sách tài khoản khách hàng</h3>
             </div>
             <div class="table-responsive">
-                <table class="data-table">
+                <table class="data-table" data-pager="page">
                     <thead>
                         <tr>
                             <th>ID</th>

@@ -321,10 +321,14 @@ public class ReviewComplaintDAO extends BaseDAO {
         DBContext.executeInTransactionVoid(conn -> {
             Integer complainantId = null;
             try (PreparedStatement lock = conn.prepareStatement(
-                    "SELECT [user_id] FROM [customer_complaints] WITH (UPDLOCK, HOLDLOCK) WHERE [complaint_id] = ?")) {
+                    "SELECT [user_id], [status] FROM [customer_complaints] WITH (UPDLOCK, HOLDLOCK) WHERE [complaint_id] = ?")) {
                 lock.setInt(1, complaintId);
                 try (ResultSet rs = lock.executeQuery()) {
                     if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy khiếu nại #" + complaintId + ".");
+                    // Da boi hoan thi khoa: khong ghi de phuong an cu / cap them voucher (nut Boi hoan tren danh sach cung bi khoa)
+                    if ("RESOLVED".equalsIgnoreCase(rs.getString(2))) {
+                        throw new IllegalArgumentException("Khiếu nại #" + complaintId + " đã được bồi hoàn, không thể bồi hoàn lại.");
+                    }
                     complainantId = rs.getInt(1);
                 }
             }

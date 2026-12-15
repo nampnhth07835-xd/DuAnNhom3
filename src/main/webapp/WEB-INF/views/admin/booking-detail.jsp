@@ -1178,7 +1178,7 @@
         </form>
     </div>
 </div>
-<script src="${ctx}/assets/js/menu-picker.js?v=20261214d"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261215a"></script>
 <script>
 function openBdOrderModal() {
     var picker = document.getElementById('bdMenuPicker');

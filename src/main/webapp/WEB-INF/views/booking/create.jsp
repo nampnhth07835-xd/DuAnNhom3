@@ -1027,8 +1027,8 @@
     </div>
 </div>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261214f"></script>
-<script src="${ctx}/assets/js/menu-picker.js?v=20261214d"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261215a"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261215a"></script>
 <script>
 function switchBkDecorTab(tab) {
     var p1 = document.getElementById('bkDecorPanel1');

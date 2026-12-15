@@ -120,6 +120,17 @@ public class AuthFilter implements Filter {
             return;
         }
 
+        // 1b. Actuator (env, threads, metrics...) lo thong tin he thong -> chi ADMIN (rieng /actuator/health cong khai)
+        if (path.equals("/actuator") || path.startsWith("/actuator/")) {
+            User adminUser = SessionKeys.getAdminUser(req);
+            if (adminUser == null || !adminUser.isActive() || !adminUser.isAdmin()) {
+                JsonResponseUtil.sendError(resp, HttpServletResponse.SC_UNAUTHORIZED, "Chỉ Quản trị viên mới xem được thông tin hệ thống.");
+                return;
+            }
+            chain.doFilter(request, response);
+            return;
+        }
+
         // 2. Cong Nhan vien (/staff/*) — STAFF va ADMIN deu vao duoc (Admin dang nhap o Admin Portal co the vao thang Staff Portal)
         if (path.equals("/staff") || path.startsWith("/staff/")) {
             User staffUser = SessionKeys.getStaffUser(req);
@@ -206,7 +217,7 @@ public class AuthFilter implements Filter {
 
     private boolean isPublicPath(String path) {
         return path.equals("/") || path.equals("/home") || path.equals("/access-denied")
-                || path.equals("/api/health") || path.equals("/actuator") || path.startsWith("/actuator/")
+                || path.equals("/api/health") || path.equals("/actuator/health")
                 || path.startsWith("/auth/")
                 || path.equals("/admin/login") || path.equals("/staff/login")
                 || path.equals("/payments/qr-confirm") || path.equals("/api/payments/qr-status")

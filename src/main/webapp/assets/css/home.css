@@ -131,6 +131,43 @@
 .home-info-list li { padding: 14px 0; font-size: 0.95rem; }
 .home-hero-glow { right: 4%; top: 10%; }
 
+/* Banner slideshow nen hero: anh (0) -> lop phu (1) -> noi dung (2) -> cham (3) */
+.home-hero { overflow: hidden; isolation: isolate; }
+.home-hero-slides { position: absolute; inset: 0; z-index: 0; }
+.home-hero-slide {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+    opacity: 0; transform: scale(1.02);
+    /* Anh roi di: mo dan 1.2s, sau do moi tra ve kich thuoc goc (khong bi zoom nguoc khi dang mo) */
+    transition: opacity 1.2s ease, transform 0s linear 1.2s;
+    will-change: opacity, transform;
+}
+.home-hero-slide.is-active { opacity: 1; transform: scale(1.1); transition: opacity 1.2s ease, transform 7s ease-out; }
+.home-hero-overlay {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: linear-gradient(90deg, rgba(28, 7, 13, 0.82) 0%, rgba(28, 7, 13, 0.52) 55%, rgba(28, 7, 13, 0.68) 100%);
+}
+.home-hero-grid { z-index: 2; }
+.home-hero-title, .home-hero-desc { text-shadow: 0 2px 18px rgba(20, 4, 9, 0.45); }
+.home-info-card {
+    background: rgba(36, 9, 19, 0.58);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.home-hero-dots {
+    position: absolute; left: 50%; bottom: 24px; z-index: 3; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 8px;
+}
+.home-hero-dot {
+    position: relative; width: 8px; height: 8px; padding: 0; border: none; border-radius: 999px; cursor: pointer;
+    background: rgba(255, 255, 255, 0.45); transition: width .35s ease, background-color .35s ease;
+}
+.home-hero-dot::after { content: ""; position: absolute; inset: -8px -4px; } /* vung bam rong hon cham */
+.home-hero-dot:hover { background: rgba(255, 255, 255, 0.75); }
+.home-hero-dot.is-active { width: 26px; background: #F0CFA0; }
+.home-hero-dot:focus-visible { outline: 2px solid #F0CFA0; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+    .home-hero-slide, .home-hero-slide.is-active { transform: none; transition: opacity .6s ease; }
+}
+
 /* Cac muc ben duoi: khoang cach deu nhau */
 .home-steps-section { padding: 88px 0 40px; }
 .home-services-section { padding: 56px 0 72px; }

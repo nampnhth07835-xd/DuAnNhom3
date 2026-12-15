@@ -101,6 +101,38 @@ public class CakeGiftService {
         }
         draft.setCandleType(candle);
         draft.setCakeSurpriseServingTime(surpriseServingTime);
+        // Banh co san: 1 moc gio (mang ra); applyCustomCakeToDraft ghi de 2 truong nay sau khi goi ham nay
+        draft.setCakeServingTime(null);
+        draft.setCakeDesignConfirmed(false);
+    }
+
+    /**
+     * Form "Dat Banh Thiet Ke Rieng" (/cakes-gifts): dung mau CUSTOM trong danh muc lam goc, bat buoc huong vi, co, mau,
+     * 2 moc gio (bep xong banh / mang ra bat ngo) va xac nhan thong so. Don nhap chi giu 1 banh: luu lai se thay banh cu.
+     */
+    public void applyCustomCakeToDraft(BookingDraft draft, String flavor, String size, String color, String writtenText,
+                                       String refImageUrl, String candleType, LocalTime servingTime,
+                                       LocalTime surpriseServingTime, boolean designConfirmed) throws SQLException {
+        if (!designConfirmed) throw new BusinessException("Vui lòng xác nhận đã kiểm tra kỹ thông số bánh, lời chúc và thời điểm phục vụ.");
+        if (ValidationUtil.isBlank(flavor) || !CakeGiftOptions.CAKE_FLAVORS.contains(flavor.trim())) throw new BusinessException("Vui lòng chọn hương vị bánh.");
+        if (ValidationUtil.isBlank(size) || !CakeGiftOptions.CAKE_SIZE_FEE.containsKey(size.trim())) throw new BusinessException("Vui lòng chọn kích thước bánh.");
+        if (ValidationUtil.isBlank(color)) throw new BusinessException("Vui lòng nhập màu sắc bánh.");
+        if (servingTime == null) throw new BusinessException("Vui lòng chọn thời gian dự kiến phục vụ bánh.");
+        if (surpriseServingTime == null) throw new BusinessException("Vui lòng chọn thời điểm mang bánh ra bất ngờ.");
+        String ref = ValidationUtil.trimOrNull(refImageUrl);
+        if (ref != null && (ref.length() > 500 || !ref.matches("(?i)https?://\\S+"))) {
+            throw new BusinessException("Link hình ảnh mẫu phải bắt đầu bằng http:// hoặc https:// (tối đa 500 ký tự).");
+        }
+        List<CakeItem> templates = dao.findCakes("CUSTOM", null, null, null, null, "price_asc");
+        if (templates.isEmpty()) throw new BusinessException("Hiện chưa nhận đặt bánh thiết kế riêng.");
+        com.romanticdining.util.StayWindow.require(draft, servingTime, "Thời gian dự kiến phục vụ bánh");
+        applyCakeToDraft(draft, templates.get(0).getCakeId(), writtenText, ref, candleType, surpriseServingTime,
+                size.trim(), flavor.trim(), color, null);
+        if (ref == null) draft.setCakeReferenceImageUrl(null);
+        // Cung bang gia voi /booking_cake_order: gia goc banh thiet ke rieng + phu thu co + nen
+        draft.setCakePrice(CakeGiftOptions.customCakePrice(size.trim(), draft.getCandleType()));
+        draft.setCakeServingTime(servingTime);
+        draft.setCakeDesignConfirmed(true);
     }
 
     public void clearCakeFromDraft(BookingDraft draft) {
@@ -112,6 +144,8 @@ public class CakeGiftService {
         draft.setCakeReferenceImageUrl(null);
         draft.setCandleType(null);
         draft.setCakeSurpriseServingTime(null);
+        draft.setCakeServingTime(null);
+        draft.setCakeDesignConfirmed(false);
         draft.setCakeSize(null);
         draft.setCakeFlavor(null);
         draft.setCakeColor(null);

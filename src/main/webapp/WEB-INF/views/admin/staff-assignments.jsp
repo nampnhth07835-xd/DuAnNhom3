@@ -14,7 +14,7 @@
                 <c:if test="${not empty sessionScope.adminUser and requestScope.currentUser.userId == sessionScope.adminUser.userId}"><a href="${ctx}/admin/events" class="btn btn-outline btn-sm"><i class="fa-solid fa-table-list"></i> Xem toàn bộ sự kiện</a></c:if>
             </div>
             <div class="table-responsive">
-                <table class="data-table">
+                <table class="data-table" data-pager="page">
                     <thead>
                         <tr>
                             <th>Mã sự kiện</th>

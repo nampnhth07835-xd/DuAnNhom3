@@ -141,7 +141,7 @@
                 <span class="text-muted bk-head-note">Đơn mới đặt nhất lên đầu</span>
             </div>
             <div class="table-responsive">
-                <table class="data-table bk-table">
+                <table class="data-table bk-table" data-pager="page2">
                     <thead><tr><th>Giờ đến</th><th>Mã đơn</th><th>Khách hàng</th><th>Bàn</th><th class="num">Tổng tiền</th><th>Trạng thái</th><th></th></tr></thead>
                     <tbody>
                         <c:set var="showDate" value="${false}"/>
@@ -171,7 +171,7 @@
                 <span class="text-muted bk-head-note">${empty bookingDateFilter ? 'Các ngày khác, đơn mới tạo lên trước' : 'Theo ngày đã chọn'}</span>
             </div>
             <div class="table-responsive">
-                <table class="data-table bk-table">
+                <table class="data-table bk-table" data-pager="page">
                     <thead><tr><th>Ngày, giờ đến</th><th>Mã đơn</th><th>Khách hàng</th><th>Bàn</th><th class="num">Tổng tiền</th><th>Trạng thái</th><th></th></tr></thead>
                     <tbody>
                         <c:set var="showDate" value="${true}"/>

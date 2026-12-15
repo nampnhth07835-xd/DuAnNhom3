@@ -24,7 +24,7 @@
         <div class="card">
             <div class="card-header"><h3 class="mb-0">Danh sách yêu cầu trang trí</h3></div>
             <div class="table-responsive">
-                <table class="data-table">
+                <table class="data-table" data-pager="page">
                     <thead>
                         <tr>
                             <th>Đơn booking / ID</th>

@@ -46,16 +46,9 @@ public class AdminCouponServlet extends BaseAdminServlet {
                         || (c.getCode() != null && c.getCode().toUpperCase().contains(q.trim().toUpperCase()));
                 if (stateOk && qOk) shown.add(c);
             }
-            int pageSize = 10;
-            int totalShown = shown.size();
-            int totalPages = Math.max(1, (int) Math.ceil(totalShown / (double) pageSize));
-            int page = Math.max(1, Math.min(totalPages, getInt(req, "page", 1)));
-            int fromIdx = (page - 1) * pageSize;
-            int toIdx = Math.min(totalShown, fromIdx + pageSize);
-            req.setAttribute("coupons", shown.subList(fromIdx, toIdx));
-            req.setAttribute("filteredTotal", totalShown);
-            req.setAttribute("currentPage", page);
-            req.setAttribute("totalPages", totalPages);
+            // Phan trang dung chuan chung cua cac man quan ly: bang tu chia 10 dong / trang o trinh duyet (app.js)
+            req.setAttribute("coupons", shown);
+            req.setAttribute("filteredTotal", shown.size());
             req.setAttribute("couponTotal", coupons.size());
             req.setAttribute("couponActive", active);
             req.setAttribute("couponDisabled", disabled);

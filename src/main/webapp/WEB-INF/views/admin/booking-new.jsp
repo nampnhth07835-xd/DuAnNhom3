@@ -213,7 +213,7 @@
                                 </c:choose>
                                 <div class="form-group mb-0">
                                     <label class="form-label" for="nbGuests">Số người</label>
-                                    <input id="nbGuests" name="guestCount" type="number" min="1" max="20" value="2" class="form-control">
+                                    <input id="nbGuests" name="guestCount" type="number" min="1" max="20" value="2" class="form-control" data-no-hint>
                                 </div>
                                 <c:choose>
                                     <c:when test="${isStaffPortal}">
@@ -276,18 +276,25 @@
                         <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-bell-concierge"></i> Dịch vụ (tùy chọn)</h3></div>
                         <div class="card-body">
                             <style>
-                                .nb-svc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
-                                @media (max-width: 720px) { .nb-svc-grid { grid-template-columns: 1fr; } }
+                                /* 5 the dich vu deu nhau: moi hang cao bang nhau (grid-auto-rows 1fr), tieu de va mo ta giu cho du 2 dong
+                                   de dong mo ta thang hang, nut day xuong day the, cung chieu cao va chu tren 1 dong */
+                                .nb-svc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
+                                @media (max-width: 720px) { .nb-svc-grid { grid-template-columns: 1fr; grid-auto-rows: auto; } }
                                 .nb-svc-tile {
                                     border: 1px solid #ECE2DB; border-radius: 14px; padding: 14px; background: #FFFDFB;
-                                    display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+                                    display: flex; flex-direction: column; height: 100%; min-width: 0; box-sizing: border-box;
                                     transition: border-color .15s ease, box-shadow .15s ease;
                                 }
                                 .nb-svc-tile:hover { border-color: #D0A9B5; box-shadow: 0 4px 12px rgba(123, 30, 59, 0.07); }
-                                .nb-svc-tile-head { display: flex; align-items: center; gap: 10px; }
+                                .nb-svc-tile-head { display: flex; align-items: center; gap: 10px; min-height: 2.6rem; }
+                                .nb-svc-tile-head strong { font-size: 0.95rem; line-height: 1.35; }
                                 .nb-svc-icon { width: 38px; height: 38px; border-radius: 10px; background: #F8E8EE; color: var(--color-primary, #7B1E3B); display: flex; align-items: center; justify-content: center; flex: none; font-size: 1rem; }
-                                .nb-svc-badge { font-size: 0.8rem; color: var(--color-text-muted); line-height: 1.4; min-height: 22px; }
+                                .nb-svc-badge {
+                                    font-size: 0.8rem; color: var(--color-text-muted); line-height: 1.4; min-height: 2.8em; margin: 8px 0 12px;
+                                    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+                                }
                                 .nb-svc-badge.has-val { color: var(--color-primary, #7B1E3B); font-weight: 600; }
+                                .nb-svc-tile .btn.w-full { margin-top: auto; height: 36px; min-height: 36px; padding: 0 10px; white-space: nowrap; flex: none; }
                             </style>
                             <div class="nb-svc-grid">
                                 <div class="nb-svc-tile">
@@ -296,9 +303,9 @@
                                             <span class="nb-svc-icon"><i class="fa-solid fa-utensils"></i></span>
                                             <strong>Thực đơn &amp; Combo</strong>
                                         </div>
-                                        <div id="nbMenuBadge" class="nb-svc-badge mt-2">Chưa chọn món hoặc combo</div>
+                                        <div id="nbMenuBadge" class="nb-svc-badge">Chưa chọn món hoặc combo</div>
                                     </div>
-                                    <button type="button" class="btn btn-outline btn-sm w-full" onclick="App.openModal('nbMenuModal')"><i class="fa-solid fa-plus"></i> Chọn thực đơn / món</button>
+                                    <button type="button" class="btn btn-outline btn-sm w-full" onclick="App.openModal('nbMenuModal')"><i class="fa-solid fa-plus"></i> Chọn thực đơn</button>
                                 </div>
                                 <div class="nb-svc-tile">
                                     <div>
@@ -306,7 +313,7 @@
                                             <span class="nb-svc-icon"><i class="fa-solid fa-palette"></i></span>
                                             <strong>Chủ đề &amp; trang trí</strong>
                                         </div>
-                                        <div id="nbDecorBadge" class="nb-svc-badge mt-2">Chưa chọn chủ đề / kiểu bàn</div>
+                                        <div id="nbDecorBadge" class="nb-svc-badge">Chưa chọn chủ đề / kiểu bàn</div>
                                     </div>
                                     <button type="button" class="btn btn-outline btn-sm w-full" onclick="App.openModal('nbDecorModal')"><i class="fa-solid fa-wand-magic-sparkles"></i> Chọn trang trí</button>
                                 </div>
@@ -316,7 +323,7 @@
                                             <span class="nb-svc-icon"><i class="fa-solid fa-cake-candles"></i></span>
                                             <strong>Bánh sự kiện</strong>
                                         </div>
-                                        <div id="nbCakeBadge" class="nb-svc-badge mt-2">Chưa chọn bánh</div>
+                                        <div id="nbCakeBadge" class="nb-svc-badge">Chưa chọn bánh</div>
                                     </div>
                                     <button type="button" class="btn btn-outline btn-sm w-full" onclick="App.openModal('nbCakeModal')"><i class="fa-solid fa-cake-candles"></i> Chọn bánh</button>
                                 </div>
@@ -326,7 +333,7 @@
                                             <span class="nb-svc-icon"><i class="fa-solid fa-gift"></i></span>
                                             <strong>Hoa tươi &amp; quà tặng</strong>
                                         </div>
-                                        <div id="nbGiftBadge" class="nb-svc-badge mt-2">Chưa chọn hoa / quà</div>
+                                        <div id="nbGiftBadge" class="nb-svc-badge">Chưa chọn hoa / quà</div>
                                     </div>
                                     <button type="button" class="btn btn-outline btn-sm w-full" onclick="App.openModal('nbGiftModal')"><i class="fa-solid fa-gift"></i> Chọn hoa / quà</button>
                                 </div>
@@ -336,9 +343,9 @@
                                             <span class="nb-svc-icon"><i class="fa-solid fa-heart"></i></span>
                                             <strong>Kịch bản &amp; Chụp ảnh</strong>
                                         </div>
-                                        <div id="nbSurpriseBadge" class="nb-svc-badge mt-2">Chưa chọn kịch bản bất ngờ</div>
+                                        <div id="nbSurpriseBadge" class="nb-svc-badge">Chưa chọn kịch bản bất ngờ</div>
                                     </div>
-                                    <button type="button" class="btn btn-outline btn-sm w-full" onclick="App.openModal('nbSurpriseModal')"><i class="fa-solid fa-camera"></i> Chọn kịch bản / chụp ảnh</button>
+                                    <button type="button" class="btn btn-outline btn-sm w-full" onclick="App.openModal('nbSurpriseModal')"><i class="fa-solid fa-camera"></i> Chọn kịch bản</button>
                                 </div>
                             </div>
                         </div>
@@ -575,7 +582,7 @@
                                             <span class="mp-qty">
                                                 <input type="hidden" name="menuItemId" value="${mi.itemId}">
                                                 <button type="button" class="mp-step" data-step="-1" aria-label="Bớt"><i class="fa-solid fa-minus"></i></button>
-                                                <input type="number" name="menuItemQty" min="0" max="50" value="0" class="form-control js-qty" data-price="${mi.unitPrice}" aria-label="Số lượng">
+                                                <input type="number" name="menuItemQty" min="0" max="50" value="0" class="form-control js-qty" data-price="${mi.unitPrice}" aria-label="Số lượng" data-no-hint>
                                                 <button type="button" class="mp-step" data-step="1" aria-label="Thêm"><i class="fa-solid fa-plus"></i></button>
                                             </span>
                                         </div>
@@ -841,7 +848,7 @@
     </main>
 </div>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261214f"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261215a"></script>
 <script>
 (function () {
     const IS_STAFF = ${isStaffPortal ? 'true' : 'false'};
@@ -1133,6 +1140,11 @@
             sb.textContent = surParts.length ? surParts.join(' · ') : 'Chưa chọn kịch bản bất ngờ';
             sb.classList.toggle('has-val', surParts.length > 0);
         }
+        // Mo ta tren the chi hien 2 dong (cac the thang hang) -> re chuot xem du noi dung da chon
+        ['nbMenuBadge', 'nbDecorBadge', 'nbCakeBadge', 'nbGiftBadge', 'nbSurpriseBadge'].forEach(function (id) {
+            var b = el(id);
+            if (b) b.title = b.textContent;
+        });
     }
 
     const FREE_STAY_HOURS = Number('${freeStayHours}') || 2;
@@ -1913,5 +1925,5 @@
     sync();
 })();
 </script>
-<script src="${ctx}/assets/js/menu-picker.js?v=20261214d"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261215a"></script>
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

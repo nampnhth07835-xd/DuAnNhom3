@@ -20,7 +20,7 @@
         <div class="card mb-3">
             <div class="card-header"><h3 class="mb-0">Thư viện kịch bản bất ngờ</h3></div>
             <div class="table-responsive">
-                <table class="data-table">
+                <table class="data-table" data-pager="page">
                     <thead>
                         <tr>
                             <th>Kịch bản</th>
@@ -64,7 +64,7 @@
         <div class="card">
             <div class="card-header"><h3 class="mb-0">Kế hoạch bất ngờ theo đơn đặt bàn</h3></div>
             <div class="table-responsive">
-                <table class="data-table">
+                <table class="data-table" data-pager="page2">
                     <thead>
                         <tr>
                             <th>Booking</th>

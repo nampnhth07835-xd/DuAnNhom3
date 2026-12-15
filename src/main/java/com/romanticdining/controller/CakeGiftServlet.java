@@ -49,6 +49,9 @@ public class CakeGiftServlet extends HttpServlet {
         try {
             req.setAttribute("cakes", service.findCakes(cakeCategory, cakeSize, cakeFlavor, minPrice, maxPrice, sortBy));
             req.setAttribute("gifts", service.findGifts(giftCategory, minPrice, maxPrice, sortBy));
+            // Mau goc cho form "Dat Banh Thiet Ke Rieng" (tinh gia tam tinh o trinh duyet, server tinh lai khi luu)
+            java.util.List<com.romanticdining.entity.CakeItem> customTpl = service.findCakes("CUSTOM", null, null, null, null, "price_asc");
+            req.setAttribute("customCakeTemplate", customTpl.isEmpty() ? null : customTpl.get(0));
         } catch (SQLException ex) {
             LOGGER.error("Error loading cakes and gifts", ex);
             FlashMessageUtil.setError(req, "Không thể tải danh mục bánh kem và hoa/quà tặng.");
@@ -68,6 +71,7 @@ public class CakeGiftServlet extends HttpServlet {
         req.setAttribute("cakeSizeFees", com.romanticdining.service.CakeGiftOptions.CAKE_SIZE_FEE);
         req.setAttribute("cakeSizeLabels", com.romanticdining.service.CakeGiftOptions.CAKE_SIZE_LABEL);
         req.setAttribute("candleFees", com.romanticdining.service.CakeGiftOptions.CANDLE_FEE);
+        req.setAttribute("customBasePrice", com.romanticdining.service.CakeGiftOptions.CUSTOM_BASE_PRICE.longValue());
         req.setAttribute("cakeFlavors", com.romanticdining.service.CakeGiftOptions.CAKE_FLAVORS);
         req.setAttribute("flavorLabels", com.romanticdining.service.CakeGiftOptions.CAKE_FLAVOR_LABEL);
         req.setAttribute("giftSizeFactors", com.romanticdining.service.CakeGiftOptions.GIFT_SIZE_FACTOR);
@@ -98,6 +102,14 @@ public class CakeGiftServlet extends HttpServlet {
                         req.getParameter("cakeSize"), req.getParameter("cakeFlavor"), req.getParameter("cakeColor"),
                         req.getParameter("cakeSpecialRequest"));
                 FlashMessageUtil.setSuccess(req, "Đã thêm bánh sự kiện vào đơn đặt bàn!");
+
+            } else if ("saveCustomCake".equals(action)) {
+                service.applyCustomCakeToDraft(draft, req.getParameter("cakeFlavor"), req.getParameter("cakeSize"),
+                        req.getParameter("cakeColor"), req.getParameter("cakeWrittenText"), req.getParameter("cakeRefImageUrl"),
+                        req.getParameter("candleType"), ValidationUtil.parseTimeOrNull(req.getParameter("servingTime")),
+                        ValidationUtil.parseTimeOrNull(req.getParameter("surpriseServingTime")),
+                        "true".equals(req.getParameter("designConfirmed")));
+                FlashMessageUtil.setSuccess(req, "Đã thêm bánh thiết kế riêng vào đơn đặt bàn!");
 
             } else if ("clearCake".equals(action)) {
                 service.clearCakeFromDraft(draft);
