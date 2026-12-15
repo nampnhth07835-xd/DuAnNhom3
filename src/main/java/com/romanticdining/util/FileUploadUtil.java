@@ -59,7 +59,14 @@ public final class FileUploadUtil {
                 // Best-effort mirror into exploded webapp; persistent storage remains primary
             }
         }
-        return "/" + AppConfig.getUploadDir() + "/" + safeSubFolder + "/" + fileName;
+        String url = "/" + AppConfig.getUploadDir() + "/" + safeSubFolder + "/" + fileName;
+        try {
+            new com.romanticdining.dao.UploadedFileDAO().save(url, part.getContentType(), Files.readAllBytes(target));
+        } catch (java.sql.SQLException ex) {
+            // Van con ban tren o dia; chi mat kha nang doc lai tu may khac
+            org.slf4j.LoggerFactory.getLogger(FileUploadUtil.class).warn("Khong luu duoc ban sao anh vao CSDL: {}", ex.getMessage());
+        }
+        return url;
     }
 
     private static String extractExtension(String filename) {

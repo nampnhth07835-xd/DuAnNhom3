@@ -41,8 +41,6 @@ public class SystemParameterDAO extends BaseDAO {
                     "NUMBER", "15", 0, 240, "VD: hẹn 19:00, đặt 15 thì từ 18:45 mới check-in được; đến sớm hơn hệ thống sẽ chặn."),
             new ParamDef("no_show_minutes", "Đặt bàn & Thời gian", "Tính khách không đến sau giờ hẹn (phút)",
                     "NUMBER", "60", 15, 720, "Quá giờ hẹn số phút này mà khách chưa check-in (và không cầm số chờ ưu tiên) thì hệ thống tự hủy đơn, giữ tiền cọc và trả bàn."),
-            new ParamDef("max_extra_chairs", "Đặt bàn & Thời gian", "Số ghế kê thêm tối đa khi hết bàn phù hợp", "NUMBER", "2", 0, 10,
-                    "Khi đoàn đông hơn sức chứa bàn mà không còn bàn / không ghép thêm được, nhân viên được kê thêm tối đa số ghế này, không thu phí."),
             new ParamDef("split_min_guests", "Đặt bàn & Thời gian", "Chỉ cho tách bàn khi đơn có NHIỀU HƠN số khách này", "NUMBER", "4", 1, 20,
                     "VD: đặt 4 thì đơn từ 4 khách trở xuống không được tách bàn, từ 5 khách trở lên mới tách được. Đặt 1 = đơn 2 khách cũng tách được."),
             new ParamDef("buffer_minutes", "Đặt bàn & Thời gian", "Thời gian dọn bàn giữa 2 lượt khách (phút)",
@@ -83,7 +81,7 @@ public class SystemParameterDAO extends BaseDAO {
      */
     static final List<String> LEGACY_KEYS = List.of(
             "deposit_timeout_minutes", "max_stay_minutes", "qr_bank_code", "qr_account_number", "qr_account_name",
-            "free_stay_hours", "extra_hour_fee", "overtime_grace_minutes");
+            "free_stay_hours", "extra_hour_fee", "overtime_grace_minutes", "max_extra_chairs");
 
     private static final long CACHE_TTL_MS = 30_000L;
     private static final Map<String, String> CACHE = new ConcurrentHashMap<>();

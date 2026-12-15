@@ -66,6 +66,9 @@ public class Booking_reviews {
     private String customerName;
     @Transient
     private String restaurantName;
+    /** Khach vang lai (khong co tai khoan web): khong co nut phan hoi cua nha hang. */
+    @Transient
+    private boolean guestReview;
 
     public Booking_reviews() {}
 
@@ -97,6 +100,8 @@ public class Booking_reviews {
     public void setRespondedAt(LocalDateTime respondedAt) { this.respondedAt = respondedAt; }
     public String getBookingCode() { return bookingCode; }
     public void setBookingCode(String bookingCode) { this.bookingCode = bookingCode; }
+    public boolean isGuestReview() { return guestReview; }
+    public void setGuestReview(boolean guestReview) { this.guestReview = guestReview; }
     public String getCustomerName() { return customerName; }
     public void setCustomerName(String customerName) { this.customerName = customerName; }
     public String getRestaurantName() { return restaurantName; }

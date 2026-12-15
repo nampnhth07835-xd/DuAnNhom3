@@ -544,9 +544,9 @@ public class BookingService {
         return null;
     }
 
-    /** So ghe ke them toi da cho 1 ban khi het ban phu hop (mien phi, Admin chinh 0-10). */
+    /** Da bo tinh nang ke them ghe: suc chua chi tinh theo ban chinh + ban ghep. */
     public static int maxExtraChairs() {
-        return Math.max(0, Math.min(10, com.romanticdining.dao.SystemParameterDAO.getInt("max_extra_chairs", 2)));
+        return 0;
     }
 
     /** Gan ca phuc vu theo gio khach chon va kiem tra ban con trong + du cho ngoi. */
@@ -599,33 +599,13 @@ public class BookingService {
             }
             draft.setExtraTableIds(clean);
         }
-        draft.setExtraChairs(0);
-        int maxChairs = maxExtraChairs();
-        if (table.getCapacity() > 0 && draft.getGuestCount() > seats && draft.isAllowExtraChairs()
-                && draft.getGuestCount() - seats <= maxChairs) {
-            // Ke them ghe (mien phi) chi khi khong con ban trong nao du cho cho ca doan
-            final int guests = draft.getGuestCount();
-            DiningTable fit = tables.stream()
-                    .filter(t -> t.getTableId() != table.getTableId() && t.getCapacity() >= guests
-                            && "AVAILABLE".equalsIgnoreCase(t.getStatus())
-                            && !"BOOKED".equalsIgnoreCase(t.getCurrentSlotStatus()) && !"BLOCKED".equalsIgnoreCase(t.getCurrentSlotStatus()))
-                    .findFirst().orElse(null);
-            if (fit != null) {
-                throw new BusinessException("Còn bàn " + fit.getTableNumber() + " (" + fit.getCapacity() + " chỗ) đủ cho " + guests
-                        + " khách. Chỉ kê thêm ghế khi đã hết bàn phù hợp, vui lòng chọn bàn " + fit.getTableNumber() + ".");
-            }
-            draft.setExtraChairs(guests - seats);
-            return;
-        }
         if (table.getCapacity() > 0 && draft.getGuestCount() > seats) {
-            String chairHint = draft.getGuestCount() - seats <= maxChairs
-                    ? " Nếu đã hết bàn và không ghép thêm được, tích \"Kê thêm ghế\" (tối đa " + maxChairs + " ghế, miễn phí)." : "";
             if (extraNos.isEmpty()) {
                 throw new BusinessException("Bàn " + table.getTableNumber() + " chỉ ngồi được tối đa " + table.getCapacity()
-                        + " người. Vui lòng chọn bàn lớn hơn hoặc ghép thêm bàn." + chairHint);
+                        + " người. Vui lòng chọn bàn lớn hơn hoặc ghép thêm bàn.");
             }
             throw new BusinessException("Bàn " + table.getTableNumber() + " + bàn ghép " + String.join(", ", extraNos)
-                    + " mới đủ " + seats + " chỗ, đoàn có " + draft.getGuestCount() + " khách. Vui lòng ghép thêm bàn." + chairHint);
+                    + " mới đủ " + seats + " chỗ, đoàn có " + draft.getGuestCount() + " khách. Vui lòng ghép thêm bàn.");
         }
     }
 
@@ -828,10 +808,6 @@ public class BookingService {
         }
         bindSlotAndValidateTable(draft);
         com.romanticdining.util.StayWindow.requireAll(draft);
-        if (draft.getExtraChairs() > 0) {
-            String chairNote = "Kê thêm " + draft.getExtraChairs() + " ghế (miễn phí, đã hết bàn phù hợp).";
-            specialNotes = ValidationUtil.isBlank(specialNotes) ? chairNote : chairNote + " " + specialNotes.trim();
-        }
 
         customer = walkIn ? findOrCreateCustomer(fullName.trim(), cleanPhone, cleanEmail)
                 : findRegisteredCustomer(cleanEmail, cleanPhone);

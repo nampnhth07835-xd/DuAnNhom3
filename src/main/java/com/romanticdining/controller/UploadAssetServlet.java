@@ -42,6 +42,7 @@ public class UploadAssetServlet extends HttpServlet {
             return;
         }
 
+        if (!proofRoute && serveFromDatabase(rel, resp)) return;
         String lower = rel.toLowerCase(Locale.ROOT);
         if (proofRoute && !(lower.endsWith(".mp4") || lower.endsWith(".webm") || lower.endsWith(".mov"))) {
             String svg = """
@@ -65,6 +66,32 @@ public class UploadAssetServlet extends HttpServlet {
         }
 
         resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+    }
+
+    /** File khong co tren o dia may nay (tai len tu may khac / ban deploy cu): lay ban sao trong CSDL, ghi lai ra o dia. */
+    private boolean serveFromDatabase(String rel, HttpServletResponse resp) throws IOException {
+        com.romanticdining.dao.UploadedFileDAO.StoredFile stored;
+        try {
+            stored = new com.romanticdining.dao.UploadedFileDAO().find("/" + AppConfig.getUploadDir() + "/" + rel);
+        } catch (java.sql.SQLException ex) {
+            return false;
+        }
+        if (stored == null) return false;
+        Path base = AppConfig.getPersistentUploadBasePath().normalize();
+        Path p = base.resolve(rel).normalize();
+        if (p.startsWith(base)) {
+            try {
+                Files.createDirectories(p.getParent());
+                Files.write(p, stored.data());
+            } catch (IOException ignored) {
+                // Khong ghi duoc ra o dia thi van tra tu CSDL
+            }
+        }
+        String mime = stored.contentType() != null ? stored.contentType() : getServletContext().getMimeType(p.getFileName().toString());
+        resp.setContentType(mime != null ? mime : "application/octet-stream");
+        resp.setHeader("Cache-Control", "public, max-age=86400");
+        resp.getOutputStream().write(stored.data());
+        return true;
     }
 
     private Path resolveAsset(boolean proofRoute, String rel, String pathInfo) {

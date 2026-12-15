@@ -727,7 +727,7 @@
 
                 <c:if test="${booking.bookingStatus == 'CONFIRMED' or booking.bookingStatus == 'ARRIVED'}">
                     <div class="card" id="companion-guests">
-                        <details class="bd-collapse" ${param.companion == '1' ? 'open' : ''}><summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-user-plus"></i> Khách đến thêm &amp; Gộp bàn</h3><span class="text-muted" style="font-size: 0.78rem;">Kê thêm ghế, ghép bàn trống cùng tầng hoặc mở bàn mới · bấm để mở <i class="fa-solid fa-chevron-down"></i></span></summary>
+                        <details class="bd-collapse" ${param.companion == '1' ? 'open' : ''}><summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-user-plus"></i> Khách đến thêm &amp; Gộp bàn</h3><span class="text-muted" style="font-size: 0.78rem;">Ghép bàn trống cùng tầng hoặc mở bàn mới · bấm để mở <i class="fa-solid fa-chevron-down"></i></span></summary>
                         <div class="card-body" style="font-size: 0.86rem; display: grid; gap: 10px;">
                             <c:if test="${not empty extraTables}">
                                 <div style="display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px dashed var(--color-border);">
@@ -760,7 +760,7 @@
                                 </div>
                                 <label style="display: flex; gap: 8px; align-items: flex-start;">
                                     <input type="radio" name="companionMode" value="JOIN" checked>
-                                    <span><strong>Gộp chung vào đơn này</strong> (ngồi cùng bàn / kê thêm ghế miễn phí).
+                                    <span><strong>Gộp chung vào đơn này</strong> (ngồi cùng bàn).
                                         <span class="text-muted" id="cgJoinInfo" style="display: block; font-size: 0.78rem;"></span></span>
                                 </label>
                                 <label style="display: flex; gap: 8px; align-items: flex-start;">
@@ -881,7 +881,7 @@
                                         if (!sel.dataset.touched) sel.value = bestNew.value;
                                         hint.textContent = 'Gợi ý bàn vừa đủ ' + n + ' chỗ: ' + baseNew[bestNew.value] + '.';
                                     } else {
-                                        hint.textContent = sel.options.length > 1 ? 'Không còn bàn trống đủ ' + n + ' chỗ (có thể kê thêm tối đa ' + chairs + ' ghế).' : 'Không còn bàn trống trong khung giờ này.';
+                                        hint.textContent = sel.options.length > 1 ? 'Không còn bàn trống đủ ' + n + ' chỗ.' : 'Không còn bàn trống trong khung giờ này.';
                                     }
                                 }
                                 sel.addEventListener('change', function () { sel.dataset.touched = '1'; });
@@ -1012,7 +1012,7 @@
                                             if (!sel.dataset.touched) sel.value = best.value;
                                             hint.textContent = 'Gợi ý bàn vừa đủ chỗ cho ' + n + ' khách: ' + base[best.value] + '.';
                                         } else {
-                                            hint.textContent = n > 0 ? 'Không còn bàn trống đủ ' + n + ' chỗ, có thể chọn bàn nhỏ hơn và kê thêm ghế.' : '';
+                                            hint.textContent = n > 0 ? 'Không còn bàn trống đủ ' + n + ' chỗ, hãy ghép thêm bàn.' : '';
                                         }
                                     }
                                     sel.addEventListener('change', function () { sel.dataset.touched = '1'; });

@@ -31,6 +31,16 @@ public final class SchemaUpgrader {
                 CONSTRAINT [UQ_slot_date_schedules] UNIQUE ([restaurant_id], [slot_id], [schedule_date])
             )
             """,
+            // Ban sao anh / video tai len: o dia chi nam tren may chay Tomcat, CSDL thi dung chung -> may khac / ban deploy moi van doc duoc
+            """
+            IF OBJECT_ID('dbo.uploaded_files', 'U') IS NULL
+            CREATE TABLE dbo.[uploaded_files] (
+                [file_path] NVARCHAR(300) NOT NULL PRIMARY KEY,
+                [content_type] NVARCHAR(100) NULL,
+                [data] VARBINARY(MAX) NOT NULL,
+                [created_at] DATETIME2 NOT NULL CONSTRAINT [DF_uploaded_files_created] DEFAULT SYSDATETIME()
+            )
+            """,
             // Gio den khach tu chon (khong co dinh theo ca) + gio ket thuc du kien
             "IF COL_LENGTH('dbo.bookings', 'start_time') IS NULL ALTER TABLE dbo.[bookings] ADD [start_time] TIME NULL",
             "IF COL_LENGTH('dbo.bookings', 'end_time') IS NULL ALTER TABLE dbo.[bookings] ADD [end_time] TIME NULL",

@@ -62,6 +62,11 @@ public class Booking_reviewsServlet extends BaseAdminServlet {
                     redirectTo(request, response, LIST_URL);
                     return;
                 }
+                if ("view-update".equals(action) && r.isGuestReview()) {
+                    FlashMessageUtil.setError(request, "Đánh giá của khách vãng lai (không có tài khoản web) không phản hồi được.");
+                    redirectTo(request, response, LIST_URL);
+                    return;
+                }
                 request.setAttribute("detail".equals(action) ? "detailReview" : "replyReview", r);
                 request.setAttribute("selectedPhotos", photos.getOrDefault(r.getReviewId(), List.of()));
             } else if (!action.isEmpty() && !"hien-thi".equals(action) && !"search".equals(action)) {

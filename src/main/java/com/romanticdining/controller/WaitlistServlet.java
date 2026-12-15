@@ -341,7 +341,6 @@ public class WaitlistServlet extends BaseAdminServlet {
                 draft.setBookingDate(java.time.LocalDate.now());
                 draft.setArrivalTime(LocalTime.now().withSecond(0).withNano(0));
                 draft.setGuestCount((Integer) t.get("guestCount"));
-                draft.setAllowExtraChairs(false);
                 draft.setDurationHours(BigDecimal.valueOf(BookingService.defaultStayHours()));
                 BookingService.CounterBookingResult r = bookingService.createCounterBooking("WALK_IN",
                         (String) t.get("customerName"), (String) t.get("phone"), null, draft, null,

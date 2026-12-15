@@ -178,6 +178,9 @@
                                 <c:when test="${rv.isResponded}">
                                     <span class="badge badge-success">Đã phản hồi</span>
                                 </c:when>
+                                <c:when test="${rv.guestReview}">
+                                    <span class="badge badge-neutral" title="Khách không có tài khoản web nên không phản hồi">Khách vãng lai</span>
+                                </c:when>
                                 <c:otherwise>
                                     <span class="badge badge-warning">Chưa phản hồi</span>
                                 </c:otherwise>
@@ -196,7 +199,7 @@
                         </td>
                         <td style="text-align: right; white-space: nowrap;">
                             <a href="${ctx}/admin/review_photo/detail?reviewId=${rv.reviewId}" class="btn btn-ghost btn-sm"><i class="fa-regular fa-eye"></i> Chi tiết</a>
-                            <a href="${ctx}/admin/review_photo/view-update?reviewId=${rv.reviewId}" class="btn btn-outline btn-sm"><i class="fa-solid fa-reply"></i> Phản hồi</a>
+                            <c:if test="${not rv.guestReview}"><a href="${ctx}/admin/review_photo/view-update?reviewId=${rv.reviewId}" class="btn btn-outline btn-sm"><i class="fa-solid fa-reply"></i> Phản hồi</a></c:if>
                             <form method="post" action="${ctx}/admin/review_photo/delete" style="display: inline;" data-confirm="Xóa đánh giá #${rv.reviewId} (kèm ảnh)? Điểm nhà hàng sẽ được tính lại.">
                                 <input type="hidden" name="reviewId" value="${rv.reviewId}">
                                 <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" title="Xóa đánh giá vi phạm"><i class="fa-solid fa-trash"></i></button>
@@ -250,7 +253,7 @@
                 </div>
                 <div class="modal-footer">
                     <a href="${ctx}/admin/review_photo/hien-thi" class="btn btn-ghost">Đóng</a>
-                    <a href="${ctx}/admin/review_photo/view-update?reviewId=${rv.reviewId}" class="btn btn-primary"><i class="fa-solid fa-reply"></i> Phản hồi</a>
+                    <c:if test="${not rv.guestReview}"><a href="${ctx}/admin/review_photo/view-update?reviewId=${rv.reviewId}" class="btn btn-primary"><i class="fa-solid fa-reply"></i> Phản hồi</a></c:if>
                 </div>
             </div>
         </div>

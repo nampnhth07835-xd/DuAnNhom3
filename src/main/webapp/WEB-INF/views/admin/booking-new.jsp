@@ -262,10 +262,6 @@
                                     </div>
                                     <div class="text-muted" style="font-size: 0.78rem;">Chỉ hiện bàn trống cùng tầng với bàn chính, nhân viên sẽ kê sát lại thành 1 bàn dài. Phụ thu của từng bàn ghép được cộng vào hóa đơn.</div>
                                     <div id="nbExtraList" class="nb-extra-list"></div>
-                                    <label class="nb-guest-toggle" for="nbChairs" id="nbChairsBox" style="display: none;">
-                                        <input type="checkbox" id="nbChairs" name="allowExtraChairs" value="1">
-                                        <span><strong>Kê thêm ghế (miễn phí)</strong><small>Hết bàn phù hợp và không ghép thêm được: kê thêm tối đa ${maxExtraChairs} ghế cho đủ chỗ, không thu phí. Ghi chú sẽ tự thêm vào đơn.</small></span>
-                                    </label>
                                 </div>
                             </div>
                         </div>
@@ -1304,7 +1300,6 @@
         if (val('nbGuests')) q.push('guests=' + encodeURIComponent(val('nbGuests')));
         el('nbWaitLink').href = '${ctx}${portalBase}/waitlist' + (q.length ? '?' + q.join('&') : '') + '#wlName';
     }
-    const MAX_CHAIRS = Number('${maxExtraChairs}' || 0);
     function checkedExtras() { return Array.from(document.querySelectorAll('#nbExtraList input[name="extraTableIds"]:checked')); }
     function guestsNow() { return Number(el('nbGuests').value || 1); }
     function onlyDigits(s) { return String(s || '').replace(/\D/g, ''); }
@@ -1343,13 +1338,6 @@
         box.className = 'nb-extra-seats ' + (seats >= guests ? 'ok' : 'short');
         box.textContent = seats >= guests ? ('Đủ chỗ: ' + seats + ' ghế / ' + guests + ' khách')
             : ('Còn thiếu ' + (guests - seats) + ' chỗ (' + seats + '/' + guests + ')');
-        const short = guests - seats;
-        const chairsBox = el('nbChairsBox');
-        if (chairsBox) {
-            chairsBox.style.display = short > 0 && short <= MAX_CHAIRS ? '' : 'none';
-            if (short <= 0 || short > MAX_CHAIRS) el('nbChairs').checked = false;
-            else if (el('nbChairs').checked) box.textContent = 'Kê thêm ' + short + ' ghế: ' + guests + '/' + guests + ' khách';
-        }
     }
     function renderExtras() {
         const box = el('nbExtraBox'), list = el('nbExtraList');
@@ -1864,7 +1852,7 @@
             el('nbTime').value = nowTime();
         }
         if (!el('nbTable').value) errs.push('Chọn bàn.');
-        else if (needMerge && seatsNow() < guestsNow() && !(el('nbChairs').checked && guestsNow() - seatsNow() <= MAX_CHAIRS)) errs.push('Đoàn ' + guestsNow() + ' người: bàn chính + bàn ghép mới đủ ' + seatsNow() + ' chỗ. Tích thêm bàn ghép cho đủ chỗ.');
+        else if (needMerge && seatsNow() < guestsNow()) errs.push('Đoàn ' + guestsNow() + ' người: bàn chính + bàn ghép mới đủ ' + seatsNow() + ' chỗ. Tích thêm bàn ghép cho đủ chỗ.');
         // Hang cho con khach vua ban nay -> khach vang lai den sau phai lay so (tru khi chinh la khach dang cho / nhan vien xac nhan)
         const queueMsg = IS_STAFF ? walkInQueueIssue() : '';
         if (!errs.length && queueMsg) {

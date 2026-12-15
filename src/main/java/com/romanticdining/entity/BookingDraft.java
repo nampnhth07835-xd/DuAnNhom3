@@ -21,9 +21,6 @@ public class BookingDraft implements Serializable {
     private Integer tableId;
     /** Ban ghep them (doan dong hon suc chua 1 ban) - chi Quan ly / quay dat ho moi chon duoc; cung tang voi ban chinh. */
     private java.util.List<Integer> extraTableIds = new java.util.ArrayList<>();
-    // Ke them ghe khi het ban phu hop (toi da 2, mien phi): nhan vien tich cho phep, he thong tinh so ghe can ke
-    private boolean allowExtraChairs;
-    private int extraChairs;
     private Integer slotId;
     private LocalDate bookingDate;
     private int guestCount = 2;
@@ -228,10 +225,6 @@ public class BookingDraft implements Serializable {
     public void setRestaurantId(Integer restaurantId) { this.restaurantId = restaurantId; }
     public Integer getTableId() { return tableId; }
     public void setTableId(Integer tableId) { this.tableId = tableId; }
-    public boolean isAllowExtraChairs() { return allowExtraChairs; }
-    public void setAllowExtraChairs(boolean allowExtraChairs) { this.allowExtraChairs = allowExtraChairs; }
-    public int getExtraChairs() { return extraChairs; }
-    public void setExtraChairs(int extraChairs) { this.extraChairs = extraChairs; }
     public java.util.List<Integer> getExtraTableIds() { return extraTableIds; }
     public void setExtraTableIds(java.util.List<Integer> ids) {
         this.extraTableIds = ids != null ? new java.util.ArrayList<>(ids) : new java.util.ArrayList<>();

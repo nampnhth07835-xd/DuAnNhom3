@@ -546,7 +546,6 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 draft.setBookingDate(getDate(req, "bookingDate"));
                 draft.setArrivalTime(getTime(req, "arrivalTime"));
                 draft.setGuestCount(getInt(req, "guestCount", 2));
-                draft.setAllowExtraChairs("1".equals(getStr(req, "allowExtraChairs")));
                 BigDecimal dur = getDecimal(req, "durationHours");
                 draft.setDurationHours(dur != null ? dur : BigDecimal.valueOf(BookingService.defaultStayHours()));
                 bindServices(req, draft);

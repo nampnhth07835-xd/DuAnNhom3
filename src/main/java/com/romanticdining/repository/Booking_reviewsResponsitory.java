@@ -126,6 +126,8 @@ public class Booking_reviewsResponsitory {
         HibernateUtils.inTransaction(s -> {
             Booking_reviews r = s.find(Booking_reviews.class, reviewId);
             if (r == null) throw new IllegalArgumentException("Không tìm thấy đánh giá #" + reviewId + ".");
+            attachInfo(s, List.of(r));
+            if (r.isGuestReview()) throw new IllegalArgumentException("Đánh giá của khách vãng lai (không có tài khoản web) không phản hồi được.");
             String text = response != null ? response.trim() : "";
             if (text.length() > 2000) throw new IllegalArgumentException("Phản hồi tối đa 2000 ký tự.");
             r.setReviewResponse(text.isEmpty() ? null : text);
@@ -256,7 +258,7 @@ public class Booking_reviewsResponsitory {
         if (list.isEmpty()) return;
         Map<Integer, Object[]> byBooking = new HashMap<>();
         for (Object[] r : SonSql.rows(s, """
-                SELECT b.[booking_id], b.[booking_code], COALESCE(u.[full_name], b.[booker_name]), rs.[restaurant_name]
+                SELECT b.[booking_id], b.[booking_code], COALESCE(u.[full_name], b.[booker_name]), rs.[restaurant_name], u.[email]
                 FROM [bookings] b
                 INNER JOIN [booking_reviews] rv ON rv.[booking_id] = b.[booking_id]
                 LEFT JOIN [users] u ON u.[user_id] = rv.[user_id]
@@ -269,6 +271,8 @@ public class Booking_reviewsResponsitory {
                 rv.setBookingCode(SonSql.str(r[1]));
                 rv.setCustomerName(SonSql.str(r[2]));
                 rv.setRestaurantName(SonSql.str(r[3]));
+                String email = SonSql.str(r[4]);
+                rv.setGuestReview(email == null || email.endsWith("@guest.lamour.local"));
             }
         }
     }
