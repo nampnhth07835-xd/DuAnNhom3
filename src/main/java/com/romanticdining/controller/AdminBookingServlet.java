@@ -51,6 +51,19 @@ public class AdminBookingServlet extends BaseAdminServlet {
     private final com.romanticdining.service.EventOperationsService eventOpsService = new com.romanticdining.service.EventOperationsService();
     private final com.romanticdining.dao.TableOpsDAO tableOpsDAO = new com.romanticdining.dao.TableOpsDAO();
 
+    /** Thao tac len / hoan tac dich vu va mon cho ban: o trang nhan vien chi nguoi duoc phan cong moi lam duoc. */
+    private static final java.util.Set<String> SERVICE_ACTIONS = java.util.Set.of(
+            "completeService", "undoService", "completeAllServices", "serveMenuItem", "unserveMenuItem");
+
+    /** Don da phan cong nhan vien thi chi nhan vien do duoc len dich vu; chua phan cong thi ai cung lam duoc. */
+    private void requireAssignedStaff(int bookingId, int actorId) throws SQLException {
+        java.util.List<com.romanticdining.entity.EventStaffAssignment> list = eventOpsDAO.findAssignmentsByBooking(bookingId);
+        if (list.isEmpty() || list.stream().anyMatch(a -> a.getStaffId() == actorId)) return;
+        String names = list.stream().map(com.romanticdining.entity.EventStaffAssignment::getStaffName)
+                .filter(java.util.Objects::nonNull).distinct().collect(java.util.stream.Collectors.joining(", "));
+        throw new BusinessException("Bàn này đã phân công cho " + names + ". Chỉ nhân viên được phân công mới được lên dịch vụ.");
+    }
+
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         prepareFlash(req);
@@ -645,6 +658,7 @@ public class AdminBookingServlet extends BaseAdminServlet {
 
         try {
             if (bookingId == null) throw new BusinessException("Thiếu mã đơn đặt bàn.");
+            if (staffPortal && SERVICE_ACTIONS.contains(action)) requireAssignedStaff(bookingId, actorId);
 
             if ("moveTable".equals(action)) {
                 // Keo tha / doi ban nhanh cho khach dang ngoi: ban cu chuyen sang "Dang don"
@@ -1020,10 +1034,17 @@ public class AdminBookingServlet extends BaseAdminServlet {
                     Integer chosenTableId = "NEW_TABLE".equalsIgnoreCase(mode)
                             ? getIntOrNull(req, "tableId")
                             : getIntOrNull(req, "mergeTableId");
+                    java.util.List<Integer> mergeIds = new java.util.ArrayList<>();
+                    String[] picked = req.getParameterValues("mergeTableIds");
+                    if (picked != null && "MERGE_TABLE".equalsIgnoreCase(mode)) {
+                        for (String s : picked) {
+                            try { mergeIds.add(Integer.parseInt(s.trim())); } catch (NumberFormatException ignored) { }
+                        }
+                    }
                     int id2 = tableOpsDAO.addCompanionGuests(bookingId, mode, getInt(req, "extraGuests", 0),
-                            chosenTableId, getStr(req, "representativeName"), actorId);
+                            chosenTableId, mergeIds, getStr(req, "representativeName"), actorId);
                     if ("MERGE_TABLE".equalsIgnoreCase(mode) || ("JOIN".equalsIgnoreCase(mode) && chosenTableId != null && chosenTableId > 0)) {
-                        FlashMessageUtil.setSuccess(req, "Đã gộp thêm bàn trống và cập nhật đủ chỗ cho khách đến thêm (chung 1 hóa đơn tổng).");
+                        FlashMessageUtil.setSuccess(req, "Đã gộp thêm " + Math.max(1, mergeIds.size()) + " bàn trống và cập nhật đủ chỗ cho khách đến thêm (chung 1 hóa đơn tổng).");
                     } else if ("JOIN".equalsIgnoreCase(mode)) {
                         FlashMessageUtil.setSuccess(req, "Đã thêm khách ngồi chung bàn, số khách của đơn đã cập nhật.");
                     } else {

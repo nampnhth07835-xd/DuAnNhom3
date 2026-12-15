@@ -729,6 +729,7 @@
                     <div class="card" id="companion-guests">
                         <details class="bd-collapse" ${param.companion == '1' ? 'open' : ''}><summary class="card-header"><h3 class="mb-0"><i class="fa-solid fa-user-plus"></i> Khách đến thêm &amp; Gộp bàn</h3><span class="text-muted" style="font-size: 0.78rem;">Ghép bàn trống cùng tầng hoặc mở bàn mới · bấm để mở <i class="fa-solid fa-chevron-down"></i></span></summary>
                         <div class="card-body" style="font-size: 0.86rem; display: grid; gap: 10px;">
+                            <%@ include file="_seat-status.jspf" %>
                             <c:if test="${not empty extraTables}">
                                 <div style="display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px dashed var(--color-border);">
                                     <div class="text-muted" style="font-size: 0.78rem; font-weight: 600;">Bàn đang gộp cùng đơn này:</div>
@@ -769,16 +770,17 @@
                                         <span class="text-muted" id="cgMergeSub" style="display: block; font-size: 0.78rem;"></span></span>
                                 </label>
                                 <div id="cgMergeBox" style="display: none; gap: 4px; padding-left: 22px;">
-                                    <c:set var="hasSameFloorFree" value="false"/>
-                                    <c:forEach var="ft" items="${freeTables}"><c:if test="${ft.sameFloor}"><c:set var="hasSameFloorFree" value="true"/></c:if></c:forEach>
-                                    <select name="mergeTableId" id="cgMergeTable" class="form-select">
-                                        <option value="">${hasSameFloorFree ? '-- Chọn bàn trống cùng tầng để gộp --' : '-- Không còn bàn trống cùng tầng --'}</option>
+                                    <div class="text-muted" style="font-size: 0.78rem;">Tích các bàn trống cùng tầng, cùng khu vực (<c:out value="${booking.areaName}"/>) để ghép cho đủ chỗ:</div>
+                                    <div id="cgMergeList" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px;">
                                         <c:forEach var="ft" items="${freeTables}">
-                                            <c:if test="${ft.sameFloor}">
-                                                <option value="${ft.tableId}" data-cap="${ft.capacity}">Bàn <c:out value="${ft.tableNumber}"/> · <c:out value="${ft.floorName}"/> · ${ft.capacity} chỗ<c:if test="${ft.surcharge > 0}"> · +<fmt:formatNumber value="${ft.surcharge}" type="number" groupingUsed="true"/>đ</c:if></option>
+                                            <c:if test="${ft.sameFloor and ft.sameArea}">
+                                                <label style="display: flex; gap: 6px; align-items: center; font-size: 0.8rem;">
+                                                    <input type="checkbox" name="mergeTableIds" value="${ft.tableId}" data-cap="${ft.capacity}">
+                                                    <span>Bàn <c:out value="${ft.tableNumber}"/> · ${ft.capacity} chỗ · trống (0 khách)<c:if test="${ft.surcharge > 0}"> · +<fmt:formatNumber value="${ft.surcharge}" type="number" groupingUsed="true"/>đ</c:if></span>
+                                                </label>
                                             </c:if>
                                         </c:forEach>
-                                    </select>
+                                    </div>
                                     <div class="text-muted" id="cgMergeHint" style="font-size: 0.78rem;"></div>
                                 </div>
                                 <label style="display: flex; gap: 8px; align-items: flex-start;">
@@ -798,74 +800,58 @@
                             </form>
                             <script>
                             (function () {
-                                var cur = ${booking.guestCount}, seats = ${empty seatCapacity ? 0 : seatCapacity}, chairs = ${empty maxExtraChairs ? 0 : maxExtraChairs};
+                                var cur = ${booking.guestCount}, seats = ${empty seatCapacity ? 0 : seatCapacity};
                                 var g = document.getElementById('cgGuests'),
                                     box = document.getElementById('cgTableBox'), sel = document.getElementById('cgTable'), hint = document.getElementById('cgHint'),
-                                    mBox = document.getElementById('cgMergeBox'), mSel = document.getElementById('cgMergeTable'), mHint = document.getElementById('cgMergeHint'), mSub = document.getElementById('cgMergeSub'),
+                                    mBox = document.getElementById('cgMergeBox'), mHint = document.getElementById('cgMergeHint'), mSub = document.getElementById('cgMergeSub'),
                                     join = document.getElementById('cgJoinInfo');
-                                var rJoin = document.querySelector('input[name=companionMode][value=JOIN]');
+                                var mChecks = Array.prototype.slice.call(document.querySelectorAll('#cgMergeList input[name=mergeTableIds]'));
                                 var rMerge = document.querySelector('input[name=companionMode][value=MERGE_TABLE]');
-                                var baseNew = {}, baseMerge = {};
+                                var baseNew = {}, mTouched = false;
                                 Array.prototype.forEach.call(sel.options, function (o) { baseNew[o.value] = o.text; });
-                                Array.prototype.forEach.call(mSel.options, function (o) { baseMerge[o.value] = o.text; });
+                                function capOf(o) { return parseInt(o.getAttribute('data-cap'), 10) || 0; }
                                 function mode() { var r = document.querySelector('input[name=companionMode]:checked'); return r ? r.value : 'JOIN'; }
-                                function pickBestMerge(need, total) {
-                                    var bestExact = null, bestWithChairs = null;
-                                    Array.prototype.forEach.call(mSel.options, function (o) {
-                                        if (!o.value) return;
-                                        o.text = baseMerge[o.value];
-                                        var c = parseInt(o.getAttribute('data-cap'), 10) || 0;
-                                        if (seats + c >= total) {
-                                            if (!bestExact || c < (parseInt(bestExact.getAttribute('data-cap'), 10) || 0)) bestExact = o;
-                                        } else if (seats + c + chairs >= total) {
-                                            if (!bestWithChairs || c > (parseInt(bestWithChairs.getAttribute('data-cap'), 10) || 0)) bestWithChairs = o;
-                                        }
-                                    });
-                                    return bestExact || bestWithChairs;
+                                // Goi y it ban nhat: 1 ban vua du nho nhat, neu khong co thi lay ban lon truoc cho den khi du cho
+                                function suggestMerge(need) {
+                                    if (need <= 0) return [];
+                                    var one = mChecks.filter(function (c) { return capOf(c) >= need; }).sort(function (x, y) { return capOf(x) - capOf(y); })[0];
+                                    if (one) return [one];
+                                    var pick = [], sum = 0;
+                                    mChecks.slice().sort(function (x, y) { return capOf(y) - capOf(x); }).forEach(function (c) { if (sum < need) { pick.push(c); sum += capOf(c); } });
+                                    return sum >= need ? pick : null;
                                 }
                                 function upd(fromGuests) {
                                     var n = parseInt(g.value, 10) || 0, total = cur + n, need = Math.max(0, total - seats);
-                                    var bestMerge = pickBestMerge(need, total);
                                     if (seats > 0) {
                                         if (total <= seats) {
                                             join.textContent = 'Sau khi gộp: ' + total + ' khách / ' + seats + ' chỗ — đủ chỗ.';
                                             join.style.color = 'var(--color-success)';
-                                        } else if (total <= seats + chairs) {
-                                            join.textContent = 'Sau khi gộp: ' + total + ' khách / ' + seats + ' chỗ — kê thêm ' + (total - seats) + ' ghế (miễn phí, tối đa ' + chairs + ' ghế).';
-                                            join.style.color = '#8A5A00';
                                         } else {
-                                            join.textContent = 'Sau khi gộp: ' + total + ' khách / ' + seats + ' chỗ (+ tối đa ' + chairs + ' ghế) — KHÔNG ĐỦ CHỖ, cần gộp thêm bàn trống cùng tầng hoặc mở bàn mới.';
+                                            join.textContent = 'Sau khi gộp: ' + total + ' khách / ' + seats + ' chỗ — KHÔNG ĐỦ CHỖ, cần gộp thêm bàn trống cùng khu vực hoặc mở bàn mới.';
                                             join.style.color = 'var(--color-danger)';
-                                            // Tu dong chuyen sang de cu gop ban cung tang neu con ban phu hop
-                                            if (fromGuests && mode() === 'JOIN' && bestMerge && rMerge) {
-                                                rMerge.checked = true;
-                                            }
+                                            if (fromGuests && mode() === 'JOIN' && rMerge && mChecks.length) rMerge.checked = true;
                                         }
                                     }
-                                    if (bestMerge) {
-                                        var mc = parseInt(bestMerge.getAttribute('data-cap'), 10) || 0;
-                                        var extraC = Math.max(0, total - (seats + mc));
-                                        bestMerge.text = '★ Gợi ý · ' + baseMerge[bestMerge.value];
-                                        if (!mSel.dataset.touched) mSel.value = bestMerge.value;
-                                        var msg = 'Đề cử gộp ' + baseMerge[bestMerge.value] + ' → tổng ' + (seats + mc) + ' chỗ'
-                                            + (extraC > 0 ? ' + kê thêm ' + extraC + ' ghế miễn phí' : '') + ' (đủ cho ' + total + ' khách).';
-                                        mHint.textContent = msg;
-                                        mHint.style.color = 'var(--color-success)';
-                                        if (mSub) mSub.textContent = msg;
-                                    } else {
-                                        var noMsg = mSel.options.length > 1
-                                            ? 'Chưa có 1 bàn trống cùng tầng nào đủ thêm ' + need + ' chỗ (có thể mở bàn mới liên kết hoặc chọn bàn lớn hơn).'
-                                            : 'Không còn bàn trống cùng tầng trong khung giờ này.';
-                                        mHint.textContent = noMsg;
-                                        mHint.style.color = 'var(--color-text-muted)';
-                                        if (mSub) mSub.textContent = noMsg;
+                                    if (!mTouched) {
+                                        var sug = suggestMerge(need) || mChecks;
+                                        mChecks.forEach(function (c) { c.checked = sug.indexOf(c) >= 0; });
                                     }
+                                    var picked = mChecks.filter(function (c) { return c.checked; });
+                                    var addCap = picked.reduce(function (s2, c) { return s2 + capOf(c); }, 0);
+                                    var msg;
+                                    if (!mChecks.length) msg = 'Không còn bàn trống cùng tầng, cùng khu vực trong khung giờ này.';
+                                    else if (!picked.length) msg = 'Chưa tích bàn nào để gộp.';
+                                    else msg = 'Đã chọn ' + picked.length + ' bàn (+' + addCap + ' chỗ) → tổng ' + (seats + addCap) + ' chỗ / ' + total + ' khách'
+                                        + (seats + addCap >= total ? ' — đủ chỗ.' : ' — còn thiếu ' + (total - seats - addCap) + ' chỗ, tích thêm bàn.');
+                                    mHint.textContent = msg;
+                                    mHint.style.color = picked.length && seats + addCap >= total ? 'var(--color-success)' : 'var(--color-danger)';
+                                    if (mSub) mSub.textContent = msg;
+                                    if (mChecks[0]) mChecks[0].setCustomValidity(mode() === 'MERGE_TABLE' && (!picked.length || seats + addCap < total) ? msg : '');
 
                                     var curMode = mode();
                                     var isMerge = curMode === 'MERGE_TABLE';
                                     var isNew = curMode === 'NEW_TABLE';
                                     mBox.style.display = isMerge ? 'grid' : 'none';
-                                    mSel.required = isMerge;
                                     box.style.display = isNew ? 'grid' : 'none';
                                     sel.required = isNew;
 
@@ -885,8 +871,8 @@
                                     }
                                 }
                                 sel.addEventListener('change', function () { sel.dataset.touched = '1'; });
-                                mSel.addEventListener('change', function () { mSel.dataset.touched = '1'; });
-                                g.addEventListener('input', function () { mSel.dataset.touched = ''; sel.dataset.touched = ''; upd(true); });
+                                mChecks.forEach(function (c) { c.addEventListener('change', function () { mTouched = true; upd(false); }); });
+                                g.addEventListener('input', function () { mTouched = false; sel.dataset.touched = ''; upd(true); });
                                 document.querySelectorAll('input[name=companionMode]').forEach(function (r) { r.addEventListener('change', function () { upd(false); }); });
                                 upd(false);
                             })();
@@ -938,6 +924,7 @@
                                     </div>
                                 </c:when>
                                 <c:otherwise>
+                                <%@ include file="_seat-status.jspf" %>
                                 <form method="post" action="${ctx}${portalBase}/bookings" id="splitForm" style="display: grid; gap: 8px;"
                                       data-confirm="Tách khách và các món / dịch vụ đã chọn sang bàn mới? Tất cả vẫn tính chung trong 1 hóa đơn tổng duy nhất.">
                                     <input type="hidden" name="action" value="splitBooking">
@@ -955,10 +942,10 @@
                                     <select name="tableId" id="splitTable" class="form-select" required>
                                         <option value="">-- Bàn tách sang --</option>
                                         <c:forEach var="et" items="${extraTables}">
-                                            <option value="${et.tableId}" data-cap="${et.capacity}">Bàn gộp <c:out value="${et.tableNumber}"/> · <c:out value="${et.floorName}"/> · ${et.capacity} chỗ</option>
+                                            <option value="${et.tableId}" data-cap="${et.capacity}">Bàn gộp <c:out value="${et.tableNumber}"/> · <c:out value="${et.floorName}"/> · ${et.capacity} chỗ · đang ngồi chung ${booking.guestCount} khách</option>
                                         </c:forEach>
                                         <c:forEach var="ft" items="${freeTables}">
-                                            <option value="${ft.tableId}" data-cap="${ft.capacity}">Bàn <c:out value="${ft.tableNumber}"/> · <c:out value="${ft.floorName}"/> · ${ft.capacity} chỗ</option>
+                                            <option value="${ft.tableId}" data-cap="${ft.capacity}">Bàn <c:out value="${ft.tableNumber}"/> · <c:out value="${ft.floorName}"/> · ${ft.capacity} chỗ · trống (0 khách)</option>
                                         </c:forEach>
                                     </select>
                                     <div class="text-muted" id="splitHint" style="font-size: 0.78rem;"></div>
@@ -1185,7 +1172,7 @@
         </form>
     </div>
 </div>
-<script src="${ctx}/assets/js/menu-picker.js?v=20261215i"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261215j"></script>
 <script>
 function openBdOrderModal() {
     var picker = document.getElementById('bdMenuPicker');

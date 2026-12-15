@@ -179,6 +179,10 @@
         function isIncoming(t) {
             return !!((t.booking && (t.booking.status === 'CONFIRMED' || t.booking.status === 'PENDING')) || t.upcoming);
         }
+        // Ban dang phuc vu (khach da check-in, ke ca ban gop / ban khach den them) -> quay check-in cung phai thay
+        function isServing(t) {
+            return tableStatus(t) === 'OCCUPIED' || !!(t.booking && t.booking.status === 'ARRIVED');
+        }
 
         function prepare() {
             floors = floorList(data);
@@ -189,7 +193,7 @@
                     state.floor = floorOf(sel);
                 } else if (options.checkinMode) {
                     var withInc = floors.filter(function (f) {
-                        return (data.tables || []).some(function (t) { return floorOf(t) === f.floor && isIncoming(t); });
+                        return (data.tables || []).some(function (t) { return floorOf(t) === f.floor && (isIncoming(t) || isServing(t)); });
                     })[0];
                     state.floor = withInc ? withInc.floor : floors[0].floor;
                 } else {
@@ -325,7 +329,7 @@
         function matches(t) {
             var st = tableStatus(t);
             if (floorOf(t) !== state.floor) return false;
-            if (checkin) return isIncoming(t);
+            if (checkin) return isIncoming(t) || isServing(t);
             if (state.area !== 'ALL' && String(t.areaId) !== String(state.area)) return false;
             if (state.privacy !== 'ALL' && String(t.privacyLevel || 'STANDARD').toUpperCase() !== state.privacy) return false;
             if (state.size !== 'ALL' && sizeKey(t.capacity) !== state.size) return false;
@@ -381,7 +385,9 @@
                 b.appendChild(h('span', 'lfm-tab-name', f.name));
                 if (checkin) {
                     var inc = (data.tables || []).filter(function (t) { return floorOf(t) === f.floor && isIncoming(t); }).length;
-                    b.appendChild(h('em', 'lfm-tab-count' + (inc ? '' : ' is-zero'), inc ? (inc + ' đơn sắp đến') : '0 đơn'));
+                    var srv = (data.tables || []).filter(function (t) { return floorOf(t) === f.floor && isServing(t); }).length;
+                    b.appendChild(h('em', 'lfm-tab-count' + (inc || srv ? '' : ' is-zero'),
+                        (inc || srv) ? [inc ? inc + ' sắp đến' : '', srv ? srv + ' đang ăn' : ''].filter(Boolean).join(' · ') : '0 đơn'));
                 } else {
                     var free = (data.tables || []).filter(function (t) { return floorOf(t) === f.floor && tableStatus(t) === 'AVAILABLE'; }).length;
                     b.appendChild(h('em', 'lfm-tab-count' + (free ? '' : ' is-zero'), free + ' trống'));

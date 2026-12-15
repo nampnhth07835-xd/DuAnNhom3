@@ -192,6 +192,10 @@
                                     <c:when test="${isStaffPortal}">
                                         <input type="hidden" id="nbDate" name="bookingDate" value="${todayDate}">
                                         <input type="hidden" id="nbTime" name="arrivalTime">
+                                        <div class="form-group mb-0">
+                                            <span class="form-label">Giờ vào bàn</span>
+                                            <div class="form-control" style="background: var(--color-surface-alt);"><i class="fa-regular fa-clock"></i> Hôm nay · <strong id="nbArriveAt">--:--</strong> (vào ngay)</div>
+                                        </div>
                                     </c:when>
                                     <c:otherwise>
                                         <div class="form-group mb-0">
@@ -844,7 +848,7 @@
     </main>
 </div>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261215i"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261215j"></script>
 <script>
 (function () {
     const IS_STAFF = ${isStaffPortal ? 'true' : 'false'};
@@ -1034,11 +1038,14 @@
         // Thong tin don
         const d = val('nbDate');
         const dateLabel = d ? d.split('-').reverse().join('/') : '';
-        const dur = el('nbDuration') && el('nbDuration').selectedOptions[0] ? el('nbDuration').selectedOptions[0].textContent.trim() : '';
+        const durEl = el('nbDuration');
+        const dur = !durEl ? '' : (durEl.selectedOptions ? (durEl.selectedOptions[0] ? durEl.selectedOptions[0].textContent.trim() : '')
+            : (durEl.value ? Number(durEl.value) + ' giờ' : '')); // dat tai quay: input an
+        if (IS_STAFF && el('nbArriveAt')) el('nbArriveAt').textContent = nowTime();
         el('nbSumInfo').innerHTML =
               infoRow('Khách', [val('nbName'), val('nbPhone')].filter(Boolean).join(' · ') || 'Chưa nhập')
             + infoRow('Email', val('nbEmail'))
-            + infoRow('Thời gian', IS_STAFF ? 'Hôm nay, vào bàn ngay' : ((dateLabel || 'Chưa chọn ngày') + (val('nbTime') ? ' lúc ' + val('nbTime') : '')))
+            + infoRow('Thời gian', IS_STAFF ? 'Hôm nay, vào bàn lúc ' + nowTime() : ((dateLabel || 'Chưa chọn ngày') + (val('nbTime') ? ' lúc ' + val('nbTime') : '')))
             + infoRow('Số người', val('nbGuests') ? val('nbGuests') + ' người' : '')
             + infoRow('Dùng bữa', dur);
 
@@ -1155,7 +1162,7 @@
     function nbDurLabel(h) { const w = Math.floor(h), m = Math.round((h - w) * 60); return (w ? w + ' giờ' : '') + (m ? (w ? ' ' : '') + m + ' phút' : ''); }
     function nbRenderDuration() {
         const sel = el('nbDuration'), note = el('nbDurationNote');
-        if (!sel) return;
+        if (!sel || !sel.options) return; // dat tai quay: nbDuration la input an, khong co options
         Array.from(sel.options).forEach(o => { const h = Number(o.value); o.textContent = nbDurLabel(h); });
         if (!note) return;
         note.className = 'bk-duration-note';
@@ -1922,5 +1929,5 @@
     sync();
 })();
 </script>
-<script src="${ctx}/assets/js/menu-picker.js?v=20261215i"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261215j"></script>
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

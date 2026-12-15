@@ -120,6 +120,18 @@ public class AdminEventOpsServlet extends BaseAdminServlet {
                     || "deleteChecklist".equals(action))) {
                 throw new BusinessException("Chỉ Quản lý mới được phân công nhân sự hoặc xóa hạng mục.");
             }
+            // Don da phan cong: chi nhan vien duoc phan cong moi tick hang muc (giong trang Ban dang phuc vu)
+            if (staffPortal && "toggleChecklist".equals(action)) {
+                com.romanticdining.dao.EventOperationsDAO ops = new com.romanticdining.dao.EventOperationsDAO();
+                int ckId = getInt(req, "checklistId", 0);
+                if (bookingId == null || ops.findChecklistsByBooking(bookingId).stream().noneMatch(c -> c.getChecklistId() == ckId)) {
+                    throw new BusinessException("Hạng mục không thuộc đơn này.");
+                }
+                var assigned = ops.findAssignmentsByBooking(bookingId);
+                if (!assigned.isEmpty() && assigned.stream().noneMatch(a -> a.getStaffId() == actorId)) {
+                    throw new BusinessException("Bàn này đã phân công cho nhân viên khác. Chỉ nhân viên được phân công mới được lên dịch vụ.");
+                }
+            }
             if ("assignStaff".equals(action)) {
                 int staffId = getInt(req, "staffId", 0);
                 if (bookingId == null) throw new BusinessException("Thiếu mã đơn đặt bàn.");

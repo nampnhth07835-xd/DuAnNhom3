@@ -242,8 +242,8 @@
 </c:choose>
 </div>
 <%@ include file="/WEB-INF/views/layout/toast.jspf" %>
-<script src="${ctx}/assets/js/app.js?v=20261215i"></script>
-<script src="${ctx}/assets/js/form-enhance.js?v=20261215i"></script>
+<script src="${ctx}/assets/js/app.js?v=20261215j"></script>
+<script src="${ctx}/assets/js/form-enhance.js?v=20261215j"></script>
 <script>
 function tqOpen(id) { document.getElementById(id).classList.add('open'); }
 function tqClose(id) { document.getElementById(id).classList.remove('open'); }
