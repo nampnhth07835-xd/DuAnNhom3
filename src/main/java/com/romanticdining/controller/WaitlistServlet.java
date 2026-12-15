@@ -158,6 +158,8 @@ public class WaitlistServlet extends BaseAdminServlet {
         String phone = getStr(req, "phone");
         int guests = getInt(req, "guestCount", 2);
         String note = getStr(req, "note");
+        // Khach muon ngoi dung 1 ban dang ban (chon tu so do ban o trang Check-in)
+        Integer wantedTableId = getIntOrNull(req, "wantedTableId");
         if (priorityBookingId != null) {
             // Khach da dat truoc nhung ban chua san sang: lay thong tin tu don
             Booking b = bookingDAO.findBookingById(priorityBookingId);
@@ -203,10 +205,19 @@ public class WaitlistServlet extends BaseAdminServlet {
                         + "Nếu khách đến theo đơn đó, hãy cấp số ưu tiên ở trang Check-in; nếu là khách khác, dùng SĐT của người đó.");
             }
         }
+        if (wantedTableId != null) {
+            com.romanticdining.entity.DiningTable wt = new com.romanticdining.dao.AreaTableDAO().findTableById(wantedTableId);
+            if (wt == null) throw new BusinessException("Không tìm thấy bàn khách muốn chờ.");
+            if (wt.getCapacity() < guests) {
+                throw new BusinessException("Bàn " + wt.getTableNumber() + " chỉ có " + wt.getCapacity() + " chỗ, không đủ cho " + guests + " khách.");
+            }
+            String want = "Chờ đúng Bàn " + wt.getTableNumber();
+            note = note == null ? want : want + " · " + note;
+        }
         if (note != null && note.length() > 500) note = note.substring(0, 500);
         Map<String, Object> created;
         try {
-            created = waitlistDAO.create(name, phone, guests, note, priorityBookingId);
+            created = waitlistDAO.create(name, phone, guests, note, priorityBookingId, wantedTableId);
         } catch (IllegalArgumentException ex) {
             throw new BusinessException(ex.getMessage(), ex);
         }

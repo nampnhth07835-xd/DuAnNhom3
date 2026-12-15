@@ -163,7 +163,9 @@
         var state = {
             floor: options.floor || null,
             area: 'ALL',
-            status: options.checkinMode ? 'ACTIVE' : 'ALL',
+            // Check-in: mac dinh chi ban can check-in / dang an; bam "Toan bo so do" de thay ca ban trong, dang don
+            showAll: !!options.checkinMode && store('lfmCkAll') === '1',
+            status: options.checkinMode && store('lfmCkAll') !== '1' ? 'ACTIVE' : 'ALL',
             size: 'ALL',
             privacy: 'ALL',
             query: '',
@@ -306,7 +308,25 @@
             });
             tools.appendChild(views);
         } else if (checkin) {
-            tools.style.display = 'none';
+            var allBtn = h('button', 'lfm-view-btn');
+            allBtn.type = 'button';
+            function syncAllBtn() {
+                allBtn.classList.toggle('is-active', state.showAll);
+                allBtn.innerHTML = state.showAll
+                    ? '<i class="fa-solid fa-door-open"></i> Chỉ bàn cần check-in / đang ăn'
+                    : '<i class="fa-solid fa-map"></i> Xem toàn bộ sơ đồ (trống, đang ăn, đang dọn)';
+            }
+            allBtn.addEventListener('click', function () {
+                state.showAll = !state.showAll;
+                state.status = state.showAll ? 'ALL' : 'ACTIVE';
+                store('lfmCkAll', state.showAll ? '1' : '0');
+                syncAllBtn();
+                draw();
+            });
+            syncAllBtn();
+            var allWrap = h('div', 'lfm-views');
+            allWrap.appendChild(allBtn);
+            tools.appendChild(allWrap);
         }
 
         function applyFont() {
@@ -329,7 +349,7 @@
         function matches(t) {
             var st = tableStatus(t);
             if (floorOf(t) !== state.floor) return false;
-            if (checkin) return isIncoming(t) || isServing(t);
+            if (checkin && !state.showAll) return isIncoming(t) || isServing(t);
             if (state.area !== 'ALL' && String(t.areaId) !== String(state.area)) return false;
             if (state.privacy !== 'ALL' && String(t.privacyLevel || 'STANDARD').toUpperCase() !== state.privacy) return false;
             if (state.size !== 'ALL' && sizeKey(t.capacity) !== state.size) return false;
@@ -758,7 +778,7 @@
         function drawGrid(list) {
             var wrap = h('div', 'lfm-grid-wrap');
             var groups = groupByArea(list);
-            if (!groups.length) wrap.appendChild(h('div', 'lfm-empty', checkin
+            if (!groups.length) wrap.appendChild(h('div', 'lfm-empty', checkin && !state.showAll
                 ? 'Tầng này hiện không có bàn nào sắp đến để check-in.'
                 : (state.status === 'ACTIVE'
                     ? 'Tầng này chưa có bàn nào có đơn hôm nay. Chọn "Tất cả bàn" ở ô lọc để xem cả bàn trống.'
@@ -769,7 +789,7 @@
                 head.appendChild(h('strong', null, g.area.areaName || 'Khu vực'));
                 head.appendChild(h('span', 'lfm-area-privacy-pill', privacyText(g.area)));
                 var s = areaStats(g.area);
-                head.appendChild(h('span', 'lfm-area-count', checkin ? (s.incoming + ' đơn sắp đến') : (s.free + '/' + s.total + ' trống')));
+                head.appendChild(h('span', 'lfm-area-count', checkin && !state.showAll ? (s.incoming + ' đơn sắp đến') : (s.free + '/' + s.total + ' trống')));
                 sec.appendChild(head);
                 var grid = h('div', 'lfm-grid');
                 g.tables.forEach(function (t) { grid.appendChild(staffCard(t)); });
@@ -1116,8 +1136,9 @@
 
             var floorName = (floors.filter(function (f) { return f.floor === state.floor; })[0] || {}).name || '';
             var free = list.filter(function (t) { return tableStatus(t) === 'AVAILABLE' && !tooSmall(t); }).length;
-            summary.textContent = checkin
-                ? (floorName + ': ' + list.length + ' đơn sắp đến cần check-in.')
+            summary.textContent = checkin && !state.showAll
+                ? (floorName + ': ' + list.filter(isIncoming).length + ' đơn sắp đến cần check-in'
+                    + (list.filter(isServing).length ? ', ' + list.filter(isServing).length + ' bàn đang ăn' : '') + '.')
                 : (floorName + ': ' + list.length + ' bàn hiển thị, ' + free + ' bàn trống'
                     + (guestCount() ? ' đủ chỗ cho ' + guestCount() + ' khách' : '') + '.');
         }

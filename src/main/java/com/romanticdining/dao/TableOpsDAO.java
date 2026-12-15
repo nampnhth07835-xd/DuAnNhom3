@@ -42,6 +42,7 @@ public class TableOpsDAO extends BaseDAO {
                        ISNULL(bs.[total_amount], 0) AS total_amount,
                        ISNULL(bs.[remaining_amount], 0) AS remaining_amount,
                        COALESCE(b.[actual_checkin_at], b.[checked_in_at]) AS checked_in_at,
+                       b.[checked_out_at],
                        pb.[booking_code] AS link_parent_code,
                        (SELECT COUNT(*) FROM [bookings] cb WHERE cb.[split_from_booking_id] = b.[booking_id] AND cb.[booking_status] <> 'CANCELLED') AS link_children,
                        x.[table_id] AS occ_table_id, x.[is_extra]
@@ -82,6 +83,9 @@ public class TableOpsDAO extends BaseDAO {
                     m.put("extra", rs.getInt("is_extra") == 1);
                     java.sql.Timestamp ci = rs.getTimestamp("checked_in_at");
                     m.put("checkedInAt", ci != null ? ci.getTime() : null);
+                    // Het gio con no tien: don van ARRIVED de thu tien nhung ban da giai phong
+                    m.put("leftTable", rs.getTimestamp("checked_out_at") != null
+                            && BookingStatus.ARRIVED.equalsIgnoreCase(rs.getNString("booking_status")));
                     String lp = rs.getString("link_parent_code");
                     int lc = rs.getInt("link_children");
                     m.put("linkLabel", lp != null ? "nối " + lp : (lc > 0 ? lc + " bàn nối" : null));

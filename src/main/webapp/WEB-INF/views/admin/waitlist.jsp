@@ -154,6 +154,11 @@
                                     <div>
                                         <div class="wl-name"><c:out value="${e.customerName}"/> <span class="badge badge-neutral">${e.guestCount} khách</span>
                                             <c:if test="${e.priority}"><span class="badge badge-gold">Ưu tiên · <c:out value="${e.priorityBookingCode}"/></span></c:if>
+                                            <c:if test="${not empty e.wantedTableNumber}">
+                                                <c:set var="wantFree" value="false"/>
+                                                <c:forEach var="ft" items="${freeTables}"><c:if test="${ft.tableId == e.wantedTableId and empty ft.cleaningUntil}"><c:set var="wantFree" value="true"/></c:if></c:forEach>
+                                                <span class="badge ${wantFree ? 'badge-success' : 'badge-info'}"><i class="fa-solid fa-chair"></i> Chờ đúng Bàn <c:out value="${e.wantedTableNumber}"/>${wantFree ? ' · đã trống' : ''}</span>
+                                            </c:if>
                                         </div>
                                         <div class="wl-meta">
                                             <c:out value="${e.phone}"/> · lấy số ${e.createdAtText} · đã chờ ${e.waitedMin} phút
@@ -181,7 +186,7 @@
                                                 </c:if>
                                                 <c:forEach var="ft" items="${freeTables}">
                                                     <c:if test="${not (e.priority and e.priorityTableFree and ft.tableId == e.priorityTableId)}">
-                                                    <option value="${ft.tableId}" data-cap="${ft.capacity}" ${e.assignedTableId == ft.tableId ? 'selected' : ''}>
+                                                    <option value="${ft.tableId}" data-cap="${ft.capacity}" ${e.assignedTableId == ft.tableId or (empty e.assignedTableId and e.wantedTableId == ft.tableId) ? 'selected' : ''}>
                                                         <c:out value="${ft.tableNumber}"/> (${ft.capacity} chỗ<c:if test="${not empty ft.cleaningUntil}">, dọn đến ${ft.cleaningUntil}</c:if>)
                                                     </option>
                                                     </c:if>

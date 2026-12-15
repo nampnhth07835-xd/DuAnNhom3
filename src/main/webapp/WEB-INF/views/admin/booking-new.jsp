@@ -848,7 +848,7 @@
     </main>
 </div>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261215j"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261215k"></script>
 <script>
 (function () {
     const IS_STAFF = ${isStaffPortal ? 'true' : 'false'};
@@ -1380,7 +1380,7 @@
         const opt = Array.from(sel.options).find(o => o.value === String(t.tableId));
         if (!opt) { mapHint('Bàn ' + t.tableNumber + ' không có trong danh sách bàn của giờ đã chọn.'); return false; }
         if (opt.disabled) {
-            mapHint('Bàn ' + t.tableNumber + ' không nhận được: ' + (opt.textContent.indexOf('không đủ chỗ') >= 0 ? 'không đủ chỗ cho số khách.' : 'đã có khách / đơn trong khung giờ này.'));
+            mapHint('Bàn ' + t.tableNumber + ' không nhận được: ' + (opt.textContent.indexOf('không đủ chỗ') >= 0 ? 'không đủ chỗ cho số khách.' : (opt.textContent.indexOf('đang dọn') >= 0 ? opt.textContent.split(' · ').pop() + '.' : 'đã có khách / đơn trong khung giờ này.')));
             return false;
         }
         sel.value = String(t.tableId);
@@ -1461,8 +1461,11 @@
             sel.innerHTML = '<option value="" data-surcharge="0">-- Chọn bàn --</option>';
             if (!json.success) { el('nbTableHint').textContent = json.message || 'Không tải được bàn.'; recalc(); return; }
             let free = 0;
+            // Dat tai quay (vao an ngay): ban vua thanh toan dang don 15 phut thi chua xep duoc
+            const cleanMin = t => IS_STAFF && t.cleaningUntilMs > Date.now() ? Math.ceil((t.cleaningUntilMs - Date.now()) / 60000) : 0;
             lastTables = (json.data.tables || []).map(t => Object.assign({}, t, {
-                locked: t.currentSlotStatus === 'BOOKED' || t.currentSlotStatus === 'BLOCKED' || t.status !== 'AVAILABLE'
+                cleaning: cleanMin(t),
+                locked: t.currentSlotStatus === 'BOOKED' || t.currentSlotStatus === 'BLOCKED' || t.status !== 'AVAILABLE' || cleanMin(t) > 0
             }));
             const maxCap = lastTables.filter(t => !t.locked).reduce((m, t) => Math.max(m, Number(t.capacity) || 0), 0);
             // Khong con ban nao du cho ca doan -> cho chon ban nho lam ban chinh roi ghep them ban cung tang
@@ -1482,7 +1485,7 @@
                 opt.dataset.area = t.areaName || 'Khu vực chung';
                 opt.disabled = locked || (small && !needMerge);
                 opt.textContent = 'Bàn ' + t.tableNumber + ' (' + (t.capacity || 0) + ' chỗ)'
-                    + (locked ? ' · đã có khách' : (small ? (needMerge ? ' · cần ghép' : ' · chưa đủ chỗ') : ''))
+                    + (locked ? (t.cleaning ? ' · đang dọn, còn ' + t.cleaning + ' phút' : ' · đã có khách') : (small ? (needMerge ? ' · cần ghép' : ' · chưa đủ chỗ') : ''))
                     + (bestFit && t.tableId === bestFit.tableId ? '  ★ Gợi ý' : '');
                 if (!opt.disabled) free++;
                 if (!opt.disabled && (String(t.tableId) === prev || (!prev && String(t.tableId) === PREFILL_TABLE))) opt.selected = true;
@@ -1929,5 +1932,5 @@
     sync();
 })();
 </script>
-<script src="${ctx}/assets/js/menu-picker.js?v=20261215j"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261215k"></script>
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

@@ -15,8 +15,8 @@
     </c:choose>
 </c:forEach>
 <c:if test="${ckHasOther}">
-    <select name="targetTableId" class="form-select ck-table-select"
-            title="Bàn xếp cho khách. Đổi bàn không mất phí đổi: chỉ tính chênh lệch phụ thu giữa bàn mới và bàn đã đặt.">
+    <select name="targetTableId" class="form-select ck-table-select" data-booking-id="${ckBooking.bookingId}" data-guests="${ckBooking.guestCount}"
+            title="Bấm để chọn bàn trên sơ đồ. Đổi bàn không mất phí đổi: chỉ tính chênh lệch phụ thu giữa bàn mới và bàn đã đặt.">
         <option value="${ckBooking.tableId}" data-table="${fn:escapeXml(ckBooking.tableNumber)}" data-current="1" selected>Bàn ${fn:escapeXml(ckBooking.tableNumber)} (bàn đã đặt)</option>
         <optgroup label="Đổi sang bàn trống khác (giá so với bàn đã đặt)">
             <c:forEach var="ft" items="${ckTables}">

@@ -44,8 +44,10 @@ public class WaitlistDAO extends BaseDAO {
                         THEN 1 ELSE 0 END AS priority_table_free,
                    w.[order_token],
                    (SELECT ISNULL(SUM(pi.[quantity]), 0) FROM [waitlist_preorder_items] pi WHERE pi.[waitlist_id] = w.[waitlist_id]) AS preorder_qty,
-                   sb.[booking_code] AS seated_booking_code
+                   sb.[booking_code] AS seated_booking_code,
+                   w.[wanted_table_id], wt.[table_number] AS wanted_table_number, w.[wanted_notified_at]
             FROM [waitlist_entries] w
+            LEFT JOIN [tables] wt ON wt.[table_id] = w.[wanted_table_id]
             LEFT JOIN [tables] t ON t.[table_id] = w.[assigned_table_id]
             LEFT JOIN [bookings] pb ON pb.[booking_id] = w.[priority_booking_id]
             LEFT JOIN [tables] pt ON pt.[table_id] = pb.[table_id]
@@ -127,6 +129,12 @@ public class WaitlistDAO extends BaseDAO {
     /** Lay so moi. Tra ve {id, ticketCode}. So danh rieng cho hang thuong (W) va hang uu tien (P), lai tu 01 moi ngay. */
     public Map<String, Object> create(String name, String phone, int guests, String note, Integer priorityBookingId)
             throws SQLException {
+        return create(name, phone, guests, note, priorityBookingId, null);
+    }
+
+    /** @param wantedTableId ban khach muon ngoi dung (dang ban), null = ban nao trong cung duoc. */
+    public Map<String, Object> create(String name, String phone, int guests, String note, Integer priorityBookingId,
+                                      Integer wantedTableId) throws SQLException {
         boolean priority = priorityBookingId != null;
         String phoneKey = normalizePhone(phone);
         return DBContext.executeInTransaction(conn -> {
@@ -151,9 +159,9 @@ public class WaitlistDAO extends BaseDAO {
             int id;
             try (PreparedStatement ps = conn.prepareStatement("""
                     INSERT INTO [waitlist_entries] ([ticket_code], [customer_name], [phone_number], [guest_count],
-                        [priority_booking_id], [is_priority], [status], [note], [created_at], [updated_at], [order_token])
+                        [priority_booking_id], [is_priority], [status], [note], [created_at], [updated_at], [order_token], [wanted_table_id])
                     OUTPUT INSERTED.[waitlist_id]
-                    VALUES (?, ?, ?, ?, ?, ?, 'WAITING', ?, SYSDATETIME(), SYSDATETIME(), ?)
+                    VALUES (?, ?, ?, ?, ?, ?, 'WAITING', ?, SYSDATETIME(), SYSDATETIME(), ?, ?)
                     """)) {
                 ps.setString(1, code);
                 ps.setNString(2, name);
@@ -163,6 +171,7 @@ public class WaitlistDAO extends BaseDAO {
                 ps.setBoolean(6, priority);
                 setNullableNString(ps, 7, note);
                 ps.setString(8, newToken());
+                setNullableInt(ps, 9, wantedTableId);
                 try (ResultSet rs = ps.executeQuery()) {
                     rs.next();
                     id = rs.getInt(1);
@@ -319,7 +328,7 @@ public class WaitlistDAO extends BaseDAO {
                       WHERE b.[booking_date] BETWEEN DATEADD(DAY, -1, CAST(GETDATE() AS DATE)) AND DATEADD(DAY, 1, CAST(GETDATE() AS DATE))
                         AND (b.[table_id] = t.[table_id]
                              OR EXISTS (SELECT 1 FROM [booking_extra_tables] e WHERE e.[booking_id] = b.[booking_id] AND e.[table_id] = t.[table_id]))
-                        AND (b.[booking_status] = 'ARRIVED'
+                        AND ((b.[booking_status] = 'ARRIVED' AND b.[checked_out_at] IS NULL)
                              OR (b.[booking_status] IN ('PENDING', 'CONFIRMED')
                                  AND (BSTART + DATEDIFF(DAY, CAST(GETDATE() AS DATE), b.[booking_date]) * 1440) < ?
                                  AND (BEND + DATEDIFF(DAY, CAST(GETDATE() AS DATE), b.[booking_date]) * 1440) + ? > ?))
@@ -353,6 +362,54 @@ public class WaitlistDAO extends BaseDAO {
             }
         }
         return list;
+    }
+
+    /**
+     * Phieu dang cho dung 1 ban: ban do vua trong (khong co khach, da don xong) -> bao nhan vien 1 lan / phieu.
+     * Chay dinh ky tu ScheduledJobsManager. Tra ve so phieu da bao.
+     */
+    public int notifyWantedTablesFree() throws SQLException {
+        Map<Integer, String> free = new LinkedHashMap<>();
+        for (Map<String, Object> t : findFreeTablesNow()) {
+            if (t.get("cleaningUntil") == null) free.put((Integer) t.get("tableId"), (String) t.get("tableNumber"));
+        }
+        if (free.isEmpty()) return 0;
+        List<Object[]> due = new ArrayList<>();
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement("""
+                     SELECT [waitlist_id], [ticket_code], [customer_name], [guest_count], [wanted_table_id]
+                     FROM [waitlist_entries]
+                     WHERE [status] = 'WAITING' AND [wanted_table_id] IS NOT NULL AND [wanted_notified_at] IS NULL
+                       AND CAST([created_at] AS DATE) = CAST(GETDATE() AS DATE)
+                     ORDER BY [is_priority] DESC, [created_at] ASC
+                     """);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                if (free.containsKey(rs.getInt("wanted_table_id"))) {
+                    due.add(new Object[]{rs.getInt("waitlist_id"), rs.getString("ticket_code"), rs.getNString("customer_name"),
+                            rs.getInt("guest_count"), rs.getInt("wanted_table_id")});
+                }
+            }
+        }
+        int n = 0;
+        java.util.Set<Integer> told = new java.util.HashSet<>();
+        for (Object[] d : due) {
+            int tableId = (Integer) d[4];
+            if (!told.add(tableId)) continue; // 1 ban chi bao phieu den truoc / uu tien truoc
+            try (Connection conn = DBContext.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(
+                         "UPDATE [waitlist_entries] SET [wanted_notified_at] = SYSDATETIME() WHERE [waitlist_id] = ? AND [wanted_notified_at] IS NULL")) {
+                ps.setInt(1, (Integer) d[0]);
+                if (ps.executeUpdate() == 0) continue;
+            }
+            String tableNo = free.get(tableId);
+            StaffNotificationDAO.notifyQuietly(null, tableNo, "WAITLIST_TABLE_FREE",
+                    "Bàn " + tableNo + " đã trống · số " + d[1] + " đang chờ",
+                    "Khách " + d[2] + " (" + d[3] + " người, số " + d[1] + ") đang chờ đúng Bàn " + tableNo
+                            + ". Mời khách vào bàn ở trang Hàng chờ.", "/waitlist");
+            n++;
+        }
+        return n;
     }
 
     /**
@@ -577,6 +634,9 @@ public class WaitlistDAO extends BaseDAO {
         m.put("seatedBookingCode", rs.getString("seated_booking_code"));
         m.put("priorityTableNumber", rs.getString("priority_table_number"));
         m.put("priorityBookingStatus", rs.getString("priority_booking_status"));
+        m.put("wantedTableId", getNullableInt(rs, "wanted_table_id"));
+        m.put("wantedTableNumber", rs.getString("wanted_table_number"));
+        m.put("wantedNotified", rs.getTimestamp("wanted_notified_at") != null);
         m.put("priorityTableFree", rs.getInt("priority_table_free") == 1);
         m.put("orderToken", rs.getString("order_token"));
         m.put("preorderQty", rs.getInt("preorder_qty"));

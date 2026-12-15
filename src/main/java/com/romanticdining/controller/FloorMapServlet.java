@@ -102,6 +102,7 @@ public class FloorMapServlet extends BaseAdminServlet {
                     String st = String.valueOf(o.get("status"));
                     // Khach da check-in ma chua thanh toan / hoan tat thi ban van dang co khach, du qua gio ket thuc
                     boolean stillSeated = "ARRIVED".equalsIgnoreCase(st) && liveDay && o.get("start") != null
+                            && !Boolean.TRUE.equals(o.get("leftTable"))
                             && !time.isBefore(((LocalTime) o.get("start")).minusMinutes(30));
                     if (!"COMPLETED".equalsIgnoreCase(st) && current == null && (covers(o, time) || stillSeated)) {
                         current = view;
@@ -250,6 +251,7 @@ public class FloorMapServlet extends BaseAdminServlet {
         v.put("checkedInAt", o.get("checkedInAt")); // epoch ms: dem thoi gian khach dang dung bua
         v.put("checkedInAtMs", o.get("checkedInAt"));
         v.put("linkLabel", o.get("linkLabel")); // moc noi ban tach / khach den them
+        v.put("leftTable", o.get("leftTable")); // het gio, da giai phong ban, cho thu tien
         LocalTime s = (LocalTime) o.get("start");
         LocalTime e = (LocalTime) o.get("end");
         v.put("time", (s != null ? s.format(HM) : "?") + (e != null ? " - " + e.format(HM) : ""));

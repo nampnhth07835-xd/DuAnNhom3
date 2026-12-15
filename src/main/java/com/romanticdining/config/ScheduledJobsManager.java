@@ -62,6 +62,8 @@ public final class ScheduledJobsManager {
         executor.scheduleAtFixedRate(ScheduledJobsManager::runExpireUnpaidBookingsJob, 20, 30, TimeUnit.SECONDS);
         // Tu dong giai phong ban & chuyen don dep khi khach het gio quy dinh (moi 60 giay)
         executor.scheduleAtFixedRate(ScheduledJobsManager::runAutoReleaseExpiredStaysJob, 30, 60, TimeUnit.SECONDS);
+        // Khach cho dung 1 ban: ban vua trong (da don xong) thi bao nhan vien (moi 60 giay)
+        executor.scheduleAtFixedRate(ScheduledJobsManager::runWantedTableFreeJob, 40, 60, TimeUnit.SECONDS);
         // Don khach khong den (qua gio hen) tu huy, giu coc, tra ban: moi 5 phut
         executor.scheduleAtFixedRate(ScheduledJobsManager::runNoShowJob, 75, 300, TimeUnit.SECONDS);
 
@@ -77,6 +79,15 @@ public final class ScheduledJobsManager {
             if (n > 0) LOGGER.info("Da tu dong giai phong va chuyen don dep {} ban het gio quy dinh.", n);
         } catch (Exception ex) {
             LOGGER.warn("Auto-release expired stays job failed: {}", ex.getMessage());
+        }
+    }
+
+    public static void runWantedTableFreeJob() {
+        try {
+            int n = new com.romanticdining.dao.WaitlistDAO().notifyWantedTablesFree();
+            if (n > 0) LOGGER.info("Da bao {} ban trong cho khach dang cho dung ban.", n);
+        } catch (Exception ex) {
+            LOGGER.warn("Wanted-table notify job failed: {}", ex.getMessage());
         }
     }
 

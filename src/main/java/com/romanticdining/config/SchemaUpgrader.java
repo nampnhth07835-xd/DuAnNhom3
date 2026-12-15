@@ -243,6 +243,9 @@ public final class SchemaUpgrader {
             """,
             // Don duoc tao khi xep khach trong hang cho vao ban (walk-in moi hoac don uu tien da dat)
             "IF COL_LENGTH('dbo.waitlist_entries', 'seated_booking_id') IS NULL ALTER TABLE dbo.[waitlist_entries] ADD [seated_booking_id] INT NULL",
+            // Khach den quan muon ngoi dung 1 ban dang ban: cho ban do, ban trong thi bao nhan vien (1 lan)
+            "IF COL_LENGTH('dbo.waitlist_entries', 'wanted_table_id') IS NULL ALTER TABLE dbo.[waitlist_entries] ADD [wanted_table_id] INT NULL",
+            "IF COL_LENGTH('dbo.waitlist_entries', 'wanted_notified_at') IS NULL ALTER TABLE dbo.[waitlist_entries] ADD [wanted_notified_at] DATETIME2 NULL",
             // Ma QR rieng cua phieu cho: khach quet de goi mon truoc trong luc cho ban
             "IF COL_LENGTH('dbo.waitlist_entries', 'order_token') IS NULL ALTER TABLE dbo.[waitlist_entries] ADD [order_token] VARCHAR(40) NULL",
             """

@@ -170,6 +170,7 @@
                                 <td>
                                     <div class="cell-title">Bàn <c:out value="${b.tableNumber}"/></div>
                                     <div class="cell-sub">Vào <c:out value="${b.displayTime}"/><c:if test="${b.bookingDate != todayDate}"> · <span style="color: var(--color-danger);">từ hôm trước</span></c:if></div>
+                                    <c:if test="${not empty b.checkedOutAt}"><span class="badge badge-warning" title="Hết giờ: bàn đã được giải phóng, đơn giữ lại để thu tiền">Đã trả bàn ${b.checkOutDisplay} · chờ thu tiền</span></c:if>
                                 </td>
                                 <td>
                                     <div class="cell-title"><c:out value="${b.bookerName}"/></div>
@@ -231,7 +232,7 @@
     @media (max-width: 1100px) { .ck-layout { grid-template-columns: 1fr; } .ck-panel { position: static; } }
 </style>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261215j"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261215k"></script>
 <script>
 (function () {
     const CTX = '${ctx}';
@@ -260,7 +261,7 @@
         const list = CHECKIN_TABLES[b.bookingId] || [];
         const others = list.filter(x => !x.current);
         if (b.extra || others.length === 0) return '';
-        let s = '<select name="targetTableId" class="form-select ck-table-select" title="Bàn xếp cho khách">'
+        let s = '<select name="targetTableId" class="form-select ck-table-select" title="Bấm để chọn bàn trên sơ đồ" data-booking-id="' + esc(b.bookingId) + '" data-guests="' + esc(b.guestCount) + '">'
             + '<option value="' + esc((list.find(x => x.current) || {}).tableId || tableId) + '" data-table="' + esc(tableNumber) + '" data-current="1" selected>Bàn ' + esc(tableNumber) + ' (bàn đã đặt)</option>'
             + '<optgroup label="Đổi sang bàn trống khác">';
         others.forEach(x => {
@@ -356,6 +357,22 @@
             html += '<a class="btn btn-primary btn-sm w-full mt-2" href="' + BASE + '/bookings/new?tableId=' + t.tableId
                 + (IS_TODAY ? '' : '&date=' + MAP_DATE) + '">'
                 + '<i class="fa-solid fa-plus"></i> ' + ('${portal}' === 'staff' ? 'Xếp khách vãng lai vào bàn này' : 'Đặt bàn cho khách tại bàn này') + '</a>';
+        }
+
+        // Khach den quan muon ngoi dung ban nay nhung ban dang ban -> cap so cho dung ban, ban trong se bao nhan vien
+        if (IS_TODAY && status !== 'AVAILABLE' && status !== 'BLOCKED') {
+            html += '<details class="mt-2" style="border: 1px dashed var(--color-border); border-radius: 10px; padding: 8px 10px;">'
+                + '<summary style="cursor: pointer; font-weight: 600; font-size: 0.86rem;"><i class="fa-solid fa-hourglass-half"></i> Khách muốn chờ đúng bàn này</summary>'
+                + '<form method="post" action="' + BASE + '/waitlist" class="mt-2" style="display: grid; gap: 6px;"'
+                + ' data-confirm="' + esc('Cấp số chờ cho khách muốn ngồi đúng Bàn ' + t.tableNumber + '? Bàn trống sẽ có thông báo cho nhân viên.') + '">'
+                + hidden('action', 'create') + hidden('wantedTableId', t.tableId)
+                + '<input type="text" name="customerName" class="form-control" required minlength="2" maxlength="150" placeholder="Tên khách">'
+                + '<input type="tel" name="phone" class="form-control" required placeholder="Số điện thoại">'
+                + '<input type="number" name="guestCount" class="form-control" min="1" max="' + Math.max(1, Number(t.capacity) || 1) + '" value="' + Math.min(2, Math.max(1, Number(t.capacity) || 1)) + '" required title="Số khách (tối đa ' + t.capacity + ' chỗ)">'
+                + '<input type="text" name="note" class="form-control" maxlength="300" placeholder="Ghi chú (tùy chọn)">'
+                + '<button type="submit" class="btn btn-outline btn-sm"><i class="fa-solid fa-ticket"></i> Cấp số chờ Bàn ' + esc(t.tableNumber) + '</button>'
+                + '<div class="text-muted" style="font-size: 0.76rem;">Khi bàn trống và dọn xong, hệ thống báo cho nhân viên; vào trang Hàng chờ để mời khách vào bàn.</div>'
+                + '</form></details>';
         }
 
         const sched = (t.schedule || []).filter(s => s.status !== 'CANCELLED');

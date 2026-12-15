@@ -808,6 +808,14 @@ public class BookingService {
         }
         bindSlotAndValidateTable(draft);
         com.romanticdining.util.StayWindow.requireAll(draft);
+        if (walkIn) {
+            // Ban vua thanh toan con 15 phut don: chi khach vao an ngay tai quay phai cho (dat truoc thi khong)
+            List<Integer> seatIds = new java.util.ArrayList<>();
+            seatIds.add(draft.getTableId());
+            if (draft.getExtraTableIds() != null) seatIds.addAll(draft.getExtraTableIds());
+            String cleaning = BookingDAO.cleaningTablesNote(seatIds);
+            if (cleaning != null) throw new BusinessException(cleaning);
+        }
 
         customer = walkIn ? findOrCreateCustomer(fullName.trim(), cleanPhone, cleanEmail)
                 : findRegisteredCustomer(cleanEmail, cleanPhone);

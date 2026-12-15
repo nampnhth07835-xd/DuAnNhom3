@@ -909,6 +909,13 @@ public class BookingDAO extends BaseDAO {
     /** @param checkedOutAt gio khach roi ban do nhan vien nhap khi hoan tat muon (null = bay gio). */
     public void updateBookingStatus(int bookingId, String newStatus, int actorStaffId, LocalDateTime checkedOutAt) throws SQLException {
         DBContext.executeInTransactionVoid(conn -> {
+            // Don het gio da duoc giai phong ban (con no) -> luc hoan tat khong chuyen ban sang dang don lan nua
+            boolean tableLeft = false;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT 1 FROM [bookings] WHERE [booking_id] = ? AND [booking_status] = 'ARRIVED' AND [checked_out_at] IS NOT NULL")) {
+                ps.setInt(1, bookingId);
+                try (ResultSet rs = ps.executeQuery()) { tableLeft = rs.next(); }
+            }
             // Ghi gio khach ngoi vao ban (ARRIVED) va gio roi ban (COMPLETED) de tinh thoi gian dung bua thuc te
             try (PreparedStatement ps = conn.prepareStatement("""
                     UPDATE [bookings] SET [booking_status] = ?,
@@ -930,7 +937,7 @@ public class BookingDAO extends BaseDAO {
             }
             if (BookingStatus.COMPLETED.equalsIgnoreCase(newStatus)) {
                 // Khach roi ban -> ban (va cac ban gop) chuyen sang "Dang don" trong buffer_minutes phut
-                markBookingTablesCleaning(conn, bookingId);
+                if (!tableLeft) markBookingTablesCleaning(conn, bookingId);
                 // Ket thuc luong phuc vu: moi phan cong nhan su cua don chuyen sang "Da hoan tat"
                 try (PreparedStatement ps = conn.prepareStatement(
                         "UPDATE [event_staff_assignments] SET [completed_at] = SYSDATETIME() WHERE [booking_id] = ? AND [completed_at] IS NULL")) {
@@ -2297,7 +2304,8 @@ public class BookingDAO extends BaseDAO {
     public int autoReleaseExpiredStays() throws SQLException {
         String findSql = """
                 SELECT b.[booking_id], b.[booking_code], t.[table_number],
-                       ISNULL(s.[remaining_amount], 0) AS remaining_amount
+                       ISNULL(s.[remaining_amount], 0) AS remaining_amount,
+                       CASE WHEN b.[checked_out_at] IS NULL THEN 0 ELSE 1 END AS table_left
                 FROM [bookings] b
                 JOIN [tables] t ON b.[table_id] = t.[table_id]
                 LEFT JOIN [booking_bill_summaries] s ON s.[booking_id] = b.[booking_id]
@@ -2324,7 +2332,8 @@ public class BookingDAO extends BaseDAO {
                             rs.getInt("booking_id"),
                             rs.getString("booking_code"),
                             rs.getString("table_number"),
-                            getBigDecimalOrZero(rs, "remaining_amount")
+                            getBigDecimalOrZero(rs, "remaining_amount"),
+                            rs.getInt("table_left") == 1
                     });
                 }
             }
@@ -2335,9 +2344,20 @@ public class BookingDAO extends BaseDAO {
             String code = (String) row[1];
             String tableNo = (String) row[2];
             BigDecimal rem = (BigDecimal) row[3];
+            boolean tableLeft = (Boolean) row[4];
             try {
                 if (rem.signum() > 0) {
+                    if (tableLeft) continue; // da giai phong ban truoc do, don giu lai cho thu tien
+                    // Het gio con no: giu don ARRIVED de thu tien, nhung giai phong ban (ghi gio roi ban, ban chuyen dang don)
                     boolean alertNeeded = DBContext.executeInTransaction(conn -> {
+                        try (PreparedStatement up = conn.prepareStatement("""
+                                UPDATE [bookings] SET [checked_out_at] = SYSDATETIME(), [end_time] = CAST(SYSDATETIME() AS TIME)
+                                WHERE [booking_id] = ? AND [booking_status] = 'ARRIVED' AND [checked_out_at] IS NULL
+                                """)) {
+                            up.setInt(1, bid);
+                            if (up.executeUpdate() == 0) return false;
+                        }
+                        markBookingTablesCleaning(conn, bid);
                         try (PreparedStatement chk = conn.prepareStatement(
                                 "SELECT 1 FROM [event_progress_logs] WHERE [booking_id] = ? AND [status_step] = N'OVERSTAY_UNPAID_ALERT'")) {
                             chk.setInt(1, bid);
@@ -2348,7 +2368,7 @@ public class BookingDAO extends BaseDAO {
                         try (PreparedStatement ins = conn.prepareStatement(
                                 "INSERT INTO [event_progress_logs] ([booking_id], [status_step], [note], [logged_at]) VALUES (?, N'OVERSTAY_UNPAID_ALERT', ?, SYSDATETIME())")) {
                             ins.setInt(1, bid);
-                            ins.setNString(2, "Hết giờ quy định nhưng còn "
+                            ins.setNString(2, "Hết giờ quy định: đã giải phóng bàn, còn "
                                     + String.format("%,d", rem.longValue()).replace(',', '.') + " đ chưa thu — chờ thu tiền để hoàn tất.");
                             ins.executeUpdate();
                         }
@@ -2356,8 +2376,8 @@ public class BookingDAO extends BaseDAO {
                     });
                     if (alertNeeded) {
                         StaffNotificationDAO.notifyQuietly(bid, tableNo, "AUTO_RELEASE",
-                                "Bàn " + tableNo + " hết giờ · CHƯA THANH TOÁN",
-                                "Đơn " + code + " đã hết giờ ngồi nhưng vẫn còn "
+                                "Bàn " + tableNo + " hết giờ · đã giải phóng · CHƯA THANH TOÁN",
+                                "Đơn " + code + " đã hết giờ ngồi, bàn đã được giải phóng nhưng vẫn còn "
                                         + String.format("%,d", rem.longValue()).replace(',', '.')
                                         + " đ chưa thu. Vui lòng thu tiền trước khi hoàn tất.",
                                 "/bookings/detail?id=" + bid);
@@ -2380,7 +2400,7 @@ public class BookingDAO extends BaseDAO {
                         ps.setInt(1, bid);
                         if (ps.executeUpdate() == 0) return false;
                     }
-                    markBookingTablesCleaning(conn, bid);
+                    if (!tableLeft) markBookingTablesCleaning(conn, bid); // ban da giai phong luc het gio thi khong don lai
                     try (PreparedStatement ps = conn.prepareStatement(
                             "UPDATE [event_staff_assignments] SET [completed_at] = SYSDATETIME() WHERE [booking_id] = ? AND [completed_at] IS NULL")) {
                         ps.setInt(1, bid);
@@ -2447,13 +2467,33 @@ public class BookingDAO extends BaseDAO {
      * Tham so theo thu tu: ngay, phutKetThucMoi, phutBatDauMoi. Don da hoan tat / da huy KHONG giu ban.
      * Moi don duoc cong them {@link #bufferMinutes()} phut sau gio ket thuc de don ban (ca don cu lan don moi).
      */
+    /** Don het gio da giai phong ban (con no, cho thu tien) khong giu ban nua - giong don da hoan tat. */
+    static final String NOT_LEFT_TABLE = " AND NOT (b.[booking_status] = 'ARRIVED' AND b.[checked_out_at] IS NOT NULL)";
+
+    /** Ban dang don (vua thanh toan / giai phong) -> khach vao an ngay tai quay phai cho; null = khong co ban nao dang don. */
+    public static String cleaningTablesNote(java.util.Collection<Integer> tableIds) throws SQLException {
+        List<Integer> ids = tableIds == null ? List.of() : tableIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) return null;
+        String in = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT [table_number], DATEDIFF(SECOND, SYSDATETIME(), [cleaning_until]) AS secs"
+                     + " FROM [tables] WHERE [cleaning_until] > SYSDATETIME() AND [table_id] IN (" + in + ")")) {
+            for (int i = 0; i < ids.size(); i++) ps.setInt(i + 1, ids.get(i));
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return null;
+                return "Bàn " + rs.getString(1) + " đang dọn (còn khoảng " + Math.max(1, (rs.getInt(2) + 59) / 60)
+                        + " phút). Chọn bàn khác, hoặc bấm \"Dọn xong\" trên sơ đồ nếu bàn đã dọn.";
+            }
+        }
+    }
+
     public static String activeOverlapSql(String tableExpr) {
         int buf = bufferMinutes();
         return "EXISTS (SELECT 1 FROM [bookings] b"
                 + " CROSS APPLY (SELECT CONVERT(DATE, ?) AS td) p"
                 + " LEFT JOIN [time_slots] tsb ON tsb.[slot_id] = b.[slot_id]"
                 + " WHERE b.[booking_date] BETWEEN DATEADD(DAY, -1, p.td) AND DATEADD(DAY, 1, p.td)"
-                + " AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')"
+                + " AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')" + NOT_LEFT_TABLE
                 + " AND (b.[table_id] = " + tableExpr
                 + " OR EXISTS (SELECT 1 FROM [booking_extra_tables] x WHERE x.[booking_id] = b.[booking_id] AND x.[table_id] = " + tableExpr + "))"
                 + " AND (" + B_START_MIN + " + DATEDIFF(DAY, p.td, b.[booking_date]) * 1440) < ? + " + buf
@@ -2572,7 +2612,8 @@ public class BookingDAO extends BaseDAO {
                     CROSS APPLY (SELECT CONVERT(DATE, ?) AS td) p
                     LEFT JOIN [time_slots] tsb ON tsb.[slot_id] = b.[slot_id]
                     WHERE b.[booking_date] BETWEEN DATEADD(DAY, -1, p.td) AND DATEADD(DAY, 1, p.td)
-                      AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
+                      AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')""" + NOT_LEFT_TABLE + """
+
                       AND b.[booking_id] <> ?
                       AND (b.[table_id] = ? OR EXISTS (SELECT 1 FROM [booking_extra_tables] x
                                                         WHERE x.[booking_id] = b.[booking_id] AND x.[table_id] = ?))
