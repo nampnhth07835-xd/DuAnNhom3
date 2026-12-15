@@ -128,7 +128,7 @@
                     <c:choose>
                         <c:when test="${bookingLocked}">
                             <div class="alert alert-info mb-3" style="font-size: 0.84rem; padding: 8px 12px;">
-                                <i class="fa-solid fa-lock"></i> Đơn đã kết thúc (${booking.bookingStatusLabel}), checklist được khóa để giữ nguyên trạng thái bàn giao.
+                                <i class="fa-solid fa-lock"></i> Đơn đã kết thúc (<c:out value="${booking.bookingStatus == 'COMPLETED' ? 'Đã hoàn tất' : (booking.bookingStatus == 'CANCELLED' ? 'Đã hủy' : booking.bookingStatus)}"/>), checklist được khóa để giữ nguyên trạng thái bàn giao.
                             </div>
                         </c:when>
                         <c:otherwise>

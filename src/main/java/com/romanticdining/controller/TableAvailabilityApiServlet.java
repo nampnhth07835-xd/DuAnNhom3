@@ -47,14 +47,14 @@ public class TableAvailabilityApiServlet extends HttpServlet {
         // Cho phep tra cuu theo gio den tu chon (arrivalTime) thay vi ca co dinh
         java.time.LocalTime arrivalTime = ValidationUtil.parseTimeOrNull(req.getParameter("arrivalTime"));
         if (bookingDate != null && bookingDate.isBefore(LocalDate.now())) {
-            JsonResponseUtil.sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Ngày đã chọn đã qua.");
+            JsonResponseUtil.sendError(resp, HttpServletResponse.SC_OK, "Ngày đã chọn đã qua.");
             return;
         }
         if (arrivalTime != null && bookingDate != null && "1".equals(req.getParameter("online"))) {
             // Trang khach dat online: ap dung thoi gian dat truoc toi thieu (Tham so he thong)
             String leadError = com.romanticdining.service.BookingService.onlineArrivalError(bookingDate, arrivalTime);
             if (leadError != null) {
-                JsonResponseUtil.sendError(resp, HttpServletResponse.SC_BAD_REQUEST, leadError);
+                JsonResponseUtil.sendError(resp, HttpServletResponse.SC_OK, leadError);
                 return;
             }
         } else if (arrivalTime != null && LocalDate.now().equals(bookingDate)) {
@@ -65,7 +65,7 @@ public class TableAvailabilityApiServlet extends HttpServlet {
                     ? now.isAfter(java.time.LocalTime.of(0, 15)) && arrivalTime.isBefore(now.minusMinutes(15))
                     : !arrivalTime.isAfter(now);
             if (past) {
-                JsonResponseUtil.sendError(resp, HttpServletResponse.SC_BAD_REQUEST,
+                JsonResponseUtil.sendError(resp, HttpServletResponse.SC_OK,
                         "Giờ đến " + arrivalTime + " đã qua. Vui lòng chọn giờ sau " + now + ".");
                 return;
             }
@@ -75,7 +75,7 @@ public class TableAvailabilityApiServlet extends HttpServlet {
                 com.romanticdining.entity.TimeSlot ts = com.romanticdining.service.BookingService.resolveSlotForTime(
                         spaceService.getOpenTimeSlotsByRestaurantAndDate(restaurantId, bookingDate), arrivalTime);
                 if (ts == null) {
-                    JsonResponseUtil.sendError(resp, HttpServletResponse.SC_BAD_REQUEST,
+                    JsonResponseUtil.sendError(resp, HttpServletResponse.SC_OK,
                             "Giờ " + arrivalTime + " nằm ngoài giờ phục vụ của ngày đã chọn.");
                     return;
                 }

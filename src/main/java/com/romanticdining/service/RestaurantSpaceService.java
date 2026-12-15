@@ -507,10 +507,10 @@ public class RestaurantSpaceService {
         List<TimeSlot> existingSlots = timeSlotDAO.findByRestaurantId(slot.getRestaurantId());
         for (TimeSlot other : existingSlots) {
             if (other.getSlotId() != slot.getSlotId()
-                    && start.equals(other.getStartTime())
-                    && end.equals(other.getEndTime())) {
-                throw new BusinessException("Khung giờ (" + start + " - " + end + ") đã tồn tại ở ca '"
-                        + other.getSlotName() + "'.");
+                    && start.isBefore(other.getEndTime())
+                    && end.isAfter(other.getStartTime())) {
+                throw new BusinessException("Khung giờ (" + start + " - " + end + ") bị trùng với ca '"
+                        + other.getSlotName() + "' (" + other.getTimeRangeLabel() + ").");
             }
         }
         if (slot.getSlotSurcharge() == null || slot.getSlotSurcharge().compareTo(BigDecimal.ZERO) < 0) {

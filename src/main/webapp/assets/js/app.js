@@ -501,6 +501,16 @@ const App = (() => {
         document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
             backdrop.addEventListener('click', e => { if (e.target === backdrop && !backdrop.classList.contains('fp-mode')) backdrop.classList.remove('open'); });
         });
+        if (!window.__feEscModal) {
+            window.__feEscModal = true;
+            document.addEventListener('keydown', e => {
+                if (e.key !== 'Escape' || e.defaultPrevented) return;
+                const openModals = document.querySelectorAll('.modal-backdrop.open:not(.fp-mode)');
+                if (openModals.length) {
+                    openModals[openModals.length - 1].classList.remove('open');
+                }
+            });
+        }
         setupFormPages();
         // Thong bao cua thao tac vua gui ngam truoc khi chuyen sang trang nay
         try {

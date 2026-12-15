@@ -127,16 +127,17 @@ public class AdminAnalyticsServlet extends HttpServlet {
             req.setAttribute("floorOccupancy", analyticsService.getLiveFloorOccupancy(restaurantId));
             req.setAttribute("overviewDelta", buildOverviewDelta(analyticsService, restaurantId, fromDate, toDate, channel, status, activeSummary));
             req.setAttribute("pictureChartsJson", gson.toJson(analyticsService.getBusinessPictureCharts(restaurantId, fromDate, toDate, channel, status)));
-            // Bang "don trong ky": mac dinh hom nay; co chon khoang ngay -> cac don co ngay hen trong khoang; ap dung Kenh / Trang thai
-            LocalDate listFrom = fromDate != null ? fromDate : (toDate != null ? toDate : LocalDate.now());
-            LocalDate listTo = toDate != null ? toDate : (fromDate != null ? fromDate : LocalDate.now());
+            // Bang "don trong ky": isAllTime -> toan bo don; nguoc lai theo khoang ngay da chon (mac dinh hom nay)
+            LocalDate listFrom = isAllTime ? null : (fromDate != null ? fromDate : (toDate != null ? toDate : LocalDate.now()));
+            LocalDate listTo = isAllTime ? null : (toDate != null ? toDate : (fromDate != null ? fromDate : LocalDate.now()));
             req.setAttribute("todayBookings", new com.romanticdining.service.BookingService()
                     .findAdminBookingsInRange(listFrom, listTo, channel, status));
             req.setAttribute("listFrom", listFrom);
             req.setAttribute("listTo", listTo);
-            req.setAttribute("listIsToday", listFrom.equals(LocalDate.now()) && listTo.equals(LocalDate.now()));
+            req.setAttribute("listIsToday", !isAllTime && listFrom != null && listFrom.equals(LocalDate.now()) && listTo.equals(LocalDate.now()));
             java.time.format.DateTimeFormatter dmy = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
-            req.setAttribute("listRangeLabel", listFrom.equals(listTo) ? listFrom.format(dmy) : listFrom.format(dmy) + " – " + listTo.format(dmy));
+            req.setAttribute("listRangeLabel", isAllTime ? "Toàn bộ thời gian"
+                    : (listFrom.equals(listTo) ? listFrom.format(dmy) : listFrom.format(dmy) + " – " + listTo.format(dmy)));
             String ordersHeading;
             if (isAllTime) {
                 ordersHeading = "Tất cả đơn đặt bàn";

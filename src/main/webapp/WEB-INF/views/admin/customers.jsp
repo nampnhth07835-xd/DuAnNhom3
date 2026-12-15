@@ -49,8 +49,7 @@
                         <tr>
                             <th>ID</th>
                             <th>Khách hàng</th>
-                            <th>Số điện thoại</th>
-                            <th>Ngày sinh</th>
+                            <th>Liên hệ</th>
                             <th>Ngày đăng ký</th>
                             <th>Trạng thái</th>
                             <th style="text-align: right;">Thao tác</th>
@@ -60,7 +59,7 @@
                         <c:choose>
                             <c:when test="${empty customers}">
                                 <tr>
-                                    <td colspan="7" class="text-center text-muted" style="padding: 36px;">
+                                    <td colspan="6" class="text-center text-muted" style="padding: 36px;">
                                         Không tìm thấy khách hàng nào phù hợp. (khách đăng ký mới tại <code>/auth/register</code> sẽ tự động xuất hiện tại đây.)
                                     </td>
                                 </tr>
@@ -69,7 +68,7 @@
                                 <c:forEach var="cust" items="${customers}">
                                     <tr>
                                         <td>#${cust.userId}</td>
-                                        <td>
+                                        <td style="min-width: 180px;">
                                             <div class="flex gap-sm" style="align-items: center;">
                                                 <span class="avatar-circle">
                                                     <c:choose>
@@ -80,15 +79,17 @@
                                                         <c:otherwise><c:out value="${cust.initials}"/></c:otherwise>
                                                     </c:choose>
                                                 </span>
-                                                <div>
+                                                <div style="min-width: 0;">
                                                     <strong><c:out value="${cust.fullName}"/></strong>
-                                                    <div class="text-muted" style="font-size: 0.8rem;"><c:out value="${cust.email}"/></div>
+                                                    <div class="text-muted" style="font-size: 0.78rem; overflow-wrap: anywhere;"><c:out value="${cust.email}"/></div>
                                                 </div>
                                             </div>
                                         </td>
-                                        <td><c:out value="${not empty cust.phoneNumber ? cust.phoneNumber : '—'}"/></td>
-                                        <td><c:out value="${not empty cust.dob ? cust.dob : '—'}"/></td>
-                                        <td><c:out value="${CodeLabels.time(cust.createdAt)}"/></td>
+                                        <td>
+                                            <div><c:out value="${not empty cust.phoneNumber ? cust.phoneNumber : '—'}"/></div>
+                                            <c:if test="${not empty cust.dob}"><div class="text-muted" style="font-size: 0.74rem;">NS: <c:out value="${cust.dob}"/></div></c:if>
+                                        </td>
+                                        <td style="white-space: nowrap;"><c:out value="${CodeLabels.time(cust.createdAt)}"/></td>
                                         <td>
                                             <span class="badge ${cust.status == 'ACTIVE' ? 'badge-success' : (cust.status == 'LOCKED' ? 'badge-danger' : 'badge-warning')}">
                                                 <c:out value="${cust.status == 'ACTIVE' ? 'Đang hoạt động' : (cust.status == 'LOCKED' ? 'Đã khóa' : (cust.status == 'INACTIVE' ? 'Chưa kích hoạt' : cust.status))}"/>

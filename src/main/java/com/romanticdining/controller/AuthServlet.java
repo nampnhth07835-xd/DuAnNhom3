@@ -250,8 +250,7 @@ public class AuthServlet extends HttpServlet {
             AuthService.RecoveryOtpResult otpResult = authService.requestPasswordRecovery(email);
             req.setAttribute("recoveryStep", "reset");
             req.setAttribute("recoveryEmail", otpResult.email());
-            req.setAttribute("demoRecoveryOtp", otpResult.otpCode());
-            req.setAttribute("infoMessage", "Đã tạo mã OTP khôi phục (hiệu lực 15 phút). Vui lòng nhập mã và mật khẩu mới.");
+            req.setAttribute("infoMessage", "Đã gửi mã OTP khôi phục tới email của bạn (hiệu lực 15 phút). Vui lòng kiểm tra hộp thư (kể cả mục Spam) và nhập mã bên dưới.");
             req.setAttribute("pageTitle", "Đặt lại mật khẩu | L'Amour Dining");
             req.getRequestDispatcher("/WEB-INF/views/auth/forgot-password.jsp").forward(req, resp);
         } catch (BusinessException ex) {

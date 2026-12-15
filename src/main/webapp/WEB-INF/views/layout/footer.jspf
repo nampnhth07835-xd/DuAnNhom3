@@ -51,7 +51,7 @@
     </div>
 </footer>
 <script src="${ctx}/assets/js/image-lightbox.js?v=20261215i" defer></script>
-<script src="${ctx}/assets/js/app.js?v=20261215i"></script>
+<script src="${ctx}/assets/js/app.js?v=20261215j"></script>
 <script src="${ctx}/assets/js/validation.js?v=20261215i"></script>
 <script src="${ctx}/assets/js/ui-controls.js?v=20261215i"></script>
 <script src="${ctx}/assets/js/form-enhance.js?v=20261215i"></script>

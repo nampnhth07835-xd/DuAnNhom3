@@ -265,7 +265,9 @@
                             <div class="flex-between"><span class="text-muted">Hoa &amp; quà tặng</span><strong><fmt:formatNumber value="${bill.giftCost}" type="number" groupingUsed="true"/> đ</strong></div>
                             <div class="flex-between"><span class="text-muted">Thực đơn &amp; combo</span><strong><fmt:formatNumber value="${bill.menuCost}" type="number" groupingUsed="true"/> đ</strong></div>
                             <div class="flex-between"><span class="text-muted">Chụp ảnh / quay phim</span><strong><fmt:formatNumber value="${bill.photographyCost}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <c:if test="${bill.discountAmount != null and bill.discountAmount > 0}">
                             <div class="flex-between" style="color: var(--color-success);"><span>Giảm giá<c:if test="${not empty appliedCouponCode}"> (mã <c:out value="${appliedCouponCode}"/>)</c:if></span><strong>-<fmt:formatNumber value="${bill.discountAmount}" type="number" groupingUsed="true"/> đ</strong></div>
+                            </c:if>
                             <hr style="border: 0; border-top: 1px dashed var(--color-border); margin: 6px 0;">
                             <div class="flex-between" style="font-size: 1.15rem;"><strong>Tổng cộng</strong><strong style="color: var(--color-primary);"><fmt:formatNumber value="${bill.totalAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                             <div class="flex-between"><span class="text-muted">Tiền cọc quy định</span><strong><fmt:formatNumber value="${bill.depositAmount}" type="number" groupingUsed="true"/> đ</strong></div>

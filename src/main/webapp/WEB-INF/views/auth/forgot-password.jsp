@@ -39,16 +39,6 @@
                     </div>
                 </c:if>
 
-                <c:if test="${not empty demoRecoveryOtp}">
-                    <div class="alert alert-warning">
-                        <i class="fa-solid fa-envelope-open-text"></i>
-                        <div>
-                            <strong>Mã OTP khôi phục (môi trường thử nghiệm):</strong>
-                            <code style="font-size: 1.05rem; font-weight: 700; margin-left: 6px;"><c:out value="${demoRecoveryOtp}"/></code>
-                        </div>
-                    </div>
-                </c:if>
-
                 <c:choose>
                     <c:when test="${recoveryStep == 'reset'}">
                         <form method="post" action="${ctx}/auth/forgot-password" data-validate="true" novalidate>

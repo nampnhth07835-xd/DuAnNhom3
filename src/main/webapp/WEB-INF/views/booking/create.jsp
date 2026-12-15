@@ -41,6 +41,9 @@
     .bk-addon-row:hover { border-color: var(--color-border-strong); }
     .bk-addon-price { font-weight: 600; color: var(--color-primary); font-variant-numeric: tabular-nums; margin-bottom: 4px; }
     .bk-summary-nums { font-variant-numeric: tabular-nums; }
+    .bk-summary-card .flex-between { gap: 10px; align-items: baseline; }
+    .bk-summary-card .flex-between strong { white-space: nowrap; flex-shrink: 0; }
+    .bk-summary-card .form-select { width: 100%; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     .bk-layout-step1 { grid-template-columns: 1fr !important; max-width: 780px; margin: 0 auto; }
     .bk-layout-step1 > aside { display: none !important; }
 </style>
@@ -402,7 +405,7 @@
 
                 <!-- ===== TOM TAT HOA DON ===== -->
                 <aside style="position: sticky; top: 88px;">
-                    <div class="card">
+                    <div class="card bk-summary-card">
                         <div class="card-header" style="background: #360E1D; color: #FFF;">
                             <h3 class="mb-0" style="color: #FFF;"><i class="fa-solid fa-file-invoice-dollar"></i> Tạm tính</h3>
                         </div>

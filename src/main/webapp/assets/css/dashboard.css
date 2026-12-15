@@ -42,6 +42,7 @@
 .admin-content .card-body .flex-between { flex-wrap: wrap; gap: 6px; }
 .admin-content .card-header { padding: 14px 18px; flex-wrap: wrap; }
 .admin-content form.grid, .admin-content .grid-4, .admin-content .grid-3 { grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
+.admin-content form.grid > *, .admin-content .grid-4 > *, .admin-content .grid-3 > *, .admin-content .grid-2 > * { min-width: 0; }
 .admin-content .data-table { font-size: 0.82rem; }
 .admin-content .data-table th { padding: 9px 12px; font-size: 0.76rem; white-space: nowrap; }
 .admin-content .data-table td { padding: 9px 12px; }

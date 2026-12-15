@@ -54,15 +54,17 @@ textarea.form-control, .form-textarea { min-height: 96px; line-height: 1.55; }
 }
 .form-control:disabled, .form-select:disabled, .form-control[readonly] { background-color: #F8F4F1; color: var(--color-text-muted); cursor: not-allowed; }
 
-/* Danh sach chon: mui ten rieng, khong de chu de len mui ten */
-.form-select, select.form-control {
+/* Danh sach chon: mui ten rieng, an mui ten mac dinh va khong tran khung */
+select:not([multiple]):not([size]), .form-select, select.form-control {
     -webkit-appearance: none; -moz-appearance: none; appearance: none; cursor: pointer;
     background-image: var(--ux-icon-chevron); background-repeat: no-repeat;
     background-position: right 13px center; background-size: 15px 15px;
     padding-right: 38px !important; text-overflow: ellipsis; white-space: nowrap;
+    max-width: 100%; min-width: 0; overflow: hidden; box-sizing: border-box;
 }
-.form-select.ux-open, select.form-control.ux-open { background-color: #FFFCFD; }
-select[multiple].form-select, select[multiple].form-control, select[size].form-select { background-image: none; padding-right: 14px !important; white-space: normal; }
+select:not([multiple]):not([size])::-ms-expand { display: none; }
+select:not([multiple]):not([size]).ux-open, .form-select.ux-open, select.form-control.ux-open { background-color: #FFFCFD; }
+select[multiple], select[size] { background-image: none; padding-right: 14px !important; white-space: normal; }
 
 /* Ngay / gio: an icon mac dinh, dung icon dong bo */
 input[type="date"].form-control, input[type="time"].form-control,
