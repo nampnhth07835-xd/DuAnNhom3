@@ -434,11 +434,11 @@ public class AnalyticsService {
         BigDecimal avgSpend = (BigDecimal) kpis.getOrDefault("avgSpendingPerCouple", BigDecimal.ZERO);
 
         List<String> summary = List.of(
-                "Tong doanh thu dat ban: " + nf.format(gross) + " d | Da thuc thu: " + nf.format(collected) + " d | TB/cap: " + nf.format(avgSpend) + " d",
-                "Tong don: " + kpis.getOrDefault("totalBookings", 0)
-                        + " | Hoan tat: " + kpis.getOrDefault("completedBookings", 0)
-                        + " | Ty le huy: " + kpis.getOrDefault("cancellationRate", 0) + "%"
-                        + " | Hai long TB: " + kpis.getOrDefault("avgRating", 0) + "/5 (" + kpis.getOrDefault("totalReviews", 0) + " danh gia)"
+                "Tổng doanh thu đặt bàn: " + nf.format(gross) + " đ | Đã thực thu: " + nf.format(collected) + " đ | TB/cặp: " + nf.format(avgSpend) + " đ",
+                "Tổng đơn: " + kpis.getOrDefault("totalBookings", 0)
+                        + " | Hoàn tất: " + kpis.getOrDefault("completedBookings", 0)
+                        + " | Tỷ lệ hủy: " + kpis.getOrDefault("cancellationRate", 0) + "%"
+                        + " | Hài lòng TB: " + kpis.getOrDefault("avgRating", 0) + "/5 (" + kpis.getOrDefault("totalReviews", 0) + " đánh giá)"
         );
 
         List<List<String>> dailyRows = new ArrayList<>();
@@ -450,8 +450,8 @@ public class AnalyticsService {
                     d.getCancellationRatePercent() + "%",
                     nf.format(d.getTotalDecorRevenue()),
                     nf.format(d.getTotalComboRevenue()),
-                    nf.format(d.getTotalGrossRevenue()) + " d",
-                    nf.format(d.getAvgSpendingPerCouple()) + " d"
+                    nf.format(d.getTotalGrossRevenue()) + " đ",
+                    nf.format(d.getAvgSpendingPerCouple()) + " đ"
             ));
         }
 
@@ -489,7 +489,7 @@ public class AnalyticsService {
                     String.valueOf(r.get("category")),
                     String.valueOf(r.get("restaurantName")),
                     String.valueOf(r.get("extraQuantity")),
-                    nf.format(r.get("extraRevenue")) + " d"
+                    nf.format(r.get("extraRevenue")) + " đ"
             ));
         }
 
@@ -500,53 +500,53 @@ public class AnalyticsService {
                     String.valueOf(r.get("restaurantName")),
                     String.valueOf(r.get("periodLabel")),
                     String.valueOf(r.get("totalBookings")),
-                    nf.format(r.get("totalRevenue")) + " d",
-                    nf.format(r.get("avgBill")) + " d",
-                    g != null ? ((g >= 0 ? "+" : "") + g + "%") : "Ky goc"
+                    nf.format(r.get("totalRevenue")) + " đ",
+                    nf.format(r.get("avgBill")) + " đ",
+                    g != null ? ((g >= 0 ? "+" : "") + g + "%") : "Kỳ gốc"
             ));
         }
 
         List<SimplePdfExporter.Section> sections = List.of(
                 new SimplePdfExporter.Section(
-                        "1. DOANH THU CHI TIET THEO NGAY & NHA HANG",
-                        List.of("Ngay", "Nha hang", "Don (T/HT/H)", "Huy %", "DT Decor", "DT Combo", "Tong DT", "TB/Cap"),
+                        "1. DOANH THU CHI TIẾT THEO NGÀY & NHÀ HÀNG",
+                        List.of("Ngày", "Nhà hàng", "Đơn (T/HT/H)", "Hủy %", "DT trang trí", "DT combo", "Tổng DT", "TB/cặp"),
                         new float[]{72f, 145f, 82f, 52f, 95f, 95f, 115f, 114f},
                         dailyRows
                 ),
                 new SimplePdfExporter.Section(
-                        "2. TY LE TRANG THAI DON DAT BAN THEO NHA HANG",
-                        List.of("Nha hang", "Tong", "Cho", "Xac nhan", "Hoan tat", "Da huy", "Ty le HT", "Ty le huy"),
+                        "2. TỶ LỆ TRẠNG THÁI ĐƠN ĐẶT BÀN THEO NHÀ HÀNG",
+                        List.of("Nhà hàng", "Tổng", "Chờ", "Xác nhận", "Hoàn tất", "Đã hủy", "Tỷ lệ HT", "Tỷ lệ hủy"),
                         new float[]{200f, 70f, 70f, 85f, 85f, 80f, 90f, 90f},
                         stRows
                 ),
                 new SimplePdfExporter.Section(
-                        "3. MUC DO HAI LONG KHACH HANG (BOOKING REVIEWS)",
-                        List.of("Nha hang", "Luot DG", "Tong the", "Mon an", "Phuc vu", "Trang tri", "Rieng tu"),
+                        "3. MỨC ĐỘ HÀI LÒNG KHÁCH HÀNG (ĐÁNH GIÁ)",
+                        List.of("Nhà hàng", "Lượt ĐG", "Tổng thể", "Món ăn", "Phục vụ", "Trang trí", "Riêng tư"),
                         new float[]{230f, 80f, 92f, 92f, 92f, 92f, 92f},
                         satRows
                 ),
                 new SimplePdfExporter.Section(
-                        "4. TOP MON LE GOI THEM PHO BIEN NHAT",
-                        List.of("Ten mon goi them", "Nhom", "Nha hang", "SL goi them", "Doanh thu"),
+                        "4. TOP MÓN LẺ GỌI THÊM PHỔ BIẾN NHẤT",
+                        List.of("Tên món gọi thêm", "Nhóm", "Nhà hàng", "SL gọi thêm", "Doanh thu"),
                         new float[]{220f, 100f, 190f, 100f, 160f},
                         exRows
                 ),
                 new SimplePdfExporter.Section(
-                        "5. SO SANH TANG TRUONG DOANH THU & LUOT DAT THEO KY",
-                        List.of("Nha hang", "Ky (YYYY-MM)", "Luot dat", "Tong doanh thu", "TB hoa don", "Tang truong MoM"),
+                        "5. SO SÁNH TĂNG TRƯỞNG DOANH THU & LƯỢT ĐẶT THEO KỲ",
+                        List.of("Nhà hàng", "Kỳ (YYYY-MM)", "Lượt đặt", "Tổng doanh thu", "TB hóa đơn", "Tăng trưởng MoM"),
                         new float[]{190f, 95f, 85f, 145f, 135f, 120f},
                         grRows
                 )
         );
 
-        String scope = "Pham vi: "
-                + (restaurantId != null ? ("Nha hang #" + restaurantId) : "Toan chuoi nha hang")
-                + (fromDate != null ? (" | Tu " + fromDate) : "")
-                + (toDate != null ? (" | Den " + toDate) : "");
+        String scope = "Phạm vi: "
+                + (restaurantId != null ? ("Nhà hàng #" + restaurantId) : "Toàn chuỗi nhà hàng")
+                + (fromDate != null ? (" | Từ " + fromDate) : "")
+                + (toDate != null ? (" | Đến " + toDate) : "");
 
         SimplePdfExporter.writeReport(
                 out,
-                "BAO CAO THONG KE KINH DOANH & XU HUONG - L'AMOUR DINING",
+                "BÁO CÁO THỐNG KÊ KINH DOANH & XU HƯỚNG - L'AMOUR DINING",
                 scope,
                 summary,
                 sections
@@ -567,9 +567,9 @@ public class AnalyticsService {
         out.write(0xBF);
         try (OutputStreamWriter writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
              CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT.builder()
-                     .setHeader("Ngay", "Nha hang", "Tong don", "Hoan tat", "Da huy", "Ty le huy (%)",
-                             "Phong rieng", "DT Trang tri", "DT Banh & Qua", "DT Combo/Menu",
-                             "Tong Doanh thu", "Chi tieu TB/Cap")
+                     .setHeader("Ngày", "Nhà hàng", "Tổng đơn", "Hoàn tất", "Đã hủy", "Tỷ lệ hủy (%)",
+                             "Phòng riêng", "DT trang trí", "DT bánh & quà", "DT combo/thực đơn",
+                             "Tổng doanh thu", "Chi tiêu TB/cặp")
                      .build())) {
             for (DailyRestaurantAnalytics d : daily) {
                 printer.printRecord(

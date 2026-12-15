@@ -18,6 +18,8 @@
 
 /* ---------------------------------------------------------------- Chu & Ti le hien thi */
 html { zoom: 0.8; }
+/* Duoi zoom 0.8, 100vh chi con ~80% man hinh that: dung var(--ux-vh) khi can cao dung bang man hinh (doi cung luc neu doi zoom) */
+:root { --ux-vh: calc(100vh / 0.8); }
 body { font-size: 15.5px; letter-spacing: -0.003em; text-rendering: optimizeLegibility; }
 h1, h2, .section-title, .hero-title, .error-code, .brand-name { font-family: var(--font-display); letter-spacing: -0.015em; font-weight: 600; }
 h1 { font-weight: 600; }
@@ -524,6 +526,8 @@ input.is-invalid, select.is-invalid, textarea.is-invalid { border-color: var(--c
 .modal-footer { flex-wrap: wrap; row-gap: 8px; }
 .modal-footer .btn { white-space: normal; }
 @media (max-width: 560px) { .modal-footer .btn { flex: 1 1 100%; } }
+/* Nut rong het o (the dich vu hep, cot tam tinh): chu dai xuong dong trong nut thay vi tran ra ngoai vien */
+.btn.w-full { white-space: normal; text-align: center; overflow-wrap: anywhere; }
 
 /* ===== Hop xac nhan / thong bao (App.confirm, App.alert) ===== */
 .fe-dialog-backdrop { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(31, 25, 28, 0.55); backdrop-filter: blur(3px); animation: feFade .15s ease; }

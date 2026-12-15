@@ -71,6 +71,9 @@ public class BookingDraft implements Serializable {
     private String cakeFlavor;
     private String cakeColor;
     private String cakeSpecialRequest;
+    // Banh thiet ke rieng: gio bep chuan bi xong (khac gio mang ra bat ngo) + khach da xac nhan thong so
+    private LocalTime cakeServingTime;
+    private boolean cakeDesignConfirmed;
 
     // 4. Gift & Flower Order
     private Integer giftId;
@@ -320,6 +323,10 @@ public class BookingDraft implements Serializable {
     public void setCakeColor(String cakeColor) { this.cakeColor = cakeColor; }
     public String getCakeSpecialRequest() { return cakeSpecialRequest; }
     public void setCakeSpecialRequest(String cakeSpecialRequest) { this.cakeSpecialRequest = cakeSpecialRequest; }
+    public LocalTime getCakeServingTime() { return cakeServingTime; }
+    public void setCakeServingTime(LocalTime cakeServingTime) { this.cakeServingTime = cakeServingTime; }
+    public boolean isCakeDesignConfirmed() { return cakeDesignConfirmed; }
+    public void setCakeDesignConfirmed(boolean cakeDesignConfirmed) { this.cakeDesignConfirmed = cakeDesignConfirmed; }
     public String getGiftSize() { return giftSize; }
     public void setGiftSize(String giftSize) { this.giftSize = giftSize; }
     public String getGiftColorTone() { return giftColorTone; }

@@ -14,6 +14,12 @@
         min-width: 170px;
         margin-bottom: 0;
     }
+    /* Cot Xu ly: cum nut can trai, Boi hoan luon dung dau nen moi dong thang hang */
+    .cc-actions { display: flex; align-items: center; justify-content: flex-start; gap: 6px; white-space: nowrap; }
+    .cc-actions form { display: inline-flex; margin: 0; }
+    /* Da boi hoan: nut Boi hoan bi khoa va mo di; nut "Da boi hoan" chi doc, cung kich thuoc nut Tu choi / Mo lai */
+    .cc-actions .btn.cc-locked:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; transform: none; }
+    .cc-actions .btn.cc-done:disabled { opacity: 1; cursor: default; color: var(--color-success); background: #EAF6EF; }
 </style>
 <c:set var="fwdQuery" value="${requestScope['jakarta.servlet.forward.query_string']}"/>
 <c:set var="backUrl" value="/admin/customer_complaints/${isFiltering ? 'search' : 'hien-thi'}${empty fwdQuery ? '' : '?'}${fwdQuery}"/>
@@ -77,14 +83,14 @@
     <div class="card">
         <div class="card-header"><h3 class="mb-0">Danh sách khiếu nại &amp; bồi hoàn (${listComplaints.size()})</h3></div>
         <div class="table-responsive">
-            <table class="data-table">
+            <table class="data-table" data-pager="page">
                 <thead>
                     <tr>
                         <th>Mã / đơn đặt bàn</th>
                         <th>Khách hàng &amp; loại</th>
                         <th>Nội dung sự cố</th>
                         <th>Trạng thái &amp; bồi hoàn</th>
-                        <th style="text-align: right;">Xử lý</th>
+                        <th>Xử lý</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -141,41 +147,49 @@
                                     <div class="text-muted" style="font-size: 0.78rem;"><c:out value="${comp.resolution_note}"/></div>
                                 </c:if>
                             </td>
-                            <td style="text-align: right; white-space: nowrap;">
-                                <c:if test="${c.status == 'OPEN'}">
-                                    <form method="post" action="${ctx}/admin/customer_complaints/update-status" style="display: inline;">
-                                        <input type="hidden" name="complaintId" value="${c.complaint_id}">
-                                        <input type="hidden" name="status" value="INVESTIGATING">
-                                        <input type="hidden" name="back" value="<c:out value='${backUrl}'/>">
-                                        <button type="submit" class="btn btn-outline btn-sm">Xác minh</button>
-                                    </form>
-                                </c:if>
-                                <button type="button" class="btn btn-primary btn-sm"
-                                        data-id="${c.complaint_id}"
-                                        data-code="<c:out value='${c.bookingCode}'/>"
-                                        data-ctype="<c:out value='${not empty comp ? comp.compensation_type : "VOUCHER"}'/>"
-                                        data-amount="<c:if test='${not empty comp and not empty comp.amount}'><fmt:formatNumber value='${comp.amount}' groupingUsed='false' maxFractionDigits='0'/></c:if>"
-                                        data-voucher="<c:out value='${comp.voucher_code}'/>"
-                                        data-note="<c:out value='${comp.resolution_note}'/>"
-                                        onclick="openCompensationModal(this)">
-                                    <i class="fa-solid fa-gift"></i> Bồi hoàn
-                                </button>
-                                <c:if test="${c.status != 'REJECTED' and c.status != 'RESOLVED'}">
-                                    <form method="post" action="${ctx}/admin/customer_complaints/update-status" style="display: inline;" data-confirm="Từ chối khiếu nại này?">
-                                        <input type="hidden" name="complaintId" value="${c.complaint_id}">
-                                        <input type="hidden" name="status" value="REJECTED">
-                                        <input type="hidden" name="back" value="<c:out value='${backUrl}'/>">
-                                        <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">Từ chối</button>
-                                    </form>
-                                </c:if>
-                                <c:if test="${c.status == 'REJECTED'}">
-                                    <form method="post" action="${ctx}/admin/customer_complaints/update-status" style="display: inline;">
-                                        <input type="hidden" name="complaintId" value="${c.complaint_id}">
-                                        <input type="hidden" name="status" value="INVESTIGATING">
-                                        <input type="hidden" name="back" value="<c:out value='${backUrl}'/>">
-                                        <button type="submit" class="btn btn-ghost btn-sm" title="Mở lại để xác minh">Mở lại</button>
-                                    </form>
-                                </c:if>
+                            <td>
+                                <%-- Nut Boi hoan luon o dau (can trai) de cac dong thang nhau; nut thu 2: Tu choi / Mo lai / Da boi hoan --%>
+                                <div class="cc-actions">
+                                    <button type="button" class="btn btn-primary btn-sm${c.status == 'RESOLVED' ? ' cc-locked' : ''}"
+                                            data-id="${c.complaint_id}"
+                                            data-code="<c:out value='${c.bookingCode}'/>"
+                                            data-ctype="<c:out value='${not empty comp ? comp.compensation_type : "VOUCHER"}'/>"
+                                            data-amount="<c:if test='${not empty comp and not empty comp.amount}'><fmt:formatNumber value='${comp.amount}' groupingUsed='false' maxFractionDigits='0'/></c:if>"
+                                            data-voucher="<c:out value='${comp.voucher_code}'/>"
+                                            data-note="<c:out value='${comp.resolution_note}'/>"
+                                            ${c.status == 'RESOLVED' ? 'disabled aria-disabled="true" title="Khiếu nại đã bồi hoàn"' : 'onclick="openCompensationModal(this)"'}>
+                                        <i class="fa-solid fa-gift"></i> Bồi hoàn
+                                    </button>
+                                    <c:choose>
+                                        <c:when test="${c.status == 'RESOLVED'}">
+                                            <button type="button" class="btn btn-ghost btn-sm cc-done" disabled aria-disabled="true"><i class="fa-solid fa-circle-check"></i> Đã bồi hoàn</button>
+                                        </c:when>
+                                        <c:when test="${c.status == 'REJECTED'}">
+                                            <form method="post" action="${ctx}/admin/customer_complaints/update-status">
+                                                <input type="hidden" name="complaintId" value="${c.complaint_id}">
+                                                <input type="hidden" name="status" value="INVESTIGATING">
+                                                <input type="hidden" name="back" value="<c:out value='${backUrl}'/>">
+                                                <button type="submit" class="btn btn-ghost btn-sm" title="Mở lại để xác minh">Mở lại</button>
+                                            </form>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <form method="post" action="${ctx}/admin/customer_complaints/update-status" data-confirm="Từ chối khiếu nại này?">
+                                                <input type="hidden" name="complaintId" value="${c.complaint_id}">
+                                                <input type="hidden" name="status" value="REJECTED">
+                                                <input type="hidden" name="back" value="<c:out value='${backUrl}'/>">
+                                                <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);">Từ chối</button>
+                                            </form>
+                                        </c:otherwise>
+                                    </c:choose>
+                                    <c:if test="${c.status == 'OPEN'}">
+                                        <form method="post" action="${ctx}/admin/customer_complaints/update-status">
+                                            <input type="hidden" name="complaintId" value="${c.complaint_id}">
+                                            <input type="hidden" name="status" value="INVESTIGATING">
+                                            <input type="hidden" name="back" value="<c:out value='${backUrl}'/>">
+                                            <button type="submit" class="btn btn-outline btn-sm">Xác minh</button>
+                                        </form>
+                                    </c:if>
+                                </div>
                             </td>
                         </tr>
                     </c:forEach>

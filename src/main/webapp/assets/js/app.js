@@ -97,10 +97,41 @@ const App = (() => {
     }
 
     /**
-     * Phan trang phia trinh duyet cho moi bang .data-table co tren PAGE_SIZE dong.
+     * Phan trang phia trinh duyet (10 dong / trang) cho bang danh sach.
+     * - Bang co data-pager (= ten tham so URL, mac dinh "page"): bang danh sach chinh cua man quan ly,
+     *   luon hien thanh phan trang, trang dang xem ghi vao URL (?page=N) va giu nguyen cac tham so loc khac.
+     *   Sau thao tac (POST roi quay lai cung man, cung bo loc) hoac trang tu cap nhat -> tu mo lai dung trang.
+     * - Bang khac co tren PAGE_SIZE dong: tu phan trang nhu cu (khong ghi URL).
+     * - Dong co data-pager-skip (bi bo loc phia trinh duyet an di) khong tinh; goi table.pagerShow(1) sau khi loc.
      * Bo qua bang co data-no-paging, bang trong modal/ban in.
      */
     const PAGE_SIZE = 10;
+    let pagerRestore = false;
+    const pagerFromSamePage = (() => {
+        try { const r = new URL(document.referrer); return r.origin === location.origin && r.pathname === location.pathname; } catch (e) { return false; }
+    })();
+    function pagerMemoKey(param) {
+        const p = new URLSearchParams(location.search);
+        Array.from(p.keys()).forEach(k => { if (/^page(\d+|_\w+)?$/.test(k)) p.delete(k); });
+        p.sort();
+        return 'pager:' + location.pathname + '?' + p.toString() + '#' + param;
+    }
+    function pagerInitial(param) {
+        const fromUrl = parseInt(new URLSearchParams(location.search).get(param), 10);
+        if (fromUrl > 0) return fromUrl;
+        if (pagerRestore || pagerFromSamePage) {
+            try { const v = parseInt(sessionStorage.getItem(pagerMemoKey(param)), 10); if (v > 0) return v; } catch (e) { /* bo qua */ }
+        }
+        return 1;
+    }
+    function pagerSave(param, page) {
+        try { sessionStorage.setItem(pagerMemoKey(param), String(page)); } catch (e) { /* bo qua */ }
+        if (!history.replaceState) return;
+        const p = new URLSearchParams(location.search);
+        if (p.get(param) === String(page)) return;
+        p.set(param, String(page));
+        try { history.replaceState(history.state, '', location.pathname + '?' + p.toString() + location.hash); } catch (e) { /* bo qua */ }
+    }
 
     function paginateTable(table) {
         if (table.dataset.paged === '1' || table.hasAttribute('data-no-paging')) return;
@@ -108,9 +139,11 @@ const App = (() => {
         if (table.classList.contains('cg-recap') || table.classList.contains('gb-table')) return;
         const tbody = table.tBodies[0];
         if (!tbody) return;
-        const rows = Array.from(tbody.rows).filter(r => !(r.cells.length === 1 && r.cells[0].colSpan > 1));
-        if (rows.length <= PAGE_SIZE) return;
+        const allRows = Array.from(tbody.rows).filter(r => !(r.cells.length === 1 && r.cells[0].colSpan > 1));
+        const param = table.hasAttribute('data-pager') ? (table.getAttribute('data-pager') || 'page') : null;
+        if (param ? allRows.length === 0 : allRows.length <= PAGE_SIZE) return;
         table.dataset.paged = '1';
+        let rows = allRows;
 
         const pager = document.createElement('div');
         pager.className = 'table-pager';
@@ -123,7 +156,7 @@ const App = (() => {
         const anchor = table.closest('.table-responsive') || table;
         anchor.insertAdjacentElement('afterend', pager);
 
-        const pages = Math.ceil(rows.length / PAGE_SIZE);
+        let pages = 1;
         let current = 1;
 
         function button(label, page, opts = {}) {
@@ -133,15 +166,21 @@ const App = (() => {
             if (opts.active) b.className = 'active';
             if (opts.disabled) b.disabled = true;
             if (opts.title) b.title = opts.title;
-            b.addEventListener('click', () => show(page));
+            b.addEventListener('click', () => { show(page); if (param) pagerSave(param, current); });
             return b;
         }
 
         function show(page) {
+            rows = allRows.filter(r => !r.hasAttribute('data-pager-skip'));
+            pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
             current = Math.max(1, Math.min(pages, page));
             const from = (current - 1) * PAGE_SIZE;
+            allRows.forEach(r => { if (r.hasAttribute('data-pager-skip')) r.hidden = true; });
             rows.forEach((r, idx) => { r.hidden = idx < from || idx >= from + PAGE_SIZE; });
-            info.innerHTML = `Hiển thị <strong>${from + 1}–${Math.min(from + PAGE_SIZE, rows.length)}</strong> trong <strong>${rows.length}</strong> dòng`;
+            pager.hidden = !param && rows.length <= PAGE_SIZE;
+            info.innerHTML = rows.length
+                ? `Hiển thị <strong>${from + 1}–${Math.min(from + PAGE_SIZE, rows.length)}</strong> trong <strong>${rows.length}</strong> dòng`
+                : 'Không có dòng nào phù hợp';
             buttons.innerHTML = '';
             buttons.appendChild(button('<i class="fa-solid fa-chevron-left"></i>', current - 1, { disabled: current === 1, title: 'Trang trước' }));
             const windowStart = Math.max(1, Math.min(current - 2, pages - 4));
@@ -157,8 +196,10 @@ const App = (() => {
             }
             buttons.appendChild(button('<i class="fa-solid fa-chevron-right"></i>', current + 1, { disabled: current === pages, title: 'Trang sau' }));
         }
-        table.pagerShow = show;
-        show(1);
+        table.pagerShow = function (page) { show(page); if (param) pagerSave(param, current); };
+        show(param ? pagerInitial(param) : 1);
+        // Trang ghi trong URL / bo nho vuot qua so trang hien co (vd. vua xu ly het dong o trang cuoi) -> sua lai cho dung
+        if (param && (current > 1 || new URLSearchParams(location.search).has(param))) pagerSave(param, current);
     }
 
     /**
@@ -742,7 +783,9 @@ const App = (() => {
             } catch (e) { /* bo qua */ }
         }
         runRegionScripts(region, loaded);
-        enhanceRegion(region);
+        // Noi dung vua thay sau thao tac: bang danh sach mo lai dung trang dang xem
+        pagerRestore = true;
+        try { enhanceRegion(region); } finally { pagerRestore = false; }
         window.scrollTo(0, y);
         flashList(doc).forEach(x => toast(x[1], x[0]));
         if (liveReset) liveReset();

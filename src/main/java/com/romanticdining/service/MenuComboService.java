@@ -739,8 +739,8 @@ public class MenuComboService {
         long promoCount = combos.stream().filter(CoupleCombo::isPromoActiveNow).count();
 
         List<String> summary = List.of(
-                "Tong so mon an le: " + items.size() + " (Con hang: " + availableCount + " | Tam het: " + (items.size() - availableCount) + ")",
-                "Tong so Combo cap doi: " + combos.size() + " (Dang khuyen mai: " + promoCount + ")"
+                "Tổng số món ăn lẻ: " + items.size() + " (Còn hàng: " + availableCount + " | Tạm hết: " + (items.size() - availableCount) + ")",
+                "Tổng số combo cặp đôi: " + combos.size() + " (Đang khuyến mãi: " + promoCount + ")"
         );
 
         List<List<String>> comboRows = new ArrayList<>();
@@ -749,11 +749,11 @@ public class MenuComboService {
                     "#" + c.getComboId(),
                     c.getRestaurantName() != null ? c.getRestaurantName() : "",
                     c.getComboName(),
-                    c.getComboType(),
+                    com.romanticdining.util.CodeLabels.of(c.getComboType()),
                     c.getOccasionTag() != null ? c.getOccasionTag() : "-",
-                    nf.format(c.getComboPrice()) + " d",
-                    c.getPromotionalPrice() != null ? (nf.format(c.getPromotionalPrice()) + " d") : "-",
-                    c.getStatus()
+                    nf.format(c.getComboPrice()) + " đ",
+                    c.getPromotionalPrice() != null ? (nf.format(c.getPromotionalPrice()) + " đ") : "-",
+                    pdfStatus(c.getStatus())
             ));
         }
 
@@ -763,24 +763,24 @@ public class MenuComboService {
                     "#" + m.getItemId(),
                     m.getRestaurantName() != null ? m.getRestaurantName() : "",
                     m.getItemName(),
-                    m.getCategory(),
-                    nf.format(m.getUnitPrice()) + " d",
-                    m.isVegetarian() ? "Chay" : "Man",
+                    com.romanticdining.util.CodeLabels.of(m.getCategory()),
+                    nf.format(m.getUnitPrice()) + " đ",
+                    m.isVegetarian() ? "Chay" : "Mặn",
                     m.getAllergenIngredients() != null ? m.getAllergenIngredients() : "-",
-                    m.getStatus()
+                    pdfStatus(m.getStatus())
             ));
         }
 
         List<SimplePdfExporter.Section> sections = List.of(
                 new SimplePdfExporter.Section(
-                        "1. BANG GIA COMBO CAP DOI (" + combos.size() + ")",
-                        List.of("ID", "Nha hang", "Ten Combo", "Loai", "Dip uu dai", "Gia goc", "Gia KM", "Trang thai"),
+                        "1. BẢNG GIÁ COMBO CẶP ĐÔI (" + combos.size() + ")",
+                        List.of("ID", "Nhà hàng", "Tên combo", "Loại", "Dịp ưu đãi", "Giá gốc", "Giá KM", "Trạng thái"),
                         new float[]{40f, 130f, 165f, 70f, 95f, 90f, 90f, 90f},
                         comboRows
                 ),
                 new SimplePdfExporter.Section(
-                        "2. DANH MUC THUC DON MON LE (" + items.size() + ")",
-                        List.of("ID", "Nha hang", "Ten mon an", "Nhom", "Don gia", "Che do", "Di ung", "Kho"),
+                        "2. DANH MỤC THỰC ĐƠN MÓN LẺ (" + items.size() + ")",
+                        List.of("ID", "Nhà hàng", "Tên món ăn", "Nhóm", "Đơn giá", "Chế độ", "Dị ứng", "Kho"),
                         new float[]{40f, 130f, 170f, 80f, 85f, 55f, 125f, 85f},
                         itemRows
                 )
@@ -788,11 +788,23 @@ public class MenuComboService {
 
         SimplePdfExporter.writeReport(
                 out,
-                "BANG GIA THUC DON & COMBO CAP DOI - L'AMOUR DINING",
-                restaurantId != null ? ("Pham vi: Nha hang #" + restaurantId) : "Pham vi: Toan he thong nha hang L'Amour Dining",
+                "BẢNG GIÁ THỰC ĐƠN & COMBO CẶP ĐÔI - L'AMOUR DINING",
+                restaurantId != null ? ("Phạm vi: Nhà hàng #" + restaurantId) : "Phạm vi: Toàn hệ thống nhà hàng L'Amour Dining",
                 summary,
                 sections
         );
+    }
+
+    /** Trang thai mon / combo hien tren PDF bang tieng Viet (ma la thi giu nguyen). */
+    private static String pdfStatus(String code) {
+        if (code == null) return "-";
+        return switch (code.trim().toUpperCase(Locale.ROOT)) {
+            case "AVAILABLE" -> "Còn hàng";
+            case "OUT_OF_STOCK" -> "Tạm hết";
+            case "ACTIVE" -> "Đang bán";
+            case "INACTIVE" -> "Ngừng bán";
+            default -> code;
+        };
     }
 
     /**

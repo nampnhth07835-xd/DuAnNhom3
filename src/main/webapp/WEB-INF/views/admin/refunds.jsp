@@ -22,7 +22,7 @@
         <div class="card">
             <div class="card-header"><h3 class="mb-0">Danh sách yêu cầu hủy bàn &amp; hoàn cọc</h3></div>
             <div class="table-responsive">
-                <table class="data-table">
+                <table class="data-table" data-pager="page">
                     <thead>
                         <tr>
                             <th>Phiếu # / đơn đặt bàn</th>

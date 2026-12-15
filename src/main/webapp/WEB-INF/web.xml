@@ -34,6 +34,30 @@
         <url-pattern>/*</url-pattern>
     </filter-mapping>
 
+    <!-- Servlet tra file tinh (js, css...) cua Tomcat: doc file bang UTF-8. Mac dinh no doc theo bang ma Windows (cp1252)
+         roi chuyen sang UTF-8 cho khop CharacterEncodingFilter -> chu tieng Viet trong JS / CSS bi loi (VD "Tá»« 1 Ä‘áº¿n 20"). -->
+    <servlet>
+        <servlet-name>default</servlet-name>
+        <servlet-class>org.apache.catalina.servlets.DefaultServlet</servlet-class>
+        <init-param>
+            <param-name>debug</param-name>
+            <param-value>0</param-value>
+        </init-param>
+        <init-param>
+            <param-name>listings</param-name>
+            <param-value>false</param-value>
+        </init-param>
+        <init-param>
+            <param-name>fileEncoding</param-name>
+            <param-value>UTF-8</param-value>
+        </init-param>
+        <load-on-startup>1</load-on-startup>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>default</servlet-name>
+        <url-pattern>/</url-pattern>
+    </servlet-mapping>
+
     <session-config>
         <session-timeout>60</session-timeout>
         <cookie-config>

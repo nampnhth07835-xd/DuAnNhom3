@@ -1,7 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
-<body class="dashboard-body">
+<body class="dashboard-body ch-page">
 <%@ include file="/WEB-INF/views/layout/sidebar-admin.jspf" %>
 
 <div class="admin-main">
@@ -9,12 +9,22 @@
 
     <main class="admin-content">
         <style>
-            .ch-wrap { display: grid; grid-template-columns: minmax(260px, 330px) 1fr; gap: 16px; height: calc(100vh - 190px); min-height: 460px; }
-            @media (max-width: 900px) { .ch-wrap { grid-template-columns: 1fr; height: auto; } .ch-list { max-height: 260px; } }
-            .ch-list, .ch-panel { background: #fff; border: 1px solid #EADFD8; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+            /* Trang chat cao dung bang man hinh: vung chinh = 1 man hinh (--ux-vh bu zoom 0.8 trong ui.css),
+               noi dung la cot flex, 2 khung gian het phan con lai; chi danh sach / khung tin nhan tu cuon ben trong */
+            body.ch-page .admin-main { flex: none; height: var(--ux-vh, 100vh); min-height: 0; }
+            body.ch-page .admin-content { display: flex; flex-direction: column; min-height: 0; padding-bottom: 16px; }
+            .ch-wrap { display: grid; grid-template-columns: minmax(260px, 330px) 1fr; grid-template-rows: minmax(0, 1fr); gap: 16px; flex: 1; min-height: 460px; }
+            @media (max-width: 900px) {
+                body.ch-page .admin-main { flex: 1; height: auto; }
+                .ch-wrap { grid-template-columns: 1fr; grid-template-rows: auto; flex: none; }
+                .ch-list { max-height: 260px; }
+                .ch-panel { height: calc(var(--ux-vh, 100vh) * 0.7); }
+            }
+            .ch-list, .ch-panel { background: #fff; border: 1px solid #EADFD8; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+            .ch-list-head, .ch-panel-head, .ch-form { flex: none; }
             .ch-list-head, .ch-panel-head { padding: 12px 14px; border-bottom: 1px solid #F0E6E0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
             .ch-list-head h3, .ch-panel-head h3 { margin: 0; font-size: 1rem; color: #3A0D1D; }
-            .ch-items { overflow-y: auto; flex: 1; }
+            .ch-items { overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
             .ch-item { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 11px 14px; border-bottom: 1px solid #F6EEE9; cursor: pointer; font: inherit; }
             .ch-item:hover { background: #FBF6F3; }
             .ch-item.active { background: #F6E9EE; box-shadow: inset 3px 0 0 #7B1E3B; }
@@ -27,7 +37,7 @@
             .ch-tag.bot { background: #EEF2FF; color: #3730A3; }
             .ch-tag.closed { background: #F3F4F6; color: #6B7280; }
             .ch-unread { background: #DC2626; color: #fff; border-radius: 999px; font-size: .7rem; font-weight: 800; padding: 1px 7px; }
-            .ch-msgs { flex: 1; overflow-y: auto; padding: 14px; background: #FBF8F6; display: flex; flex-direction: column; gap: 8px; }
+            .ch-msgs { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px; background: #FBF8F6; display: flex; flex-direction: column; gap: 8px; }
             .ch-msg { max-width: 76%; padding: 8px 12px; border-radius: 14px; font-size: .9rem; white-space: pre-line; word-wrap: break-word; line-height: 1.45; }
             .ch-msg .who { display: block; font-size: .7rem; font-weight: 700; opacity: .75; margin-bottom: 2px; }
             .ch-msg.CUSTOMER { align-self: flex-start; background: #fff; border: 1px solid #EADFD8; }

@@ -128,15 +128,23 @@ public class WaitlistDAO extends BaseDAO {
     public Map<String, Object> create(String name, String phone, int guests, String note, Integer priorityBookingId)
             throws SQLException {
         boolean priority = priorityBookingId != null;
+        String phoneKey = normalizePhone(phone);
         return DBContext.executeInTransaction(conn -> {
-            int seq;
+            // Khoa toan bo phieu trong ngay: vua cap so lien tuc, vua chong 2 lan bam dong thoi cap trung phieu cho 1 SDT
+            int seq = 1;
             try (PreparedStatement ps = conn.prepareStatement("""
-                    SELECT COUNT(*) FROM [waitlist_entries] WITH (UPDLOCK, HOLDLOCK)
-                    WHERE [is_priority] = ? AND CAST([created_at] AS DATE) = CAST(GETDATE() AS DATE)
+                    SELECT [is_priority], [status], [phone_number], [ticket_code] FROM [waitlist_entries] WITH (UPDLOCK, HOLDLOCK)
+                    WHERE CAST([created_at] AS DATE) = CAST(GETDATE() AS DATE)
                     """)) {
-                ps.setBoolean(1, priority);
                 try (ResultSet rs = ps.executeQuery()) {
-                    seq = rs.next() ? rs.getInt(1) + 1 : 1;
+                    while (rs.next()) {
+                        if (rs.getBoolean("is_priority") == priority) seq++;
+                        if (!priority && !phoneKey.isEmpty() && ST_WAITING.equals(rs.getString("status"))
+                                && phoneKey.equals(normalizePhone(rs.getString("phone_number")))) {
+                            throw new IllegalArgumentException("SĐT " + phone.trim() + " đang giữ số " + rs.getString("ticket_code")
+                                    + " chưa vào bàn. Mỗi số điện thoại chỉ lấy 1 số chờ.");
+                        }
+                    }
                 }
             }
             String code = (priority ? "P" : "W") + (seq < 10 ? "0" + seq : String.valueOf(seq));

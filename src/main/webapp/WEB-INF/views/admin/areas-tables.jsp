@@ -121,7 +121,7 @@
                 <input id="spSearch" type="search" class="form-control" placeholder="Tìm số bàn, mô tả góc nhìn...">
             </div>
             <div class="table-responsive">
-                <table class="data-table" data-no-paging>
+                <table class="data-table" data-pager="page" id="spTable">
                     <thead>
                         <tr>
                             <th>Bàn</th>
@@ -239,7 +239,6 @@
                     </tbody>
                 </table>
             </div>
-            <div class="card-body sp-pager" id="spPager"></div>
         </div>
     </main>
 </div>
@@ -430,7 +429,6 @@
     .sp-photo { position: relative; display: inline-block; width: 40px; height: 40px; border-radius: 6px; overflow: hidden; background: #F7EEF1; margin: 0; }
     .sp-photo img { width: 100%; height: 100%; object-fit: cover; }
     .sp-photo button { position: absolute; top: 0; right: 0; border: 0; background: rgba(185, 28, 28, .85); color: #FFF; width: 16px; height: 16px; line-height: 14px; font-size: 12px; padding: 0; cursor: pointer; border-radius: 0 0 0 6px; }
-    .sp-pager { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; padding-top: 10px; }
     .sp-cover-edit { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 10px; align-items: start; }
     .sp-cover-preview { height: 90px; border-radius: 10px; overflow: hidden; background: #F7EEF1; display: grid; place-items: center; color: #C9A3B0; font-size: 1.6rem; }
     .sp-cover-preview img { width: 100%; height: 100%; object-fit: cover; }
@@ -504,46 +502,39 @@ function spImg(url) { return !url ? '' : (/^(https?:)?\/\//.test(url) ? url : SP
     pool.remove();
 })();
 
-/* ---------- Loc + phan trang danh sach ban ---------- */
+/* ---------- Loc danh sach ban (phan trang dung bo chung cua app.js: 10 dong / trang, tham so ?page=) ---------- */
 (function () {
-    const PAGE = 15;
+    const table = document.getElementById('spTable');
     const rows = Array.from(document.querySelectorAll('#spTableBody .sp-row'));
     const fFloor = document.getElementById('spFloor'), fArea = document.getElementById('spArea'),
           fStatus = document.getElementById('spStatus'), fSearch = document.getElementById('spSearch');
-    const pager = document.getElementById('spPager'), count = document.getElementById('spTableCount');
-    let page = 1;
-    function apply() {
+    const count = document.getElementById('spTableCount');
+    // toFirst = true khi nguoi dung vua doi bo loc -> ve trang 1; lan dau giu trang trong URL
+    function apply(toFirst) {
         const q = fSearch.value.trim().toLowerCase();
-        const shown = rows.filter(r => (!fFloor.value || r.dataset.floor === fFloor.value)
-            && (!fArea.value || r.dataset.area === fArea.value)
-            && (!fStatus.value || r.dataset.status === fStatus.value)
-            && (!q || (r.dataset.search || '').indexOf(q) >= 0));
-        const pages = Math.max(1, Math.ceil(shown.length / PAGE));
-        if (page > pages) page = pages;
-        rows.forEach(r => { r.style.display = 'none'; });
-        shown.slice((page - 1) * PAGE, page * PAGE).forEach(r => { r.style.display = ''; });
-        count.textContent = shown.length + ' / ' + rows.length + ' bàn';
-        pager.innerHTML = '';
-        if (pages > 1) {
-            for (let i = 1; i <= pages; i++) {
-                const b = document.createElement('button');
-                b.type = 'button';
-                b.className = 'btn btn-sm ' + (i === page ? 'btn-primary' : 'btn-outline');
-                b.textContent = String(i);
-                b.addEventListener('click', () => { page = i; apply(); });
-                pager.appendChild(b);
-            }
-        }
+        let shown = 0;
+        rows.forEach(r => {
+            const ok = (!fFloor.value || r.dataset.floor === fFloor.value)
+                && (!fArea.value || r.dataset.area === fArea.value)
+                && (!fStatus.value || r.dataset.status === fStatus.value)
+                && (!q || (r.dataset.search || '').indexOf(q) >= 0);
+            r.style.display = '';
+            r.toggleAttribute('data-pager-skip', !ok);
+            r.hidden = !ok;
+            if (ok) shown++;
+        });
+        count.textContent = shown + ' / ' + rows.length + ' bàn';
+        if (toFirst && table && table.pagerShow) table.pagerShow(1);
     }
     fFloor.addEventListener('change', () => {
         // Chi hien khu vuc cua tang da chon
         Array.from(fArea.options).forEach(o => { o.hidden = !!(o.value && fFloor.value && o.dataset.floor !== fFloor.value); });
         if (fArea.selectedOptions[0] && fArea.selectedOptions[0].hidden) fArea.value = '';
-        page = 1; apply();
+        apply(true);
     });
-    [fArea, fStatus].forEach(x => x.addEventListener('change', () => { page = 1; apply(); }));
-    fSearch.addEventListener('input', () => { page = 1; apply(); });
-    apply();
+    [fArea, fStatus].forEach(x => x.addEventListener('change', () => apply(true)));
+    fSearch.addEventListener('input', () => apply(true));
+    apply(false);
 })();
 
 /* ---------- Modal khu vuc ---------- */

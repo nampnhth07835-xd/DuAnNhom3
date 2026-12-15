@@ -31,7 +31,7 @@
                 <h3 class="mb-0">Quản lý phong cách trang trí bàn</h3>
             </div>
             <div class="table-responsive">
-                <table class="data-table">
+                <table class="data-table" data-pager="page">
                     <thead>
                         <tr>
                             <th>Mã / tên phong cách</th>
@@ -157,7 +157,7 @@
                                 </button>
                             </summary>
                             <div class="table-responsive">
-                                <table class="data-table">
+                                <table class="data-table" data-pager="page_${gCode}">
                                     <thead>
                                         <tr>
                                             <th>Tên dịch vụ con</th>

@@ -2216,7 +2216,7 @@ ALTER TABLE dbo.chat_messages WITH CHECK
 
 Ngoài ra `bookings.checked_in_at` và `bookings.actual_checkin_at` trùng nghĩa (luôn được ghi cùng nhau).
 
-#### D3 🟡 Bảng ít giá trị hoặc lỗi thời
+    #### D3 🟡 Bảng ít giá trị hoặc lỗi thời
 
 | Bảng | Tình trạng |
 |---|---|

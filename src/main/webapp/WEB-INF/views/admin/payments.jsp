@@ -137,7 +137,7 @@
                 </div>
             </div>
             <div class="table-responsive">
-                <table class="data-table pl-table">
+                <table class="data-table pl-table" data-pager="page">
                     <colgroup>
                         <col style="width: 25%;">
                         <col style="width: 19%;">

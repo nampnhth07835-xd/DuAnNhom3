@@ -5,7 +5,7 @@
   Dau vao (request scope): activityLogs = danh sach StaffAuditLog; activityShowStaff = true thi hien cot "Người thực hiện".
 --%>
 <div class="table-responsive">
-    <table class="data-table al-table">
+    <table class="data-table al-table" data-pager="page">
         <thead>
             <tr>
                 <th style="width: 140px;">Thời gian</th>

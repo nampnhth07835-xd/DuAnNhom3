@@ -102,7 +102,7 @@
             <div class="card">
                 <div class="card-header"><h3 class="mb-0">Khung giờ phục vụ</h3></div>
                 <div class="table-responsive">
-                    <table class="data-table">
+                    <table class="data-table" data-pager="page">
                         <thead>
                             <tr>
                                 <th>Tên ca</th>
@@ -146,7 +146,7 @@
                     <h3 class="mb-0">Tình trạng bàn ngày <c:out value="${bookingDate}"/></h3>
                 </div>
                 <div class="table-responsive">
-                    <table class="data-table">
+                    <table class="data-table" data-pager="page2">
                         <thead>
                             <tr>
                                 <th>Bàn / khu vực</th>

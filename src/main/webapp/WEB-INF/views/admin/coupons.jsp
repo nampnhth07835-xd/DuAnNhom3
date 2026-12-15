@@ -60,7 +60,7 @@
                 </div>
             </div>
             <div class="table-responsive">
-                <table class="data-table cp-table">
+                <table class="data-table cp-table" data-pager="page">
                     <thead>
                         <tr>
                             <th>Mã code</th>
@@ -146,19 +146,6 @@
                     </tbody>
                 </table>
             </div>
-            <c:if test="${totalPages > 1}">
-                <div class="card-body flex-between flex-wrap gap-sm" style="border-top: 1px solid var(--color-border); padding: 12px 18px;">
-                    <span class="text-muted" style="font-size: 0.84rem;">Trang ${currentPage} / ${totalPages} (hiển thị ${coupons.size()} / ${filteredTotal} mã)</span>
-                    <div class="flex gap-sm">
-                        <c:if test="${currentPage > 1}">
-                            <a class="btn btn-outline btn-sm" href="${ctx}/admin/coupons?page=${currentPage - 1}&state=${stateFilter}&q=${q}">« Trước</a>
-                        </c:if>
-                        <c:if test="${currentPage < totalPages}">
-                            <a class="btn btn-outline btn-sm" href="${ctx}/admin/coupons?page=${currentPage + 1}&state=${stateFilter}&q=${q}">Sau »</a>
-                        </c:if>
-                    </div>
-                </div>
-            </c:if>
         </div>
     </main>
 </div>

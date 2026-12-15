@@ -68,7 +68,6 @@
         color: #aaa; font-size: 2.5rem; position: relative;
     }
     .gift-detail-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .son-pager { display: flex; gap: 6px; justify-content: center; padding: 14px; flex-wrap: wrap; }
     @media (max-width: 576px) {
         .gift-detail-body { flex-direction: column; }
     }
@@ -179,7 +178,7 @@
             </c:choose>
         </div>
         <div class="table-responsive">
-            <table class="data-table" ${not empty totalPages ? 'data-no-paging' : ''}>
+            <table class="data-table" ${not empty totalPages ? 'data-no-paging' : 'data-pager="page"'}>
                 <thead>
                 <tr>
                     <th>Sản phẩm</th>
@@ -230,20 +229,24 @@
             </table>
         </div>
         <c:if test="${not empty totalPages}">
-            <div class="son-pager">
-                <c:if test="${page > 0}"><a href="${ctx}/admin/gift_catalog/phan-trang?page=${page - 1}" class="btn btn-ghost btn-sm">&laquo; Trước</a></c:if>
-                <c:forEach var="i" begin="0" end="${totalPages - 1}">
-                    <a href="${ctx}/admin/gift_catalog/phan-trang?page=${i}" class="btn btn-sm ${i == page ? 'btn-primary' : 'btn-outline'}">${i + 1}</a>
-                </c:forEach>
-                <c:if test="${page < totalPages - 1}"><a href="${ctx}/admin/gift_catalog/phan-trang?page=${page + 1}" class="btn btn-ghost btn-sm">Sau &raquo;</a></c:if>
-            </div>
+            <%-- Che do phan trang phia may chu (Hibernate): cung giao dien thanh phan trang chung (.table-pager), tham so page dem tu 0 --%>
+            <form method="get" action="${ctx}/admin/gift_catalog/phan-trang" class="table-pager">
+                <span class="pager-info">Trang <strong>${page + 1}</strong> / <strong>${totalPages}</strong> · <strong>${totalCount}</strong> dòng</span>
+                <div class="pager-buttons">
+                    <button type="submit" name="page" value="${page - 1}" title="Trang trước" ${page <= 0 ? 'disabled' : ''}><i class="fa-solid fa-chevron-left"></i></button>
+                    <c:forEach var="i" begin="0" end="${totalPages - 1}">
+                        <button type="submit" name="page" value="${i}" class="${i == page ? 'active' : ''}">${i + 1}</button>
+                    </c:forEach>
+                    <button type="submit" name="page" value="${page + 1}" title="Trang sau" ${page >= totalPages - 1 ? 'disabled' : ''}><i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+            </form>
         </c:if>
     </div>
 
     <div class="card" id="giftOrders">
         <div class="card-header"><h3 class="mb-0">Lịch trao hoa &amp; thiệp theo đơn đặt bàn (${listGiftOrders.size()})</h3></div>
         <div class="table-responsive">
-            <table class="data-table">
+            <table class="data-table" data-pager="page2">
                 <thead><tr><th>Đơn &amp; quà</th><th>Giá</th><th>Trạng thái</th><th>Thiệp &amp; giờ trao</th></tr></thead>
                 <tbody>
                 <c:if test="${empty listGiftOrders}">

@@ -376,13 +376,18 @@ public class CakeGiftDAO extends BaseDAO {
             }
         }
         // Gia tinh lai o server: gia mau + chenh lech doi co + phu thu nen (khach khong tu dat gia)
-        BigDecimal price = com.romanticdining.service.CakeGiftOptions.catalogCakePriceLenient(
-                base, catalogSize, draft.getCakeSize(), draft.getCandleType());
+        // Banh tu form "Dat Banh Thiet Ke Rieng" (da xac nhan thong so): tinh theo bang gia banh thiet ke rieng
+        BigDecimal price = draft.isCakeDesignConfirmed()
+                ? com.romanticdining.service.CakeGiftOptions.customCakePrice(
+                        draft.getCakeSize() != null ? draft.getCakeSize()
+                                : com.romanticdining.service.CakeGiftOptions.cakeSizeKey(catalogSize), draft.getCandleType())
+                : com.romanticdining.service.CakeGiftOptions.catalogCakePriceLenient(
+                        base, catalogSize, draft.getCakeSize(), draft.getCandleType());
         String sql = """
                 INSERT INTO [booking_cake_orders]
                     ([cake_id], [custom_written_text], [reference_image_url], [candle_type], [surprise_serving_time], [price],
-                     [custom_size], [custom_flavor], [cake_color], [special_request])
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     [custom_size], [custom_flavor], [cake_color], [special_request], [serving_time], [design_confirmed])
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, draft.getCakeId());
@@ -395,6 +400,9 @@ public class CakeGiftDAO extends BaseDAO {
             setNullableNString(ps, 8, draft.getCakeFlavor());
             setNullableNString(ps, 9, draft.getCakeColor());
             setNullableNString(ps, 10, draft.getCakeSpecialRequest());
+            // Banh co san khong co gio phuc vu rieng -> dung gio mang ra
+            setNullableTime(ps, 11, draft.getCakeServingTime() != null ? draft.getCakeServingTime() : draft.getCakeSurpriseServingTime());
+            ps.setBoolean(12, draft.isCakeDesignConfirmed());
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (!keys.next()) throw new SQLException("Failed creating booking_cake_orders.");

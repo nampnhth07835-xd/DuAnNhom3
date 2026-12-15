@@ -235,7 +235,7 @@
                 <div class="card">
                     <div class="card-header"><strong><i class="fa-solid fa-clock-rotate-left"></i> Đã xử lý hôm nay</strong></div>
                     <div class="card-body" style="overflow-x: auto;">
-                        <table class="data-table">
+                        <table class="data-table" data-pager="page">
                             <thead><tr><th>Số</th><th>Khách</th><th>Lấy số</th><th>Xử lý</th><th>Kết quả</th><th></th></tr></thead>
                             <tbody>
                                 <c:set var="anyDone" value="false"/>
