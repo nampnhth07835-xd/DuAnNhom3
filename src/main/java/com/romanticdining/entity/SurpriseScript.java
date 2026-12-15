@@ -26,6 +26,28 @@ public class SurpriseScript implements Serializable {
     public String getStaffCoordinationNote() { return staffCoordinationNote; }
     public void setStaffCoordinationNote(String staffCoordinationNote) { this.staffCoordinationNote = staffCoordinationNote; }
 
+    /** Tach huong dan thanh tung buoc: moi dong 1 buoc; viet lien 1 dong thi tach theo ; . , hoac "rồi" / "sau đó". */
+    public java.util.List<String> getSteps() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (stepByStepInstructions == null || stepByStepInstructions.isBlank()) return out;
+        String raw = stepByStepInstructions.trim();
+        String[] parts = raw.contains("\n") ? raw.split("\\r?\\n")
+                : raw.split("\\s*[;.,→]\\s*|\\s+(?:rồi|sau đó)\\s+");
+        for (String p : parts) {
+            String s = p.replaceAll("^\\s*(?:[Bb]ước\\s*\\d+\\s*[:.)-]?|\\d+\\s*[.):-])\\s*", "").replaceAll("[.;,\\s]+$", "").trim();
+            if (!s.isEmpty()) out.add(Character.toUpperCase(s.charAt(0)) + s.substring(1));
+        }
+        return out;
+    }
+
+    /** "Bước 1: ...\nBước 2: ..." cho cac o xem truoc bang JS. */
+    public String getStepsText() {
+        StringBuilder sb = new StringBuilder();
+        java.util.List<String> steps = getSteps();
+        for (int i = 0; i < steps.size(); i++) sb.append(i == 0 ? "" : "\n").append("Bước ").append(i + 1).append(": ").append(steps.get(i));
+        return sb.toString();
+    }
+
     public String getScriptTypeLabel() {
         if (scriptType == null) return "Bất ngờ";
         return switch (scriptType.toUpperCase()) {

@@ -17,23 +17,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * ==============================================================================
- * [VŨ - TẦNG DAO THỐNG KÊ KINH DOANH & BÁO CÁO BI] Phục vụ 10 chức năng (R274–R283)
- * Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3)
- * Mục lục phương thức theo mã chức năng (tìm nhanh trong IntelliJ: [VŨ - R2xx]):
- *   - [VŨ - R274] findBookingStatusByRestaurant : Đếm số lượng & tỷ lệ hoàn tất/hủy đơn đặt bàn theo trạng thái
- *   - [VŨ - R275] findDailyAnalytics & findLiveExecutiveKpis : Doanh thu chi tiết theo ngày + KPI tổng quan thực tế
- *   - [VŨ - R276] findMonthlyTrends, findPromotionEffectiveness, findTopThemesLive, findTopCombosLive : Xu hướng & hiệu quả KM
- *   - [VŨ - R277] findSatisfactionByRestaurant : Điểm hài lòng khách hàng theo 5 tiêu chí từ bảng [booking_reviews]
- *   - [VŨ - R278] Cung cấp tập dữ liệu sạch cho xuất báo cáo Excel 5-Sheet / PDF / CSV / In ấn
- *   - [VŨ - R279] syncAnalyticsFromLiveBookings : Lệnh SQL MERGE tổng hợp dữ liệu thật vào 2 bảng thống kê (chạy tay hoặc Job ngầm)
- *   - [VŨ - R280] findAdminEmailRecipients : Lấy danh sách email tài khoản ADMIN đang ACTIVE để gửi báo cáo SMTP định kỳ
- *   - [VŨ - R281] findTopCombosAndItemsByRestaurant : Xếp hạng Top 10 Combo & Món ăn bán chạy nhất
- *   - [VŨ - R282] findTopExtraItems : Xếp hạng Top 10 Món lẻ gọi thêm (EXTRA_ITEM) phổ biến nhất
- *   - [VŨ - R283] findPeriodGrowthComparison : So sánh doanh thu & lượt đặt theo kỳ (YYYY-MM) kèm % tăng trưởng MoM
- * ==============================================================================
- */
 public class AnalyticsDAO extends BaseDAO {
 
     /** Lan tong hop gan nhat (ms) - de bang thong ke luon khop voi don that ma khong MERGE moi request. */
@@ -58,7 +41,6 @@ public class AnalyticsDAO extends BaseDAO {
         }
     }
 
-    // [VŨ - R275] Truy vấn bảng [daily_restaurant_analytics] theo nhà hàng và khoảng ngày (từ ngày -> đến ngày)
     // ================= Bo loc Kenh dat / Trang thai don cho trang Thong ke =================
 
     /** Dieu kien loc tren bang bookings alias b (null = tat ca). Kenh null trong DB = ONLINE. */
@@ -314,9 +296,6 @@ public class AnalyticsDAO extends BaseDAO {
         return list;
     }
 
-    /**
-     * [VŨ - R274] Đếm tổng đơn và tỷ lệ % hoàn tất / hủy đơn theo từng trạng thái (PENDING / CONFIRMED / ARRIVED / COMPLETED / CANCELLED).
-     */
     public List<Map<String, Object>> findBookingStatusByRestaurant(Integer restaurantId, LocalDate fromDate, LocalDate toDate)
             throws SQLException {
         StringBuilder sql = new StringBuilder("""
@@ -375,9 +354,6 @@ public class AnalyticsDAO extends BaseDAO {
         return list;
     }
 
-    /**
-     * [VŨ - R276] Đánh giá hiệu quả khuyến mãi & mã giảm giá từ 3 bảng [coupons], [booking_bill_summaries] và [couple_combos].
-     */
     public Map<String, Object> findPromotionEffectiveness() throws SQLException {
         Map<String, Object> result = new LinkedHashMap<>();
         List<Map<String, Object>> coupons = new ArrayList<>();
@@ -436,9 +412,6 @@ public class AnalyticsDAO extends BaseDAO {
         return result;
     }
 
-    /**
-     * [VŨ - R277] Thống kê điểm hài lòng trung bình của khách hàng (Tổng thể, Món ăn, Phục vụ, Trang trí, Riêng tư) từ [booking_reviews].
-     */
     public List<Map<String, Object>> findSatisfactionByRestaurant(Integer restaurantId) throws SQLException {
         StringBuilder sql = new StringBuilder("""
                 SELECT r.[restaurant_id], r.[restaurant_name],
@@ -482,9 +455,6 @@ public class AnalyticsDAO extends BaseDAO {
         return list;
     }
 
-    /**
-     * [VŨ - R281] Xếp hạng Top 10 Combo & Món ăn bán chạy nhất (GROUP BY combo + món ăn, sắp xếp theo số lượt đặt & tổng doanh thu).
-     */
     public List<Map<String, Object>> findTopCombosAndItemsByRestaurant(Integer restaurantId, int limit) throws SQLException {
         StringBuilder sql = new StringBuilder("""
                 SELECT TOP (?)
@@ -494,7 +464,7 @@ public class AnalyticsDAO extends BaseDAO {
                            CASE WHEN d.[item_source] = 'EXTRA_ITEM'
                                 THEN CAST(d.[quantity] * d.[unit_price] AS DECIMAL(18,2))
                                 ELSE CAST(o.[total_menu_price] AS DECIMAL(18,2)) /
-                                     NULLIF((SELECT COUNT(*) FROM [booking_menu_item_details] d2 WHERE d2.[menu_order_id] = o.[menu_order_id]), 0)
+                                     NULLIF(dc.[item_count], 0)
                            END
                        ), 0) AS tong_doanh_thu
                 FROM [booking_menu_orders] o
@@ -504,6 +474,8 @@ public class AnalyticsDAO extends BaseDAO {
                 INNER JOIN [bookings] b ON bsl.[booking_id] = b.[booking_id]
                 INNER JOIN [booking_menu_item_details] d ON o.[menu_order_id] = d.[menu_order_id]
                 INNER JOIN [menu_items] m ON d.[item_id] = m.[item_id]
+                OUTER APPLY (SELECT COUNT(*) AS item_count FROM [booking_menu_item_details] d2
+                             WHERE d2.[menu_order_id] = o.[menu_order_id]) dc
                 WHERE b.[booking_status] <> 'CANCELLED'
                   AND b.[merged_into_booking_id] IS NULL
                 """);
@@ -534,9 +506,6 @@ public class AnalyticsDAO extends BaseDAO {
         return list;
     }
 
-    /**
-     * [VŨ - R282] Xếp hạng Top 10 Món lẻ gọi thêm phổ biến nhất (lọc bảng [booking_menu_item_details] với item_source = 'EXTRA_ITEM').
-     */
     public List<Map<String, Object>> findTopExtraItems(Integer restaurantId, int limit) throws SQLException {
         StringBuilder sql = new StringBuilder("""
                 SELECT TOP (?)
@@ -583,9 +552,6 @@ public class AnalyticsDAO extends BaseDAO {
         return list;
     }
 
-    /**
-     * [VŨ - R283] Gom nhóm doanh thu & lượt đặt theo từng kỳ Năm-Tháng (YYYY-MM) và tính % tăng trưởng MoM so với tháng liền trước.
-     */
     public List<Map<String, Object>> findPeriodGrowthComparison(Integer restaurantId) throws SQLException {
         refreshIfStale();
         StringBuilder sql = new StringBuilder("""
@@ -662,10 +628,6 @@ public class AnalyticsDAO extends BaseDAO {
         return list;
     }
 
-    /**
-     * [VŨ - R280] Lấy danh sách email của các tài khoản quản trị (role_code = 'ADMIN', status = 'ACTIVE')
-     * để hệ thống gửi báo cáo doanh thu định kỳ qua SMTP.
-     */
     public List<Map<String, Object>> findAdminEmailRecipients() throws SQLException {
         String sql = """
                 SELECT DISTINCT u.[user_id], u.[full_name], u.[email], ro.[role_name], ro.[role_code]
@@ -692,7 +654,6 @@ public class AnalyticsDAO extends BaseDAO {
         return list;
     }
 
-    // [VŨ - R276] Truy vấn bảng [theme_combo_trend_analytics] (xu hướng Chủ đề hot, Combo hot, số buổi Cầu hôn/Kỷ niệm theo tháng)
     public List<ThemeComboTrendAnalytics> findMonthlyTrends() throws SQLException {
         String sql = """
                 SELECT tr.*, rt.[theme_name] AS top_theme_name, cc.[combo_name] AS top_combo_name
@@ -1110,7 +1071,6 @@ public class AnalyticsDAO extends BaseDAO {
         return findLiveExecutiveKpis(null);
     }
 
-    // [VŨ - R275] Truy vấn trực tiếp các chỉ số KPI tổng quan từ dữ liệu giao dịch thực tế (bookings, booking_bill_summaries, booking_payments, booking_reviews)
     public Map<String, Object> findLiveExecutiveKpis(Integer restaurantId) throws SQLException {
         boolean scoped = restaurantId != null && restaurantId > 0;
         String sql = scoped ? """
@@ -1185,12 +1145,6 @@ public class AnalyticsDAO extends BaseDAO {
         return kpis;
     }
 
-    /**
-     * [VŨ - R279] Động cơ đồng bộ dữ liệu thống kê (chạy trong 1 SQL Transaction):
-     *   - Dùng câu lệnh SQL MERGE gom toàn bộ đơn thực tế từ [bookings] + [booking_bill_summaries] vào [daily_restaurant_analytics].
-     *   - Tổng hợp Top Chủ đề, Top Combo, số buổi Cầu hôn/Kỷ niệm từng tháng vào [theme_combo_trend_analytics].
-     *   - Hỗ trợ gọi thủ công từ nút "Tổng hợp ngay" của Admin hoặc chạy tự động định kỳ bởi ScheduledJobsManager.
-     */
     public int syncAnalyticsFromLiveBookings(Integer actorStaffId) throws SQLException {
         return DBContext.executeInTransaction(conn -> {
             String mergeDaily = """

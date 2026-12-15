@@ -172,6 +172,24 @@ body.sidebar-collapsed .admin-main { margin-left: 0; }
 .topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .admin-topbar .sidebar-toggle-btn { width: 40px; height: 40px; border-radius: 12px; border: 1px solid #EEE4DE; background: #FFF; color: var(--color-text-muted); font-size: 0.95rem; }
 .admin-topbar .sidebar-toggle-btn:hover { color: var(--color-primary); border-color: var(--color-primary); background: var(--color-primary-soft); }
+/* Nut thu gon gan o mep phai thanh menu; menu dong thi nut van lo ra o mep trai man hinh de mo lai */
+.admin-sidebar .sidebar-toggle-btn {
+    position: absolute; top: calc(var(--topbar-height) / 2 - 15px); right: -15px; z-index: 2;
+    width: 30px; height: 30px; border-radius: 50%; font-size: 0.75rem;
+    background: #FFF; color: var(--color-primary); border: 1px solid #EEE4DE; box-shadow: 0 2px 8px rgba(50, 18, 28, .18);
+}
+.admin-sidebar .sidebar-toggle-btn:hover { background: var(--color-primary); color: #FFF; border-color: var(--color-primary); }
+.sidebar-toggle-btn i { transition: transform var(--transition); }
+body.sidebar-collapsed .admin-sidebar .sidebar-toggle-btn { right: -42px; }
+body.sidebar-collapsed .sidebar-toggle-btn i { transform: rotate(180deg); }
+body.sidebar-collapsed .admin-topbar .topbar-inner { padding-left: 56px; }
+@media (max-width: 1024px) {
+    .admin-sidebar .sidebar-toggle-btn { right: -42px; }
+    .admin-sidebar.open .sidebar-toggle-btn { right: -15px; }
+    .sidebar-toggle-btn i, body.sidebar-collapsed .sidebar-toggle-btn i { transform: rotate(180deg); }
+    .admin-sidebar.open .sidebar-toggle-btn i { transform: none; }
+    .admin-topbar .topbar-inner { padding-left: 54px; }
+}
 .topbar-divider { width: 1px; height: 26px; background: #EEE4DE; }
 .admin-page-title { font-family: 'Be Vietnam Pro', system-ui, sans-serif; font-size: 1.2rem !important; font-weight: 700; letter-spacing: -0.01em; color: var(--color-text); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-date { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 12px; background: #FBF7F5; border: 1px solid #F1E8E3; font-size: 0.82rem; font-weight: 500; color: var(--color-text-muted); white-space: nowrap; }
@@ -213,3 +231,18 @@ body.sidebar-collapsed .admin-main { margin-left: 0; }
 .an-period-table { max-height: 420px; overflow-y: auto; }
 @media (max-width: 1200px) { .an-charts { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) { .an-charts { grid-template-columns: 1fr; } .an-filter-label { margin-left: 0; } }
+
+/* ---- Avatar + the thong tin khach (customer-card.js) ---- */
+.avatar-circle.cust-av { width: 24px; height: 24px; font-size: 0.62rem; margin-right: 6px; vertical-align: middle; }
+.cust-link { cursor: pointer; }
+.cust-link:hover, .cust-link:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
+.avatar-circle.cust-av.cust-link:hover { box-shadow: 0 0 0 2px var(--color-primary-soft, #F6E3E8); text-decoration: none; }
+.cust-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.avatar-circle.cust-card-av { width: 56px; height: 56px; font-size: 1.1rem; }
+.cust-card-name { font-weight: 700; font-size: 1.05rem; }
+.cust-card-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dashed var(--color-border); font-size: 0.88rem; }
+.cust-card-row span { color: var(--color-text-muted); }
+.cust-card-row strong { text-align: right; overflow-wrap: anywhere; }
+.cust-card-vouchers { margin-top: 12px; font-size: 0.86rem; }
+.cust-card-vouchers ul { margin: 4px 0 0; padding-left: 18px; }
+.cust-av ~ i.fa-user { display: none; }

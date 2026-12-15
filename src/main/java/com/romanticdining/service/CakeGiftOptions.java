@@ -43,13 +43,36 @@ public final class CakeGiftOptions {
     /** Doi co lon / nho hon mau: gia toi thieu bang 50% gia niem yet. */
     private static final BigDecimal MIN_PRICE_RATIO = new BigDecimal("0.5");
 
-    /** Chuan hoa kich co ghi trong danh muc ("16cm", "Bánh 18 cm", "2 tầng"...) ve khoa trong bang phu thu, khong nhan ra thi null. */
-    public static String cakeSizeKey(String size) {
-        if (size == null) return null;
+    /** Chuan hoa 1 kich co ("16cm", "Bánh 18 cm", "2 tầng"...) ve khoa trong bang phu thu, khong nhan ra thi null. */
+    private static String oneSizeKey(String size) {
         String s = size.toLowerCase().replace(" ", "");
         if (s.contains("2tầng") || s.contains("2tang")) return "2 tầng";
         for (String k : List.of("14cm", "16cm", "18cm")) if (s.contains(k)) return k;
         return null;
+    }
+
+    /** Cac co mau banh ban duoc, luu cach nhau dau phay ("16cm, 18cm, 2 tầng"); co dau tien la co tinh gia goc. */
+    public static List<String> cakeSizes(String size) {
+        List<String> out = new java.util.ArrayList<>();
+        if (size == null) return out;
+        for (String part : size.split(",")) {
+            String k = oneSizeKey(part);
+            if (k != null && !out.contains(k)) out.add(k);
+        }
+        return out;
+    }
+
+    /** Co goc (tinh gia niem yet) cua mau banh, khong nhan ra thi null. */
+    public static String cakeSizeKey(String size) {
+        List<String> sizes = cakeSizes(size);
+        return sizes.isEmpty() ? null : sizes.get(0);
+    }
+
+    /** Co thuc cua don banh: co khach doi, khong doi thi co goc cua mau (mau nhieu co "16cm, 18cm" -> "16cm"). */
+    public static String effectiveSize(String customSize, String catalogSize) {
+        if (customSize != null && !customSize.isBlank()) return customSize;
+        String base = cakeSizeKey(catalogSize);
+        return base != null ? base : catalogSize;
     }
 
     public static BigDecimal candleFee(String candle) {
@@ -66,6 +89,10 @@ public final class CakeGiftOptions {
         if (to == null) throw new IllegalArgumentException("Kích cỡ bánh không hợp lệ.");
         String fromKey = cakeSizeKey(catalogSize);
         if (fromKey == null) throw new IllegalArgumentException("Mẫu bánh này không đổi được kích cỡ. Bạn có thể đặt bánh thiết kế riêng.");
+        List<String> allowed = cakeSizes(catalogSize);
+        if (!allowed.contains(newSize)) {
+            throw new IllegalArgumentException("Mẫu bánh này chỉ có cỡ: " + String.join(", ", allowed) + ". Cỡ khác hãy đặt bánh thiết kế riêng.");
+        }
         return to.subtract(CAKE_SIZE_FEE.get(fromKey));
     }
 

@@ -133,7 +133,7 @@ public class Booking_cake_orders {
     }
 
     public String getDisplaySize() {
-        return customSize != null && !customSize.isBlank() ? customSize : (cakeCatalog != null ? cakeCatalog.getSize() : null);
+        return com.romanticdining.service.CakeGiftOptions.effectiveSize(customSize, cakeCatalog != null ? cakeCatalog.getSize() : null);
     }
 
     @Override

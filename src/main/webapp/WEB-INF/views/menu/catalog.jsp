@@ -3,24 +3,6 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
-<%-- ==============================================================================
-     [VŨ - GIAO DIỆN THỰC ĐƠN & COMBO KHÁCH HÀNG] URL: /menu (MenuComboServlet)
-     Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3) — Gồm 13 chức năng (R217–R229):
-       - [VŨ - R217] Danh sách Combo cặp đôi theo giá ưu đãi, dịp đặc biệt, khung giờ
-       - [VŨ - R218] Danh mục Thực đơn món lẻ (APPETIZER, MAIN_COURSE, DESSERT, DRINK, WINE)
-       - [VŨ - R219] Xem chi tiết giá từng món trong Combo (Modal) & Đổi món tùy chọn
-       - [VŨ - R220] Gọi thêm món lẻ ngoài Combo (EXTRA_ITEM) & xóa món gọi thêm
-       - [VŨ - R221] Khai báo dị ứng thực phẩm, ăn chay, nguyên liệu tránh, nêm nếm gửi Bếp
-       - [VŨ - R222] Giỏ thực đơn tự tính giá realtime (cột phải Sticky) & ghi chú lịch lên món
-       - [VŨ - R223] Gắn giỏ thực đơn vào đơn đặt bàn đang mở & xác nhận đồng bộ Hóa đơn
-       - [VŨ - R224] Thả tim lưu Món ăn / Combo yêu thích (AJAX /api/favorites/menu)
-       - [VŨ - R225] Cảnh báo dị ứng tự động từ Hồ sơ người thương (Server + JS Realtime Scanner)
-       - [VŨ - R226] Lịch sử các Combo & Món ăn khách hàng đã đặt
-       - [VŨ - R227] Đặt lại nhanh thực đơn cũ (Re-order 1-click an toàn với món tạm ngưng)
-       - [VŨ - R228] Thanh tìm kiếm, lọc đa tiêu chí (ẩm thực, dịp, số món, ăn chay, khoảng giá) & sắp xếp
-       - [VŨ - R229] Khung Gợi ý Combo thông minh theo gu ẩm thực, ngân sách & loại trừ dị ứng
-     Lưu ý: 2 nút chuyển Tab Combo / Món lẻ (switchMenuTab) là phần tối ưu giao diện của thành viên nhóm.
-     ============================================================================== --%>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body>
 <%@ include file="/WEB-INF/views/layout/header.jspf" %>
@@ -63,7 +45,6 @@
             </div>
         </div>
 
-        <%-- [VŨ - R225] Banner cảnh báo dị ứng tự động: lấy từ Hồ sơ người thương (userAllergies) kết hợp JS quét realtime khi gõ --%>
         <c:if test="${not empty userAllergies}">
             <div class="alert alert-warning mb-2">
                 <i class="fa-solid fa-triangle-exclamation" style="font-size: 1.15rem;"></i>
@@ -81,7 +62,6 @@
             <div id="liveAllergyAlertText"></div>
         </div>
 
-        <%-- [VŨ - R217, R218, R228] Thanh tìm kiếm gọn, bộ lọc nâng cao thu gọn --%>
         <div class="card mb-3">
             <div class="card-body" style="padding: 14px 18px;">
                 <form method="get" action="${ctx}/menu">
@@ -157,9 +137,7 @@
             </div>
         </div>
 
-        <%-- [VŨ - R217..R229] Form chinh full-width cho Combo & Mon le; Gio thuc don & Don dang mo nam trong Popup --%>
         <form id="masterMenuForm" method="post" action="${ctx}/menu" data-keep-draft class="mb-4">
-                    <%-- [VŨ - R217 & R219] Panel 1: Thẻ Combo cặp đôi kèm giá gốc/giá KM, nút thả tim (R224), đổi món (R219) & nút mở Modal Chi tiết --%>
                     <div id="combosPanel">
                         <div id="combos-section" class="flex-between flex-wrap gap-sm mb-2">
                             <h2 class="mb-0" style="font-size: 1.35rem;">1. Combo cặp đôi</h2>
@@ -291,7 +269,6 @@
                         </div>
                     </div>
 
-                    <%-- [VŨ - R218 & R220] Panel 2: Lưới thẻ Món lẻ kèm ảnh/placeholder, lọc nhóm, tăng/giảm SL & tùy chọn món --%>
                     <div id="itemsPanel" style="display: none;">
                         <div id="items-section" class="card">
                             <div class="card-header flex-between flex-wrap gap-sm">
@@ -438,7 +415,6 @@
                             </div>
                         </div>
 
-                        <!-- R221: Dietary & Serving Schedule -->
                         <div class="grid grid-2" style="gap: 10px;">
                             <div class="form-group">
                                 <label class="form-label">Dị ứng thực phẩm cần tránh</label>
@@ -475,7 +451,6 @@
                             </button>
                         </div>
 
-                        <!-- R222 & R223: Attach Draft directly to an Existing Booking -->
                         <c:if test="${not empty editableBookings and draft.hasMenuSelection()}">
                             <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--color-border);">
                                 <div style="font-size: 0.82rem; font-weight: 600; margin-bottom: 6px;">
@@ -612,7 +587,6 @@
                                 </table>
                             </div>
 
-                            <!-- Quick Add Extra Item (R220) + Update Dietary/Schedule (R221) -->
                             <div class="grid grid-2" style="gap: 12px;">
                                 <form method="post" action="${ctx}/menu" class="flex flex-wrap gap-sm" style="align-items: center; background: #fff; padding: 10px; border-radius: 8px;">
                                     <input type="hidden" name="action" value="addBookingExtraItem">
@@ -831,7 +805,6 @@
     </div>
 </main>
 
-<%-- [VŨ - R217 & R219] Modal xem chi tiết danh sách món trong Combo, đơn giá từng món lẻ và số tiền tiết kiệm --%>
 <div id="comboDetailModal" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 900px; width: 95vw;">
         <div class="modal-header">
@@ -847,7 +820,6 @@
 </div>
 
 <script>
-// [VŨ - R217 & R219] Dữ liệu JSON chi tiết Combo & từ khóa dị ứng hồ sơ do MenuComboServlet truyền xuống
 const COMBOS_META = <c:out value="${not empty combosMetaJson ? combosMetaJson : '[]'}" escapeXml="false"/>;
 const MENU_ITEMS_META = <c:out value="${not empty menuItemsMetaJson ? menuItemsMetaJson : '[]'}" escapeXml="false"/>;
 const PROFILE_ALLERGIES = <c:out value="${not empty profileAllergiesJson ? profileAllergiesJson : '[]'}" escapeXml="false"/>;
@@ -956,7 +928,6 @@ function filterDishCards() {
     if (note) note.style.display = shown === 0 ? 'block' : 'none';
 }
 
-// [VŨ - R217 & R219] Mở Modal hiển thị chi tiết từng món theo 2 nhóm ngang (Món chính cố định | Món phụ có thể đổi) kèm ảnh món
 function normImgUrl(u) {
     if (!u) return '';
     if (/^(https?:)?\/\//.test(u) || u.indexOf('${ctx}/') === 0) return u;
@@ -1097,7 +1068,6 @@ function openComboDetailModal(comboId) {
     App.openModal('comboDetailModal');
 }
 
-// [VŨ - R222] Tự động tính tổng tiền dự kiến của giỏ thực đơn (Combo đang chọn + tất cả món lẻ số lượng > 0) theo thời gian thực
 function recalcLiveCart() {
     var lines = [];
     var total = 0;
@@ -1141,7 +1111,6 @@ function recalcLiveCart() {
     });
 }
 
-// [VŨ - R225] Bộ quét dị ứng realtime: đối chiếu từ khóa dị ứng (hồ sơ + ô khách đang gõ) với data-allergens của từng Combo/Món lẻ để tô đỏ & bật cảnh báo
 function scanRealtimeAllergies() {
     var algInput = document.getElementById('foodAllergiesInput');
     var excInput = document.getElementById('excludedIngredientsInput');
@@ -1232,7 +1201,6 @@ document.addEventListener('DOMContentLoaded', function() {
     if (algIn) algIn.addEventListener('input', scanRealtimeAllergies);
     if (excIn) excIn.addEventListener('input', scanRealtimeAllergies);
 
-    // [VŨ - R224] Gọi AJAX POST /api/favorites/menu để bật/tắt trái tim yêu thích mà không cần tải lại trang
     document.querySelectorAll('.fav-menu-btn').forEach(function(btn) {
         btn.addEventListener('click', async function(e) {
             e.preventDefault();

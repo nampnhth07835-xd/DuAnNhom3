@@ -552,13 +552,17 @@ const RESIZABLE_GIFTS = ['FLOWER_BOUQUET', 'ROSE_BOX'];
 const SIZE_FEE = {};
 document.querySelectorAll('#cakeSize option[data-fee]').forEach(function (o) { SIZE_FEE[o.value] = Number(o.dataset.fee); });
 function vnd(n) { return Math.round(n).toLocaleString('vi-VN') + ' đ'; }
-function sizeKey(s) {
-    if (!s) return null;
-    const v = s.toLowerCase().replace(/\s+/g, '');
-    if (v.indexOf('2tầng') >= 0 || v.indexOf('2tang') >= 0) return '2 tầng';
-    for (const k of ['14cm', '16cm', '18cm']) if (v.indexOf(k) >= 0) return k;
-    return null;
+/** Cac co cua mau ("16cm, 18cm") -> khoa bang phu thu, giong CakeGiftOptions.cakeSizes; co dau = co tinh gia goc */
+function cakeSizes(s) {
+    const out = [];
+    String(s || '').split(',').forEach(function (p) {
+        const v = p.toLowerCase().replace(/\s+/g, '');
+        const k = (v.indexOf('2tầng') >= 0 || v.indexOf('2tang') >= 0) ? '2 tầng' : (['14cm', '16cm', '18cm'].find(function (x) { return v.indexOf(x) >= 0; }) || null);
+        if (k && out.indexOf(k) < 0) out.push(k);
+    });
+    return out;
 }
+function sizeKey(s) { return cakeSizes(s)[0] || null; }
 function calcCake() {
     const opt = document.getElementById('selCakeId');
     if (!opt || !opt.value || !opt.dataset.base) { ['ckBase', 'ckTotal'].forEach(function (id) { document.getElementById(id).textContent = '—'; }); return; }
@@ -566,9 +570,10 @@ function calcCake() {
     const from = sizeKey(opt.dataset.size);
     const sizeSel = document.getElementById('cakeSize');
     let delta = 0;
-    const canResize = from !== null;
-    Array.from(sizeSel.options).forEach(function (o) { if (o.value) o.disabled = !canResize; });
-    if (!canResize && sizeSel.value) sizeSel.value = '';
+    const allowed = cakeSizes(opt.dataset.size);
+    const canResize = allowed.length > 1;
+    Array.from(sizeSel.options).forEach(function (o) { if (o.value) { o.disabled = allowed.indexOf(o.value) < 0; o.hidden = o.disabled; } });
+    if (sizeSel.value && allowed.indexOf(sizeSel.value) < 0) sizeSel.value = '';
     if (sizeSel.value && canResize) delta = SIZE_FEE[sizeSel.value] - SIZE_FEE[from];
     const cake = Math.max(base + delta, base * 0.5);
     const candleOpt = document.getElementById('candleType').selectedOptions[0];
@@ -580,7 +585,7 @@ function calcCake() {
     document.getElementById('ckCandle').textContent = '+' + vnd(candle);
     document.getElementById('ckTotal').textContent = vnd(cake + candle);
     document.getElementById('ckNote').hidden = canResize;
-    if (!canResize) document.getElementById('ckNote').textContent = 'Mẫu này có cỡ "' + (opt.dataset.size || '') + '" nên không đổi cỡ được; muốn cỡ khác hãy đặt bánh thiết kế riêng.';
+    if (!canResize) document.getElementById('ckNote').textContent = 'Mẫu này chỉ có cỡ "' + (opt.dataset.size || '') + '"; muốn cỡ khác hãy đặt bánh thiết kế riêng.';
 }
 function calcGift() {
     const opt = document.getElementById('selGiftId');
@@ -727,7 +732,7 @@ calcGift();
             const d = c.dataset;
             const ok = (!state.category || d.category === state.category)
                 && (!state.flavor || (d.flavor || '').toLowerCase().indexOf(state.flavor.toLowerCase()) >= 0)
-                && (!state.size || sizeKey(d.size) === state.size);
+                && (!state.size || cakeSizes(d.size).indexOf(state.size) >= 0);
             c.hidden = !ok;
             if (ok) shown++;
         });
@@ -797,6 +802,6 @@ function focusCustomCake() {
 
 if (new URLSearchParams(location.search).get('tab') === 'gifts') switchCakeGiftTab('gift');
 </script>
-<script src="${ctx}/assets/js/menu-picker.js?v=20261215a"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261215i"></script>
 
 <%@ include file="/WEB-INF/views/layout/footer.jspf" %>

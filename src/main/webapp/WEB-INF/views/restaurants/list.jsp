@@ -55,9 +55,9 @@
                             <label class="form-label" for="fPrivacy">Mức độ riêng tư</label>
                             <select id="fPrivacy" name="privacy" class="form-select">
                                 <option value="">Mọi mức riêng tư</option>
-                                <option value="EXCLUSIVE_PRIVATE" ${criteria.privacyLevel == 'EXCLUSIVE_PRIVATE' ? 'selected' : ''}>Phòng riêng tuyệt đối (VIP)</option>
-                                <option value="HIGH" ${criteria.privacyLevel == 'HIGH' ? 'selected' : ''}>Riêng tư cao</option>
-                                <option value="STANDARD" ${criteria.privacyLevel == 'STANDARD' ? 'selected' : ''}>Không gian tiêu chuẩn</option>
+                                <option value="STANDARD" ${criteria.privacyLevel == 'STANDARD' ? 'selected' : ''}>Tiêu chuẩn</option>
+                                <option value="HIGH" ${criteria.privacyLevel == 'HIGH' ? 'selected' : ''}>Góc riêng tư</option>
+                                <option value="EXCLUSIVE_PRIVATE" ${criteria.privacyLevel == 'EXCLUSIVE_PRIVATE' ? 'selected' : ''}>Phòng riêng</option>
                             </select>
                         </div>
                     </div>

@@ -84,7 +84,8 @@
                             <c:if test="${booking.customerLocked}"><span class="badge badge-danger" title="Tài khoản khách đã bị khóa. Đơn vẫn được giữ: nhận bàn theo mã đơn / số điện thoại."><i class="fa-solid fa-user-lock"></i> Tài khoản đã khóa</span></c:if>
                         </div>
                         <div class="bd-facts">
-                            <span><i class="fa-regular fa-user"></i> <strong><c:out value="${booking.bookerName}"/></strong></span>
+                            <span data-cust-uid="${booking.proxyBooking ? '' : booking.userId}"><i class="fa-regular fa-user"></i> <strong><c:out value="${booking.bookerName}"/></strong></span>
+                            <c:if test="${booking.proxyBooking}"><span class="badge badge-gold" title="Đơn do tài khoản này đặt hộ người khác"><i class="fa-solid fa-user-pen"></i> Đặt hộ bởi <strong data-cust-uid="${booking.userId}"><c:out value="${booking.accountFullName}"/></strong></span></c:if>
                             <span><i class="fa-solid fa-chair"></i> Bàn <strong><c:out value="${booking.tableNumber}"/></strong><c:forEach var="et" items="${extraTables}"> + <c:out value="${et.tableNumber}"/></c:forEach></span>
                             <span><i class="fa-regular fa-calendar"></i> <strong><c:out value="${booking.bookingDate}"/> · <c:out value="${booking.displayTime}"/></strong></span>
                             <span><i class="fa-solid fa-user-group"></i> ${booking.guestCount} khách</span>
@@ -222,7 +223,13 @@
                     <div class="card-header"><h3 class="mb-0"><i class="fa-regular fa-address-card"></i> Thông tin khách &amp; đặt bàn</h3></div>
                     <div class="card-body grid grid-2" style="gap: 12px; font-size: 0.9rem;">
                         <div><span class="text-muted">Người đặt:</span> <strong><c:out value="${booking.bookerName}"/></strong></div>
-                        <div><span class="text-muted">SĐT / email:</span> <strong><c:out value="${booking.bookerPhone}"/></strong> · <c:out value="${booking.customerEmail}"/></div>
+                        <div><span class="text-muted">SĐT / email:</span> <strong><c:out value="${booking.bookerPhone}"/></strong><c:if test="${not booking.proxyBooking}"> · <c:out value="${booking.customerEmail}"/></c:if></div>
+                        <c:if test="${booking.proxyBooking}">
+                            <div style="grid-column: 1 / -1;"><span class="text-muted">Tài khoản đặt hộ:</span>
+                                <strong data-cust-uid="${booking.userId}"><c:out value="${booking.accountFullName}"/></strong>
+                                · <c:out value="${booking.accountPhone}"/> · <c:out value="${booking.customerEmail}"/>
+                                <span class="text-muted">(tiền cọc, voucher và quyền theo dõi đơn thuộc tài khoản này)</span></div>
+                        </c:if>
                         <div><span class="text-muted">Người thương:</span> <strong><c:out value="${not empty booking.partnerName ? booking.partnerName : '—'}"/></strong></div>
                         <div><span class="text-muted">Nhà hàng:</span> <strong><c:out value="${booking.restaurantName}"/></strong></div>
                         <div><span class="text-muted">Bàn / khu vực:</span> <strong>Bàn <c:out value="${booking.tableNumber}"/></strong> · <c:out value="${booking.areaName}"/> (${booking.guestCount} khách)</div>
@@ -1178,7 +1185,7 @@
         </form>
     </div>
 </div>
-<script src="${ctx}/assets/js/menu-picker.js?v=20261215a"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261215i"></script>
 <script>
 function openBdOrderModal() {
     var picker = document.getElementById('bdMenuPicker');

@@ -158,7 +158,7 @@
                                     <c:otherwise>Booking #${rv.bookingId}</c:otherwise>
                                 </c:choose>
                             </div>
-                            <div class="text-muted" style="font-size: 0.75rem;"><c:out value="${rv.customerName}"/></div>
+                            <div class="text-muted" style="font-size: 0.75rem;" data-cust-uid="${rv.userId}"><c:out value="${rv.customerName}"/></div>
                         </td>
                         <td style="white-space: nowrap;">
                             <strong style="color: var(--color-accent);"><i class="fa-solid fa-star"></i> <fmt:formatNumber value="${rv.averageRating}" type="number" maxFractionDigits="1" groupingUsed="false"/></strong>

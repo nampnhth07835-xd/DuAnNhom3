@@ -157,7 +157,7 @@ public class BookingDAO extends BaseDAO {
 
     /**
      * Kiem tra quy tac dat nhieu don / dat ho trong transaction (khoa dong [users] chong race condition):
-     *  1. Toi da max_open_bookings_per_account don chua hoan tat (PENDING/CONFIRMED/ARRIVED) moi tai khoan.
+     *  1. Khong gioi han so don chua hoan tat moi tai khoan (chi chan trung khung gio theo SDT ben duoi).
      *  2. Dat ho (proxyBooking = true): bat buoc nhap SDT nguoi dung bua khac SDT tai khoan (duoc phep trung gio voi chu tai khoan).
      *  3. Dat cho chinh minh (proxyBooking = false): cho phep dat nhieu don neu khac ngay hoac khong trung khung gio.
      *  4. Cung 1 SDT nguoi dung bua khong duoc giu 2 don trung khung gio cung ngay (xuyen moi tai khoan).
@@ -172,26 +172,6 @@ public class BookingDAO extends BaseDAO {
                 if (rs.next()) accountPhone = rs.getString("phone_number");
             }
         }
-        List<String> openCodes = new ArrayList<>();
-        try (PreparedStatement ps = conn.prepareStatement("""
-                SELECT b.[booking_code]
-                FROM [bookings] b
-                WHERE b.[user_id] = ? AND b.[booking_status] IN ('PENDING', 'CONFIRMED', 'ARRIVED')
-                  AND b.[merged_into_booking_id] IS NULL
-                ORDER BY b.[booking_id]
-                """)) {
-            ps.setInt(1, userId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) openCodes.add(rs.getString("booking_code"));
-            }
-        }
-        int max = maxOpenBookingsPerAccount();
-        if (openCodes.size() >= max) {
-            throw new IllegalArgumentException("Tài khoản này đang giữ " + openCodes.size() + " đơn chưa hoàn tất ("
-                    + String.join(", ", openCodes) + "). Mỗi tài khoản giữ tối đa " + max
-                    + " đơn cùng lúc (tính cả đơn đặt hộ). Hãy hoàn tất hoặc hủy bớt một đơn trước khi đặt mới.");
-        }
-
         String newPhone = digitsOnly(bookerPhone);
         String ownPhone = digitsOnly(accountPhone);
         if (proxyBooking && !ownPhone.isEmpty() && ownPhone.equals(newPhone)) {
@@ -240,11 +220,6 @@ public class BookingDAO extends BaseDAO {
         }
     }
 
-    /** So don chua hoan tat toi da 1 tai khoan duoc giu cung luc (tinh ca don dat ho). Tham so max_open_bookings_per_account. */
-    public static int maxOpenBookingsPerAccount() {
-        return Math.max(1, SystemParameterDAO.getInt("max_open_bookings_per_account", 3));
-    }
-
     private static String digitsOnly(String s) {
         String digits = s == null ? "" : s.replaceAll("\\D", "");
         if (digits.startsWith("84") && digits.length() == 11) digits = "0" + digits.substring(2);
@@ -261,9 +236,7 @@ public class BookingDAO extends BaseDAO {
                                    CreateOptions options) throws SQLException {
         final CreateOptions opt = options != null ? options : CreateOptions.legacy();
         return DBContext.executeInTransaction(conn -> {
-            // 0. Moi tai khoan giu toi da max_open_bookings_per_account (mac dinh 3) don dang hoat dong, don thu 2 tro di la dat ho
-            //    (SDT nguoi dung bua khac nhau, khong trung gio voi don chinh chu). Ap cho MOI kenh dat; khoa dong tai khoan
-            //    de 2 lan dat cung luc khong lot qua.
+            // 0. Chan trung khung gio theo SDT nguoi dung bua (ap moi kenh dat); khoa dong tai khoan de 2 lan dat cung luc khong lot qua
             ensureNoOpenBooking(conn, userId, draft, bookerPhone, opt.proxyBooking());
 
             // 1. Validate table + slot + restaurant match & read live surcharges + deposit %
@@ -1191,6 +1164,7 @@ public class BookingDAO extends BaseDAO {
                                       LocalDate rangeFrom, LocalDate rangeTo) throws SQLException {
         StringBuilder sql = new StringBuilder("""
                 SELECT b.*, u.[email] AS customer_email, u.[status] AS customer_account_status,
+                       u.[full_name] AS account_full_name, u.[phone_number] AS account_phone,
                        r.[restaurant_name], r.[address] AS restaurant_address,
                        ra.[area_name], t.[table_number],
                        ts.[slot_name], ts.[start_time] AS slot_start_time, ts.[end_time] AS slot_end_time,
@@ -1390,6 +1364,7 @@ public class BookingDAO extends BaseDAO {
     public Booking findBookingById(int bookingId) throws SQLException {
         String sql = """
                 SELECT b.*, u.[email] AS customer_email, u.[status] AS customer_account_status,
+                       u.[full_name] AS account_full_name, u.[phone_number] AS account_phone,
                        r.[restaurant_name], r.[address] AS restaurant_address,
                        ra.[area_name], t.[table_number],
                        ts.[slot_name], ts.[start_time] AS slot_start_time, ts.[end_time] AS slot_end_time,
@@ -1548,7 +1523,7 @@ public class BookingDAO extends BaseDAO {
                             Map<String, Object> m = new LinkedHashMap<>();
                             m.put("cakeName", rs.getNString("cake_name"));
                             m.put("flavor", rs.getNString("flavor"));
-                            m.put("size", rs.getNString("size"));
+                            m.put("size", com.romanticdining.service.CakeGiftOptions.effectiveSize(rs.getNString("custom_size"), rs.getNString("size")));
                             m.put("writtenText", rs.getNString("custom_written_text"));
                             m.put("candleType", rs.getNString("candle_type"));
                             m.put("servingTime", getLocalTime(rs, "surprise_serving_time"));
@@ -1848,13 +1823,20 @@ public class BookingDAO extends BaseDAO {
         return DBContext.executeInTransaction(conn -> {
             int userId;
             String status;
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT [user_id], [booking_status] FROM [bookings] WITH (UPDLOCK) WHERE [booking_id] = ?")) {
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT b.[user_id], b.[booking_status], u.[email]
+                    FROM [bookings] b WITH (UPDLOCK) LEFT JOIN [users] u ON u.[user_id] = b.[user_id]
+                    WHERE b.[booking_id] = ?""")) {
                 ps.setInt(1, bookingId);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy đơn đặt bàn.");
                     userId = rs.getInt("user_id");
                     status = rs.getNString("booking_status");
+                    // Khach vang lai (ho so tao tu dong, khong co tai khoan web) khong duoc dung ma giam gia
+                    String email = rs.getNString("email");
+                    if (rs.wasNull() || email == null || email.endsWith("@guest.lamour.local")) {
+                        throw new IllegalArgumentException("Khách không có tài khoản web nên không dùng được mã giảm giá.");
+                    }
                 }
             }
             if (BookingStatus.CANCELLED.equalsIgnoreCase(status) || BookingStatus.COMPLETED.equalsIgnoreCase(status)) {
@@ -2727,6 +2709,8 @@ public class BookingDAO extends BaseDAO {
         b.setBookingChannel(optString(rs, "booking_channel"));
         b.setCancelType(optString(rs, "cancel_type"));
         b.setCustomerAccountStatus(optString(rs, "customer_account_status"));
+        b.setAccountFullName(optString(rs, "account_full_name"));
+        b.setAccountPhone(optString(rs, "account_phone"));
         b.setCancelledAt(optDateTime(rs, "cancelled_at"));
         b.setCheckedInAt(optDateTime(rs, "checked_in_at"));
         b.setCheckedOutAt(optDateTime(rs, "checked_out_at"));

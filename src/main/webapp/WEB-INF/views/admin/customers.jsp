@@ -70,7 +70,15 @@
                                         <td>#${cust.userId}</td>
                                         <td>
                                             <div class="flex gap-sm" style="align-items: center;">
-                                                <span class="avatar-circle"><c:out value="${cust.initials}"/></span>
+                                                <span class="avatar-circle">
+                                                    <c:choose>
+                                                        <c:when test="${not empty cust.avatarUrl}">
+                                                            <img src="<c:out value='${fn:startsWith(cust.avatarUrl, "http") or fn:startsWith(cust.avatarUrl, "//") ? cust.avatarUrl : ctx.concat(fn:startsWith(cust.avatarUrl, "/") ? "" : "/").concat(cust.avatarUrl)}'/>" alt=""
+                                                                 onerror="this.parentElement.textContent='<c:out value="${cust.initials}"/>';">
+                                                        </c:when>
+                                                        <c:otherwise><c:out value="${cust.initials}"/></c:otherwise>
+                                                    </c:choose>
+                                                </span>
                                                 <div>
                                                     <strong><c:out value="${cust.fullName}"/></strong>
                                                     <div class="text-muted" style="font-size: 0.8rem;"><c:out value="${cust.email}"/></div>

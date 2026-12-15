@@ -124,7 +124,7 @@
                                     <input type="hidden" name="action" value="applyCoupon">
                                     <input type="hidden" name="returnTo" value="checkout">
                                     <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                                    <c:if test="${empty coupons}"><p class="text-muted" style="font-size: 0.86rem;">Khách chưa có voucher phù hợp.</p></c:if>
+                                    <c:if test="${empty coupons}"><p class="text-muted" style="font-size: 0.86rem;">${couponGuest ? 'Khách vãng lai không có tài khoản web nên không dùng được mã giảm giá.' : 'Khách chưa có voucher phù hợp.'}</p></c:if>
                                     <div style="display: grid; gap: 8px; margin-bottom: 10px;">
                                         <c:set var="cpMarked" value="false"/>
                                         <c:forEach var="cp" items="${coupons}" varStatus="st">

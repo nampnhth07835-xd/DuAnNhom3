@@ -880,7 +880,7 @@ public class BookingService {
         if (email != null && !email.isBlank()) found = userDAO.findByEmail(email.trim());
         if (found == null && phone != null && !phone.isBlank()) found = userDAO.findByPhone(phone.trim());
         if (found == null || !found.isCustomer() || !found.isActive()) return null;
-        if (found.getEmail() != null && found.getEmail().endsWith("@guest.lamour.local")) return null;
+        if (found.isGuestPlaceholder()) return null;
         return found;
     }
 

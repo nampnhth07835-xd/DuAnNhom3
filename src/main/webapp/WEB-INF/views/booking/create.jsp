@@ -319,17 +319,13 @@
                             </div>
                             <div class="card-body">
                                 <c:if test="${not empty openBookings}">
-                                    <c:set var="atMaxOpen" value="${fn:length(openBookings) >= maxOpenBookings}"/>
-                                    <div class="alert ${atMaxOpen ? 'alert-danger' : 'alert-info'} mb-3" style="display: block; font-size: 0.85rem;">
-                                        <i class="fa-solid ${atMaxOpen ? 'fa-ban' : 'fa-circle-info'}"></i>
-                                        Tài khoản đang có <strong>${fn:length(openBookings)}/${maxOpenBookings}</strong> đơn chưa hoàn tất:
+                                    <div class="alert alert-info mb-3" style="display: block; font-size: 0.85rem;">
+                                        <i class="fa-solid fa-circle-info"></i>
+                                        Tài khoản đang có <strong>${fn:length(openBookings)}</strong> đơn chưa hoàn tất:
                                         <c:forEach var="ob" items="${openBookings}" varStatus="st">
                                             <a href="${ctx}/booking/detail?id=${ob.bookingId}"><strong><c:out value="${ob.bookingCode}"/></strong></a>
                                             (<c:if test="${not empty ob.bookingDate}"><fmt:parseDate value="${ob.bookingDate}" pattern="yyyy-MM-dd" var="obD"/><fmt:formatDate value="${obD}" pattern="dd/MM"/></c:if><c:if test="${not empty ob.displayTime}"> ${fn:substring(ob.displayTime, 0, 5)}</c:if> · <c:out value="${ob.bookerName}"/>)<c:if test="${!st.last}">, </c:if>
                                         </c:forEach>.
-                                        <c:if test="${atMaxOpen}">
-                                            <div class="mt-1">Đã đạt giới hạn <strong>${maxOpenBookings} đơn</strong> giữ cùng lúc. Vui lòng hoàn tất hoặc hủy bớt một đơn trước khi đặt thêm.</div>
-                                        </c:if>
                                     </div>
                                 </c:if>
                                 <div id="bkSelfHint" class="text-muted mb-2" style="font-size: 0.82rem;">
@@ -955,13 +951,13 @@
                     <select id="bkScriptId" name="scriptId" class="form-select">
                         <option value="">Không chọn kịch bản</option>
                         <c:forEach var="sc" items="${scripts}">
-                            <option value="${sc.scriptId}" data-steps="${fn:escapeXml(sc.stepByStepInstructions)}"
+                            <option value="${sc.scriptId}" data-steps="${fn:escapeXml(sc.stepsText)}"
                                     ${draft.scriptId == sc.scriptId ? 'selected' : ''}>
                                 <c:out value="${sc.scriptTitle}"/> (<c:out value="${sc.scriptTypeLabel}"/>)
                             </option>
                         </c:forEach>
                     </select>
-                    <div id="bkScriptPreview" class="text-muted mt-1" style="font-size: 0.8rem; display: none; background: #FFF8F5; padding: 8px 10px; border-radius: 8px; border: 1px solid #EFE2DA;"></div>
+                    <div id="bkScriptPreview" class="text-muted mt-1" style="font-size: 0.8rem; white-space: pre-line; display: none; background: #FFF8F5; padding: 8px 10px; border-radius: 8px; border: 1px solid #EFE2DA;"></div>
                 </div>
                 <div class="grid grid-2" style="gap: 10px;">
                     <div>
@@ -1027,8 +1023,8 @@
     </div>
 </div>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261215a"></script>
-<script src="${ctx}/assets/js/menu-picker.js?v=20261215a"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261215i"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261215i"></script>
 <script>
 function switchBkDecorTab(tab) {
     var p1 = document.getElementById('bkDecorPanel1');
@@ -1067,7 +1063,6 @@ const SLOTS = [
 const BK_UID = '${not empty currentUser ? currentUser.userId : 0}';
 const OWN_NAME = (document.getElementById('chipModeSelf') && document.getElementById('chipModeSelf').dataset.ownName) || '';
 const OWN_PHONE = (document.getElementById('chipModeSelf') && document.getElementById('chipModeSelf').dataset.ownPhone) || '';
-const MAX_OPEN_BOOKINGS = Number('${not empty maxOpenBookings ? maxOpenBookings : 3}') || 3;
 const OPEN_BOOKINGS = [
     <c:forEach var="ob" items="${openBookings}" varStatus="st">
     { code: '<c:out value="${ob.bookingCode}"/>', date: '<c:out value="${ob.bookingDate}"/>', start: '<c:out value="${fn:substring(ob.displayTime, 0, 5)}"/>', dur: Number('${ob.durationHours != null ? ob.durationHours : 2}'), phone: '<c:out value="${ob.bookerPhone}"/>' }<c:if test="${!st.last}">,</c:if>
@@ -1370,9 +1365,6 @@ function validateStep(step) {
         if (!$('bkTable').value) return fail('Vui lòng chọn bàn.', 2, 'bkTable');
     }
     if (step >= 4) {
-        if (OPEN_BOOKINGS.length >= MAX_OPEN_BOOKINGS) {
-            return fail('Tài khoản đang giữ ' + OPEN_BOOKINGS.length + '/' + MAX_OPEN_BOOKINGS + ' đơn chưa hoàn tất. Hãy hoàn tất hoặc hủy bớt một đơn trước khi đặt thêm.', 3, 'bookerName');
-        }
         if ($('bookerName').value.trim().length < 2) return fail('Vui lòng nhập họ tên.', 3, 'bookerName');
         const rawPh = $('bookerPhone').value.replace(/\s+/g, '');
         if (!/^0\d{9}$/.test(rawPh)) return fail('Số điện thoại không hợp lệ (VD: 0901234567).', 3, 'bookerPhone');
@@ -1423,15 +1415,20 @@ function applyBookingModeUI(mode, touchFields) {
     if ($('bkProxyHint')) $('bkProxyHint').style.display = isProxy ? '' : 'none';
     if ($('bookerName')) $('bookerName').placeholder = isProxy ? 'Họ tên người trực tiếp đến ăn' : 'Nguyễn Văn A';
     if ($('bookerPhone')) $('bookerPhone').placeholder = isProxy ? 'SĐT người dùng bữa (khác SĐT của bạn)' : '090xxxxxxx';
-    if (touchFields) {
-        if (isProxy) {
-            if ($('bookerName') && $('bookerName').value.trim() === OWN_NAME.trim()) $('bookerName').value = '';
-            if ($('bookerPhone') && $('bookerPhone').value.trim() === OWN_PHONE.trim()) $('bookerPhone').value = '';
-        } else {
-            if ($('bookerName') && !$('bookerName').value.trim() && OWN_NAME) $('bookerName').value = OWN_NAME;
-            if ($('bookerPhone') && !$('bookerPhone').value.trim() && OWN_PHONE) $('bookerPhone').value = OWN_PHONE;
-        }
+    // Dat cho toi: ho ten / SDT lay theo tai khoan va khoa lai (tai khoan thieu / sai dinh dang thi van cho nhap)
+    const lockName = !isProxy && OWN_NAME.trim().length >= 2;
+    const lockPhone = !isProxy && /^0\d{9}$/.test(OWN_PHONE.replace(/\s+/g, ''));
+    if (touchFields && isProxy) {
+        if ($('bookerName') && $('bookerName').value.trim() === OWN_NAME.trim()) $('bookerName').value = '';
+        if ($('bookerPhone') && $('bookerPhone').value.trim() === OWN_PHONE.trim()) $('bookerPhone').value = '';
     }
+    [['bookerName', lockName, OWN_NAME], ['bookerPhone', lockPhone, OWN_PHONE]].forEach(([id, lock, own]) => {
+        const el = $(id);
+        if (!el) return;
+        if (lock) el.value = own;
+        el.readOnly = lock;
+        el.title = lock ? 'Lấy theo tài khoản. Muốn đổi, hãy cập nhật hồ sơ hoặc chọn "Đặt hộ người khác".' : '';
+    });
     try { sessionStorage.setItem('bk_mode', mode); } catch (e) {}
 }
 
@@ -1715,13 +1712,15 @@ document.addEventListener('DOMContentLoaded', function () {
     if ($('bkSurpriseForm')) $('bkSurpriseForm').addEventListener('submit', e => { e.preventDefault(); submitPopupForm('saveSurprisePopup', e.target, 'bkSurpriseModal'); });
 
     /* An/hien tuy chon co bo hoa (chi ap dung cho FLOWER_BOUQUET / ROSE_BOX) va kiem tra co banh */
-    function popupCakeSizeKey(s) {
-        if (!s) return null;
-        const v = s.toLowerCase().replace(/ /g, '');
-        if (v.indexOf('2tầng') >= 0 || v.indexOf('2tang') >= 0) return '2 tầng';
-        const keys = ['14cm', '16cm', '18cm'];
-        for (let i = 0; i < keys.length; i++) if (v.indexOf(keys[i]) >= 0) return keys[i];
-        return null;
+    /** Cac co cua mau ("16cm, 18cm") -> khoa bang phu thu, giong CakeGiftOptions.cakeSizes */
+    function popupCakeSizes(s) {
+        const out = [];
+        String(s || '').split(',').forEach(function (p) {
+            const v = p.toLowerCase().replace(/ /g, '');
+            const k = (v.indexOf('2tầng') >= 0 || v.indexOf('2tang') >= 0) ? '2 tầng' : (['14cm', '16cm', '18cm'].find(function (x) { return v.indexOf(x) >= 0; }) || null);
+            if (k && out.indexOf(k) < 0) out.push(k);
+        });
+        return out;
     }
     function syncPopupCakeGiftOpts() {
         const gSel = $('bkGiftId'), gGrp = $('bkGiftSizeGroup'), gSz = $('bkGiftSize');
@@ -1736,11 +1735,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const cSel = $('bkCakeId'), cSz = $('bkCakeSize'), cHint = $('bkCakeSizeHint');
         if (cSel && cSz) {
             const cOpt = cSel.selectedOptions[0];
-            const key = cOpt && cOpt.value ? popupCakeSizeKey(cOpt.dataset.size) : 'ok';
-            const canResize = !!key;
+            const picked = cOpt && cOpt.value;
+            const allowed = picked ? popupCakeSizes(cOpt.dataset.size) : [];
+            const canResize = allowed.length > 1;
             cSz.disabled = !canResize;
-            if (!canResize) cSz.value = '';
-            if (cHint) cHint.textContent = !canResize ? ('Mẫu cỡ "' + (cOpt.dataset.size || '') + '" không đổi cỡ được.') : '';
+            Array.from(cSz.options).forEach(function (o) { if (o.value) { o.disabled = picked && allowed.indexOf(o.value) < 0; o.hidden = o.disabled; } });
+            if (cSz.value && (!canResize || allowed.indexOf(cSz.value) < 0)) cSz.value = '';
+            if (cHint) cHint.textContent = picked && !canResize ? ('Mẫu này chỉ có cỡ "' + (cOpt.dataset.size || '') + '"; muốn cỡ khác hãy đặt bánh thiết kế riêng.') : '';
         }
     }
     if ($('bkGiftId')) $('bkGiftId').addEventListener('change', syncPopupCakeGiftOpts);

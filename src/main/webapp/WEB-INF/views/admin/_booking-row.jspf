@@ -19,8 +19,9 @@
         </div>
     </td>
     <td>
-        <div class="cell-title"><c:out value="${b.bookerName}"/></div>
+        <div class="cell-title" data-cust-uid="${b.userId > 0 and not b.proxyBooking ? b.userId : ''}"><c:out value="${b.bookerName}"/></div>
         <div class="cell-sub"><i class="fa-solid fa-phone"></i> <c:out value="${b.bookerPhone}"/></div>
+        <c:if test="${b.proxyBooking}"><div class="cell-sub" title="Đơn đặt hộ"><i class="fa-solid fa-user-pen"></i> Đặt hộ bởi <span data-cust-uid="${b.userId}"><c:out value="${b.accountFullName}"/></span></div></c:if>
         <c:if test="${not empty b.partnerName}"><div class="cell-sub"><i class="fa-regular fa-heart"></i> <c:out value="${b.partnerName}"/></div></c:if>
     </td>
     <td>

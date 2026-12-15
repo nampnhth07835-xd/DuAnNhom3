@@ -31,24 +31,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * ==============================================================================
- * [VŨ - TỔNG HỢP 10 CHỨC NĂNG THỐNG KÊ & BÁO CÁO BI] Controller: /admin/analytics & /admin/reports
- * Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3)
- * Mẹo tìm nhanh trong IntelliJ: nhấn Ctrl + Shift + F, gõ "[VŨ - R274]" .. "[VŨ - R283]"
- * ------------------------------------------------------------------------------
- *  - [VŨ - R274] Thống kê lượt đặt bàn & Tỷ lệ trạng thái đơn (PENDING/CONFIRMED/COMPLETED/CANCELLED)
- *  - [VŨ - R275] Thống kê doanh thu chi tiết theo dịch vụ & Chi tiêu trung bình / cặp đôi
- *  - [VŨ - R276] Thống kê dịch vụ/chủ đề/combo ưa chuộng & Hiệu quả mã giảm giá (coupons)
- *  - [VŨ - R277] Thống kê mức độ hài lòng khách hàng 5 tiêu chí (booking_reviews)
- *  - [VŨ - R278] Xuất báo cáo thống kê (Excel 5-Sheet .xlsx / PDF .pdf / Bản in PDF / CSV)
- *  - [VŨ - R279] Tự động tổng hợp dữ liệu doanh thu & xu hướng hàng ngày (Job ngầm + nút đồng bộ)
- *  - [VŨ - R280] Tự động gửi báo cáo doanh thu định kỳ qua Email SMTP thật cho Quản lý (ADMIN)
- *  - [VŨ - R281] Thống kê & Xếp hạng Top 10 Combo & Món ăn bán chạy nhất
- *  - [VŨ - R282] Thống kê Top 10 món ăn lẻ gọi thêm (EXTRA_ITEM) phổ biến nhất
- *  - [VŨ - R283] So sánh tăng trưởng doanh thu & lượt đặt bàn theo kỳ Năm/Tháng (MoM %)
- * ==============================================================================
- */
 @WebServlet(name = "AdminAnalyticsServlet", urlPatterns = {"/admin/analytics", "/admin/reports"})
 public class AdminAnalyticsServlet extends HttpServlet {
 
@@ -77,7 +59,6 @@ public class AdminAnalyticsServlet extends HttpServlet {
         String channel = pickAllowed(req.getParameter("channel"), CHANNELS);
         String status = pickAllowed(req.getParameter("status"), STATUSES);
 
-        // [VŨ - R278] Endpoint xuất báo cáo thống kê (/admin/reports?format=xlsx|csv|pdf|print)
         // Cách hoạt động: đọc tham số format -> gọi AnalyticsService xuất thẳng ra OutputStream (hoặc forward bản in HTML).
         if ("/admin/reports".equals(req.getServletPath())) {
             String format = ValidationUtil.trimOrNull(req.getParameter("format"));
@@ -119,19 +100,14 @@ public class AdminAnalyticsServlet extends HttpServlet {
         req.setAttribute("mailConfig", AppConfig.getMailConfigSnapshot());
         req.setAttribute("scheduledJobs", ScheduledJobsManager.getJobStatuses());
         try {
-            // [VŨ - R275] Doanh thu chi tiết theo ngày (daily_restaurant_analytics)
             List<DailyRestaurantAnalytics> daily = analyticsService.getDailyAnalytics(restaurantId, fromDate, toDate, channel, status);
-            // [VŨ - R276] Xu hướng chủ đề & combo theo tháng (theme_combo_trend_analytics)
             List<ThemeComboTrendAnalytics> trends = analyticsService.getMonthlyTrends();
-            // [VŨ - R274] Thống kê số lượng & tỷ lệ trạng thái đơn đặt bàn
             List<Map<String, Object>> statusByRest = analyticsService.getBookingStatusByRestaurant(restaurantId, fromDate, toDate, channel, status);
-            // [VŨ - R283] So sánh tăng trưởng doanh thu & lượt đặt theo Năm/Tháng (tính % MoM)
             List<Map<String, Object>> periodGrowth = analyticsService.getPeriodGrowthComparison(restaurantId, channel, status);
 
             com.romanticdining.entity.Restaurant primaryRest = spaceService.getRestaurantById(restaurantId, null);
             req.setAttribute("primaryRestaurant", primaryRest);
             req.setAttribute("restaurants", List.of(primaryRest));
-            // [VŨ - R275] Các chỉ số KPI tổng quan thời gian thực (doanh thu đặt, thực thu, TB/cặp, tỷ lệ hủy, điểm sao)
             req.setAttribute("kpis", analyticsService.getLiveExecutiveKpis(restaurantId));
             // Thong ke theo ky (hom nay, hom qua, tuan, thang, nam...) + don hom nay (coc / chua thanh toan)
             List<Map<String, Object>> periodSummaries = analyticsService.getPeriodSummaries(restaurantId, fromDate, toDate, channel, status);
@@ -177,21 +153,16 @@ public class AdminAnalyticsServlet extends HttpServlet {
             req.setAttribute("dailyStats", daily);
             req.setAttribute("monthlyTrends", trends);
             req.setAttribute("statusByRestaurant", statusByRest);
-            // [VŨ - R276] Hiệu quả mã giảm giá (coupons) & tổng tiền giảm giá đã áp dụng
             req.setAttribute("promoStats", analyticsService.getPromotionEffectiveness());
-            // [VŨ - R277] Điểm hài lòng trung bình 5 tiêu chí (tổng thể, món ăn, phục vụ, trang trí, riêng tư)
             req.setAttribute("satisfactionByRestaurant", analyticsService.getSatisfactionByRestaurant(restaurantId));
             req.setAttribute("topThemes", analyticsService.getTopThemesLive(restaurantId, 10));
             req.setAttribute("topCombos", analyticsService.getTopCombosLive(restaurantId, 10));
-            // [VŨ - R281] Xếp hạng Top 10 Combo & Món bán chạy nhất
             req.setAttribute("topCombosAndItems", analyticsService.getTopCombosAndItemsByRestaurant(restaurantId, 10));
-            // [VŨ - R282] Xếp hạng Top 10 món lẻ gọi thêm (EXTRA_ITEM) phổ biến nhất
             req.setAttribute("topExtraItems", analyticsService.getTopExtraItems(restaurantId, 10));
             req.setAttribute("periodGrowth", periodGrowth);
-            // [VŨ - R280] Danh sách tài khoản quản trị (ADMIN) nhận email báo cáo định kỳ
             req.setAttribute("adminRecipients", analyticsService.getAdminEmailRecipients());
 
-            // 1. Daily Revenue Breakdown Chart JSON (R275) — chi ghi ngay dd/MM/yyyy, bo ten nha hang lap lai
+            // 1. Daily Revenue Breakdown Chart JSON — chi ghi ngay dd/MM/yyyy, bo ten nha hang lap lai
             List<DailyRestaurantAnalytics> dailyChrono = new ArrayList<>(daily);
             Collections.reverse(dailyChrono);
             java.time.format.DateTimeFormatter dmyFmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -206,7 +177,7 @@ public class AdminAnalyticsServlet extends HttpServlet {
                 dailyChart.add(m);
             }
 
-            // 2. Monthly Proposal & Anniversary Trend Chart JSON (R276)
+            // 2. Monthly Proposal & Anniversary Trend Chart JSON
             List<ThemeComboTrendAnalytics> trendChrono = new ArrayList<>(trends);
             Collections.reverse(trendChrono);
             List<Map<String, Object>> trendChart = new ArrayList<>();
@@ -218,7 +189,7 @@ public class AdminAnalyticsServlet extends HttpServlet {
                 trendChart.add(m);
             }
 
-            // 3. Period-over-Period Growth Chart JSON (aggregated by YYYY-MM across selected scope, R283)
+            // 3. Period-over-Period Growth Chart JSON (aggregated by YYYY-MM across selected scope)
             Map<String, BigDecimal> revByPeriod = new LinkedHashMap<>();
             Map<String, Integer> bookByPeriod = new LinkedHashMap<>();
             for (Map<String, Object> row : periodGrowth) {
@@ -262,7 +233,7 @@ public class AdminAnalyticsServlet extends HttpServlet {
         req.setAttribute("activeSidebar", "analytics");
         req.setAttribute("pageTitle", "Thống kê & báo cáo BI | L'Amour Ops");
         req.setAttribute("pageHeading", "Trung tâm thống kê kinh doanh, xu hướng & báo cáo tự động");
-        req.setAttribute("pageSubtitle", "Đủ 10 nghiệp vụ BI (R274–R283): Tỷ lệ đơn, doanh thu, khuyến mãi, hài lòng, top 10 combo/extra, tăng trưởng kỳ, job ngầm, email & xuất PDF/Excel");
+        req.setAttribute("pageSubtitle", "Tỷ lệ đơn, doanh thu, khuyến mãi, hài lòng, top 10 combo/extra, tăng trưởng kỳ, job ngầm, email & xuất PDF/Excel");
         req.getRequestDispatcher("/WEB-INF/views/admin/analytics.jsp").forward(req, resp);
     }
 
@@ -384,11 +355,9 @@ public class AdminAnalyticsServlet extends HttpServlet {
         User actor = SessionKeys.getAdminUser(req);
         String action = req.getParameter("action");
 
-        // [VŨ - R279] Chạy đồng bộ dữ liệu thống kê thực tế từ bookings -> daily_restaurant_analytics & theme_combo_trend_analytics
         if ("sync".equals(action)) {
             int synced = ScheduledJobsManager.runAnalyticsSyncJob(actor.getUserId());
-            FlashMessageUtil.setSuccess(req, "Đã chạy Job tổng hợp dữ liệu thực tế (R279): " + synced + " bản ghi ngày đã được đồng bộ.");
-        // [VŨ - R280] Lưu cấu hình máy chủ SMTP thật (Gmail STARTTLS/SSL) & gửi thử Email HTML báo cáo doanh thu
+            FlashMessageUtil.setSuccess(req, "Đã chạy Job tổng hợp dữ liệu thực tế: " + synced + " bản ghi ngày đã được đồng bộ.");
         } else if ("saveSmtpConfig".equals(action)) {
             try {
                 String host = ValidationUtil.trimOrNull(req.getParameter("smtpHost"));
@@ -426,16 +395,14 @@ public class AdminAnalyticsServlet extends HttpServlet {
                 LOGGER.error("Failed saving/testing SMTP configuration", ex);
                 FlashMessageUtil.setError(req, "Lỗi lưu cấu hình SMTP: " + ex.getMessage());
             }
-        // [VŨ - R280] Kích hoạt gửi ngay Email báo cáo doanh thu định kỳ tới ADMIN / email nhận cố định
         } else if ("sendEmailReport".equals(action)) {
             ScheduledReportEmailService.DispatchResult res =
                     ScheduledJobsManager.runPeriodicEmailReportJob(actor.getUserId(), "MANUAL_ADMIN");
             if (res.success()) {
-                FlashMessageUtil.setSuccess(req, "Job gửi Email báo cáo (R280): " + res.summaryNote());
+                FlashMessageUtil.setSuccess(req, "Job gửi Email báo cáo: " + res.summaryNote());
             } else {
-                FlashMessageUtil.setError(req, "Job gửi Email báo cáo (R280): " + res.summaryNote());
+                FlashMessageUtil.setError(req, "Job gửi Email báo cáo: " + res.summaryNote());
             }
-        // [VŨ - R208, R279, R280] Chạy đồng thời cả 3 Job ngầm của hệ thống để kiểm thử nhanh
         } else if ("runAllJobs".equals(action)) {
             int synced = ScheduledJobsManager.runAnalyticsSyncJob(actor.getUserId());
             MenuComboService.ComboMaintenanceSummary comboRes = ScheduledJobsManager.runComboMaintenanceJob(actor.getUserId());

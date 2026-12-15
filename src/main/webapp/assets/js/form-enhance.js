@@ -246,6 +246,12 @@
         wrap.appendChild(makeStepButton(el, 1));
         el._feStep = wrap;
         el.classList.add('fe-step-input');
+        // Mot so trinh duyet (Firefox) van cho go chu vao o so -> chi nhan chu so (va dau - khi min am)
+        el.addEventListener('beforeinput', function (e) {
+            var d = e.data != null ? e.data : (e.dataTransfer ? e.dataTransfer.getData('text') : '');
+            var neg = Number(el.getAttribute('min')) < 0;
+            if (d && (/[^0-9-]/.test(d) || (!neg && d.indexOf('-') >= 0))) e.preventDefault();
+        });
         el.addEventListener('input', function () { syncStepButtons(el); });
         el.addEventListener('change', function () { syncStepButtons(el); });
         // Nhap tay vuot gioi han -> keo ve trong khoang khi roi o

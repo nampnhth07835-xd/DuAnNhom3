@@ -17,19 +17,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * ==============================================================================
- * [VŨ - R208, R279, R280] Bộ lập lịch chạy Job ngầm tự động (ScheduledExecutorService)
- * Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3)
- * Cách hoạt động:
- *   - Được khởi chạy tự động khi Tomcat start tại AppContextListener.contextInitialized()
- *     và dừng sạch khi tắt server tại contextDestroyed().
- *   - Chạy 3 tiến trình nền (daemon thread) định kỳ:
- *     1. [VŨ - R279] Mỗi 6 giờ: tự động MERGE dữ liệu bookings -> daily_restaurant_analytics & theme_combo_trend_analytics.
- *     2. [VŨ - R208] Mỗi 1 giờ: tự động gỡ khuyến mãi Combo quá hạn & quét các Combo có món đang tạm ngưng.
- *     3. [VŨ - R280] Mỗi 24 giờ: tự động tổng hợp báo cáo HTML doanh thu & gửi Email SMTP cho Quản trị viên (ADMIN).
- * ==============================================================================
- */
 public final class ScheduledJobsManager {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ScheduledJobsManager.class);
@@ -62,13 +49,13 @@ public final class ScheduledJobsManager {
             return t;
         });
 
-        // 1. R279: Daily analytics & trends sync (initial delay 30s, then every 6 hours)
+        // 1. Daily analytics & trends sync (initial delay 30s, then every 6 hours)
         executor.scheduleAtFixedRate(() -> runAnalyticsSyncJob(null), 30, 6 * 3600, TimeUnit.SECONDS);
 
-        // 2. R208: Combo promo expiry & affected stock scan (initial delay 45s, then every 1 hour)
+        // 2. Combo promo expiry & affected stock scan (initial delay 45s, then every 1 hour)
         executor.scheduleAtFixedRate(() -> runComboMaintenanceJob(null), 45, 3600, TimeUnit.SECONDS);
 
-        // 3. R280: Periodic email revenue report to ADMIN (initial delay 90s, then every 24 hours) - chay tren emailExecutor
+        // 3. Periodic email revenue report to ADMIN (initial delay 90s, then every 24 hours) - chay tren emailExecutor
         emailExecutor.scheduleAtFixedRate(() -> runPeriodicEmailReportJob(null, "SCHEDULED_AUTO"), 90, 24 * 3600, TimeUnit.SECONDS);
 
         // 4. Tu huy don qua han chuyen khoan tien coc (10 phut) va tra ban ve trang thai trong (moi 30 giay)

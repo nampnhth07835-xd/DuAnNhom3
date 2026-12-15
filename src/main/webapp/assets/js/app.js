@@ -83,7 +83,10 @@ const App = (() => {
         try { payload = await resp.json(); } catch (e) { payload = { success: false, message: 'Phản hồi từ máy chủ không hợp lệ.' }; }
         if (resp.status === 401) {
             toast(payload.message || 'Phiên đăng nhập đã hết hạn.', 'warning');
-            setTimeout(() => { window.location.href = url('/auth/login'); }, 900);
+            // Dang nhap lai xong quay ve dung trang dang thao tac (khong ve trang chu)
+            const back = location.pathname.substring(contextPath.length) + location.search;
+            const login = back.startsWith('/admin') ? '/admin/login' : (back.startsWith('/staff') ? '/admin/login?portal=staff' : '/auth/login');
+            setTimeout(() => { window.location.href = url(login + (login.indexOf('?') >= 0 ? '&' : '?') + 'returnUrl=' + encodeURIComponent(back)); }, 900);
             throw new Error(payload.message || 'Unauthorized');
         }
         if (resp.status === 403) {

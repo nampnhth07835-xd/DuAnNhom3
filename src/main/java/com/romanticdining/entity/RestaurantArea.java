@@ -65,8 +65,8 @@ public class RestaurantArea implements Serializable {
     public String getPrivacyLabel() {
         if (privacyLevel == null) return "Tiêu chuẩn";
         return switch (privacyLevel.toUpperCase()) {
-            case "EXCLUSIVE_PRIVATE" -> "Phòng riêng tuyệt đối";
-            case "HIGH" -> "Riêng tư cao";
+            case "EXCLUSIVE_PRIVATE" -> "Phòng riêng";
+            case "HIGH" -> "Góc riêng tư";
             default -> "Tiêu chuẩn";
         };
     }

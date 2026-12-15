@@ -37,17 +37,11 @@
         { key: 'PENDING', label: 'Chờ cọc' },
         { key: 'CLEANING', label: 'Đang dọn' }
     ];
-    var SIZE_FILTERS = [
-        { key: 'ALL', label: 'Mọi cỡ bàn' },
-        { key: '2', label: 'Bàn 2' },
-        { key: '4', label: 'Bàn 4' },
-        { key: '6', label: 'Bàn 6' }
-    ];
     var PRIVACY_FILTERS = [
         { key: 'ALL', label: 'Mọi riêng tư' },
-        { key: 'EXCLUSIVE_PRIVATE', label: 'Phòng riêng' },
-        { key: 'HIGH', label: 'Riêng tư cao' },
-        { key: 'STANDARD', label: 'Tiêu chuẩn' }
+        { key: 'STANDARD', label: 'Tiêu chuẩn' },
+        { key: 'HIGH', label: 'Góc riêng tư' },
+        { key: 'EXCLUSIVE_PRIVATE', label: 'Phòng riêng' }
     ];
     var FONT_SCALES = [[0.85, 'Chữ nhỏ'], [1, 'Chữ vừa'], [1.15, 'Chữ lớn'], [1.3, 'Chữ rất lớn'], [1.5, 'Chữ cực lớn']];
 
@@ -76,7 +70,14 @@
         return (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + (m % 60);
     }
     function floorOf(item) { return parseInt(item.floorNumber || 1, 10) || 1; }
-    function sizeKey(cap) { cap = Number(cap || 0); return cap <= 2 ? '2' : (cap <= 4 ? '4' : '6'); }
+    function sizeKey(cap) { return String(Number(cap || 0)); }
+    /* Loc co ban theo dung suc chua cac ban dang co (VD 2, 4, 6, 7) */
+    function sizeFilters(tables, allLabel, unit) {
+        var caps = {};
+        (tables || []).forEach(function (t) { var c = Number(t.capacity || 0); if (c > 0) caps[c] = true; });
+        return [{ key: 'ALL', label: allLabel }].concat(Object.keys(caps).map(Number).sort(function (a, b) { return a - b; })
+            .map(function (c) { return { key: String(c), label: unit === 'chỗ' ? c + ' chỗ' : 'Bàn ' + c }; }));
+    }
     function imgUrl(ctx, url) {
         if (!url) return '';
         if (/^(https?:)?\/\//.test(url) || url.indexOf('data:') === 0) return url;
@@ -263,7 +264,7 @@
                 var r1 = h('div', 'lfm-filter-row', 'Trạng thái bàn');
                 r1.appendChild(makeSelect(STATUS_FILTERS, state.status, function (v) { state.status = v; syncFilterBadge(); draw(); }, 'fa-solid fa-filter', 'Lọc trạng thái'));
                 var r2 = h('div', 'lfm-filter-row', 'Loại bàn');
-                r2.appendChild(makeSelect(SIZE_FILTERS, state.size, function (v) { state.size = v; syncFilterBadge(); draw(); }, 'fa-solid fa-chair', 'Lọc loại bàn'));
+                r2.appendChild(makeSelect(sizeFilters(data.tables, 'Mọi cỡ bàn'), state.size, function (v) { state.size = v; syncFilterBadge(); draw(); }, 'fa-solid fa-chair', 'Lọc loại bàn'));
                 var r2b = h('div', 'lfm-filter-row', 'Độ riêng tư');
                 r2b.appendChild(makeSelect(PRIVACY_FILTERS, state.privacy, function (v) { state.privacy = v; syncFilterBadge(); draw(); }, 'fa-solid fa-door-closed', 'Lọc độ riêng tư'));
                 var r3 = h('div', 'lfm-filter-row', 'Cỡ chữ hiển thị');
@@ -415,7 +416,7 @@
         function privacyText(a) {
             if (a.privacyLabel) return a.privacyLabel;
             var p = String(a.privacyLevel || '').toUpperCase();
-            return p === 'EXCLUSIVE_PRIVATE' ? 'Phòng riêng' : (p === 'HIGH' ? 'Riêng tư cao' : 'Tiêu chuẩn');
+            return p === 'EXCLUSIVE_PRIVATE' ? 'Phòng riêng' : (p === 'HIGH' ? 'Góc riêng tư' : 'Tiêu chuẩn');
         }
 
         function drawAreaBar() {
@@ -488,14 +489,25 @@
             chipBar.innerHTML = '';
             if (staff) { chipBar.style.display = 'none'; return; }
             chipBar.style.display = '';
+            // Luon hien du 3 muc chuan; muc chua co ban tren tang nay thi mo di, khong bam duoc
+            var levels = {};
+            (data.tables || []).forEach(function (t) {
+                if (floorOf(t) === state.floor) levels[String(t.privacyLevel || 'STANDARD').toUpperCase()] = true;
+            });
+            if (state.privacy !== 'ALL' && !levels[state.privacy]) state.privacy = 'ALL';
+            var privOpts = PRIVACY_FILTERS;
             var privRow = h('div', 'lfm-gfeats');
             privRow.appendChild(h('span', 'lfm-gfilter-label', 'Độ riêng tư'));
             var privSeg = h('div', 'lfm-seg');
             privSeg.setAttribute('role', 'group');
             privSeg.setAttribute('aria-label', 'Mức độ riêng tư (chọn 1)');
-            PRIVACY_FILTERS.forEach(function (pf) {
+            privOpts.forEach(function (pf) {
                 var b = h('button', 'lfm-seg-btn' + (state.privacy === pf.key ? ' is-on' : ''), pf.label);
                 b.type = 'button';
+                if (pf.key !== 'ALL' && !levels[pf.key]) {
+                    b.disabled = true;
+                    b.title = 'Tầng này chưa có khu ' + pf.label.toLowerCase();
+                }
                 b.setAttribute('aria-pressed', state.privacy === pf.key ? 'true' : 'false');
                 b.addEventListener('click', function () {
                     state.privacy = pf.key;
@@ -528,11 +540,11 @@
             var seg = h('div', 'lfm-seg');
             seg.setAttribute('role', 'group');
             seg.setAttribute('aria-label', 'Cỡ bàn');
-            [['ALL', 'Mọi cỡ'], ['2', '2 chỗ'], ['4', '4 chỗ'], ['6', '6 chỗ']].forEach(function (s) {
-                var b = h('button', 'lfm-seg-btn' + (state.size === s[0] ? ' is-on' : ''), s[1]);
+            sizeFilters(data.tables, 'Mọi cỡ', 'chỗ').forEach(function (s) {
+                var b = h('button', 'lfm-seg-btn' + (state.size === s.key ? ' is-on' : ''), s.label);
                 b.type = 'button';
-                b.setAttribute('aria-pressed', state.size === s[0] ? 'true' : 'false');
-                b.addEventListener('click', function () { state.size = s[0]; draw(); });
+                b.setAttribute('aria-pressed', state.size === s.key ? 'true' : 'false');
+                b.addEventListener('click', function () { state.size = s.key; draw(); });
                 seg.appendChild(b);
             });
             chipBar.appendChild(seg);
@@ -1015,6 +1027,13 @@
                 img.alt = 'Bàn ' + t.tableNumber;
                 img.loading = 'lazy';
                 img.onerror = function () { img.remove(); seatBlock(); };
+                // Bam anh -> xem anh lon (khong chon ban); bam phan con lai cua the van chon ban
+                img.setAttribute('data-zoom', '');
+                img.addEventListener('click', function (e) {
+                    if (!window.ImageLightbox) return;
+                    e.stopPropagation();
+                    window.ImageLightbox.open(img);
+                });
                 thumb.appendChild(img);
                 thumb.appendChild(h('span', 'lfm-gthumb-cap', t.capacity + ' chỗ'));
             } else {

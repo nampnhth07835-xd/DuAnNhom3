@@ -18,19 +18,6 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.zip.Deflater;
 
-/**
- * ==============================================================================
- * [VŨ - R212 & R278] Bộ xuất file PDF nhị phân (.pdf) thuần Java 17 (không cần thư viện ngoài)
- * Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3)
- * Cách hoạt động:
- *   - Tự sinh cấu trúc chuẩn PDF 1.4 khổ A4 ngang (842x595pt), gồm Banner tiêu đề, khối KPI tóm tắt,
- *     bảng dữ liệu tự phân trang nhiều trang, đánh số trang và bảng xref byte-offset chuẩn.
- *   - Dùng chung cho R212 (Xuất bảng giá Thực đơn & Combo) và R278 (Xuất báo cáo thống kê BI).
- *   - Chữ tiếng Việt CÓ DẤU: nhúng font TrueType Unicode (mặc định DroidSans trong resources/fonts,
- *     đổi bằng app.pdf.font / app.pdf.fontBold) dạng Type0 / Identity-H. Không nạp được font thì
- *     quay về Helvetica và bỏ dấu như trước để vẫn xuất được file.
- * ==============================================================================
- */
 public final class SimplePdfExporter {
 
     private static final float PAGE_WIDTH = 842f;

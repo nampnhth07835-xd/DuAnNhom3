@@ -1,6 +1,10 @@
 <%@ page pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <c:set var="currentUser" value="${not empty requestScope.currentUser ? requestScope.currentUser : sessionScope.customerUser}"/>
+<%-- Link dang nhap mang theo trang dang xem de dang nhap xong quay lai dung trang --%>
+<c:set var="hdrUri" value="${requestScope['jakarta.servlet.forward.request_uri']}"/>
+<c:set var="hdrBack" value="${empty hdrUri ? '' : hdrUri.substring(ctx.length())}${empty requestScope['jakarta.servlet.forward.query_string'] ? '' : '?'.concat(requestScope['jakarta.servlet.forward.query_string'])}"/>
+<c:url var="hdrLoginUrl" value="/auth/login"><c:if test="${not empty hdrUri and not hdrBack.startsWith('/auth') and hdrBack != '/' and not hdrBack.startsWith('/home')}"><c:param name="returnUrl" value="${hdrBack}"/></c:if></c:url>
 
 <header class="site-header">
     <div class="container header-inner">
@@ -103,7 +107,7 @@
                     </div>
                 </c:when>
                 <c:otherwise>
-                    <a href="${ctx}/auth/login" class="nav-link hide-mobile">Đăng nhập</a>
+                    <a href="${hdrLoginUrl}" class="nav-link hide-mobile">Đăng nhập</a>
                     <a href="${ctx}/auth/register" class="nav-link hide-mobile">Đăng ký</a>
                 </c:otherwise>
             </c:choose>
@@ -131,7 +135,7 @@
         <a href="${ctx}/booking/create" class="btn btn-primary w-full"><i class="fa-regular fa-calendar-check"></i> Đặt bàn hẹn hò ngay</a>
         <c:if test="${empty currentUser}">
             <div class="mobile-auth">
-                <a href="${ctx}/auth/login" class="btn btn-outline">Đăng nhập</a>
+                <a href="${hdrLoginUrl}" class="btn btn-outline">Đăng nhập</a>
                 <a href="${ctx}/auth/register" class="btn btn-ghost">Đăng ký</a>
             </div>
         </c:if>

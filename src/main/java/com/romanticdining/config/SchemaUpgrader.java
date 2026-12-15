@@ -18,6 +18,7 @@ public final class SchemaUpgrader {
     private static final String[] STATEMENTS = {
             // Xoa mem khung gio da tung co don (giu lich su don cu, an khoi danh sach chon gio)
             "IF COL_LENGTH('dbo.time_slots', 'is_deleted') IS NULL ALTER TABLE dbo.[time_slots] ADD [is_deleted] BIT NOT NULL CONSTRAINT [DF_time_slots_is_deleted] DEFAULT 0",
+            "IF COL_LENGTH('dbo.couple_combos', 'is_deleted') IS NULL ALTER TABLE dbo.[couple_combos] ADD [is_deleted] BIT NOT NULL CONSTRAINT [DF_couple_combos_is_deleted] DEFAULT 0",
             // Lich dong / mo tung khung gio theo ngay (Admin > Khung gio > lich phuc vu). Thieu bang nay thi luu lich bi loi.
             """
             IF OBJECT_ID('dbo.slot_date_schedules', 'U') IS NULL

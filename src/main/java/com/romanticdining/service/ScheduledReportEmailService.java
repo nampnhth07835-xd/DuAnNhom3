@@ -35,19 +35,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/**
- * ==============================================================================
- * [VŨ - R280] Dịch vụ tự động gửi Báo cáo Doanh thu định kỳ qua Email SMTP thật cho Quản lý (ADMIN)
- * Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3)
- * Cách hoạt động:
- *   1. Truy vấn danh sách ADMIN (users + user_roles + roles WHERE role_code='ADMIN' AND status='ACTIVE')
- *      hoặc dùng mail.override.recipient / testEmail nếu Admin chỉ định.
- *   2. Tổng hợp KPI, doanh thu 30 ngày gần nhất, Top Combo & Top Extra Items thành Email HTML tiếng Việt chuẩn UTF-8.
- *   3. Kết nối SMTP thật bằng SSLSocketFactory thuần Java 17 (hỗ trợ STARTTLS 587, SSL 465, PLAIN 25/1025),
- *      xác thực AUTH LOGIN với Gmail App Password và ghi nhận nhật ký gửi vào DISPATCH_HISTORY + staff_audit_logs.
- *   (Ghi chú: hàm sendOtpEmail() bên dưới là của đồng đội huynam tái sử dụng kết nối SMTP để gửi mã OTP.)
- * ==============================================================================
- */
 public class ScheduledReportEmailService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ScheduledReportEmailService.class);
@@ -656,7 +643,7 @@ public class ScheduledReportEmailService {
 
         // Header
         sb.append("<div style=\"background:#7B1E3B;color:#FFFFFF;padding:24px 28px;\">");
-        sb.append("<div style=\"font-size:12px;letter-spacing:1.2px;color:#F3D9B1;text-transform:uppercase;\">L'AMOUR DINING · AUTOMATED BI DIGEST (R280)</div>");
+        sb.append("<div style=\"font-size:12px;letter-spacing:1.2px;color:#F3D9B1;text-transform:uppercase;\">L'AMOUR DINING · AUTOMATED BI DIGEST</div>");
         sb.append("<h1 style=\"margin:6px 0 4px 0;font-size:22px;\">Báo cáo Doanh thu &amp; Xu hướng Định kỳ</h1>");
         sb.append("<div style=\"font-size:13px;color:#F8E7EC;\">Ngày tổng hợp: ").append(escHtml(dateLabel))
                 .append(" · Nguồn kích hoạt: ").append(escHtml(triggerSource)).append("</div>");
@@ -724,7 +711,7 @@ public class ScheduledReportEmailService {
         }
 
         sb.append("<div style=\"margin-top:24px;padding-top:14px;border-top:1px solid #EFE5E8;font-size:12px;color:#7B6C71;\">");
-        sb.append("Email được gửi tự động từ hệ thống <strong>L'Amour Dining Management Portal</strong> (Job R280).<br>");
+        sb.append("Email được gửi tự động từ hệ thống <strong>L'Amour Dining Management Portal</strong>.<br>");
         sb.append("Thời điểm gửi: ").append(LocalDateTime.now().format(TS_FMT));
         sb.append("</div></div></div></body></html>");
         return sb.toString();

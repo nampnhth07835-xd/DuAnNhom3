@@ -61,7 +61,9 @@ public class AuthFilter implements Filter {
                 JsonResponseUtil.sendError(resp, HttpServletResponse.SC_UNAUTHORIZED, kickedMessage);
             } else {
                 FlashMessageUtil.setWarning(req, kickedMessage);
-                resp.sendRedirect(req.getContextPath() + loginPath);
+                String back = "GET".equalsIgnoreCase(req.getMethod()) ? path + (req.getQueryString() != null ? "?" + req.getQueryString() : "") : null;
+                resp.sendRedirect(req.getContextPath() + loginPath + (back == null ? ""
+                        : (loginPath.contains("?") ? "&" : "?") + "returnUrl=" + URLEncoder.encode(back, StandardCharsets.UTF_8)));
             }
             return;
         }

@@ -1171,6 +1171,7 @@ public class AdminBookingServlet extends BaseAdminServlet {
                     req.setAttribute("voucherTargetId", voucherTargetBooking.getBookingId());
                     req.setAttribute("voucherTargetBill", voucherTargetBill);
                     req.setAttribute("coupons", paymentCouponService.getCouponsForCheckout(voucherTargetBooking, voucherTargetBill));
+                    req.setAttribute("couponGuest", paymentCouponService.isGuestBooking(voucherTargetBooking));
                     req.setAttribute("appliedCouponCode", groupAppliedCode);
                 }
                 req.setAttribute("booking", bookingService.getBookingDetail(id, null).booking());
@@ -1199,6 +1200,7 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 // khong co nhom ban -> chi thanh toan rieng
             }
             req.setAttribute("coupons", paymentCouponService.getCouponsForCheckout(bundle.booking(), bundle.bill()));
+            req.setAttribute("couponGuest", paymentCouponService.isGuestBooking(bundle.booking()));
             req.setAttribute("appliedCouponCode", paymentCouponService.getAppliedCouponCode(id));
             req.setAttribute("pendingChecklist", bookingDAO.countIncompleteChecklist(id, false));
             req.setAttribute("unservedCount", "ARRIVED".equalsIgnoreCase(bundle.booking().getBookingStatus())
@@ -1450,6 +1452,17 @@ public class AdminBookingServlet extends BaseAdminServlet {
     }
 
     /** Tra cuu tai khoan khach da dang ky theo email / SDT (Quan ly dat ho). */
+    /** "1,2,3" -> [1, 2, 3]; bo gia tri khong phai so, toi da 200 id. */
+    private static java.util.List<Integer> idList(String raw) {
+        java.util.List<Integer> out = new java.util.ArrayList<>();
+        if (raw == null) return out;
+        for (String p : raw.split(",")) {
+            if (out.size() >= 200) break;
+            if (p.trim().matches("\\d{1,9}")) out.add(Integer.parseInt(p.trim()));
+        }
+        return out;
+    }
+
     private void lookupCustomer(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         String q = getStr(req, "q");
         try {
@@ -1457,6 +1470,33 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 java.util.List<java.util.Map<String, Object>> list = q == null || q.trim().length() < 2
                         ? java.util.List.of() : new com.romanticdining.dao.UserDAO().suggestCustomers(q, 8);
                 com.romanticdining.util.JsonResponseUtil.sendSuccess(resp, "OK", list);
+                return;
+            }
+            if ("1".equals(req.getParameter("cards"))) {
+                // Avatar khach trong cac danh sach quan tri (customer-card.js): u = userId, b = bookingId
+                com.romanticdining.util.JsonResponseUtil.sendSuccess(resp, "OK",
+                        new com.romanticdining.dao.UserDAO().findCustomerCards(idList(req.getParameter("u")), idList(req.getParameter("b"))));
+                return;
+            }
+            if ("1".equals(req.getParameter("card"))) {
+                Integer uid = getIntOrNull(req, "id");
+                java.util.Map<String, Object> card = uid == null ? null : new com.romanticdining.dao.UserDAO().findCustomerCardDetail(uid);
+                if (card == null) {
+                    com.romanticdining.util.JsonResponseUtil.sendError(resp, HttpServletResponse.SC_NOT_FOUND, "Khách này không có tài khoản web.");
+                    return;
+                }
+                java.util.List<java.util.Map<String, Object>> vouchers = new java.util.ArrayList<>();
+                for (com.romanticdining.entity.Coupon c : paymentCouponService.getCouponsForCustomer(uid)) {
+                    if (!"active".equals(c.getStatusKey()) || c.getUserRemainingUses() <= 0) continue;
+                    java.util.Map<String, Object> v = new java.util.LinkedHashMap<>();
+                    v.put("code", c.getCode());
+                    v.put("label", c.getDiscountLabel());
+                    v.put("endDate", c.getEndDateText());
+                    vouchers.add(v);
+                }
+                card.put("vouchers", vouchers);
+                card.put("detailUrl", req.getServletPath().startsWith("/admin") ? req.getContextPath() + "/admin/customers/detail?id=" + uid : null);
+                com.romanticdining.util.JsonResponseUtil.sendSuccess(resp, "OK", card);
                 return;
             }
             if ("1".equals(req.getParameter("check"))) {
@@ -1476,6 +1516,8 @@ public class AdminBookingServlet extends BaseAdminServlet {
                     data.put("fullName", reg.getFullName());
                     data.put("email", reg.getEmail());
                     data.put("phone", reg.getPhoneNumber());
+                    data.put("voucherCount", paymentCouponService.getCouponsForCustomer(reg.getUserId()).stream()
+                            .filter(c -> "active".equals(c.getStatusKey()) && c.getUserRemainingUses() > 0).count());
                 }
                 data.put("openBooking", any != null ? bookingDAO.findOpenBookingSummary(any.getUserId()) : null);
                 com.romanticdining.util.JsonResponseUtil.sendSuccess(resp, "OK", data);

@@ -33,8 +33,8 @@ public class CakeGiftDAO extends BaseDAO {
             params.add(category.trim());
         }
         if (size != null && !size.isBlank()) {
-            sql.append(" AND [size] = ? ");
-            params.add(size.trim());
+            sql.append(" AND [size] LIKE ? "); // mau co the co nhieu co "16cm, 18cm"
+            params.add("%" + size.trim() + "%");
         }
         if (flavor != null && !flavor.isBlank()) {
             sql.append(" AND [flavor] LIKE ? ");
@@ -257,7 +257,7 @@ public class CakeGiftDAO extends BaseDAO {
                 row.put("cakeOrderId", rs.getInt("cake_order_id"));
                 row.put("cakeName", rs.getNString("cake_name"));
                 row.put("flavor", rs.getNString("flavor"));
-                row.put("size", rs.getNString("size"));
+                row.put("size", com.romanticdining.service.CakeGiftOptions.effectiveSize(rs.getNString("custom_size"), rs.getNString("size")));
                 row.put("customWrittenText", rs.getNString("custom_written_text"));
                 row.put("candleType", rs.getNString("candle_type"));
                 row.put("surpriseServingTime", getLocalTime(rs, "surprise_serving_time"));

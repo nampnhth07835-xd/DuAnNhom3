@@ -89,6 +89,11 @@ public class User implements Serializable {
         if (hasRole(RoleConstants.STAFF)) return "Nhân viên";
         return getPrimaryRoleName();
     }
+    /** Ho so khach vang lai tao tu dong khi dat tai quay (khong co tai khoan web that). */
+    public boolean isGuestPlaceholder() {
+        return email != null && email.endsWith("@guest.lamour.local");
+    }
+
     public String getInitials() {
         if (fullName == null || fullName.isBlank()) return "U";
         String[] parts = fullName.trim().split("\\s+");

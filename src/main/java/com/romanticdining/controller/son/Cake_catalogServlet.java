@@ -3,6 +3,7 @@ package com.romanticdining.controller.son;
 import com.romanticdining.controller.BaseAdminServlet;
 import com.romanticdining.entity.cakes_gift.Cake_catalog;
 import com.romanticdining.repository.Cake_catalogRepository;
+import com.romanticdining.service.CakeGiftOptions;
 import com.romanticdining.util.FlashMessageUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
@@ -101,7 +102,8 @@ public class Cake_catalogServlet extends BaseAdminServlet {
             return;
         }
         request.setAttribute("cake_cata", cake);
-        request.setAttribute("categories", cakeCataRepo.distinctValues("category"));
+        request.setAttribute("pickedSizes", CakeGiftOptions.cakeSizes(cake.getSize()));
+        setFormOptions(request);
         forwardAdminView(request, response, "/WEB-INF/views/son/Update_CakeCataLog.jsp", "cakes",
                 "Cập nhật mẫu bánh | L'Amour Ops",
                 "Cập nhật mẫu bánh kem",
@@ -113,6 +115,7 @@ public class Cake_catalogServlet extends BaseAdminServlet {
             request.setAttribute("categories", cakeCataRepo.distinctValues("category"));
             request.setAttribute("flavors", cakeCataRepo.distinctValues("flavor"));
             request.setAttribute("sizes", cakeCataRepo.distinctValues("size"));
+            setFormOptions(request);
         } catch (RuntimeException ex) {
             LOGGER.warn("Khong tai duoc gia tri bo loc banh", ex);
         }
@@ -157,11 +160,22 @@ public class Cake_catalogServlet extends BaseAdminServlet {
         redirectTo(request, response, back);
     }
 
+    /** Lua chon cho form them / sua: danh muc chuan + danh muc da co, cac co banh trong bang phu thu. */
+    private void setFormOptions(HttpServletRequest request) {
+        java.util.Set<String> cats = new java.util.LinkedHashSet<>(List.of("ANNIVERSARY", "VALENTINE", "BIRTHDAY", "CUSTOM"));
+        cats.addAll(cakeCataRepo.distinctValues("category"));
+        request.setAttribute("cakeCategories", cats);
+        request.setAttribute("cakeSizeKeys", CakeGiftOptions.CAKE_SIZE_FEE.keySet());
+        request.setAttribute("cakeSizeLabels", CakeGiftOptions.CAKE_SIZE_LABEL);
+    }
+
     private Cake_catalog readForm(HttpServletRequest request, Cake_catalog c) throws IOException, ServletException {
         c.setCakeName(getStr(request, "cakeName"));
         c.setCategory(getStr(request, "category"));
         c.setFlavor(getStr(request, "flavor"));
-        c.setSize(getStr(request, "size"));
+        // Nhieu co tick chon, luu "16cm, 18cm" theo thu tu bang phu thu (co dau = co tinh gia co ban)
+        List<String> picked = request.getParameterValues("size") != null ? List.of(request.getParameterValues("size")) : List.of();
+        c.setSize(String.join(", ", CakeGiftOptions.CAKE_SIZE_FEE.keySet().stream().filter(picked::contains).toList()));
         c.setBasePrice(getDecimal(request, "basePrice"));
         c.setImageUrl(uploadImage(request, "imageFile", "cakes", "imageUrl"));
         return c;

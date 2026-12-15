@@ -34,15 +34,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * ==============================================================================
- * [VŨ - TẦNG SERVICE THỰC ĐƠN & COMBO] Xử lý nghiệp vụ cho 22 chức năng (R207–R215, R217–R229)
- * Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3)
- * Vai trò: Kiểm tra dữ liệu đầu vào (validate), quét chéo dị ứng, gợi ý Combo thông minh,
- *          đặt lại thực đơn an toàn (bỏ qua món tạm ngưng), gọi DAO lưu Transaction,
- *          và xuất/nhập file Excel (Apache POI) / PDF (SimplePdfExporter).
- * ==============================================================================
- */
 public class MenuComboService {
 
     private static final Set<String> VALID_PREP_STATUS = Set.of("PENDING", "PREPARING", "COMPLETED");
@@ -54,7 +45,7 @@ public class MenuComboService {
     private final MenuComboDAO dao = new MenuComboDAO();
     private final PartnerPreferenceDAO preferenceDAO = new PartnerPreferenceDAO();
 
-    // ---------- Customer Menu, Combos & Allergen Detection (R217, R218, R225, R228, R229) ----------
+    // ---------- Customer Menu, Combos & Allergen Detection ----------
 
     public List<MenuItem> findCustomerMenuItems(Integer restaurantId, String keyword, String category,
                                                 Boolean vegetarianOnly, BigDecimal maxPrice, String sortBy,
@@ -62,7 +53,6 @@ public class MenuComboService {
         return findCustomerMenuItems(restaurantId, keyword, category, vegetarianOnly, null, maxPrice, sortBy, currentUserId, null);
     }
 
-    // [VŨ - R218, R225, R228] Lấy danh sách món lẻ AVAILABLE cho khách, lọc giá/chay/nhóm
     // và tự động so khớp allergen_ingredients với dị ứng trong hồ sơ người thương + ô nhập trực tiếp.
     public List<MenuItem> findCustomerMenuItems(Integer restaurantId, String keyword, String category,
                                                 Boolean vegetarianOnly, BigDecimal minPrice, BigDecimal maxPrice,
@@ -88,7 +78,6 @@ public class MenuComboService {
         return findCustomerCombos(restaurantId, keyword, comboType, occasionTag, null, null, null, maxPrice, sortBy, currentUserId, null);
     }
 
-    // [VŨ - R217, R225, R228] Lấy danh sách Combo ACTIVE cho khách, kèm chi tiết từng món và gắn cờ allergenWarning nếu trùng dị ứng.
     public List<CoupleCombo> findCustomerCombos(Integer restaurantId, String keyword, String comboType,
                                                 String occasionTag, String cuisineType, Integer minItemsCount,
                                                 BigDecimal minPrice, BigDecimal maxPrice, String sortBy,
@@ -110,11 +99,6 @@ public class MenuComboService {
         return combos;
     }
 
-    /**
-     * [VŨ - R229] Gợi ý Combo tự động theo sở thích ẩm thực, dị ứng & ngân sách cặp đôi.
-     * Cách hoạt động: đọc partner_preferences (favorite_cuisine, allergies) -> loại bỏ mọi Combo có chất dị ứng
-     * hoặc có món tạm ngưng -> ưu tiên xếp lên đầu các Combo hợp gu ẩm thực + trong ngân sách (budget) -> gắn nhãn lý do gợi ý.
-     */
     public List<CoupleCombo> getRecommendedCombos(int userId) throws SQLException {
         return getRecommendedCombos(userId, null, null);
     }
@@ -163,7 +147,6 @@ public class MenuComboService {
         return extractUserAllergyTokens(userId);
     }
 
-    // [VŨ - R219, R220, R221, R222] Áp dụng Combo, danh sách món đổi (swappedItems), món lẻ thêm (extraItemQuantities)
     // và khai báo dị ứng/lịch lên món vào giỏ tạm BookingDraft trong Session (tự tính tổng giá từ giá live trong DB).
     public void applyMenuToDraft(BookingDraft draft,
                                  Integer comboId,
@@ -273,7 +256,6 @@ public class MenuComboService {
         draft.setSeasoningRequest(null);
     }
 
-    // [VŨ - R224] Lưu hoặc bỏ lưu Combo/Món ăn yêu thích vào bảng user_favorite_menu_items
     public boolean toggleFavoriteMenu(int userId, Integer comboId, Integer itemId) throws SQLException {
         if ((comboId == null && itemId == null) || (comboId != null && itemId != null)) {
             throw new BusinessException("Chỉ được chọn một Combo hoặc một Món ăn để lưu yêu thích.");
@@ -294,11 +276,6 @@ public class MenuComboService {
         return dao.findPastMenuOrdersByUser(userId, restaurantId, keyword);
     }
 
-    /**
-     * [VŨ - R227] Đặt lại nhanh (Re-order) thực đơn từ lịch sử hẹn hò cũ (an toàn trạng thái món).
-     * Cách hoạt động: đọc snapshot đơn cũ -> nếu Combo còn ACTIVE thì phục hồi, từng món lẻ EXTRA_ITEM còn AVAILABLE
-     * thì thêm vào giỏ -> tự động bỏ qua các món đang OUT_OF_STOCK và trả về danh sách skippedItems để cảnh báo khách.
-     */
     @SuppressWarnings("unchecked")
     public ReorderResult reorderPastMenuOrderToDraft(int userId, int menuOrderId, BookingDraft draft) throws SQLException {
         Map<String, Object> snap = dao.findMenuOrderSnapshotForReorder(userId, menuOrderId);
@@ -374,13 +351,12 @@ public class MenuComboService {
         return new ReorderResult(comboName, extras.size(), skipped);
     }
 
-    // ---------- Direct Active-Booking Menu Cart & Confirmation (R219, R220, R221, R222, R223) ----------
+    // ---------- Direct Active-Booking Menu Cart & Confirmation ----------
 
     public List<Map<String, Object>> getEditableBookingsWithMenu(int userId) throws SQLException {
         return dao.findEditableCustomerBookingsWithMenu(userId);
     }
 
-    // [VŨ - R222 & R223] Gắn toàn bộ giỏ BookingDraft vào đơn đặt bàn đang mở & tự đồng bộ hóa đơn
     public BigDecimal attachDraftMenuToBooking(int userId, int bookingId, BookingDraft draft) throws SQLException {
         if (bookingId <= 0) {
             throw new BusinessException("Vui lòng chọn đơn đặt bàn hợp lệ để gắn thực đơn.");
@@ -395,7 +371,6 @@ public class MenuComboService {
         }
     }
 
-    // [VŨ - R219] Đổi 1 món trong Combo đã gắn lên đơn đặt bàn: chỉ món combo cho phép đổi, sang món CÙNG LOẠI;
     // món đắt hơn thì cộng phụ thu chênh lệch vào hóa đơn. Trả về phụ thu / 1 phần.
     public BigDecimal swapItemInBookingMenu(int userId, int detailId, int replacementItemId) throws SQLException {
         if (detailId <= 0 || replacementItemId <= 0) {
@@ -408,7 +383,6 @@ public class MenuComboService {
         }
     }
 
-    // [VŨ - R220] Gọi thêm món lẻ (EXTRA_ITEM) trực tiếp vào đơn đặt bàn đang mở -> tính lại tổng thực đơn & hóa đơn
     public BigDecimal addExtraItemToBookingMenu(int userId, int bookingId, int itemId, int quantity) throws SQLException {
         if (bookingId <= 0 || itemId <= 0 || quantity <= 0 || quantity > 20) {
             throw new BusinessException("Số lượng món gọi thêm phải từ 1 đến 20.");
@@ -420,7 +394,6 @@ public class MenuComboService {
         }
     }
 
-    // [VŨ - R220] Xóa 1 dòng món gọi thêm (EXTRA_ITEM) khỏi thực đơn của đơn đặt bàn -> đồng bộ lại hóa đơn
     public BigDecimal removeItemFromBookingMenu(int userId, int detailId) throws SQLException {
         try {
             return dao.removeItemFromBookingMenu(userId, detailId);
@@ -429,7 +402,6 @@ public class MenuComboService {
         }
     }
 
-    // [VŨ - R221 & R222] Lưu ghi chú giờ lên món (R222) và yêu cầu dị ứng/ăn chay/nêm nếm (R221) vào đơn đặt bàn
     public void updateDietaryAndScheduleOnBooking(int userId, int bookingId, String servingScheduleNote,
                                                   String foodAllergies, boolean vegetarian,
                                                   String excludedIngredients, String seasoningRequest) throws SQLException {
@@ -447,7 +419,6 @@ public class MenuComboService {
         }
     }
 
-    // [VŨ - R223] Xác nhận chốt thực đơn cho đơn đặt bàn & đồng bộ menu_cost + total_amount vào bảng hóa đơn
     public BigDecimal confirmBookingMenuAndSyncBill(int userId, int bookingId) throws SQLException {
         try {
             return dao.confirmBookingMenuAndSyncBill(userId, bookingId);
@@ -456,7 +427,7 @@ public class MenuComboService {
         }
     }
 
-    // ---------- Admin Operations, Kitchen Queue, Maintenance Job & Export/Import (R207-R215) ----------
+    // ---------- Admin Operations, Kitchen Queue, Maintenance Job & Export/Import ----------
 
     public List<MenuItem> findAdminMenuItems(Integer restaurantId, String keyword) throws SQLException {
         return findAdminMenuItems(restaurantId, keyword, null, null);
@@ -496,7 +467,6 @@ public class MenuComboService {
         return dao.findKitchenQueue(restaurantId, statusFilter, keyword);
     }
 
-    // [VŨ - R207] Kiểm tra hợp lệ & lưu món ăn (Thêm/Sửa menu_items)
     public void saveMenuItem(MenuItem item, int actorStaffId) throws SQLException {
         if (item.getRestaurantId() <= 0 || ValidationUtil.isBlank(item.getItemName())) {
             throw new BusinessException("Vui lòng chọn nhà hàng và nhập tên món ăn.");
@@ -511,25 +481,21 @@ public class MenuComboService {
         dao.saveMenuItem(item, actorStaffId);
     }
 
-    // [VŨ - R211] Bật/tắt nhanh trạng thái phục vụ 1 món ăn (AVAILABLE <-> OUT_OF_STOCK)
     public void toggleMenuItemStock(int itemId, String newStatus, int actorStaffId) throws SQLException {
         String st = "OUT_OF_STOCK".equalsIgnoreCase(newStatus) ? "OUT_OF_STOCK" : "AVAILABLE";
         dao.updateMenuItemStatus(itemId, st, actorStaffId);
     }
 
-    // [VŨ - R211] Mở phục vụ lại toàn bộ món đang tạm ngưng (OUT_OF_STOCK -> AVAILABLE) đầu ngày
     public int restoreAllMenuItemsToAvailable(Integer restaurantId, int actorStaffId) throws SQLException {
         return dao.restoreAllMenuItemsToAvailable(restaurantId, actorStaffId);
     }
 
-    // [VŨ - R207] Xóa món ăn (bảo vệ khóa ngoại: chặn xóa nếu món đang nằm trong Combo hoặc đơn khách đặt)
     public void deleteMenuItem(int itemId, int actorStaffId) throws SQLException {
         if (!dao.deleteMenuItem(itemId, actorStaffId)) {
             throw new BusinessException("Không thể xóa món ăn đang thuộc Combo hoặc đơn đặt món.");
         }
     }
 
-    // [VŨ - R208 & R213] Kiểm tra hợp lệ giá gốc, giá khuyến mãi (< giá gốc), khoảng ngày KM -> lưu couple_combos
     public int saveCombo(CoupleCombo combo, int actorStaffId) throws SQLException {
         if (combo.getRestaurantId() <= 0 || ValidationUtil.isBlank(combo.getComboName())) {
             throw new BusinessException("Vui lòng chọn nhà hàng và nhập tên Combo.");
@@ -598,7 +564,7 @@ public class MenuComboService {
 
     public void deleteCombo(int comboId, int actorStaffId) throws SQLException {
         if (!dao.deleteCombo(comboId, actorStaffId)) {
-            throw new BusinessException("Không thể xóa Combo đã phát sinh đơn đặt bàn (hãy chuyển sang INACTIVE).");
+            throw new BusinessException("Combo đang hoạt động và đã có đơn đặt bàn: hãy chuyển sang Ngừng hoạt động rồi xóa.");
         }
     }
 
@@ -631,7 +597,6 @@ public class MenuComboService {
         dao.toggleComboDetailSwap(comboDetailId, actorStaffId);
     }
 
-    // [VŨ - R214] Thay thế nhanh 1 món đang tạm ngưng trong Combo bằng món khác đang phục vụ (1-click)
     public void replaceComboDetailItem(int comboDetailId, int newItemId, int actorStaffId) throws SQLException {
         if (comboDetailId <= 0 || newItemId <= 0) {
             throw new BusinessException("Vui lòng chọn món thay thế hợp lệ.");
@@ -639,17 +604,12 @@ public class MenuComboService {
         dao.replaceComboDetailItem(comboDetailId, newItemId, actorStaffId);
     }
 
-    /**
-     * [VŨ - R208] Nghiệp vụ Job ngầm bảo trì Combo: tự động gỡ các khuyến mãi Combo quá hạn (promo_end_date < hôm nay)
-     * và đếm số dòng Combo đang ACTIVE bị ảnh hưởng do chứa món tạm ngưng phục vụ.
-     */
     public ComboMaintenanceSummary runComboMaintenanceJob(Integer actorStaffId) throws SQLException {
         int cleared = dao.expireOverdueComboPromotions(actorStaffId);
         int affected = dao.findCombosAffectedByOutOfStock().size();
         return new ComboMaintenanceSummary(cleared, affected);
     }
 
-    // [VŨ - R209] Cập nhật tiến độ chế biến của từng món trong hàng đợi bếp (PENDING -> PREPARING -> SERVED)
     public void updateKitchenPrepStatus(int detailId, String status, int actorStaffId) throws SQLException {
         if (status == null || !VALID_PREP_STATUS.contains(status.toUpperCase())) {
             throw new BusinessException("Trạng thái chế biến không hợp lệ.");
@@ -661,9 +621,8 @@ public class MenuComboService {
         }
     }
 
-    // ---------- Export Excel / PDF (R212) & Import Excel + Template (R215) ----------
+    // ---------- Export Excel / PDF & Import Excel + Template ----------
 
-    // [VŨ - R212] Xuất bảng giá Thực đơn món lẻ & Combo cặp đôi ra file Excel 2 Sheet (.xlsx) dùng Apache POI
     public void exportMenuAndCombosExcel(Integer restaurantId, OutputStream out) throws SQLException, IOException {
         List<MenuItem> items = dao.findMenuItems(restaurantId, null, null, null, null, null, null, "price_asc", false, null);
         List<CoupleCombo> combos = dao.findCombos(restaurantId, null, null, null, null, null, null, null, null, "price_asc", false, null);
@@ -676,9 +635,11 @@ public class MenuComboService {
             headerStyle.setFont(bold);
             headerStyle.setFillForegroundColor(IndexedColors.DARK_RED.getIndex());
             headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            CellStyle money = wb.createCellStyle();
+            money.setDataFormat(wb.createDataFormat().getFormat("#,##0"));
 
             Sheet s1 = wb.createSheet("Thuc_Don_Mon_Le");
-            String[] h1 = {"ID", "Nhà hàng", "Tên món ăn", "Nhóm món", "Đơn giá (VND)", "Món chay", "Thành phần dị ứng", "Trạng thái"};
+            String[] h1 = {"ID", "Nhà hàng", "Tên món ăn", "Nhóm món", "Đơn giá (VND)", "Món chay", "Thành phần dị ứng"};
             Row r0 = s1.createRow(0);
             for (int i = 0; i < h1.length; i++) {
                 Cell cell = r0.createCell(i);
@@ -691,16 +652,16 @@ public class MenuComboService {
                 row.createCell(0).setCellValue(m.getItemId());
                 row.createCell(1).setCellValue(m.getRestaurantName());
                 row.createCell(2).setCellValue(m.getItemName());
-                row.createCell(3).setCellValue(m.getCategory());
+                row.createCell(3).setCellValue(com.romanticdining.util.CodeLabels.of(m.getCategory()));
                 row.createCell(4).setCellValue(m.getUnitPrice().doubleValue());
+                row.getCell(4).setCellStyle(money);
                 row.createCell(5).setCellValue(m.isVegetarian() ? "Có" : "Không");
                 row.createCell(6).setCellValue(m.getAllergenIngredients() != null ? m.getAllergenIngredients() : "");
-                row.createCell(7).setCellValue(m.getStatus());
             }
             for (int i = 0; i < h1.length; i++) s1.autoSizeColumn(i);
 
             Sheet s2 = wb.createSheet("Combo_Cap_Doi");
-            String[] h2 = {"ID", "Nhà hàng", "Tên Combo", "Phân loại", "Số món", "Dịp áp dụng", "Khung giờ", "Giá gốc (VND)", "Giá ưu đãi (VND)", "Trạng thái"};
+            String[] h2 = {"ID", "Nhà hàng", "Tên Combo", "Phân loại", "Số món", "Dịp áp dụng", "Khung giờ", "Giá gốc (VND)", "Giá ưu đãi (VND)"};
             Row r20 = s2.createRow(0);
             for (int i = 0; i < h2.length; i++) {
                 Cell cell = r20.createCell(i);
@@ -713,13 +674,14 @@ public class MenuComboService {
                 row.createCell(0).setCellValue(c.getComboId());
                 row.createCell(1).setCellValue(c.getRestaurantName());
                 row.createCell(2).setCellValue(c.getComboName());
-                row.createCell(3).setCellValue(c.getComboType());
+                row.createCell(3).setCellValue(com.romanticdining.util.CodeLabels.of(c.getComboType()));
                 row.createCell(4).setCellValue(c.getTotalItemsCount());
                 row.createCell(5).setCellValue(c.getOccasionTag() != null ? c.getOccasionTag() : "");
                 row.createCell(6).setCellValue(c.getApplicableSlotName() != null ? c.getApplicableSlotName() : "Mọi khung giờ");
                 row.createCell(7).setCellValue(c.getComboPrice().doubleValue());
                 row.createCell(8).setCellValue(c.getPromotionalPrice() != null ? c.getPromotionalPrice().doubleValue() : 0);
-                row.createCell(9).setCellValue(c.getStatus());
+                row.getCell(7).setCellStyle(money);
+                row.getCell(8).setCellStyle(money);
             }
             for (int i = 0; i < h2.length; i++) s2.autoSizeColumn(i);
 
@@ -727,9 +689,6 @@ public class MenuComboService {
         }
     }
 
-    /**
-     * [VŨ - R212] Xuất bảng giá Thực đơn & Combo cặp đôi ra file PDF nhị phân (.pdf) thông qua SimplePdfExporter.
-     */
     public void exportMenuAndCombosPdf(Integer restaurantId, OutputStream out) throws SQLException, IOException {
         List<MenuItem> items = dao.findMenuItems(restaurantId, null, null, null, null, null, null, "price_asc", false, null);
         List<CoupleCombo> combos = dao.findCombos(restaurantId, null, null, null, null, null, null, null, null, "price_asc", false, null);
@@ -807,9 +766,6 @@ public class MenuComboService {
         };
     }
 
-    /**
-     * [VŨ - R215] Sinh file Excel mẫu (.xlsx) có sẵn 2 Sheet (Thuc_Don_Mon_Le & Combo_Cap_Doi) kèm 1 dòng ví dụ để Admin tải về nhập liệu.
-     */
     public void exportExcelImportTemplate(OutputStream out) throws IOException {
         try (Workbook wb = new XSSFWorkbook()) {
             CellStyle headerStyle = wb.createCellStyle();
@@ -860,12 +816,6 @@ public class MenuComboService {
         }
     }
 
-    /**
-     * [VŨ - R215] Đọc file Excel (.xlsx) Admin tải lên bằng Apache POI:
-     *   - Sheet 1: Parse danh sách món ăn lẻ (validate đơn giá > 0, dị ứng, món chay).
-     *   - Sheet 2 (tùy chọn): Parse danh sách Combo (thêm mới hoặc cập nhật giá gốc/giá KM theo ID/tên).
-     *   - Gọi dao.batchUpsertMenuItemsAndCombos() để lưu nguyên tử trong 1 SQL Transaction.
-     */
     public MenuComboDAO.ExcelImportResult importMenuAndCombosFromExcel(int restaurantId, InputStream excelStream, int actorStaffId)
             throws IOException, SQLException {
         List<MenuItem> parsedItems = new ArrayList<>();

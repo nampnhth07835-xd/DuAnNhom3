@@ -777,7 +777,7 @@ public class ChatBotService {
                     sb.append("• ").append(rs.getNString("area_name"));
                     if (rs.getNString("floor_name") != null) sb.append(" (").append(rs.getNString("floor_name")).append(")");
                     if ("EXCLUSIVE_PRIVATE".equalsIgnoreCase(privacy)) sb.append(" · phòng riêng");
-                    else if ("HIGH".equalsIgnoreCase(privacy)) sb.append(" · riêng tư cao");
+                    else if ("HIGH".equalsIgnoreCase(privacy)) sb.append(" · góc riêng tư");
                     int tables = rs.getInt("tables");
                     if (tables > 0) {
                         sb.append(" · ").append(tables).append(" bàn, ").append(rs.getInt("min_cap"))

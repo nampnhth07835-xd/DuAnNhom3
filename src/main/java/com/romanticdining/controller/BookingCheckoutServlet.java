@@ -173,7 +173,6 @@ public class BookingCheckoutServlet extends HttpServlet {
                     }
                 }
                 req.setAttribute("openBookings", openBookings);
-                req.setAttribute("maxOpenBookings", com.romanticdining.dao.BookingDAO.maxOpenBookingsPerAccount());
             }
             req.setAttribute("policy", policy);
             if (!restaurantClosed) {
@@ -279,6 +278,12 @@ public class BookingCheckoutServlet extends HttpServlet {
         String partnerName = req.getParameter("partnerName");
         String specialNotes = req.getParameter("specialNotes");
         boolean proxyBooking = "PROXY".equalsIgnoreCase(req.getParameter("bookingMode"));
+        // Dat cho chinh minh: ho ten / SDT luon lay theo tai khoan (o nhap bi khoa, khong tin du lieu gui len)
+        if (!proxyBooking) {
+            String ownName = currentUser.getFullName(), ownPhone = currentUser.getPhoneNumber();
+            if (ownName != null && ownName.trim().length() >= 2) bookerName = ownName;
+            if (ownPhone != null && ownPhone.replaceAll("\\s+", "").matches("0\\d{9}")) bookerPhone = ownPhone;
+        }
 
         try {
             Restaurant primary = spaceService.getRestaurantById(AppConfig.getPrimaryRestaurantId(), null);

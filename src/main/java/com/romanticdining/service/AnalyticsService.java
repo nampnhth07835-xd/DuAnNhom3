@@ -30,21 +30,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * ==============================================================================
- * [VŨ - TẦNG SERVICE THỐNG KÊ & XUẤT BÁO CÁO BI] Phục vụ 10 chức năng (R274–R283)
- * Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3)
- * Vai trò:
- *   - Cung cấp dữ liệu cho Dashboard BI (/admin/analytics): R274, R275, R276, R277, R281, R282, R283.
- *   - [VŨ - R278] Xuất báo cáo đa định dạng: Excel 5-Sheet (Apache POI), PDF nhị phân (SimplePdfExporter), CSV UTF-8 BOM.
- *   - [VŨ - R279] Gọi đồng bộ dữ liệu thực tế từ bảng bookings vào bảng thống kê (syncAnalytics).
- * ==============================================================================
- */
 public class AnalyticsService {
 
     private final AnalyticsDAO dao = new AnalyticsDAO();
 
-    // [VŨ - R275] Lấy dữ liệu doanh thu chi tiết từng ngày (bảng daily_restaurant_analytics)
     public List<DailyRestaurantAnalytics> getDailyAnalytics(Integer restaurantId, LocalDate fromDate, LocalDate toDate)
             throws SQLException {
         return dao.findDailyAnalytics(restaurantId, fromDate, toDate);
@@ -56,7 +45,6 @@ public class AnalyticsService {
         return dao.findDailyAnalytics(restaurantId, fromDate, toDate, channel, status);
     }
 
-    // [VŨ - R274] Thống kê số lượng và tỷ lệ hoàn tất/hủy đơn đặt bàn theo trạng thái
     public List<Map<String, Object>> getBookingStatusByRestaurant(Integer restaurantId, LocalDate fromDate, LocalDate toDate)
             throws SQLException {
         return dao.findBookingStatusByRestaurant(restaurantId, fromDate, toDate);
@@ -67,22 +55,18 @@ public class AnalyticsService {
         return dao.findBookingStatusByRestaurant(restaurantId, fromDate, toDate, channel, status);
     }
 
-    // [VŨ - R276] Đánh giá hiệu quả chương trình khuyến mãi & mã giảm giá (coupons + booking_bill_summaries)
     public Map<String, Object> getPromotionEffectiveness() throws SQLException {
         return dao.findPromotionEffectiveness();
     }
 
-    // [VŨ - R277] Đánh giá mức độ hài lòng khách hàng theo 5 tiêu chí (Chung, Món ăn, Phục vụ, Trang trí, Riêng tư)
     public List<Map<String, Object>> getSatisfactionByRestaurant(Integer restaurantId) throws SQLException {
         return dao.findSatisfactionByRestaurant(restaurantId);
     }
 
-    // [VŨ - R276] Lấy báo cáo xu hướng theo tháng (Top Chủ đề, Top Combo, số buổi Cầu hôn/Kỷ niệm)
     public List<ThemeComboTrendAnalytics> getMonthlyTrends() throws SQLException {
         return dao.findMonthlyTrends();
     }
 
-    // [VŨ - R276] Bảng xếp hạng Top Chủ đề trang trí được chọn nhiều nhất từ dữ liệu thực tế
     public List<Map<String, Object>> getTopThemesLive(int limit) throws SQLException {
         return dao.findTopThemesLive(limit);
     }
@@ -91,7 +75,6 @@ public class AnalyticsService {
         return dao.findTopThemesLive(restaurantId, limit);
     }
 
-    // [VŨ - R276] Bảng xếp hạng Top Combo bán chạy nhất từ dữ liệu thực tế
     public List<Map<String, Object>> getTopCombosLive(int limit) throws SQLException {
         return dao.findTopCombosLive(limit);
     }
@@ -100,17 +83,14 @@ public class AnalyticsService {
         return dao.findTopCombosLive(restaurantId, limit);
     }
 
-    // [VŨ - R281] Xếp hạng Top 10 Combo & Món ăn bán chạy nhất (số lượt đặt & tổng doanh thu)
     public List<Map<String, Object>> getTopCombosAndItemsByRestaurant(Integer restaurantId, int limit) throws SQLException {
         return dao.findTopCombosAndItemsByRestaurant(restaurantId, limit);
     }
 
-    // [VŨ - R282] Xếp hạng Top 10 Món lẻ gọi thêm (EXTRA_ITEM) phổ biến nhất
     public List<Map<String, Object>> getTopExtraItems(Integer restaurantId, int limit) throws SQLException {
         return dao.findTopExtraItems(restaurantId, limit);
     }
 
-    // [VŨ - R283] So sánh tăng trưởng doanh thu & lượt đặt giữa các kỳ (Tháng/Năm) và tính % tăng trưởng MoM
     public List<Map<String, Object>> getPeriodGrowthComparison(Integer restaurantId) throws SQLException {
         return dao.findPeriodGrowthComparison(restaurantId);
     }
@@ -209,12 +189,10 @@ public class AnalyticsService {
         return dao.findBookingsByHour(restaurantId, f, t, channel, status);
     }
 
-    // [VŨ - R280] Lấy danh sách email tài khoản ADMIN đang ACTIVE để gửi báo cáo doanh thu định kỳ
     public List<Map<String, Object>> getAdminEmailRecipients() throws SQLException {
         return dao.findAdminEmailRecipients();
     }
 
-    // [VŨ - R275] Truy vấn các chỉ số KPI tổng quan trực tiếp (Doanh thu đặt, Thực thu, Chi tiêu TB/cặp, Tỷ lệ hủy, Điểm hài lòng)
     public Map<String, Object> getLiveExecutiveKpis() throws SQLException {
         return dao.findLiveExecutiveKpis();
     }
@@ -242,16 +220,10 @@ public class AnalyticsService {
         return kpis;
     }
 
-    // [VŨ - R279] Đồng bộ/tổng hợp dữ liệu thực tế từ bảng bookings & booking_bill_summaries sang 2 bảng thống kê
     public int syncAnalytics(Integer actorStaffId) throws SQLException {
         return dao.syncAnalyticsFromLiveBookings(actorStaffId);
     }
 
-    /**
-     * [VŨ - R278] Xuất báo cáo thống kê kinh doanh 5 Sheet Excel (.xlsx) bằng Apache POI:
-     *   Sheet 1: Doanh thu ngày | Sheet 2: Trạng thái đơn & Hài lòng | Sheet 3: Xu hướng tháng |
-     *   Sheet 4: Top 10 Combo & Món gọi thêm | Sheet 5: So sánh tăng trưởng theo kỳ (MoM).
-     */
     public void exportExcelReport(Integer restaurantId, LocalDate fromDate, LocalDate toDate, OutputStream out)
             throws SQLException, IOException {
         exportExcelReport(restaurantId, fromDate, toDate, null, null, out);
@@ -305,7 +277,7 @@ public class AnalyticsService {
             }
             finishSheet(s1, h1.length);
 
-            // Sheet 2: Booking Status Ratios & Satisfaction (R274 + R277)
+            // Sheet 2: Booking Status Ratios & Satisfaction
             Sheet s2 = wb.createSheet("2_Trang_Thai_Hai_Long");
             String[] h2 = {"Nhà hàng", "Tổng đơn", "PENDING", "CONFIRMED", "ARRIVED", "COMPLETED", "CANCELLED", "Tỷ lệ HT (%)", "Tỷ lệ hủy (%)"};
             writeHeaderRow(s2, h2, headerStyle);
@@ -342,7 +314,7 @@ public class AnalyticsService {
             }
             finishSheet(s2, h2.length);
 
-            // Sheet 3: Monthly Trends (R276)
+            // Sheet 3: Monthly Trends
             Sheet s3 = wb.createSheet("3_Xu_Huong_Thang");
             String[] h3 = {"Tháng (YYYY-MM)", "Chủ đề Hot nhất", "Combo Hot nhất", "Số buổi Cầu hôn", "Số buổi Kỷ niệm"};
             writeHeaderRow(s3, h3, headerStyle);
@@ -357,7 +329,7 @@ public class AnalyticsService {
             }
             finishSheet(s3, h3.length);
 
-            // Sheet 4: Top 10 Combos/Items & Top 10 Extra Items (R281 + R282)
+            // Sheet 4: Top 10 Combos/Items & Top 10 Extra Items
             Sheet s4 = wb.createSheet("4_Top_Combo_Extra");
             String[] h4 = {"Nhà hàng", "Combo", "Món ăn", "Số lượt đặt", "Tổng doanh thu (VND)"};
             writeHeaderRow(s4, h4, headerStyle);
@@ -388,7 +360,7 @@ public class AnalyticsService {
             }
             finishSheet(s4, h4.length);
 
-            // Sheet 5: Period-over-Period Growth (R283)
+            // Sheet 5: Period-over-Period Growth
             Sheet s5 = wb.createSheet("5_Tang_Truong_Ky");
             String[] h5 = {"Nhà hàng", "Kỳ (YYYY-MM)", "Tổng lượt đặt", "Hoàn tất", "Đã hủy", "Tổng doanh thu (VND)", "TB hóa đơn (VND)", "Tăng trưởng DT MoM (%)"};
             writeHeaderRow(s5, h5, headerStyle);
@@ -411,9 +383,6 @@ public class AnalyticsService {
         }
     }
 
-    /**
-     * [VŨ - R278] Xuất báo cáo thống kê kinh doanh ra file PDF nhị phân nhiều trang (.pdf) qua SimplePdfExporter.
-     */
     public void exportPdfReport(Integer restaurantId, LocalDate fromDate, LocalDate toDate, OutputStream out)
             throws SQLException, IOException {
         exportPdfReport(restaurantId, fromDate, toDate, null, null, out);
@@ -553,7 +522,6 @@ public class AnalyticsService {
         );
     }
 
-    // [VŨ - R278] Xuất báo cáo doanh thu ngày ra file CSV chuẩn UTF-8 BOM (mở Excel không lỗi font tiếng Việt)
     public void exportCsvReport(Integer restaurantId, LocalDate fromDate, LocalDate toDate, OutputStream out)
             throws SQLException, IOException {
         exportCsvReport(restaurantId, fromDate, toDate, null, null, out);

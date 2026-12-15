@@ -74,7 +74,11 @@
                                             <input type="radio" name="scriptId" value="${sc.scriptId}" ${draft.scriptId == sc.scriptId ? 'checked' : ''}>
                                         </div>
                                         <h3 class="mb-1" style="font-size: 1.08rem;"><c:out value="${sc.scriptTitle}"/></h3>
-                                        <p class="text-muted" style="font-size: 0.84rem; margin-bottom: 8px;"><c:out value="${sc.stepByStepInstructions}"/></p>
+                                        <div class="text-muted" style="font-size: 0.84rem; margin-bottom: 8px;">
+                                            <c:forEach var="st" items="${sc.steps}" varStatus="si">
+                                                <div><strong>Bước ${si.count}:</strong> <c:out value="${st}"/></div>
+                                            </c:forEach>
+                                        </div>
                                         <c:if test="${not empty sc.staffCoordinationNote}">
                                             <div style="font-size: 0.78rem; color: var(--color-accent-dark);">
                                                 <i class="fa-solid fa-headset"></i> <c:out value="${sc.staffCoordinationNote}"/>

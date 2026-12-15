@@ -358,7 +358,7 @@ form.is-filtering { opacity: .6; pointer-events: none; transition: opacity .15s 
 .mp-tab.is-active em { background: rgba(255, 255, 255, 0.2); color: #FFF; }
 .mp-list { max-height: 460px; overflow-y: auto; scrollbar-width: thin; }
 .modal-body .mp-list,
-.modal-body .menu-picker.mp-pos .mp-list { max-height: none; overflow-y: visible; }
+.modal-body .menu-picker .mp-list, .modal-body .menu-picker.mp-pos .mp-list { max-height: none; overflow-y: visible; } /* trong modal: chi modal-body cuon */
 .mp-section-head {
     position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 8px 14px;
     background: #FBF6F3; border-bottom: 1px solid var(--adm-line-soft, #F3ECE7); font-size: 0.78rem; font-weight: 700; color: var(--color-primary, #7B1E3B);

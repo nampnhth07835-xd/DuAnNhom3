@@ -236,6 +236,7 @@
 }
 .live-floor-map .lfm-seg-btn:hover { color: var(--color-text, #2B1B21); }
 .live-floor-map .lfm-seg-btn.is-on { background: #FFF; color: var(--color-primary, #7B1E3B); box-shadow: 0 1px 3px rgba(50, 18, 28, .12); }
+.live-floor-map .lfm-seg-btn:disabled { opacity: .45; cursor: not-allowed; }
 
 .live-floor-map .lfm-guest-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .live-floor-map .lfm-gcard {

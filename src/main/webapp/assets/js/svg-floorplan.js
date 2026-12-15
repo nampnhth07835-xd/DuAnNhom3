@@ -809,9 +809,9 @@
         if (d.itemType === 'A') {
             html += '<div class="svg-inspector-grid-2 mb-2">'
                 + '  <div><label class="form-label">Mức riêng tư</label><select id="insp_privacy" class="form-select">'
-                + '    <option value="EXCLUSIVE_PRIVATE"' + (d.privacy === 'EXCLUSIVE_PRIVATE' ? ' selected' : '') + '>Phòng riêng VIP</option>'
-                + '    <option value="HIGH"' + (d.privacy === 'HIGH' ? ' selected' : '') + '>Riêng tư cao</option>'
                 + '    <option value="STANDARD"' + (d.privacy === 'STANDARD' ? ' selected' : '') + '>Tiêu chuẩn</option>'
+                + '    <option value="HIGH"' + (d.privacy === 'HIGH' ? ' selected' : '') + '>Góc riêng tư</option>'
+                + '    <option value="EXCLUSIVE_PRIVATE"' + (d.privacy === 'EXCLUSIVE_PRIVATE' ? ' selected' : '') + '>Phòng riêng</option>'
                 + '  </select></div>'
                 + '  <div><label class="form-label">Màu nền</label><input type="color" id="insp_color" class="form-control" style="height: 38px; padding: 3px;" value="' + escapeAttr(d.color || '#FCE4EC') + '"></div>'
                 + '</div>';

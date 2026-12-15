@@ -175,10 +175,16 @@ h1, h2, h3, h4, .font-display { font-family: var(--font-display); font-weight: 6
 
 .modal-backdrop { position: fixed; inset: 0; background: rgba(31, 25, 28, 0.56); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 1500; }
 .modal-backdrop.open { display: flex; }
-.modal-dialog { background: var(--color-surface); border-radius: var(--radius-lg); width: 100%; max-width: 580px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-lg); }
-.modal-header { padding: 18px 24px; border-bottom: 1px solid var(--color-border); display: flex; align-items: center; justify-content: space-between; }
-.modal-body { padding: 24px; }
-.modal-footer { padding: 16px 24px; border-top: 1px solid var(--color-border); display: flex; justify-content: flex-end; gap: 10px; }
+/* Chi 1 thanh cuon: header / footer dung yen, chi .modal-body cuon (ke ca khi body nam trong <form>) */
+.modal-dialog { background: var(--color-surface); border-radius: var(--radius-lg); width: 100%; max-width: 580px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; }
+.modal-dialog > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.modal-header { padding: 18px 24px; border-bottom: 1px solid var(--color-border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.modal-body { padding: 24px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; grid-auto-rows: max-content; }
+/* Khoi con co overflow:hidden (vd .menu-picker) khong duoc co ve 0 khi body bi gioi han chieu cao */
+.modal-body > * { flex-shrink: 0; }
+/* Dang mo modal: khoa cuon trang nen */
+html:has(.modal-backdrop.open:not(.fp-mode)), body:has(.modal-backdrop.open:not(.fp-mode)) { overflow: hidden; }
+.modal-footer { padding: 16px 24px; border-top: 1px solid var(--color-border); display: flex; justify-content: flex-end; gap: 10px; flex-shrink: 0; }
 
 .hero-romantic { position: relative; background: radial-gradient(circle at 80% 20%, rgba(200, 162, 106, 0.25), transparent 45%), linear-gradient(135deg, #3A0D1D 0%, #6A1833 52%, #241017 100%); color: #FFF; padding: 64px 0 72px; overflow: hidden; }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 44px; align-items: center; }

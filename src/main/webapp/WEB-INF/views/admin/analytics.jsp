@@ -2,20 +2,6 @@
 <%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
-<%-- ==============================================================================
-     [VŨ - GIAO DIỆN DASHBOARD THỐNG KÊ KINH DOANH & BÁO CÁO BI] URL: /admin/analytics (AdminAnalyticsServlet)
-     Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3) — Gồm 10 chức năng (R274–R283):
-       - [VŨ - R274] Bảng thống kê số lượng & tỷ lệ Hoàn tất / Hủy đơn đặt bàn theo trạng thái
-       - [VŨ - R275] 4 thẻ KPI tổng quan + Biểu đồ cột xếp chồng Doanh thu ngày + Bảng chi tiết doanh thu từng ngày
-       - [VŨ - R276] Biểu đồ & bảng Xu hướng tháng (Cầu hôn, Kỷ niệm, Chủ đề/Combo Hot) + Hiệu quả Coupon/Khuyến mãi
-       - [VŨ - R277] Bảng đánh giá Mức độ hài lòng khách hàng theo 5 tiêu chí (Tổng thể, Món ăn, Phục vụ, Trang trí, Riêng tư)
-       - [VŨ - R278] Bộ nút xuất báo cáo đa định dạng: Excel 5-Sheet (.xlsx), PDF (.pdf), Bản in PDF & CSV UTF-8
-       - [VŨ - R279] Nút Đồng bộ dữ liệu thực tế (SQL MERGE) & bảng theo dõi trạng thái 3 Job ngầm tự động
-       - [VŨ - R280] Form cấu hình máy chủ SMTP thật (Gmail/Outlook/Mailtrap), gửi thử Email HTML & nhật ký gửi định kỳ
-       - [VŨ - R281] Bảng xếp hạng Top 10 Combo & Món ăn bán chạy nhất
-       - [VŨ - R282] Bảng xếp hạng Top 10 Món ăn lẻ gọi thêm (EXTRA_ITEM) phổ biến nhất
-       - [VŨ - R283] Biểu đồ & Bảng so sánh Tăng trưởng Doanh thu và Lượt đặt theo từng kỳ Năm-Tháng (% MoM)
-     ============================================================================== --%>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body class="dashboard-body">
 <%@ include file="/WEB-INF/views/layout/sidebar-admin.jspf" %>
@@ -422,7 +408,6 @@
 
 
 
-        <%-- [VŨ - R274 & R277] Hàng 2: Tỷ lệ Trạng thái đơn đặt bàn (R274) và Điểm hài lòng khách hàng 5 tiêu chí (R277) --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;" data-an-group="detail" data-an-tab="orders">
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-pie"></i> Tỷ lệ trạng thái đơn đặt bàn theo nhà hàng</h3></div>
@@ -490,7 +475,6 @@
             </div>
         </div>
 
-        <%-- [VŨ - R281 & R282] Hàng 3: Top 10 Combo & Món bán chạy (R281) và Top 10 Món lẻ gọi thêm EXTRA_ITEM (R282) --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;" data-an-group="detail" data-an-tab="top">
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-trophy" style="color: var(--color-accent-dark);"></i> Top 10 combo &amp; món ăn bán chạy nhất</h3></div>
@@ -572,7 +556,6 @@
             </div>
         </div>
 
-        <%-- [VŨ - R276] Hàng 4: Xu hướng Cầu hôn / Kỷ niệm / Chủ đề Hot theo tháng & Hiệu quả Mã giảm giá Coupon --%>
         <div class="grid grid-2 mb-3" style="gap: 20px;" data-an-group="detail" data-an-tab="trends">
             <div class="card">
                 <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-chart-line"></i> Xu hướng cầu hôn, kỷ niệm &amp; chủ đề hot</h3></div>
@@ -640,7 +623,6 @@
             </div>
         </div>
 
-        <%-- [VŨ - R283] Hàng 5: Bảng so sánh Tăng trưởng Doanh thu & Lượt đặt theo từng kỳ Năm-Tháng (% MoM) --%>
         <div class="card mb-3" data-an-group="detail" data-an-tab="trends">
             <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-calendar-days"></i> Bảng so sánh tăng trưởng doanh thu &amp; lượt đặt theo kỳ năm / tháng</h3></div>
             <div class="table-responsive">
@@ -694,7 +676,6 @@
             </div>
         </div>
 
-        <%-- [VŨ - R275] Hàng 6: Bảng báo cáo Doanh thu chi tiết theo Ngày (phân rã Trang trí, Bánh & Quà, Combo, TB/Cặp đôi) --%>
         <div class="card mb-3" data-an-group="detail" data-an-tab="daily">
             <div class="card-header"><h3 class="mb-0">Báo cáo doanh thu chi tiết theo ngày &amp; nhà hàng</h3></div>
             <div class="table-responsive">
@@ -764,7 +745,6 @@
                 </button>
             </form>
                 </div>
-                <%-- [VŨ - R208, R279, R280] Hàng 7: Bảng trạng thái 3 Job ngầm tự động (trái) & Form cấu hình SMTP gửi Email thật + Nhật ký gửi (phải) --%>
                 <div class="grid grid-2" style="gap: 20px;">
                     <div class="card">
                         <div class="card-header"><h3 class="mb-0"><i class="fa-solid fa-gears"></i> Trạng thái các job ngầm tự động</h3></div>
@@ -961,7 +941,6 @@ function fmtFullVnd(v) {
     return Math.round(Number(v || 0)).toLocaleString('vi-VN') + ' đ';
 }
 
-// [VŨ - R280] Điền nhanh cấu hình mẫu SMTP (Gmail 587 STARTTLS, Gmail 465 SSL, Outlook, Mailtrap)
 function applySmtpPreset(host, port, security) {
     document.getElementById('smtpHostInput').value = host;
     document.getElementById('smtpPortInput').value = port;

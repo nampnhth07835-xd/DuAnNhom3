@@ -20,11 +20,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * DAO cho [time_slots], [table_availability_slots] và [slot_date_schedules].
- * - [VŨ - R210] Trịnh Nguyên Vũ sử dụng các hàm quản lý khung giờ phục vụ (findAll, findByRestaurantId, createTimeSlot, updateTimeSlot, deleteTimeSlot) tại /admin/menu.
- * - Các hàm lịch đóng/mở khung giờ theo ngày (slot_date_schedules) là phần mở rộng chung của thành viên trong nhóm.
- */
 public class TimeSlotDAO extends BaseDAO {
 
     public List<TimeSlot> findAll() throws SQLException {
@@ -318,7 +313,7 @@ public class TimeSlotDAO extends BaseDAO {
             LocalDateTime now = LocalDateTime.now();
             boolean holdingOwn = heldByUserId != null && heldByUserId.equals(existingHolder);
             if (heldByUserId != null && !holdingOwn) {
-                int maxHolds = BookingDAO.maxOpenBookingsPerAccount();
+                int maxHolds = Math.max(1, SystemParameterDAO.getInt("max_table_holds_per_account", 3)); // chong giu cho tran lan khi dang chon ban, khong gioi han so don
                 try (PreparedStatement ps = conn.prepareStatement("""
                         SELECT COUNT(*) FROM [table_availability_slots]
                         WHERE [held_by_user_id] = ? AND [status] = 'HOLD_TEMPORARY' AND [hold_expires_at] > ?

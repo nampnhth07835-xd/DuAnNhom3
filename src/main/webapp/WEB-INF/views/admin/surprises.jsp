@@ -35,7 +35,9 @@
                                 <td><strong><c:out value="${sc.scriptTitle}"/></strong></td>
                                 <td><span class="badge badge-primary"><c:out value="${sc.scriptTypeLabel}"/></span></td>
                                 <td style="font-size: 0.84rem;">
-                                    <div><c:out value="${sc.stepByStepInstructions}"/></div>
+                                    <c:forEach var="st" items="${sc.steps}" varStatus="si">
+                                        <div style="margin-bottom: 2px;"><strong style="color: var(--color-primary);">Bước ${si.count}:</strong> <c:out value="${st}"/></div>
+                                    </c:forEach>
                                     <c:if test="${not empty sc.staffCoordinationNote}">
                                         <div class="text-muted mt-1"><i class="fa-solid fa-headset"></i> <c:out value="${sc.staffCoordinationNote}"/></div>
                                     </c:if>
@@ -162,7 +164,7 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">Hướng dẫn thực hiện từng bước <span class="required">*</span></label>
-                    <textarea id="mScriptSteps" name="stepByStepInstructions" rows="3" class="form-textarea" data-rules="required"></textarea>
+                    <textarea id="mScriptSteps" name="stepByStepInstructions" rows="4" class="form-textarea" data-rules="required" placeholder="Mỗi bước một dòng, VD:&#10;Tắt đèn chính, bật nhạc&#10;Mang nhẫn và hoa ra bàn&#10;Phát video kỷ niệm"></textarea>
                 </div>
                 <div class="form-group mb-0">
                     <label class="form-label">Ghi chú phối hợp nhân sự</label>

@@ -58,7 +58,7 @@
     .nb-suggest { position: absolute; z-index: 50; top: calc(100% + 4px); left: 0; right: 0; background: #FFF; border: 1px solid var(--color-border); border-radius: 12px; box-shadow: 0 12px 28px rgba(60, 20, 30, 0.14); max-height: 300px; overflow-y: auto; padding: 4px; }
     .nb-suggest-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
     .nb-suggest-item.active, .nb-suggest-item:hover { background: var(--color-primary-soft); }
-    .nb-suggest-avatar { width: 32px; height: 32px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--color-primary); color: #FFF; font-weight: 700; font-size: 0.85rem; }
+    .nb-suggest-avatar { width: 32px; height: 32px; flex: none; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: var(--color-primary); color: #FFF; font-weight: 700; font-size: 0.85rem; }
     .nb-suggest-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
     .nb-suggest-text strong { font-size: 0.88rem; color: var(--color-text); }
     .nb-suggest-text small { font-size: 0.78rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -791,7 +791,7 @@
                                     <option value="" data-price="0">Không chọn kịch bản</option>
                                     <c:forEach var="sc" items="${scripts}">
                                         <option value="${sc.scriptId}" data-price="0" data-type="${fn:escapeXml(sc.scriptTypeLabel)}"
-                                                data-steps="${fn:escapeXml(sc.stepByStepInstructions)}"><c:out value="${sc.scriptTitle}"/></option>
+                                                data-steps="${fn:escapeXml(sc.stepsText)}"><c:out value="${sc.scriptTitle}"/></option>
                                     </c:forEach>
                                 </select>
                                 <div id="nbScriptSteps" class="nb-script-steps" hidden></div>
@@ -848,7 +848,7 @@
     </main>
 </div>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261215a"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261215i"></script>
 <script>
 (function () {
     const IS_STAFF = ${isStaffPortal ? 'true' : 'false'};
@@ -880,14 +880,16 @@
         return total + photoFee() + swapLines().reduce((s, x) => s + x.fee, 0);
     }
     /** Co banh trong danh muc -> khoa bang phu thu (giong CakeGiftOptions.cakeSizeKey o may chu) */
-    function cakeSizeKey(size) {
-        if (!size) return null;
-        const s = size.toLowerCase().replace(/ /g, '');
-        if (s.indexOf('2tầng') >= 0 || s.indexOf('2tang') >= 0) return '2 tầng';
-        const keys = ['14cm', '16cm', '18cm'];
-        for (let i = 0; i < keys.length; i++) if (s.indexOf(keys[i]) >= 0) return keys[i];
-        return null;
+    function cakeSizes(size) {
+        const out = [];
+        String(size || '').split(',').forEach(function (p) {
+            const s = p.toLowerCase().replace(/ /g, '');
+            const k = (s.indexOf('2tầng') >= 0 || s.indexOf('2tang') >= 0) ? '2 tầng' : (['14cm', '16cm', '18cm'].find(function (x) { return s.indexOf(x) >= 0; }) || null);
+            if (k && out.indexOf(k) < 0) out.push(k);
+        });
+        return out;
     }
+    function cakeSizeKey(size) { return cakeSizes(size)[0] || null; }
     /** Gia banh = gia mau + chenh lech co (toi thieu 50% gia mau) + phu thu nen (CakeGiftOptions.catalogCakePriceLenient) */
     function cakeFee() {
         const o = selected('nbCake');
@@ -917,14 +919,16 @@
         const cake = selected('nbCake');
         el('nbCakeOpts').style.display = cake ? '' : 'none';
         if (cake) {
-            const key = cakeSizeKey(cake.dataset.size);
+            const allowed = cakeSizes(cake.dataset.size);
+            const key = allowed.length > 1;
             el('nbCakeSize').disabled = !key;
-            if (!key) el('nbCakeSize').value = '';
+            Array.from(el('nbCakeSize').options).forEach(function (o) { if (o.value) { o.disabled = allowed.indexOf(o.value) < 0; o.hidden = o.disabled; } });
+            if (el('nbCakeSize').value && allowed.indexOf(el('nbCakeSize').value) < 0) el('nbCakeSize').value = '';
             el('nbCakeSize').options[0].textContent = 'Giữ cỡ mẫu (' + (cake.dataset.size || '?') + ')';
             el('nbCakeFlavor').options[0].textContent = 'Giữ vị mẫu (' + (cake.dataset.flavor || '?') + ')';
             el('nbCakeNote').textContent = key
                 ? 'Đổi cỡ thì cộng / trừ chênh lệch (tối thiểu 50% giá mẫu); đổi vị, màu kem miễn phí.'
-                : 'Mẫu bánh này không đổi được cỡ. Đổi vị, màu kem miễn phí.';
+                : 'Mẫu bánh này chỉ có 1 cỡ. Đổi vị, màu kem miễn phí.';
         }
         const gift = selected('nbGift');
         el('nbGiftOpts').style.display = gift ? '' : 'none';
@@ -1092,7 +1096,7 @@
         if (stepsBox) {
             const steps = script ? (script.dataset.steps || '') : '';
             stepsBox.hidden = !steps;
-            stepsBox.innerHTML = steps ? '<strong>' + esc(script.dataset.type || 'Các bước') + ':</strong> ' + esc(steps) : '';
+            stepsBox.innerHTML = steps ? '<strong>' + esc(script.dataset.type || 'Các bước') + ':</strong><br>' + esc(steps).replace(/\n/g, '<br>') : '';
         }
 
         const allergy = (document.querySelector('[name="foodAllergies"]') || {}).value;
@@ -1534,10 +1538,11 @@
         } else if (d && d.registered) {
             cls += ' ok';
             html = 'Số này là <strong>tài khoản web của ' + esc(d.fullName) + '</strong>'
-                + (d.email ? ' (' + esc(d.email) + ')' : '') + ': đơn sẽ vào lịch sử đặt bàn của khách' + (d.email ? ' và gửi email xác nhận.' : '.');
+                + (d.email ? ' (' + esc(d.email) + ')' : '') + ': đơn sẽ vào lịch sử đặt bàn của khách' + (d.email ? ' và gửi email xác nhận.' : '.')
+                + (d.voucherCount > 0 ? ' Khách đang có <strong>' + d.voucherCount + ' voucher</strong>, chọn được ở bước thanh toán.' : '');
         } else {
             cls += ' guest';
-            html = '<strong>Khách chưa có tài khoản web</strong>: vẫn đặt bình thường. '
+            html = '<strong>Khách chưa có tài khoản web</strong>: vẫn đặt bình thường. Không nhập email thì đơn là khách vãng lai, không dùng được mã giảm giá. '
                 + (el('nbEmail').value.trim() ? 'Email xác nhận gửi tới địa chỉ vừa nhập. ' : 'Nhập email nếu khách muốn nhận xác nhận qua email. ')
                 + 'Sau này khách đăng ký web bằng đúng số điện thoại này, vào <em>Tra cứu đơn</em> nhập mã đơn để gắn đơn vào tài khoản.';
         }
@@ -1612,6 +1617,8 @@
         el('nbName').value = c.fullName || '';
         el('nbEmail').value = c.email || '';
         el('nbPhone').value = c.phone || '';
+        // O tim hien dung tai khoan vua chon (thay cho chu dang go do)
+        el('nbLookup').value = c.fullName || c.email || c.phone || el('nbLookup').value;
         lookedUp = true;
         lastLookup = el('nbLookup').value.trim();
         hideSuggest();
@@ -1706,7 +1713,9 @@
         }
         box.innerHTML = list.map((c, i) =>
             '<div class="nb-suggest-item" data-i="' + i + '">'
-            + '<span class="nb-suggest-avatar">' + esc((c.fullName || c.email || '?').trim().charAt(0).toUpperCase()) + '</span>'
+            + '<span class="nb-suggest-avatar">' + (c.avatarUrl
+                ? '<img src="' + esc(/^(https?:)?\/\//.test(c.avatarUrl) ? c.avatarUrl : CTX + (c.avatarUrl.charAt(0) === '/' ? '' : '/') + c.avatarUrl) + '" alt="" style="width: 100%; height: 100%; object-fit: cover;">'
+                : esc((c.fullName || c.email || '?').trim().charAt(0).toUpperCase())) + '</span>'
             + '<span class="nb-suggest-text"><strong>' + esc(c.fullName || '(chưa có tên)') + '</strong>'
             + '<small>' + esc(c.email || '') + (c.phone ? ' · ' + esc(c.phone) : ' · <em>chưa có SĐT</em>') + '</small></span></div>').join('');
         box.hidden = false;
@@ -1925,5 +1934,5 @@
     sync();
 })();
 </script>
-<script src="${ctx}/assets/js/menu-picker.js?v=20261215a"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261215i"></script>
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

@@ -191,7 +191,7 @@
                                         </td>
                                         <td>
                                             <a class="pl-booking" href="${ctx}${portalBase}/bookings/detail?id=${p.bookingId}"><c:out value="${p.bookingCode}"/></a>
-                                            <div class="pl-customer"><i class="fa-regular fa-user"></i> <c:out value="${empty p.customerName ? 'Khách lẻ' : p.customerName}"/></div>
+                                            <div class="pl-customer" data-cust-bid="${p.bookingId}"><i class="fa-regular fa-user"></i> <c:out value="${empty p.customerName ? 'Khách lẻ' : p.customerName}"/></div>
                                             <a class="pl-invoice-btn" target="_blank" rel="noopener"
                                                href="${ctx}/booking/invoice?id=${p.bookingId}&portal=${portalBase == '/staff' ? 'staff' : 'admin'}"
                                                title="Mở hóa đơn chi tiết của đơn ${p.bookingCode} (tab mới)"><i class="fa-solid fa-file-invoice"></i> Xem hóa đơn</a>

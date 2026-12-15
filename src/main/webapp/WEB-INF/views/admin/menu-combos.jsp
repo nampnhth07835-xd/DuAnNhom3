@@ -2,19 +2,6 @@
 <%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
-<%-- ==============================================================================
-     [VŨ - GIAO DIỆN QUẢN LÝ THỰC ĐƠN, COMBO & BẾP (ADMIN)] URL: /admin/menu (AdminMenuComboServlet)
-     Người phụ trách: Trịnh Nguyên Vũ (Nhóm 3) — Gồm 9 chức năng (R207–R215):
-       - [VŨ - R207] Quản lý danh mục món ăn lẻ (Thêm / Sửa / Xóa / Lọc)
-       - [VŨ - R208] Quản lý Combo cặp đôi, chi tiết món trong Combo, cờ đổi món & Job bảo trì Combo
-       - [VŨ - R209] Hàng đợi tiếp nhận & cập nhật tiến độ chế biến của Bếp (PENDING -> PREPARING -> COMPLETED)
-       - [VŨ - R210] Quản lý Khung giờ phục vụ (Thêm / Sửa / Xóa khung giờ & phụ thu)
-       - [VŨ - R211] Bật/Tắt nhanh trạng thái phục vụ món ăn (Đang phục vụ / Tạm ngưng) & Mở lại đầu ngày
-       - [VŨ - R212] Xuất bảng giá Thực đơn & Combo ra Excel (.xlsx), PDF nhị phân (.pdf) và Bản in PDF
-       - [VŨ - R213] Thiết lập giá khuyến mãi Combo theo Dịp đặc biệt, Khung giờ & ngày hiệu lực / Gỡ KM
-       - [VŨ - R214] Bảng cảnh báo đỏ các Combo đang chứa món tạm ngưng & xử lý 1-click (Thay món / Mở bán / Ẩn Combo)
-       - [VŨ - R215] Tải file mẫu Excel & Import hàng loạt Món ăn + Combo (Modal Import Excel)
-     ============================================================================== --%>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body class="dashboard-body">
 <%@ include file="/WEB-INF/views/layout/sidebar-admin.jspf" %>
@@ -59,7 +46,6 @@
             </div>
         </div>
 
-        <%-- [VŨ - R214] Bảng cảnh báo các Combo đang ACTIVE có chứa món tạm ngưng phục vụ + 3 nút xử lý nhanh (Thay món / Mở bán lại / Ẩn Combo) --%>
         <c:if test="${not empty affectedCombos}">
             <div class="card mb-3" style="border: 2px solid var(--color-danger);">
                 <div class="card-header flex-between" style="background: #FDECEC;">
@@ -127,7 +113,6 @@
             </div>
         </c:if>
 
-        <%-- [VŨ - R207, R208, R210, R211, R212, R213, R215] Thanh lọc tổng hợp & các nút thao tác nhanh (Thêm món, Tạo Combo, Thêm khung giờ, Reset đầu ngày, Job Combo, Xuất Excel/PDF, Import Excel) --%>
         <div class="card mb-3" style="overflow: visible;"><%-- visible: menu tha xuong "Xuat / nhap file" khong bi cat --%>
             <div class="card-body">
                 <form method="get" action="${ctx}/admin/menu" class="flex flex-wrap gap-sm mb-2" style="align-items: center;">
@@ -162,20 +147,17 @@
                     <button type="button" class="btn btn-primary btn-sm" onclick="openMenuModal()"><i class="fa-solid fa-plus"></i> Thêm món ăn</button>
                     <button type="button" class="btn btn-gold btn-sm" onclick="openComboModal()"><i class="fa-solid fa-plus"></i> Tạo combo &amp; ưu đãi</button>
 
-                    <!-- R211: Daily Bulk Availability Reset -->
                     <form method="post" action="${ctx}/admin/menu" style="display: inline;" data-confirm="Bật phục vụ lại cho toàn bộ món đang tạm ngưng vào đầu ngày mới?">
                         <input type="hidden" name="action" value="restoreAllStock">
                         <input type="hidden" name="restaurantId" value="${restaurantId}">
                         <button type="submit" class="btn btn-outline btn-sm"><i class="fa-solid fa-sun"></i> Bật phục vụ lại đầu ngày</button>
                     </form>
 
-                    <!-- R208: Background Combo Maintenance Job Manual Trigger -->
                     <form method="post" action="${ctx}/admin/menu" style="display: inline;">
                         <input type="hidden" name="action" value="runComboJob">
                         <button type="submit" class="btn btn-outline btn-sm" title="Gỡ ưu đãi quá hạn & kiểm tra trạng thái món trong Combo"><i class="fa-solid fa-robot"></i> Chạy job combo</button>
                     </form>
 
-                    <!-- R212 + R215: Xuat Excel / PDF / Ban in + Nhap Excel thanh nut bam truc tiep gon gang (bo dropdown trong dropdown) -->
                     <a class="btn btn-outline btn-sm" href="${ctx}/admin/menu?action=exportExcel"><i class="fa-solid fa-file-excel" style="color: #15803D;"></i> Xuất Excel</a>
                     <a class="btn btn-outline btn-sm" href="${ctx}/admin/menu?action=exportPdf"><i class="fa-solid fa-file-pdf" style="color: #B91C1C;"></i> Xuất PDF</a>
                     <a class="btn btn-outline btn-sm" href="${ctx}/admin/menu?action=printMenu" target="_blank"><i class="fa-solid fa-print"></i> In</a>
@@ -184,10 +166,9 @@
             </div>
         </div>
 
-        <%-- [VŨ - R207 & R211] Khu vực 1: Danh mục món ăn lẻ theo Nhóm cha -> Món con (mẫu DuAnNhom2) --%>
         <div class="card mb-3">
             <div class="card-header flex-between flex-wrap gap-sm">
-                <h3 class="mb-0">1. Danh mục món ăn lẻ (Nhóm món &rarr; Món con)</h3>
+                <h3 class="mb-0">1. Danh mục món ăn lẻ</h3>
                 <span class="text-muted" style="font-size: 0.8rem;">Tổng ${fn:length(menuItems)} món · bấm trạng thái để bật/tắt nhanh</span>
             </div>
             <div class="card-body" style="display: grid; gap: 14px;">
@@ -297,7 +278,6 @@
             </div>
         </div>
 
-        <%-- [VŨ - R208 & R213] Khu vực 2: Bảng Combo cặp đôi, thiết lập ưu đãi/khuyến mãi, quản lý món thành phần & bật/tắt quyền đổi món --%>
         <div class="card mb-3">
             <div class="card-header flex-between flex-wrap gap-sm">
                 <h3 class="mb-0">2. Combo cặp đôi &amp; ưu đãi</h3>
@@ -461,56 +441,9 @@
             </div>
         </div>
 
-        <%-- [VŨ - R210] Khu vực 3: Bảng quản lý Khung giờ & phụ thu khung giờ phục vụ (Thêm/Sửa/Xóa trực tiếp) --%>
-        <div class="card mb-3">
-            <div class="card-header flex-between flex-wrap gap-sm">
-                <h3 class="mb-0">3. Quản lý khung giờ &amp; thời gian phục vụ</h3>
-                <div class="flex gap-sm">
-                    <button type="button" class="btn btn-primary btn-sm" onclick="openSlotModal()"><i class="fa-solid fa-plus"></i> Thêm khung giờ</button>
-                    <a href="${ctx}/admin/slots" class="btn btn-outline btn-sm"><i class="fa-solid fa-table-cells"></i> Ma trận lịch bàn trống</a>
-                </div>
-            </div>
-            <div class="table-responsive">
-                <table class="data-table" data-pager="page2">
-                    <thead>
-                        <tr>
-                            <th>Nhà hàng</th>
-                            <th>Tên khung giờ</th>
-                            <th>Giờ bắt đầu &ndash; kết thúc</th>
-                            <th style="text-align: right;">Thao tác</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <c:forEach var="ts" items="${allTimeSlots}">
-                            <tr>
-                                <td><c:out value="${ts.restaurantName}"/></td>
-                                <td><strong><c:out value="${ts.slotName}"/></strong></td>
-                                <td><span class="badge badge-info">${ts.startTime} &ndash; ${ts.endTime}</span></td>
-                                <td style="text-align: right; white-space: nowrap;">
-                                    <button type="button" class="btn btn-ghost btn-sm"
-                                            data-id="${ts.slotId}" data-rest="${ts.restaurantId}"
-                                            data-name="<c:out value='${ts.slotName}'/>"
-                                            data-start="${ts.startTime}" data-end="${ts.endTime}"
-                                            data-surcharge="${ts.slotSurcharge}"
-                                            onclick="editSlotFromBtn(this)"><i class="fa-solid fa-pen"></i></button>
-                                    <form method="post" action="${ctx}/admin/menu" style="display: inline;" data-confirm="Xóa khung giờ này?">
-                                        <input type="hidden" name="action" value="deleteTimeSlot">
-                                        <input type="hidden" name="slotId" value="${ts.slotId}">
-                                        <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
-                                        <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);"><i class="fa-solid fa-trash"></i></button>
-                                    </form>
-                                </td>
-                            </tr>
-                        </c:forEach>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <%-- [VŨ - R209] Khu vực 4: Hàng đợi Tiếp nhận & Chế biến Bếp (lọc theo từ khóa/trạng thái, xem dị ứng khách & cập nhật PENDING/PREPARING/COMPLETED) --%>
         <div class="card">
             <div class="card-header flex-between flex-wrap gap-sm">
-                <h3 class="mb-0">4. Hàng đợi tiếp nhận &amp; chế biến bếp</h3>
+                <h3 class="mb-0">3. Hàng đợi tiếp nhận &amp; chế biến bếp</h3>
                 <form method="get" action="${ctx}/admin/menu" class="flex flex-wrap gap-sm">
                     <c:if test="${not empty restaurantId}"><input type="hidden" name="restaurantId" value="${restaurantId}"></c:if>
                     <input type="text" name="kitchenKeyword" class="form-control" style="width: 190px; padding: 5px 10px; font-size: 0.82rem;"
@@ -594,7 +527,6 @@
     </main>
 </div>
 
-<%-- [VŨ - R207] Modal Thêm mới / Cập nhật thông tin Món ăn lẻ --%>
 <div id="menuModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog">
         <div class="modal-header">
@@ -658,7 +590,6 @@
     </div>
 </div>
 
-<%-- [VŨ - R208 & R213] Modal Tạo mới / Cập nhật Combo cặp đôi & cấu hình Giá khuyến mãi, Dịp, Khung giờ, Ngày KM --%>
 <div id="comboModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog" style="max-width: 620px;">
         <div class="modal-header">
@@ -799,43 +730,6 @@
     </div>
 </div>
 
-<%-- [VŨ - R210] Modal Thêm mới / Cập nhật Khung giờ phục vụ --%>
-<div id="slotModal" class="modal-backdrop" data-form-page>
-    <div class="modal-dialog" style="max-width: 480px;">
-        <div class="modal-header">
-            <h3 id="slotModalTitle" class="mb-0">Thêm khung giờ phục vụ</h3>
-            <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
-        </div>
-        <form method="post" action="${ctx}/admin/menu">
-            <input type="hidden" name="action" value="saveTimeSlot">
-            <input type="hidden" name="filterRestaurantId" value="${restaurantId}">
-            <input type="hidden" id="tsSlotId" name="slotId" value="0">
-            <input type="hidden" id="tsRestId" name="restaurantId" value="${restaurantId}">
-            <div class="modal-body">
-                <div class="form-group">
-                    <label class="form-label">Tên khung giờ <span class="required">*</span></label>
-                    <input id="tsName" name="slotName" type="text" class="form-control" required placeholder="VD: Ca tối Hoàng hôn (18:00 - 20:00)">
-                </div>
-                <div class="grid grid-2" style="gap: 10px;">
-                    <div class="form-group">
-                        <label class="form-label">Giờ bắt đầu</label>
-                        <input id="tsStart" name="startTime" type="time" class="form-control" required value="18:00">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Giờ kết thúc</label>
-                        <input id="tsEnd" name="endTime" type="time" class="form-control" required value="20:00">
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
-                <button type="submit" class="btn btn-primary">Lưu khung giờ</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<%-- [VŨ - R215] Modal tải file Excel mẫu (.xlsx) & tải lên file Excel để Import hàng loạt Món ăn + Combo --%>
 <div id="importExcelModal" class="modal-backdrop" data-form-page>
     <div class="modal-dialog" style="max-width: 540px;">
         <div class="modal-header">
@@ -906,7 +800,6 @@ function clearMenuImg(hiddenId, fileId, boxId, icon, emptyText) {
     if (f) f.value = '';
     renderImgPreview(boxId, '', icon, emptyText);
 }
-// [VŨ - R207, R208, R210, R213] Các hàm JS mở Modal và đổ dữ liệu từ data-* vào form khi Admin bấm nút Thêm mới / Sửa
 function openMenuModal(defaultCat) {
     document.getElementById('menuModalTitle').textContent = 'Thêm Món ăn';
     document.getElementById('mItemId').value = '0';
@@ -1154,25 +1047,6 @@ function setComboNoPast(on) {
         if (on) el.setAttribute('data-no-past', '');
         else { el.removeAttribute('data-no-past'); el.removeAttribute('min'); }
     });
-}
-function openSlotModal() {
-    document.getElementById('slotModalTitle').textContent = 'Thêm Khung giờ phục vụ';
-    document.getElementById('tsSlotId').value = '0';
-    document.getElementById('tsName').value = '';
-    document.getElementById('tsStart').value = '18:00';
-    document.getElementById('tsEnd').value = '20:00';
-    App.openModal('slotModal');
-}
-function editSlotFromBtn(btn) {
-    var d = btn.dataset;
-    document.getElementById('slotModalTitle').textContent = 'Cập nhật Khung giờ #' + d.id;
-    document.getElementById('tsSlotId').value = d.id;
-    document.getElementById('tsRestId').value = d.rest;
-    document.getElementById('tsName').value = d.name || '';
-    document.getElementById('tsStart').value = (d.start || '18:00').substring(0, 5);
-    document.getElementById('tsEnd').value = (d.end || '20:00').substring(0, 5);
-
-    App.openModal('slotModal');
 }
 </script>
 

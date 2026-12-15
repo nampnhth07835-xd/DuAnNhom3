@@ -1,5 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%-- Tu bat khung quan tri (CSS dashboard + sidebar) ke ca khi servlet chua dat cac thuoc tinh nay --%>
 <c:set var="isDashboardLayout" value="${true}" scope="request"/>
 <c:if test="${empty activeSidebar}"><c:set var="activeSidebar" value="cakes" scope="request"/></c:if>
@@ -55,13 +56,9 @@
                     <div class="grid grid-2">
                         <div class="form-group">
                             <label class="form-label">Danh mục <span class="required">*</span></label>
-                            <input id="fCategory" name="category" type="text" class="form-control" value="<c:out value='${cake_cata.category}'/>"
-                                   list="cakeCategoryList" maxlength="50" placeholder="ANNIVERSARY, VALENTINE..." required>
-                            <datalist id="cakeCategoryList">
-                                <option value="ANNIVERSARY"><option value="VALENTINE"><option value="BIRTHDAY"><option value="CUSTOM">
-                                <c:forEach var="v" items="${categories}"><option value="<c:out value='${v}'/>"></c:forEach>
-                            </datalist>
-                            <span class="son-note">Gợi ý: ANNIVERSARY, VALENTINE, BIRTHDAY, CUSTOM</span>
+                            <select id="fCategory" name="category" class="form-select" required>
+                            <c:forEach var="v" items="${cakeCategories}"><option value="<c:out value='${v}'/>" ${cake_cata.category == v ? 'selected' : ''}><c:out value="${CodeLabels.of(v)}"/></option></c:forEach>
+                        </select>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Hương vị <span class="required">*</span></label>
@@ -73,8 +70,12 @@
                     <div class="grid grid-2">
                         <div class="form-group">
                             <label class="form-label">Kích cỡ <span class="required">*</span></label>
-                            <input id="fSize" name="size" type="text" class="form-control" value="<c:out value='${cake_cata.size}'/>"
-                                   maxlength="50" placeholder="Ví dụ: 16cm" required>
+                            <div id="fSizes" style="display: flex; flex-wrap: wrap; gap: 6px 16px; padding-top: 6px;">
+                            <c:forEach var="k" items="${cakeSizeKeys}">
+                                <label style="display: inline-flex; align-items: center; gap: 6px; font-weight: 500; cursor: pointer;"><input type="checkbox" name="size" value="${k}" ${not empty pickedSizes and pickedSizes.contains(k) ? 'checked' : ''}> <c:out value="${cakeSizeLabels[k]}"/></label>
+                            </c:forEach>
+                        </div>
+                        <span class="son-note">Tick mọi cỡ bán được. Giá cơ bản tính cho cỡ nhỏ nhất đã tick, cỡ lớn hơn cộng phụ thu.</span>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Giá cơ bản (VNĐ) <span class="required">*</span></label>
@@ -114,7 +115,7 @@
                 <div class="card-body">
                     <div class="text-muted" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px;">Xem trước</div>
                     <p id="pName" class="son-preview-name"><c:out value="${cake_cata.cakeName}"/></p>
-                    <div class="mb-2"><span id="pCategory" class="badge badge-gold"><c:out value="${cake_cata.category}"/></span></div>
+                    <div class="mb-2"><span id="pCategory" class="badge badge-gold"><c:out value="${CodeLabels.of(cake_cata.category)}"/></span></div>
                     <div class="son-preview-meta"><span id="pFlavor"><c:out value="${cake_cata.flavor}"/></span> · <span id="pSize"><c:out value="${cake_cata.size}"/></span></div>
                     <div id="pPrice" class="son-preview-price"></div>
                 </div>
@@ -133,7 +134,9 @@
             img.style.display = 'block'; noImg.style.display = 'none'; img.src = src;
         };
         const bindText = (input, target) => $(input).addEventListener('input', function () { $(target).textContent = this.value; });
-        bindText('fName', 'pName'); bindText('fCategory', 'pCategory'); bindText('fFlavor', 'pFlavor'); bindText('fSize', 'pSize');
+        bindText('fName', 'pName'); bindText('fFlavor', 'pFlavor');
+        $('fCategory').addEventListener('change', function () { $('pCategory').textContent = this.selectedOptions[0] ? this.selectedOptions[0].textContent : ''; });
+        $('fSizes').addEventListener('change', function () { $('pSize').textContent = Array.from(this.querySelectorAll('input:checked')).map(function (i) { return i.value; }).join(', '); });
         const fmtPrice = () => {
             const v = Number($('fPrice').value);
             $('pPrice').textContent = v > 0 ? v.toLocaleString('vi-VN') + ' đ' : '';

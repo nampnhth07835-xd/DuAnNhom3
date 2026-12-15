@@ -86,7 +86,7 @@ public final class FloorMapJson {
     public static String privacyLabel(String level) {
         if (level == null) return "Tiêu chuẩn";
         return switch (level.toUpperCase()) {
-            case "HIGH" -> "Riêng tư cao";
+            case "HIGH" -> "Góc riêng tư";
             case "EXCLUSIVE_PRIVATE" -> "Phòng riêng";
             default -> "Tiêu chuẩn";
         };

@@ -157,6 +157,25 @@ public class Booking implements Serializable {
     /** Tai khoan cua khach dat don da bi khoa: quay van check-in theo ma don / SDT, nhung hien canh bao. */
     public boolean isCustomerLocked() { return "LOCKED".equalsIgnoreCase(customerAccountStatus); }
 
+    private String accountFullName; // ten chu tai khoan dat don (co the khac nguoi den an khi dat ho)
+    private String accountPhone;
+    public String getAccountFullName() { return accountFullName; }
+    public void setAccountFullName(String s) { this.accountFullName = s; }
+    public String getAccountPhone() { return accountPhone; }
+    public void setAccountPhone(String s) { this.accountPhone = s; }
+
+    /** Dat ho: don thuoc tai khoan web that nhung SDT nguoi den an khac SDT tai khoan. */
+    public boolean isProxyBooking() {
+        if (customerEmail == null || customerEmail.endsWith("@guest.lamour.local")) return false;
+        String own = normPhone(accountPhone), guest = normPhone(bookerPhone);
+        return !own.isEmpty() && !guest.isEmpty() && !own.equals(guest);
+    }
+
+    private static String normPhone(String p) {
+        String d = p == null ? "" : p.replaceAll("\\D", "");
+        return d.startsWith("84") && d.length() == 11 ? "0" + d.substring(2) : d;
+    }
+
     public String getCancelledAtLabel() {
         return cancelledAt == null ? "" : cancelledAt.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
     }

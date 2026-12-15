@@ -5,10 +5,6 @@
 <header class="admin-topbar">
     <div class="topbar-inner">
         <div class="topbar-left">
-            <button type="button" id="sidebarToggleBtn" class="sidebar-toggle-btn" aria-label="Thu gọn hoặc mở thanh điều hướng" title="Thu gọn / mở menu">
-                <i class="fa-solid fa-bars"></i>
-            </button>
-            <span class="topbar-divider" aria-hidden="true"></span>
             <h1 class="admin-page-title"><c:out value="${not empty pageHeading ? pageHeading : 'Quản trị hệ thống'}"/></h1>
         </div>
 

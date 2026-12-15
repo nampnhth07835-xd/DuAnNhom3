@@ -515,12 +515,17 @@
     let modalCake = null;
 
     function vnd(n) { return (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('vi-VN') + 'đ'; }
-    function sizeKey(s) {
-        if (!s) return null;
-        const v = s.toLowerCase().replace(/\s/g, '');
-        if (v.includes('2tầng') || v.includes('2tang')) return '2 tầng';
-        return ['14cm', '16cm', '18cm'].find(function (k) { return v.includes(k); }) || null;
+    /** Cac co cua mau ("16cm, 18cm") -> khoa bang phu thu, giong CakeGiftOptions.cakeSizes; co dau = co tinh gia goc */
+    function cakeSizes(s) {
+        const out = [];
+        String(s || '').split(',').forEach(function (p) {
+            const v = p.toLowerCase().replace(/\s/g, '');
+            const k = (v.includes('2tầng') || v.includes('2tang')) ? '2 tầng' : (['14cm', '16cm', '18cm'].find(function (x) { return v.includes(x); }) || null);
+            if (k && out.indexOf(k) < 0) out.push(k);
+        });
+        return out;
     }
+    function sizeKey(s) { return cakeSizes(s)[0] || null; }
 
     // ---- Loc nhanh (pill + o tu khoa + 3 o chon): loc ngay tren danh sach da tai, khong tai lai trang.
     // Danh sach da bi may chu loc theo 1 tieu chi (vd. ?category=BIRTHDAY) ma khach doi sang gia tri khac -> gui form de lay lai tu may chu.
@@ -554,7 +559,7 @@
             const d = c.dataset, flavor = (d.flavor || '').toLowerCase();
             const ok = (!filterState.category || d.category === filterState.category)
                 && (!filterState.flavor || flavor.indexOf(filterState.flavor.toLowerCase()) >= 0)
-                && (!filterState.size || sizeKey(d.size) === filterState.size)
+                && (!filterState.size || cakeSizes(d.size).indexOf(filterState.size) >= 0)
                 && (!kw || (d.name || '').toLowerCase().indexOf(kw) >= 0 || flavor.indexOf(kw) >= 0);
             c.hidden = !ok;
             if (ok) shown++;
@@ -589,19 +594,19 @@
 
     function openOrderModal(btn) {
         const d = btn.dataset;
-        modalCake = { base: Number(d.base || 0), sizeKey: sizeKey(d.size), flavor: d.flavor };
+        modalCake = { base: Number(d.base || 0), sizeKey: sizeKey(d.size), sizes: cakeSizes(d.size), flavor: d.flavor };
         const form = document.querySelector('#orderCakeModal form');
         form.reset();
         document.getElementById('modalCakeId').value = d.id;
         document.getElementById('modalCakeName').textContent = d.name;
         document.getElementById('modalCakeMeta').textContent = 'Mẫu: ' + d.flavor + ' · ' + d.size + ' · ' + vnd(modalCake.base);
-        // Kích cỡ: giữ nguyên mẫu hoặc đổi (chênh lệch theo bảng phụ thu); mẫu không rõ cỡ thì chỉ giữ nguyên
+        // Kích cỡ: cỡ gốc hoặc đổi sang cỡ khác mà mẫu có bán (chênh lệch theo bảng phụ thu)
         const sel = document.getElementById('modalSize');
         sel.innerHTML = '';
-        sel.add(new Option('Giữ nguyên ' + d.size, ''));
+        sel.add(new Option(modalCake.sizeKey ? (SIZE_LABEL[modalCake.sizeKey] || modalCake.sizeKey) + ' (giá niêm yết)' : 'Giữ nguyên ' + d.size, ''));
         if (modalCake.sizeKey) {
             Object.keys(SIZE_FEE).forEach(function (k) {
-                if (k === modalCake.sizeKey) return;
+                if (k === modalCake.sizeKey || modalCake.sizes.indexOf(k) < 0) return;
                 const delta = SIZE_FEE[k] - SIZE_FEE[modalCake.sizeKey];
                 sel.add(new Option('Đổi ' + SIZE_LABEL[k] + ' (' + (delta >= 0 ? '+' : '') + vnd(delta) + ')', k));
             });

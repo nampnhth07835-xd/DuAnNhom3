@@ -436,7 +436,7 @@ body.fp-open .admin-content > *:not(.fp-mode.open) { display: none !important; }
 .modal-backdrop.fp-mode .modal-header { position: sticky; top: 72px; z-index: 6; background: #FFF; border-radius: 20px 20px 0 0; padding: 18px 28px; }
 .modal-backdrop.fp-mode .modal-header h3, .modal-backdrop.fp-mode .modal-header h4 { font-size: 1.25rem; }
 .modal-backdrop.fp-mode .modal-header .toast-close { display: none; }
-.modal-backdrop.fp-mode .modal-body { padding: 24px 28px; }
+.modal-backdrop.fp-mode .modal-body { padding: 24px 28px; overflow: visible; }
 .modal-backdrop.fp-mode .modal-footer { position: sticky; bottom: 0; z-index: 6; padding: 14px 28px; box-shadow: 0 -6px 16px rgba(31, 25, 28, .05); }
 .fp-back { max-width: 1040px; margin: 0 auto 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .fp-crumb { font-size: 0.86rem; color: var(--color-text-muted, #8A7A72); font-weight: 600; }

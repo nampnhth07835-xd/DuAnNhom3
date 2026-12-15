@@ -1,4 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" language="java" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <%-- Module son: Quan ly banh (Hibernate). Servlet: controller/son/Cake_catalogServlet --%>
 <style>
@@ -268,10 +269,9 @@
                 <div class="grid grid-2" style="gap: 10px;">
                     <div class="form-group">
                         <label class="form-label">Danh mục <span class="required">*</span></label>
-                        <input type="text" name="category" class="form-control" list="cakeCategoryList" placeholder="ANNIVERSARY, VALENTINE..." maxlength="50" required>
-                        <datalist id="cakeCategoryList">
-                            <option value="ANNIVERSARY"><option value="VALENTINE"><option value="BIRTHDAY"><option value="CUSTOM">
-                        </datalist>
+                        <select name="category" class="form-select" required>
+                            <c:forEach var="v" items="${cakeCategories}"><option value="<c:out value='${v}'/>" ${cake_cata.category == v ? 'selected' : ''}><c:out value="${CodeLabels.of(v)}"/></option></c:forEach>
+                        </select>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Hương vị <span class="required">*</span></label>
@@ -281,7 +281,12 @@
                 <div class="grid grid-2" style="gap: 10px;">
                     <div class="form-group">
                         <label class="form-label">Kích cỡ <span class="required">*</span></label>
-                        <input type="text" name="size" class="form-control" placeholder="16cm" maxlength="50" required>
+                        <div style="display: flex; flex-wrap: wrap; gap: 6px 16px; padding-top: 6px;">
+                            <c:forEach var="k" items="${cakeSizeKeys}">
+                                <label style="display: inline-flex; align-items: center; gap: 6px; font-weight: 500; cursor: pointer;"><input type="checkbox" name="size" value="${k}" ${not empty pickedSizes and pickedSizes.contains(k) ? 'checked' : ''}> <c:out value="${cakeSizeLabels[k]}"/></label>
+                            </c:forEach>
+                        </div>
+                        <span class="son-note">Tick mọi cỡ bán được. Giá cơ bản tính cho cỡ nhỏ nhất đã tick, cỡ lớn hơn cộng phụ thu.</span>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Giá bán (VNĐ) <span class="required">*</span></label>

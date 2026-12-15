@@ -602,13 +602,94 @@ public class UserDAO extends BaseDAO {
      * Goi y tai khoan khach (dat ban ho): tim theo mot phan email / so dien thoai / ho ten.
      * Tai khoan chua luu SDT (vd. dang ky bang Google) -> lay SDT cua lan dat ban gan nhat.
      */
+    /** Dieu kien "co tai khoan web that": khach dang hoat dong, khong phai ho so vang lai tao tu dong (giong suggestCustomers). */
+    private static final String REAL_ACCOUNT_SQL = """
+            u.[status] = 'ACTIVE' AND (u.[email] IS NULL OR u.[email] NOT LIKE N'%@guest.lamour.local')
+            AND EXISTS (SELECT 1 FROM [user_roles] ur INNER JOIN [roles] r ON r.[role_id] = ur.[role_id]
+                        WHERE ur.[user_id] = u.[user_id] AND r.[role_code] = 'CUSTOMER')""";
+
+    /**
+     * The khach cho cac danh sach quan tri: tra ve {users: {userId: {...}}, bookings: {bookingId: userId}}.
+     * Chi khach co tai khoan web that moi co trong "users" (khach vang lai chi hien ten, khong avatar).
+     */
+    public Map<String, Object> findCustomerCards(List<Integer> userIds, List<Integer> bookingIds) throws SQLException {
+        Map<String, Object> bookings = new LinkedHashMap<>();
+        Map<String, Object> users = new LinkedHashMap<>();
+        java.util.Set<Integer> ids = new java.util.LinkedHashSet<>(userIds);
+        try (Connection conn = DBContext.getConnection()) {
+            if (!bookingIds.isEmpty()) {
+                String in = String.join(",", java.util.Collections.nCopies(bookingIds.size(), "?"));
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT [booking_id], [user_id] FROM [bookings] WHERE [user_id] IS NOT NULL AND [booking_id] IN (" + in + ")")) {
+                    for (int i = 0; i < bookingIds.size(); i++) ps.setInt(i + 1, bookingIds.get(i));
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            bookings.put(String.valueOf(rs.getInt("booking_id")), rs.getInt("user_id"));
+                            ids.add(rs.getInt("user_id"));
+                        }
+                    }
+                }
+            }
+            if (!ids.isEmpty()) {
+                List<Integer> list = new ArrayList<>(ids);
+                String in = String.join(",", java.util.Collections.nCopies(list.size(), "?"));
+                try (PreparedStatement ps = conn.prepareStatement("SELECT u.[user_id], u.[full_name], u.[avatar_url] FROM [users] u WHERE u.[user_id] IN ("
+                        + in + ") AND " + REAL_ACCOUNT_SQL)) {
+                    for (int i = 0; i < list.size(); i++) ps.setInt(i + 1, list.get(i));
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            Map<String, Object> m = new LinkedHashMap<>();
+                            m.put("fullName", rs.getNString("full_name"));
+                            m.put("avatarUrl", rs.getNString("avatar_url"));
+                            users.put(String.valueOf(rs.getInt("user_id")), m);
+                        }
+                    }
+                }
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("users", users);
+        out.put("bookings", bookings);
+        return out;
+    }
+
+    /** Chi tiet 1 khach co tai khoan (bam vao avatar): null neu khong phai tai khoan web that. */
+    public Map<String, Object> findCustomerCardDetail(int userId) throws SQLException {
+        String sql = """
+                SELECT u.[user_id], u.[full_name], u.[email], u.[phone_number], u.[avatar_url], u.[dob], u.[created_at],
+                       (SELECT COUNT(*) FROM [bookings] b WHERE b.[user_id] = u.[user_id]) AS booking_count,
+                       (SELECT COUNT(*) FROM [bookings] b WHERE b.[user_id] = u.[user_id] AND b.[booking_status] = 'COMPLETED') AS completed_count,
+                       (SELECT MAX(b.[booking_date]) FROM [bookings] b WHERE b.[user_id] = u.[user_id] AND b.[booking_status] = 'COMPLETED') AS last_visit
+                FROM [users] u
+                WHERE u.[user_id] = ? AND """ + REAL_ACCOUNT_SQL;
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return null;
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("userId", rs.getInt("user_id"));
+                m.put("fullName", rs.getNString("full_name"));
+                m.put("email", rs.getNString("email"));
+                m.put("phone", rs.getString("phone_number"));
+                m.put("avatarUrl", rs.getNString("avatar_url"));
+                m.put("dob", rs.getDate("dob") != null ? rs.getDate("dob").toLocalDate().toString() : null);
+                m.put("createdAt", rs.getTimestamp("created_at") != null ? rs.getTimestamp("created_at").toLocalDateTime().toLocalDate().toString() : null);
+                m.put("bookingCount", rs.getInt("booking_count"));
+                m.put("completedCount", rs.getInt("completed_count"));
+                m.put("lastVisit", rs.getDate("last_visit") != null ? rs.getDate("last_visit").toLocalDate().toString() : null);
+                return m;
+            }
+        }
+    }
+
     public List<java.util.Map<String, Object>> suggestCustomers(String q, int limit) throws SQLException {
         List<java.util.Map<String, Object>> list = new ArrayList<>();
         if (q == null || q.isBlank()) return list;
         String kw = q.trim();
         String digits = kw.replaceAll("[\s.]", "");
         String sql = """
-                SELECT TOP (?) u.[user_id], u.[full_name], u.[email],
+                SELECT TOP (?) u.[user_id], u.[full_name], u.[email], u.[avatar_url],
                        COALESCE(NULLIF(LTRIM(RTRIM(u.[phone_number])), ''),
                                 (SELECT TOP 1 b.[booker_phone] FROM [bookings] b
                                  WHERE b.[user_id] = u.[user_id] AND b.[booker_phone] IS NOT NULL
@@ -644,6 +725,7 @@ public class UserDAO extends BaseDAO {
                     m.put("fullName", rs.getString("full_name"));
                     m.put("email", rs.getString("email"));
                     m.put("phone", rs.getString("phone"));
+                    m.put("avatarUrl", rs.getNString("avatar_url"));
                     list.add(m);
                 }
             }

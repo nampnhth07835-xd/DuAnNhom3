@@ -50,7 +50,7 @@
                                             </div>
                                         </td>
                                         <td>
-                                            <strong><c:out value="${rf.bookerName}"/></strong>
+                                            <strong data-cust-bid="${rf.bookingId}"><c:out value="${rf.bookerName}"/></strong>
                                             <div class="text-muted" style="font-size: 0.78rem;"><c:out value="${rf.bookerPhone}"/> · <c:out value="${rf.restaurantName}"/></div>
                                         </td>
                                         <td style="font-size: 0.85rem; max-width: 260px;"><c:out value="${rf.cancellationReason}"/></td>

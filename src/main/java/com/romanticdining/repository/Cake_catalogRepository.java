@@ -67,7 +67,7 @@ public class Cake_catalogRepository {
             // 3. Loc theo huong vi
             if (notBlank(flavor)) hql.append(" AND c.flavor = :flavor");
             // 4. Loc theo kich co
-            if (notBlank(size)) hql.append(" AND c.size = :size");
+            if (notBlank(size)) hql.append(" AND c.size LIKE :size"); // mau co the co nhieu co "16cm, 18cm"
             // 5. Loc theo khoang gia
             if ("under500".equals(priceRange)) {
                 hql.append(" AND c.basePrice < 500000");
@@ -81,13 +81,15 @@ public class Cake_catalogRepository {
             if (notBlank(keyword)) query.setParameter("keyword", "%" + keyword.trim().toLowerCase() + "%");
             if (notBlank(category)) query.setParameter("category", category.trim());
             if (notBlank(flavor)) query.setParameter("flavor", flavor.trim());
-            if (notBlank(size)) query.setParameter("size", size.trim());
+            if (notBlank(size)) query.setParameter("size", "%" + size.trim() + "%");
             return query.list();
         });
     }
 
     /** Danh sach gia tri khac nhau cua 1 cot (de do bo loc huong vi / kich co theo du lieu that). */
     public List<String> distinctValues(String field) {
+        // Co banh luu nhieu gia tri "16cm, 18cm": bo loc dung bang co chuan
+        if ("size".equals(field)) return new java.util.ArrayList<>(com.romanticdining.service.CakeGiftOptions.CAKE_SIZE_FEE.keySet());
         String f = switch (field) {
             case "flavor" -> "c.flavor";
             case "size" -> "c.size";
@@ -100,7 +102,7 @@ public class Cake_catalogRepository {
         if (c.getCakeName() == null || c.getCakeName().isBlank()) throw new IllegalArgumentException("Vui lòng nhập tên bánh.");
         if (c.getCategory() == null || c.getCategory().isBlank()) throw new IllegalArgumentException("Vui lòng nhập danh mục bánh.");
         if (c.getFlavor() == null || c.getFlavor().isBlank()) throw new IllegalArgumentException("Vui lòng nhập hương vị bánh.");
-        if (c.getSize() == null || c.getSize().isBlank()) throw new IllegalArgumentException("Vui lòng nhập kích cỡ bánh.");
+        if (c.getSize() == null || c.getSize().isBlank()) throw new IllegalArgumentException("Vui lòng chọn ít nhất 1 kích cỡ bánh.");
         if (c.getBasePrice() == null || c.getBasePrice().compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Giá bánh phải lớn hơn 0.");
         }

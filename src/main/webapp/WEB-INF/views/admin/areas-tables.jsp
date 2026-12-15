@@ -280,7 +280,7 @@
                     <label class="form-label" for="mAreaPrivacy">Mức độ riêng tư</label>
                     <select id="mAreaPrivacy" name="privacyLevel" class="form-select">
                         <option value="STANDARD">Tiêu chuẩn</option>
-                        <option value="HIGH">Riêng tư cao</option>
+                        <option value="HIGH">Góc riêng tư</option>
                         <option value="EXCLUSIVE_PRIVATE">Phòng riêng</option>
                     </select>
                 </div>
@@ -315,7 +315,7 @@
             <h3 id="tableModalTitle" class="mb-0">Thêm bàn mới</h3>
             <button type="button" class="toast-close" data-modal-close style="font-size: 1.4rem;">&times;</button>
         </div>
-        <form method="post" action="${ctx}/admin/areas" enctype="multipart/form-data" data-validate="true" novalidate>
+        <form method="post" action="${ctx}/admin/areas" enctype="multipart/form-data" data-validate="true" novalidate id="mTableForm">
             <input type="hidden" name="action" value="saveTable">
             <input type="hidden" name="restaurantId" value="${selectedRestaurantId}">
             <input type="hidden" id="mTableId" name="tableId" value="0">
@@ -327,7 +327,7 @@
                         <select id="mTableArea" name="areaId" class="form-select" data-rules="required">
                             <option value="">-- Chọn khu vực --</option>
                             <c:forEach var="a" items="${areas}">
-                                <option value="${a.areaId}"><c:out value="${a.floorName}"/> · <c:out value="${a.areaName}"/></option>
+                                <option value="${a.areaId}" data-floor="${a.floorNumber}" data-floor-name="<c:out value='${a.floorName}'/>"><c:out value="${a.areaName}"/></option>
                             </c:forEach>
                         </select>
                     </div>
@@ -365,14 +365,10 @@
                     </div>
                 </div>
                 <div class="form-group" id="mTablePhotoGroup">
-                    <label class="form-label">Ảnh góc ngồi (khi tạo bàn mới)</label>
+                    <label class="form-label">Ảnh góc ngồi</label>
                     <input name="tablePhotoFile" type="file" accept="image/*" class="form-control" style="padding: 7px;">
                     <input name="photoUrl" type="text" class="form-control mt-1" placeholder="hoặc URL ảnh">
                 </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
-                <button type="submit" class="btn btn-primary">Lưu bàn</button>
             </div>
         </form>
 
@@ -400,6 +396,11 @@
                     <button type="submit" class="btn btn-outline"><i class="fa-solid fa-plus"></i> Thêm ảnh</button>
                 </div>
             </form>
+        </div>
+        <%-- Footer dat sau khu anh de nut Luu luon o cuoi modal --%>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-ghost" data-modal-close>Hủy</button>
+            <button type="submit" form="mTableForm" class="btn btn-primary">Lưu bàn</button>
         </div>
     </div>
 </div>
@@ -441,6 +442,7 @@
     .sp-tab.active .sp-tab-n { background: rgba(255, 255, 255, .22); }
     #spSectionAreas[hidden], #spSectionTables[hidden] { display: none !important; }
     .sp-photo-manager { border-top: 1px solid var(--color-border); padding: 18px 24px 22px; display: grid; gap: 12px; }
+    .sp-photo-manager[hidden] { display: none; }
     .sp-pm-head { display: grid; gap: 4px; }
     .sp-pm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
     .sp-pm-item { border: 1px solid var(--color-border); border-radius: 12px; overflow: hidden; background: #FFF; display: grid; }
@@ -500,6 +502,19 @@ function spImg(url) { return !url ? '' : (/^(https?:)?\/\//.test(url) ? url : SP
         floorSel.appendChild(fo);
     });
     pool.remove();
+
+    // O chon khu vuc trong modal ban: nhom theo tang (Tang -> Khu vuc)
+    const areaSel = document.getElementById('mTableArea');
+    const groups = {};
+    Array.from(areaSel.querySelectorAll('option[data-floor]')).forEach(o => {
+        const f = parseInt(o.dataset.floor || '1', 10) || 1;
+        if (!groups[f]) {
+            groups[f] = document.createElement('optgroup');
+            groups[f].label = o.dataset.floorName || ('Tầng ' + f);
+        }
+        groups[f].appendChild(o);
+    });
+    Object.keys(groups).map(Number).sort((a, b) => a - b).forEach(f => areaSel.appendChild(groups[f]));
 })();
 
 /* ---------- Loc danh sach ban (phan trang dung bo chung cua app.js: 10 dong / trang, tham so ?page=) ---------- */

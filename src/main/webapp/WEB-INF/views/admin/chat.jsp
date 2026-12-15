@@ -97,7 +97,7 @@
     function renderList() {
         var html = !convs.length ? '<div class="ch-empty">Chưa có cuộc trò chuyện nào trong 3 ngày gần đây.</div>' : convs.map(function (c) {
             return '<button type="button" class="ch-item' + (c.id === current ? ' active' : '') + '" data-id="' + c.id + '">'
-                + '<div class="row1"><b>' + esc(c.displayName) + '</b><small>' + esc(c.updatedAtText) + '</small></div>'
+                + '<div class="row1"><b data-cust-uid="' + esc(c.customerId || '') + '">' + esc(c.displayName) + '</b><small>' + esc(c.updatedAtText) + '</small></div>'
                 + '<div class="snip">' + esc(c.lastContent || '') + '</div>'
                 + '<div class="row1">' + tag(c) + (c.staffUnread > 0 ? '<span class="ch-unread">' + c.staffUnread + '</span>' : '') + '</div>'
                 + '</button>';

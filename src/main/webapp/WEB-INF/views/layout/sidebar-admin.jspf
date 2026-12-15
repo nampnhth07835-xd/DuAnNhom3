@@ -17,6 +17,7 @@ if (window.innerWidth > 1024 && localStorage.getItem('lamour_sidebar_collapsed')
 
 <aside id="adminSidebar" class="admin-sidebar" aria-label="Menu quản trị">
     <div class="sidebar-brand">
+        <button type="button" id="sidebarToggleBtn" class="sidebar-toggle-btn" aria-label="Thu gọn hoặc mở thanh menu" title="Thu gọn / mở menu"><i class="fa-solid fa-angles-left"></i></button>
         <a href="${ctx}/admin/analytics" class="brand-logo">
             <span class="brand-mark"><i class="fa-solid fa-champagne-glasses"></i></span>
             <span class="brand-text">

@@ -333,8 +333,16 @@ public class PaymentCouponService {
     public List<Coupon> getCouponsForCheckout(Booking booking, BookingBillSummary bill) throws SQLException {
         if (booking == null) return List.of();
         BigDecimal subtotal = bill != null ? bill.getSubtotalBeforeDiscount() : BigDecimal.ZERO;
-        Integer userId = booking.getUserId() > 0 ? booking.getUserId() : null;
-        return couponDAO.findAvailableForUser(userId, subtotal, bill != null ? bill.getDecorCost() : null);
+        // Chi khach co tai khoan web moi dung voucher (khach vang lai tai quay: khong giam gia)
+        if (isGuestBooking(booking)) return List.of();
+        return couponDAO.findAvailableForUser(booking.getUserId(), subtotal, bill != null ? bill.getDecorCost() : null);
+    }
+
+    /** Don cua khach vang lai (ho so tao tu dong khi dat tai quay, khong co tai khoan web). */
+    public boolean isGuestBooking(Booking booking) throws SQLException {
+        if (booking == null || booking.getUserId() <= 0) return true;
+        com.romanticdining.entity.User owner = new com.romanticdining.dao.UserDAO().findById(booking.getUserId());
+        return owner == null || owner.isGuestPlaceholder();
     }
 
     /** Voucher trong kho cua khach, ma ngon nhat dau tien. */
