@@ -1,4 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
 <body class="dashboard-body">
@@ -87,7 +88,7 @@
                                         </td>
                                         <td><c:out value="${not empty cust.phoneNumber ? cust.phoneNumber : '—'}"/></td>
                                         <td><c:out value="${not empty cust.dob ? cust.dob : '—'}"/></td>
-                                        <td><c:out value="${cust.createdAt}"/></td>
+                                        <td><c:out value="${CodeLabels.time(cust.createdAt)}"/></td>
                                         <td>
                                             <span class="badge ${cust.status == 'ACTIVE' ? 'badge-success' : (cust.status == 'LOCKED' ? 'badge-danger' : 'badge-warning')}">
                                                 <c:out value="${cust.status == 'ACTIVE' ? 'Đang hoạt động' : (cust.status == 'LOCKED' ? 'Đã khóa' : (cust.status == 'INACTIVE' ? 'Chưa kích hoạt' : cust.status))}"/>

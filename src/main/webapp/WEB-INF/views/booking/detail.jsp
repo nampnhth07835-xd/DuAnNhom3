@@ -270,7 +270,7 @@
                             <div class="flex-between" style="font-size: 1.15rem;"><strong>Tổng cộng</strong><strong style="color: var(--color-primary);"><fmt:formatNumber value="${bill.totalAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                             <div class="flex-between"><span class="text-muted">Tiền cọc quy định</span><strong><fmt:formatNumber value="${bill.depositAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                             <div class="flex-between" style="color: var(--color-success);"><span>Đã thanh toán</span><strong><fmt:formatNumber value="${booking.totalPaid}" type="number" groupingUsed="true"/> đ</strong></div>
-                            <div class="flex-between" style="font-size: 1.05rem;"><strong>Còn lại cần thanh toán</strong><strong style="color: #8A5A00;"><fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ</strong></div>
+                            <div class="flex-between" style="font-size: 1.05rem;"><strong>Còn lại cần thanh toán</strong><strong style="color: ${booking.bookingStatus == 'CANCELLED' ? 'var(--color-text-muted)' : '#8A5A00'};"><fmt:formatNumber value="${booking.bookingStatus == 'CANCELLED' ? 0 : bill.remainingAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                         </c:if>
                     </div>
                 </div>

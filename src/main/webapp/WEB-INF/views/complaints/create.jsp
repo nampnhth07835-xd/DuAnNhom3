@@ -1,4 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="com.romanticdining.util.CodeLabels" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%@ include file="/WEB-INF/views/layout/head.jspf" %>
@@ -97,7 +98,7 @@
                                             <c:otherwise><span class="badge badge-warning">Đã tiếp nhận</span></c:otherwise>
                                         </c:choose>
                                     </div>
-                                    <div class="text-muted mb-1" style="font-size: 0.8rem;"><c:out value="${c.restaurantName}"/> · <c:out value="${c.createdAt}"/></div>
+                                    <div class="text-muted mb-1" style="font-size: 0.8rem;"><c:out value="${c.restaurantName}"/> · <c:out value="${CodeLabels.time(c.createdAt)}"/></div>
                                     <div style="font-size: 0.92rem; margin-bottom: 10px;"><c:out value="${c.content}"/></div>
 
                                     <c:if test="${not empty c.compensation}">

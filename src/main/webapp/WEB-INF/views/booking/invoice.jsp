@@ -274,7 +274,7 @@
         </div>
         <div class="totals-row">
             <span>Còn lại cần thanh toán:</span>
-            <strong><fmt:formatNumber value="${bill.remainingAmount}" type="number" groupingUsed="true"/> đ</strong>
+            <strong><fmt:formatNumber value="${invCancelled ? 0 : bill.remainingAmount}" type="number" groupingUsed="true"/> đ</strong>
         </div>
     </div>
     <c:if test="${paySplit.deposit > 0}">

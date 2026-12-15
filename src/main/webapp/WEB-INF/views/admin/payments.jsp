@@ -183,7 +183,7 @@
                                                     </div>
                                                     <code class="pl-code"><c:out value="${p.transactionCode}"/></code>
                                                     <c:choose>
-                                                        <c:when test="${not empty p.paidAt}"><div class="pl-time"><i class="fa-regular fa-clock"></i> <c:out value="${p.paidAt}"/></div></c:when>
+                                                        <c:when test="${not empty p.paidAt}"><div class="pl-time"><i class="fa-regular fa-clock"></i> <c:out value="${p.paidAtLabel}"/></div></c:when>
                                                         <c:otherwise><div class="pl-time" data-txn-time="<c:out value='${p.transactionCode}'/>"><i class="fa-regular fa-clock"></i> Chưa ghi nhận thanh toán</div></c:otherwise>
                                                     </c:choose>
                                                 </div>

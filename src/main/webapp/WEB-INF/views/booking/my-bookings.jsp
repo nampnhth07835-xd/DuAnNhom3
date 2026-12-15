@@ -100,7 +100,7 @@
                                     <div>
                                         <div class="text-muted" style="font-size: 0.78rem;">Thanh toán</div>
                                         <div>Đã thanh toán: <strong style="color: var(--color-success);"><fmt:formatNumber value="${b.totalPaid}" type="number" groupingUsed="true"/> đ</strong></div>
-                                        <div>Còn lại: <strong><fmt:formatNumber value="${b.remainingAmount}" type="number" groupingUsed="true"/> đ</strong></div>
+                                        <div>Còn lại: <strong><fmt:formatNumber value="${b.bookingStatus == 'CANCELLED' ? 0 : b.remainingAmount}" type="number" groupingUsed="true"/> đ</strong></div>
                                     </div>
                                 </div>
 

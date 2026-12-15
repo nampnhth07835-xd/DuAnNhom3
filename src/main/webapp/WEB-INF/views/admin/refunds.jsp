@@ -60,10 +60,10 @@
                                         </td>
                                         <td>
                                             <span class="badge ${rf.refundStatus == 'PROCESSED' ? 'badge-success' : (rf.refundStatus == 'REJECTED' ? 'badge-danger' : 'badge-warning')}">
-                                                <c:out value="${rf.refundStatus}"/>
+                                                ${rf.refundStatus == 'PROCESSED' ? 'Đã xử lý' : (rf.refundStatus == 'REJECTED' ? 'Từ chối' : 'Chờ duyệt')}
                                             </span>
                                             <c:if test="${not empty rf.processedAt}">
-                                                <div class="text-muted" style="font-size: 0.74rem;"><c:out value="${rf.processedAt}"/></div>
+                                                <div class="text-muted" style="font-size: 0.74rem;"><c:out value="${rf.processedAtLabel}"/></div>
                                             </c:if>
                                         </td>
                                         <td style="text-align: right; white-space: nowrap;">
