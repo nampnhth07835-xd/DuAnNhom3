@@ -261,6 +261,12 @@
             <input type="hidden" id="mAreaH" name="height" value="260">
             <input type="hidden" id="mAreaColor" name="colorTheme" value="#FCE4EC">
             <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label" for="mAreaFloorPreset">Chọn tầng</label>
+                    <select id="mAreaFloorPreset" class="form-select">
+                        <option value="__new__">+ Tạo tầng mới / Tự nhập...</option>
+                    </select>
+                </div>
                 <div class="grid grid-2" style="gap: 12px;">
                     <div class="form-group">
                         <label class="form-label" for="mAreaFloor">Tầng số <span class="required">*</span></label>
@@ -268,8 +274,7 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="mAreaFloorName">Tên tầng</label>
-                        <input id="mAreaFloorName" name="floorName" type="text" maxlength="50" class="form-control" list="spFloorNames" placeholder="VD: Tầng trệt, Tầng thượng...">
-                        <datalist id="spFloorNames"></datalist>
+                        <input id="mAreaFloorName" name="floorName" type="text" maxlength="50" class="form-control" placeholder="VD: Tầng trệt, Tầng thượng...">
                     </div>
                 </div>
                 <div class="form-group">
@@ -478,8 +483,10 @@ function spImg(url) { return !url ? '' : (/^(https?:)?\/\//.test(url) ? url : SP
     });
     const keys = Object.keys(floors).map(Number).sort((a, b) => a - b);
     document.getElementById('spFloorCount').textContent = keys.length + ' tầng';
-    const dl = document.getElementById('spFloorNames');
+    const floorPreset = document.getElementById('mAreaFloorPreset');
     const floorSel = document.getElementById('spFloor');
+    window.__spFloorsMap = floors;
+    window.__spFloorKeys = keys;
     keys.forEach(f => {
         const block = document.createElement('div');
         block.className = 'sp-floor-block';
@@ -493,9 +500,14 @@ function spImg(url) { return !url ? '' : (/^(https?:)?\/\//.test(url) ? url : SP
         floors[f].cards.forEach(c => grid.appendChild(c));
         block.appendChild(grid);
         host.appendChild(block);
-        const o = document.createElement('option');
-        o.value = floors[f].name;
-        dl.appendChild(o);
+        if (floorPreset) {
+            const po = document.createElement('option');
+            po.value = String(f);
+            const rawName = floors[f].name && floors[f].name !== ('Tầng ' + f) ? floors[f].name : '';
+            po.dataset.rawName = rawName;
+            po.textContent = rawName ? ('Tầng ' + f + ' — ' + rawName) : ('Tầng ' + f);
+            floorPreset.insertBefore(po, floorPreset.lastElementChild);
+        }
         const fo = document.createElement('option');
         fo.value = String(f);
         fo.textContent = floors[f].name;
@@ -553,6 +565,33 @@ function spImg(url) { return !url ? '' : (/^(https?:)?\/\//.test(url) ? url : SP
 })();
 
 /* ---------- Modal khu vuc ---------- */
+function syncFloorPresetFromFields() {
+    const preset = document.getElementById('mAreaFloorPreset');
+    if (!preset) return;
+    const f = String(document.getElementById('mAreaFloor').value || '').trim();
+    const match = Array.from(preset.options).find(o => o.value === f);
+    preset.value = match ? f : '__new__';
+}
+(function () {
+    const preset = document.getElementById('mAreaFloorPreset');
+    const floorInp = document.getElementById('mAreaFloor');
+    const nameInp = document.getElementById('mAreaFloorName');
+    if (!preset || !floorInp || !nameInp) return;
+    preset.addEventListener('change', () => {
+        if (preset.value === '__new__') {
+            const keys = window.__spFloorKeys || [];
+            const nextFloor = keys.length ? Math.min(20, Math.max.apply(null, keys) + 1) : 1;
+            floorInp.value = String(nextFloor);
+            nameInp.value = '';
+            nameInp.focus();
+        } else {
+            const opt = preset.selectedOptions[0];
+            floorInp.value = preset.value;
+            nameInp.value = (opt && opt.dataset.rawName) ? opt.dataset.rawName : '';
+        }
+    });
+    floorInp.addEventListener('input', syncFloorPresetFromFields);
+})();
 function setCoverPreview(url) {
     const box = document.getElementById('mAreaCoverPreview');
     box.innerHTML = url ? '<img alt="" src="' + spImg(url).replace(/"/g, '&quot;') + '">' : '<i class="fa-regular fa-image"></i>';
@@ -563,8 +602,19 @@ function openAreaModal() {
     document.getElementById('mAreaName').value = '';
     document.getElementById('mAreaPrivacy').value = 'STANDARD';
     document.getElementById('mAreaDesc').value = '';
-    document.getElementById('mAreaFloor').value = '1';
-    document.getElementById('mAreaFloorName').value = '';
+    const preset = document.getElementById('mAreaFloorPreset');
+    const keys = window.__spFloorKeys || [];
+    if (preset && keys.length > 0) {
+        const first = String(keys[0]);
+        preset.value = first;
+        const opt = preset.selectedOptions[0];
+        document.getElementById('mAreaFloor').value = first;
+        document.getElementById('mAreaFloorName').value = (opt && opt.dataset.rawName) ? opt.dataset.rawName : '';
+    } else {
+        if (preset) preset.value = '__new__';
+        document.getElementById('mAreaFloor').value = '1';
+        document.getElementById('mAreaFloorName').value = '';
+    }
     document.getElementById('mAreaCoverUrl').value = '';
     document.getElementById('mAreaCoverFile').value = '';
     document.getElementById('mAreaRemoveCover').checked = false;
@@ -584,6 +634,7 @@ function editAreaFromBtn(btn) {
     document.getElementById('mAreaDesc').value = d.desc || '';
     document.getElementById('mAreaFloor').value = d.floor || '1';
     document.getElementById('mAreaFloorName').value = d.floorName && d.floorName !== ('Tầng ' + d.floor) ? d.floorName : '';
+    syncFloorPresetFromFields();
     document.getElementById('mAreaCoverUrl').value = d.cover || '';
     document.getElementById('mAreaCoverFile').value = '';
     document.getElementById('mAreaRemoveCover').checked = false;
