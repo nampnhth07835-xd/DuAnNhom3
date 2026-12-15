@@ -129,7 +129,6 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 req.setAttribute("menuLines", menuComboDAO.findBookingMenuLines(id));
                 req.setAttribute("menuItems", menuComboDAO.findMenuItems(AppConfig.getPrimaryRestaurantId(),
                         null, null, null, null, "name", true, null));
-                req.setAttribute("orderCombos", menuComboDAO.findCombos(AppConfig.getPrimaryRestaurantId(), null, null, null, null, null, true, null));
                 req.setAttribute("pendingChecklist", bookingDAO.countIncompleteChecklist(id, false));
                 req.setAttribute("checklists", eventOpsDAO.findChecklistsByBooking(id));
                 try {
@@ -827,24 +826,7 @@ public class AdminBookingServlet extends BaseAdminServlet {
                     String[] ids = req.getParameterValues("menuItemId");
                     String[] qtys = req.getParameterValues("menuItemQty");
                     String[] opts = req.getParameterValues("menuItemOption");
-                    // Combo goi them (nhieu combo, moi combo nhieu suat)
-                    String[] cIds = req.getParameterValues("comboId");
-                    String[] cQty = req.getParameterValues("comboQty");
-                    int combosAdded = 0;
-                    if (cIds != null && cQty != null) {
-                        int[] ci = new int[cIds.length], cq = new int[cIds.length];
-                        for (int i = 0; i < cIds.length && i < cQty.length; i++) {
-                            ci[i] = com.romanticdining.util.ValidationUtil.parseIntOrDefault(cIds[i], 0);
-                            cq[i] = com.romanticdining.util.ValidationUtil.parseIntOrDefault(cQty[i], 0);
-                        }
-                        combosAdded = menuComboDAO.addCombosByStaff(bookingId, ci, cq, actorId);
-                    }
-                    boolean anyItem = false;
-                    if (qtys != null) for (String q : qtys) if (com.romanticdining.util.ValidationUtil.parseIntOrDefault(q, 0) > 0) anyItem = true;
-                    if (combosAdded > 0 && !anyItem) {
-                        eventOpsDAO.syncMenuChecklist(bookingId, actorId);
-                        FlashMessageUtil.setSuccess(req, "Đã gọi thêm " + combosAdded + " combo cho bàn.");
-                    } else if (ids != null && qtys != null && ids.length > 0) {
+                    if (ids != null && qtys != null && ids.length > 0) {
                         int[] itemIds = new int[ids.length];
                         int[] qArr = new int[ids.length];
                         String[] optArr = new String[ids.length];
@@ -854,24 +836,15 @@ public class AdminBookingServlet extends BaseAdminServlet {
                             optArr[i] = opts != null && i < opts.length ? opts[i] : null;
                         }
                         int added = menuComboDAO.addExtraItemsBatchByStaff(bookingId, itemIds, qArr, optArr, actorId);
-                        if (added == 0 && combosAdded == 0) throw new BusinessException("Vui lòng chọn ít nhất 1 món hoặc 1 combo.");
+                        if (added == 0) throw new BusinessException("Vui lòng chọn ít nhất 1 món.");
                         eventOpsDAO.syncMenuChecklist(bookingId, actorId);
-                        FlashMessageUtil.setSuccess(req, "Đã gọi thêm " + added + " món" + (combosAdded > 0 ? " và " + combosAdded + " combo" : "") + " cho bàn.");
+                        FlashMessageUtil.setSuccess(req, "Đã gọi thêm " + added + " món cho bàn.");
                     } else {
                         menuComboDAO.addExtraItemByStaff(bookingId, getInt(req, "itemId", 0), getInt(req, "quantity", 1),
                                 getStr(req, "optionNote"), actorId);
                         eventOpsDAO.syncMenuChecklist(bookingId, actorId);
                         FlashMessageUtil.setSuccess(req, "Đã gọi thêm món cho bàn.");
                     }
-                } catch (IllegalArgumentException ex) {
-                    throw new BusinessException(ex.getMessage(), ex);
-                }
-
-            } else if ("removeExtraCombo".equals(action)) {
-                try {
-                    String name = menuComboDAO.removeExtraComboByStaff(bookingId, getInt(req, "detailId", 0), actorId);
-                    eventOpsDAO.syncMenuChecklist(bookingId, actorId);
-                    FlashMessageUtil.setSuccess(req, "Đã hủy combo gọi thêm " + (name != null ? name : "") + " và trừ tiền trên hóa đơn.");
                 } catch (IllegalArgumentException ex) {
                     throw new BusinessException(ex.getMessage(), ex);
                 }

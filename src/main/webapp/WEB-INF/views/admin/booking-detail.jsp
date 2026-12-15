@@ -510,8 +510,7 @@
                                     <span class="ml-name">
                                         <c:if test="${not mlEditable}"><strong>${ml.quantity} ×</strong></c:if>
                                         <c:out value="${ml.itemName}"/>
-                                        <c:if test="${ml.comboExtra}"><span class="badge badge-gold ml-tag" title="Combo gọi thêm tại bàn"><i class="fa-solid fa-layer-group"></i> Combo thêm · <c:out value="${ml.extraComboName}"/></span></c:if>
-                                        <c:if test="${ml.itemSource != 'EXTRA_ITEM' and not ml.comboExtra}"><span class="badge badge-info ml-tag" title="Món nằm trong Combo, không sửa / hủy riêng">Thuộc Combo</span></c:if>
+                                        <c:if test="${ml.itemSource != 'EXTRA_ITEM'}"><span class="badge badge-info ml-tag" title="Món nằm trong Combo, không sửa / hủy riêng">Thuộc Combo</span></c:if>
                                         <%-- Tien do tu dong: chua check-in = Cho lam, khach dang ngoi = Dang lam, da len = Da xong --%>
                                         <c:set var="mlDone" value="${ml.prepStatus == 'COMPLETED' or booking.bookingStatus == 'COMPLETED'}"/>
                                         <c:choose>
@@ -552,8 +551,6 @@
                                             </form>
                                         </c:if>
                                         <c:choose>
-                                            <c:when test="${ml.comboExtra and ml.lineTotal > 0}"><span class="text-muted" style="font-size: 0.82rem;">giá combo <strong><fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ</strong></span></c:when>
-                                            <c:when test="${ml.comboExtra}"><span class="text-muted" style="font-size: 0.82rem;">trong combo thêm</span></c:when>
                                             <c:when test="${ml.inCombo and ml.lineTotal > 0}"><span class="text-muted" style="font-size: 0.82rem;" title="Đổi từ <c:out value='${ml.swappedFrom}'/>">trong combo · <strong>+<fmt:formatNumber value="${ml.lineTotal}" type="number" groupingUsed="true"/> đ</strong> đổi món</span></c:when>
                                             <c:when test="${ml.inCombo}"><span class="text-muted" style="font-size: 0.82rem;">trong combo</span></c:when>
                                             <c:when test="${ml.lineTotal == 0}"><span class="text-muted" style="font-size: 0.82rem;" title="Món của combo gộp từ bàn khác: giá đã tính chung vào dòng mang giá combo">tính chung combo gộp</span></c:when>
@@ -567,16 +564,6 @@
                                                 <input type="hidden" name="bookingId" value="${booking.bookingId}">
                                                 <input type="hidden" name="detailId" value="${ml.detailId}">
                                                 <button type="submit" class="btn btn-ghost btn-sm ml-remove" title="Hủy cả dòng món (${ml.quantity} phần) và trừ tiền trên hóa đơn" aria-label="Hủy cả dòng món"><i class="fa-solid fa-xmark"></i></button>
-                                            </form>
-                                        </c:if>
-                                        <c:if test="${ml.comboExtra and ml.detailId == ml.extraComboBatch and isServiceOpen and ml.prepStatus != 'COMPLETED'}">
-                                            <form method="post" action="${ctx}${portalBase}/bookings" style="display: inline;"
-                                                  data-confirm="Hủy cả combo ${fn:escapeXml(ml.extraComboName)} gọi thêm (mọi món của combo này) và trừ tiền trên hóa đơn?">
-                                                <input type="hidden" name="action" value="removeExtraCombo">
-                                                <input type="hidden" name="returnTo" value="${rt}">
-                                                <input type="hidden" name="bookingId" value="${booking.bookingId}">
-                                                <input type="hidden" name="detailId" value="${ml.detailId}">
-                                                <button type="submit" class="btn btn-ghost btn-sm ml-remove" title="Hủy cả combo gọi thêm (khi chưa món nào lên)" aria-label="Hủy combo gọi thêm"><i class="fa-solid fa-xmark"></i></button>
                                             </form>
                                         </c:if>
                                     </span>
@@ -1171,23 +1158,6 @@
             <input type="hidden" name="returnTo" value="${rt}">
             <input type="hidden" name="bookingId" value="${booking.bookingId}">
             <div class="modal-body" style="padding: 14px 18px;">
-                <c:if test="${not empty orderCombos}">
-                    <details class="mb-2" id="bdComboBox" style="border: 1px solid var(--color-border); border-radius: 10px; padding: 8px 10px;">
-                        <summary style="cursor: pointer; font-weight: 600;"><i class="fa-solid fa-layer-group"></i> Gọi thêm combo (chọn được nhiều combo) <span class="text-muted" id="bdComboSum" style="font-weight: 400;"></span></summary>
-                        <div style="display: grid; gap: 6px; margin-top: 8px;">
-                            <c:forEach var="cb" items="${orderCombos}">
-                                <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto 90px; gap: 8px; align-items: center; font-size: 0.86rem;">
-                                    <span><strong><c:out value="${cb.comboName}"/></strong></span>
-                                    <span class="text-muted"><fmt:formatNumber value="${cb.effectivePrice}" type="number" groupingUsed="true"/>đ / suất</span>
-                                    <span>
-                                        <input type="hidden" name="comboId" value="${cb.comboId}">
-                                        <input type="number" name="comboQty" min="0" max="20" value="0" class="form-control bd-combo-qty" data-price="${cb.effectivePrice}" aria-label="Số suất combo">
-                                    </span>
-                                </div>
-                            </c:forEach>
-                        </div>
-                    </details>
-                </c:if>
                 <div class="menu-picker mp-pos" data-menu-picker data-ctx="${ctx}" id="bdMenuPicker">
                     <div class="mp-head">
                         <div>
@@ -1237,31 +1207,8 @@ function openBdOrderModal() {
         picker.querySelectorAll('.mp-opt-note').forEach(function (n) { n.value = ''; });
         picker.querySelectorAll('.mp-opt-chip.is-on').forEach(function (c) { c.classList.remove('is-on'); });
     }
-    document.querySelectorAll('#bdOrderForm .bd-combo-qty').forEach(function (inp) { inp.value = '0'; });
-    bdSyncCombos();
     App.openModal('bdOrderModal');
 }
-// Combo goi them: bat nut gui khi co combo (ke ca chua chon mon le), hien tong tien combo
-function bdSyncCombos() {
-    var form = document.getElementById('bdOrderForm');
-    if (!form) return;
-    var n = 0, sum = 0;
-    form.querySelectorAll('.bd-combo-qty').forEach(function (inp) {
-        var q = Math.max(0, parseInt(inp.value, 10) || 0);
-        n += q;
-        sum += q * (Number(inp.getAttribute('data-price')) || 0);
-    });
-    var dishes = 0;
-    form.querySelectorAll('#bdMenuPicker .js-qty').forEach(function (inp) { dishes += Math.max(0, parseInt(inp.value, 10) || 0); });
-    var btn = form.querySelector('[data-mp-submit]');
-    if (btn) btn.disabled = dishes === 0 && n === 0;
-    var lbl = document.getElementById('bdComboSum');
-    if (lbl) lbl.textContent = n ? '· ' + n + ' suất, ' + sum.toLocaleString('vi-VN') + ' đ' : '';
-}
-(function () {
-    var form = document.getElementById('bdOrderForm');
-    if (form) { form.addEventListener('input', bdSyncCombos); form.addEventListener('click', function () { setTimeout(bdSyncCombos, 0); }); }
-})();
 </script>
 </c:if>
 

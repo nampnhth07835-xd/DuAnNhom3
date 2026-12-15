@@ -266,10 +266,6 @@ public final class SchemaUpgrader {
                     + "CONSTRAINT [DF_bmid_swap_surcharge] DEFAULT 0",
             "IF COL_LENGTH('dbo.booking_menu_item_details', 'original_item_id') IS NULL "
                     + "ALTER TABLE dbo.[booking_menu_item_details] ADD [original_item_id] INT NULL",
-            // Combo goi them tai ban: mon cua combo ghi nguon COMBO_EXTRA, dong dau lo mang ca gia lo (combo_line_amount)
-            "IF COL_LENGTH('dbo.booking_menu_item_details', 'extra_combo_id') IS NULL ALTER TABLE dbo.[booking_menu_item_details] ADD [extra_combo_id] INT NULL",
-            "IF COL_LENGTH('dbo.booking_menu_item_details', 'extra_combo_batch') IS NULL ALTER TABLE dbo.[booking_menu_item_details] ADD [extra_combo_batch] INT NULL",
-            "IF COL_LENGTH('dbo.booking_menu_item_details', 'combo_line_amount') IS NULL ALTER TABLE dbo.[booking_menu_item_details] ADD [combo_line_amount] DECIMAL(18,2) NULL",
             "IF COL_LENGTH('dbo.booking_menu_item_details', 'option_note') IS NULL "
                     + "ALTER TABLE dbo.[booking_menu_item_details] ADD [option_note] NVARCHAR(200) NULL",
             """

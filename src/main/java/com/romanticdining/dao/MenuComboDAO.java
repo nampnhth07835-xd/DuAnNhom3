@@ -1193,7 +1193,6 @@ public class MenuComboDAO extends BaseDAO {
      */
     public static final String MENU_EXTRAS_COST_SQL = """
             SELECT ISNULL(SUM(CASE WHEN [item_source] = 'EXTRA_ITEM' THEN [quantity] * [unit_price]
-                                   WHEN [item_source] = 'COMBO_EXTRA' THEN ISNULL([combo_line_amount], 0)
                                    ELSE [quantity] * ISNULL([swap_surcharge], 0) END), 0)
             FROM [booking_menu_item_details] WHERE [menu_order_id] = ?
             """;
@@ -1495,13 +1494,11 @@ public class MenuComboDAO extends BaseDAO {
     public List<Map<String, Object>> findBookingMenuLines(int bookingId) throws SQLException {
         String sql = """
                 SELECT d.[menu_item_detail_id], d.[quantity], d.[unit_price], d.[item_source], d.[prep_status], d.[option_note],
-                       mi.[item_name], ISNULL(d.[swap_surcharge], 0) AS swap_surcharge, om.[item_name] AS original_item_name,
-                       d.[extra_combo_batch], ISNULL(d.[combo_line_amount], 0) AS combo_line_amount, xc.[combo_name] AS extra_combo_name
+                       mi.[item_name], ISNULL(d.[swap_surcharge], 0) AS swap_surcharge, om.[item_name] AS original_item_name
                 FROM [booking_service_links] l
                 INNER JOIN [booking_menu_item_details] d ON d.[menu_order_id] = l.[menu_order_id]
                 INNER JOIN [menu_items] mi ON d.[item_id] = mi.[item_id]
                 LEFT JOIN [menu_items] om ON om.[item_id] = d.[original_item_id]
-                LEFT JOIN [couple_combos] xc ON xc.[combo_id] = d.[extra_combo_id]
                 WHERE l.[booking_id] = ?
                 ORDER BY d.[menu_item_detail_id] ASC
                 """;
@@ -1525,13 +1522,8 @@ public class MenuComboDAO extends BaseDAO {
                     BigDecimal swapSurcharge = getBigDecimalOrZero(rs, "swap_surcharge");
                     m.put("swapSurcharge", inCombo ? swapSurcharge : BigDecimal.ZERO);
                     m.put("swappedFrom", inCombo ? rs.getNString("original_item_name") : null);
-                    boolean comboExtra = "COMBO_EXTRA".equalsIgnoreCase(source);
-                    m.put("lineTotal", comboExtra ? getBigDecimalOrZero(rs, "combo_line_amount")
-                            : inCombo ? swapSurcharge.multiply(qtyBd)
+                    m.put("lineTotal", inCombo ? swapSurcharge.multiply(qtyBd)
                             : getBigDecimalOrZero(rs, "unit_price").multiply(qtyBd));
-                    m.put("comboExtra", comboExtra);
-                    m.put("extraComboName", rs.getNString("extra_combo_name"));
-                    m.put("extraComboBatch", getNullableInt(rs, "extra_combo_batch"));
                     m.put("itemSource", source);
                     m.put("prepStatus", rs.getString("prep_status"));
                     m.put("optionNote", rs.getNString("option_note"));
@@ -1540,128 +1532,6 @@ public class MenuComboDAO extends BaseDAO {
             }
         }
         return list;
-    }
-
-    /**
-     * Goi them combo tai ban (nhieu combo, moi combo nhieu suat): moi suat ghi cac mon cua combo voi nguon COMBO_EXTRA,
-     * dong dau lo mang ca gia lo (gia combo hien hanh x so suat) -> tong hoa don dung, khong chia le gia cho tung mon.
-     * @return so loai combo da them
-     */
-    public int addCombosByStaff(int bookingId, int[] comboIds, int[] counts, int actorStaffId) throws SQLException {
-        if (comboIds == null || counts == null) return 0;
-        return DBContext.executeInTransaction(conn -> {
-            verifyServingBooking(conn, bookingId);
-            int menuOrderId = ensureBookingHasMenuOrder(conn, bookingId);
-            int added = 0;
-            for (int i = 0; i < comboIds.length && i < counts.length; i++) {
-                int n = counts[i];
-                if (comboIds[i] <= 0 || n <= 0) continue;
-                if (n > 20) throw new IllegalArgumentException("Mỗi combo gọi tối đa 20 suất.");
-                CoupleCombo cc = null;
-                try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM [couple_combos] WHERE [combo_id] = ? AND [status] = 'ACTIVE'")) {
-                    ps.setInt(1, comboIds[i]);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            cc = new CoupleCombo();
-                            cc.setComboName(rs.getNString("combo_name"));
-                            cc.setComboPrice(getBigDecimalOrZero(rs, "combo_price"));
-                            cc.setPromotionalPrice(rs.getBigDecimal("promotional_price"));
-                            cc.setPromoStartDate(getLocalDate(rs, "promo_start_date"));
-                            cc.setPromoEndDate(getLocalDate(rs, "promo_end_date"));
-                        }
-                    }
-                }
-                if (cc == null) throw new IllegalArgumentException("Combo không tồn tại hoặc đã ngừng bán.");
-                List<int[]> parts = new ArrayList<>();
-                List<BigDecimal> prices = new ArrayList<>();
-                try (PreparedStatement ps = conn.prepareStatement("""
-                        SELECT cd.[item_id], cd.[quantity], m.[unit_price] FROM [combo_details] cd
-                        INNER JOIN [menu_items] m ON m.[item_id] = cd.[item_id]
-                        WHERE cd.[combo_id] = ? ORDER BY cd.[combo_detail_id]
-                        """)) {
-                    ps.setInt(1, comboIds[i]);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            parts.add(new int[]{rs.getInt("item_id"), Math.max(1, rs.getInt("quantity"))});
-                            prices.add(getBigDecimalOrZero(rs, "unit_price"));
-                        }
-                    }
-                }
-                if (parts.isEmpty()) throw new IllegalArgumentException("Combo " + cc.getComboName() + " chưa có món nào.");
-                BigDecimal amount = cc.getEffectivePrice().multiply(BigDecimal.valueOf(n));
-                Integer batch = null;
-                for (int k = 0; k < parts.size(); k++) {
-                    try (PreparedStatement ps = conn.prepareStatement("""
-                            INSERT INTO [booking_menu_item_details]
-                                ([menu_order_id], [item_id], [quantity], [unit_price], [item_source], [prep_status],
-                                 [extra_combo_id], [extra_combo_batch], [combo_line_amount])
-                            OUTPUT INSERTED.[menu_item_detail_id]
-                            VALUES (?, ?, ?, ?, 'COMBO_EXTRA', 'PENDING', ?, ?, ?)
-                            """)) {
-                        ps.setInt(1, menuOrderId);
-                        ps.setInt(2, parts.get(k)[0]);
-                        ps.setInt(3, parts.get(k)[1] * n);
-                        ps.setBigDecimal(4, prices.get(k));
-                        ps.setInt(5, comboIds[i]);
-                        setNullableInt(ps, 6, batch);
-                        ps.setBigDecimal(7, k == 0 ? amount : BigDecimal.ZERO);
-                        try (ResultSet rs = ps.executeQuery()) {
-                            rs.next();
-                            if (batch == null) batch = rs.getInt(1);
-                        }
-                    }
-                }
-                try (PreparedStatement ps = conn.prepareStatement(
-                        "UPDATE [booking_menu_item_details] SET [extra_combo_batch] = ? WHERE [menu_item_detail_id] = ?")) {
-                    ps.setInt(1, batch);
-                    ps.setInt(2, batch);
-                    ps.executeUpdate();
-                }
-                insertProgressLog(conn, bookingId, "MENU_EXTRA_ADDED", "Nhân viên gọi thêm " + n + " suất combo " + cc.getComboName() + " tại bàn.");
-                logStaffAudit(conn, actorStaffId, "ADD_MENU_ITEM", "bookings", bookingId,
-                        "Gọi thêm " + n + " suất combo " + cc.getComboName() + " cho đơn #" + bookingId);
-                added++;
-            }
-            if (added > 0) recalculateMenuOrderAndSyncBill(conn, bookingId, menuOrderId);
-            return added;
-        });
-    }
-
-    /** Huy ca lo combo goi them (khi moi mon cua lo deu chua len). Tra ve ten combo. */
-    public String removeExtraComboByStaff(int bookingId, int detailId, int actorStaffId) throws SQLException {
-        return DBContext.executeInTransaction(conn -> {
-            verifyServingBooking(conn, bookingId);
-            Integer batch = null, menuOrderId = null;
-            String name = null;
-            try (PreparedStatement ps = conn.prepareStatement("""
-                    SELECT d.[extra_combo_batch], d.[menu_order_id], c.[combo_name] FROM [booking_menu_item_details] d
-                    INNER JOIN [booking_service_links] l ON l.[menu_order_id] = d.[menu_order_id]
-                    LEFT JOIN [couple_combos] c ON c.[combo_id] = d.[extra_combo_id]
-                    WHERE d.[menu_item_detail_id] = ? AND l.[booking_id] = ? AND d.[item_source] = 'COMBO_EXTRA'
-                    """)) {
-                ps.setInt(1, detailId);
-                ps.setInt(2, bookingId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) { batch = getNullableInt(rs, "extra_combo_batch"); menuOrderId = rs.getInt("menu_order_id"); name = rs.getNString("combo_name"); }
-                }
-            }
-            if (batch == null) throw new IllegalArgumentException("Không tìm thấy combo gọi thêm của đơn này.");
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT COUNT(*) FROM [booking_menu_item_details] WHERE [extra_combo_batch] = ? AND ISNULL([prep_status], 'PENDING') = 'COMPLETED'")) {
-                ps.setInt(1, batch);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next() && rs.getInt(1) > 0) throw new IllegalArgumentException("Combo đã có món lên cho khách, không hủy được.");
-                }
-            }
-            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM [booking_menu_item_details] WHERE [extra_combo_batch] = ?")) {
-                ps.setInt(1, batch);
-                ps.executeUpdate();
-            }
-            recalculateMenuOrderAndSyncBill(conn, bookingId, menuOrderId);
-            insertProgressLog(conn, bookingId, "MENU_EXTRA_REMOVED", "Nhân viên hủy combo gọi thêm " + name + ".");
-            logStaffAudit(conn, actorStaffId, "REMOVE_MENU_ITEM", "bookings", bookingId, "Hủy combo gọi thêm " + name + " của đơn #" + bookingId);
-            return name;
-        });
     }
 
     /** Nhan vien goi them mon cho ban dang phuc vu (don CONFIRMED / ARRIVED). */
