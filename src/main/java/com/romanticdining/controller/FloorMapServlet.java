@@ -100,10 +100,9 @@ public class FloorMapServlet extends BaseAdminServlet {
                     Map<String, Object> view = toView(o, bufferMin, false);
                     schedule.add(view);
                     String st = String.valueOf(o.get("status"));
-                    // Khach da check-in ma chua thanh toan / hoan tat thi ban van dang co khach, du qua gio ket thuc
-                    boolean stillSeated = "ARRIVED".equalsIgnoreCase(st) && liveDay && o.get("start") != null
-                            && !Boolean.TRUE.equals(o.get("leftTable"))
-                            && !time.isBefore(((LocalTime) o.get("start")).minusMinutes(30));
+                    // Khach da check-in (ke ca vao som hon gio hen) ma chua tra ban: ban dang co khach, du qua gio ket thuc
+                    boolean stillSeated = "ARRIVED".equalsIgnoreCase(st) && liveDay
+                            && !Boolean.TRUE.equals(o.get("leftTable"));
                     if (!"COMPLETED".equalsIgnoreCase(st) && current == null && (covers(o, time) || stillSeated)) {
                         current = view;
                     }
@@ -126,9 +125,13 @@ public class FloorMapServlet extends BaseAdminServlet {
                         if (upStart == null || s.isBefore(upStart)) { upStart = s; upcoming = view; }
                     }
                 }
+                // Don ke tiep bat dau trong vong 1 luot ngoi mac dinh + don ban: ban da giu, khong con trong cho khach moi
+                boolean heldSoon = false;
                 if (upcoming != null) {
                     upcomingCount++;
                     boolean tomorrow = Boolean.TRUE.equals(upcoming.get("nextDay"));
+                    int until = upStart.toSecondOfDay() / 60 - time.toSecondOfDay() / 60 + (tomorrow ? 1440 : 0);
+                    heldSoon = until >= 0 && until < BookingService.defaultStayHours() * 60 + bufferMin;
                     m.put("upcoming", upcoming);
                     m.put("upcomingLabel", "Đặt " + upStart.format(HM) + (tomorrow ? " mai" : ""));
                 }
@@ -157,6 +160,8 @@ public class FloorMapServlet extends BaseAdminServlet {
                     mapStatus = "ARRIVED".equalsIgnoreCase(st) ? "OCCUPIED" : ("PENDING".equalsIgnoreCase(st) ? "PENDING" : "BOOKED");
                 } else if (liveDay && t.isCleaning() && !seated) {
                     mapStatus = "CLEANING";
+                } else if (heldSoon) {
+                    mapStatus = "PENDING".equalsIgnoreCase(String.valueOf(upcoming.get("status"))) ? "PENDING" : "BOOKED";
                 } else if ("HOLD_TEMPORARY".equalsIgnoreCase(t.getCurrentSlotStatus())) {
                     mapStatus = "HOLD";
                 } else if ("BLOCKED".equalsIgnoreCase(t.getCurrentSlotStatus())) {
@@ -173,7 +178,7 @@ public class FloorMapServlet extends BaseAdminServlet {
                     default -> { }
                 }
                 m.put("mapStatus", mapStatus);
-                m.put("booking", current);
+                m.put("booking", current != null ? current : (heldSoon && !"CLEANING".equals(mapStatus) ? upcoming : null));
                 m.put("schedule", schedule);
                 tableJson.add(m);
             }

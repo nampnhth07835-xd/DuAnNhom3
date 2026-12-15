@@ -149,6 +149,16 @@ public class RestaurantSpaceService {
         List<Map<String, Object>> areas = (List<Map<String, Object>>) root.get("areas");
         List<Map<String, Object>> walls = (List<Map<String, Object>>) root.get("walls");
         List<Map<String, Object>> tables = (List<Map<String, Object>>) root.get("tables");
+        if (tables != null) {
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (Map<String, Object> t : tables) {
+                Object label = t.get("label");
+                String no = label == null ? "" : String.valueOf(label).trim().toUpperCase();
+                if (!no.isEmpty() && !seen.add(no)) {
+                    throw new BusinessException("Sơ đồ có 2 bàn cùng số " + no + ". Đổi số một bàn rồi lưu lại.");
+                }
+            }
+        }
         return areaTableDAO.saveSvgFloorPlan(restaurantId, preset, boundary, areas, walls, tables, actorStaffId);
     }
 
@@ -494,6 +504,9 @@ public class RestaurantSpaceService {
                     + " đ. Vui lòng kiểm tra lại số tiền đã nhập.");
         }
         table.setTableNumber(table.getTableNumber().trim().toUpperCase());
+        if (areaTableDAO.tableNumberTaken(table.getAreaId(), table.getTableNumber(), table.getTableId())) {
+            throw new BusinessException("Đã có bàn mang số " + table.getTableNumber() + ". Mỗi bàn cần một số riêng để nhân viên không xếp nhầm.");
+        }
         if (ValidationUtil.isBlank(table.getStatus())) {
             table.setStatus("AVAILABLE");
         }

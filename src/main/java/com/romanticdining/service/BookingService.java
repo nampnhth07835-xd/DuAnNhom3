@@ -424,6 +424,12 @@ public class BookingService {
                     throw new BusinessException("Đơn " + b.getBookingCode() + " hẹn ngày " + b.getBookingDate()
                             + ", chỉ check-in được trong ngày hẹn.");
                 }
+                // Trang tri ban phai xong truoc khi khach vao ban
+                int decorLeft = bookingDAO.countIncompleteChecklist(bookingId, true);
+                if (decorLeft > 0) {
+                    throw new BusinessException("Đơn " + b.getBookingCode() + " còn " + decorLeft + " mục trang trí bàn chưa xong, chưa check-in được. "
+                            + "Hoàn tất trang trí trong chi tiết đơn trước, trong lúc đó cấp số chờ ưu tiên cho khách.");
+                }
                 LocalTime appt = b.getDisplayTime();
                 if (appt != null && !allowEarly && !"WALK_IN".equalsIgnoreCase(b.getBookingChannel())) {
                     int early = checkinEarlyMinutes();

@@ -1,0 +1,17 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Tinh trang cho ngoi hien tai cua don + cac ban cung nhom (dung trong "Khach den them & Gop ban" va "Tach ban") --%>
+<c:set var="ssExtraCap" value="0"/>
+<c:forEach var="et" items="${extraTables}"><c:set var="ssExtraCap" value="${ssExtraCap + et.capacity}"/></c:forEach>
+<div style="display: grid; gap: 4px; padding: 8px 10px; border-radius: 8px; background: var(--color-surface-alt, rgba(0,0,0,0.03)); font-size: 0.8rem;">
+    <div style="font-weight: 600;">Số khách đang có mỗi bàn:</div>
+    <div>Bàn <strong><c:out value="${booking.tableNumber}"/></strong> (bàn chính<c:if test="${not empty extraTables}"> +
+        <c:forEach var="et" items="${extraTables}" varStatus="es">bàn gộp <c:out value="${et.tableNumber}"/><c:if test="${not es.last}">, </c:if></c:forEach></c:if>)
+        · <strong>${booking.guestCount} khách</strong> / ${empty seatCapacity ? 0 : seatCapacity} chỗ
+        <span class="text-muted">(bàn chính ${(empty seatCapacity ? 0 : seatCapacity) - ssExtraCap} chỗ<c:forEach var="et" items="${extraTables}"> · ${et.tableNumber}: ${et.capacity} chỗ</c:forEach>)</span>
+    </div>
+    <c:forEach var="lk" items="${linkedBookings}">
+        <c:if test="${not lk.current and lk.status != 'CANCELLED'}">
+            <div>Bàn <strong><c:out value="${lk.tableNumber}"/></strong> · <c:out value="${lk.bookingCode}"/> (<c:out value="${lk.linkLabel}"/>) · <strong>${lk.guestCount} khách</strong></div>
+        </c:if>
+    </c:forEach>
+</div>

@@ -705,6 +705,24 @@ public class AreaTableDAO extends BaseDAO {
         return tables;
     }
 
+    /** Nha hang (cua khu vuc areaId) da co ban mang so nay chua (bo qua chinh ban excludeTableId). */
+    public boolean tableNumberTaken(int areaId, String tableNumber, int excludeTableId) throws SQLException {
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement("""
+                     SELECT TOP 1 1 FROM [tables] t
+                     INNER JOIN [restaurant_areas] ra ON ra.[area_id] = t.[area_id]
+                     WHERE ra.[restaurant_id] = (SELECT [restaurant_id] FROM [restaurant_areas] WHERE [area_id] = ?)
+                       AND UPPER(LTRIM(RTRIM(t.[table_number]))) = ? AND t.[table_id] <> ?
+                     """)) {
+            ps.setInt(1, areaId);
+            ps.setString(2, tableNumber);
+            ps.setInt(3, excludeTableId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     /** {min, max} suc chua cac ban dang dung (AVAILABLE) cua nha hang; null neu chua co ban nao. */
     public int[] findCapacityRange(int restaurantId) throws SQLException {
         try (Connection conn = DBContext.getConnection();

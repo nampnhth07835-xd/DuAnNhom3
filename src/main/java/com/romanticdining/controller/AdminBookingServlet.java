@@ -708,10 +708,6 @@ public class AdminBookingServlet extends BaseAdminServlet {
                 FlashMessageUtil.setSuccess(req, label + (updated != null ? " " + updated.getBookingCode()
                         + ("ARRIVED".equalsIgnoreCase(newStatus) ? " · bàn " + updated.getTableNumber()
                                 + (movedFrom != null ? " (đổi từ bàn " + movedFrom + ", đã tính lại phụ phí bàn)" : "") : "") : "") + ".");
-                // Trang tri phai xong truoc khi khach vao ban
-                if ("ARRIVED".equalsIgnoreCase(newStatus) && bookingDAO.countIncompleteChecklist(bookingId, true) > 0) {
-                    FlashMessageUtil.setWarning(req, "Khách đã check-in nhưng phần trang trí bàn chưa hoàn tất. Cần hoàn thiện ngay!");
-                }
 
             } else if ("completeService".equals(action) || "undoService".equals(action)) {
                 // CONFIRMED: chi danh dau "da chuan bi truoc" (trang tri, banh...); ARRIVED: "da len cho khach".
