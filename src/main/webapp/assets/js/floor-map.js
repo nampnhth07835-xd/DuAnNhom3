@@ -688,7 +688,8 @@
             card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(t, st); } });
 
             // Keo tha: ban dang co don (khong phai ban gop phu) keo sang ban trong (doi ban) hoac ban co don (gop don)
-            var draggable = staff && options.postUrl && b && !b.extra && (st === 'OCCUPIED' || st === 'BOOKED' || st === 'PENDING');
+            // Don co trang tri chu de tai ban: khong keo sang ban khac (trang tri khong chuyen duoc)
+            var draggable = staff && options.postUrl && b && !b.extra && !b.hasDecor && (st === 'OCCUPIED' || st === 'BOOKED' || st === 'PENDING');
             if (draggable) {
                 card.draggable = true;
                 card.classList.add('is-draggable');

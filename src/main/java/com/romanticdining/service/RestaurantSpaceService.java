@@ -344,7 +344,8 @@ public class RestaurantSpaceService {
         try {
             int[] oc = com.romanticdining.controller.FloorMapJson.openCloseMinutes(
                     new TimeSlotDAO().findByRestaurantId(com.romanticdining.config.AppConfig.getPrimaryRestaurantId()));
-            cached = com.romanticdining.controller.FloorMapJson.hm(oc[0]) + " – " + com.romanticdining.controller.FloorMapJson.hm(oc[1]);
+            cached = oc[1] - oc[0] >= 1440 ? "24/24"
+                    : com.romanticdining.controller.FloorMapJson.hm(oc[0]) + " – " + com.romanticdining.controller.FloorMapJson.hm(oc[1]);
         } catch (SQLException ex) {
             return cached != null ? cached : "10:00 – 23:00";
         }
@@ -561,14 +562,13 @@ public class RestaurantSpaceService {
         }
         LocalTime start = slot.getStartTime();
         LocalTime end = slot.getEndTime();
-        if (start == null || end == null || !end.isAfter(start)) {
-            throw new BusinessException("Giờ kết thúc phải sau giờ bắt đầu.");
+        if (start == null || end == null || end.equals(start)) {
+            throw new BusinessException("Giờ kết thúc phải khác giờ bắt đầu (ca qua nửa đêm: VD 23:00 - 01:00).");
         }
         List<TimeSlot> existingSlots = timeSlotDAO.findByRestaurantId(slot.getRestaurantId());
         for (TimeSlot other : existingSlots) {
-            if (other.getSlotId() != slot.getSlotId()
-                    && start.isBefore(other.getEndTime())
-                    && end.isAfter(other.getStartTime())) {
+            if (other.getSlotId() != slot.getSlotId() && other.getStartTime() != null && other.getEndTime() != null
+                    && slotsOverlap(start, end, other.getStartTime(), other.getEndTime())) {
                 throw new BusinessException("Khung giờ (" + start + " - " + end + ") bị trùng với ca '"
                         + other.getSlotName() + "' (" + other.getTimeRangeLabel() + ").");
             }
@@ -583,6 +583,18 @@ public class RestaurantSpaceService {
         } else {
             timeSlotDAO.createTimeSlot(slot, actorStaffId);
         }
+    }
+
+    /** Hai ca co giao nhau khong, tinh ca ca qua nua dem (gio ket thuc < gio bat dau = sang hom sau). */
+    static boolean slotsOverlap(LocalTime s1, LocalTime e1, LocalTime s2, LocalTime e2) {
+        int[][] a = minuteRanges(s1, e1), b = minuteRanges(s2, e2);
+        for (int[] x : a) for (int[] y : b) if (x[0] < y[1] && y[0] < x[1]) return true;
+        return false;
+    }
+
+    private static int[][] minuteRanges(LocalTime s, LocalTime e) {
+        int a = s.getHour() * 60 + s.getMinute(), b = e.getHour() * 60 + e.getMinute();
+        return b > a ? new int[][]{{a, b}} : new int[][]{{a, 1440}, {0, b}};
     }
 
     public void deleteTimeSlot(int slotId, int actorStaffId) throws SQLException {

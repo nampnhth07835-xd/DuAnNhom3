@@ -253,6 +253,7 @@ public class FloorMapServlet extends BaseAdminServlet {
         v.put("channel", o.get("channel"));
         v.put("awaitingDeposit", o.get("awaitingDeposit"));
         v.put("extra", o.get("extra"));
+        v.put("hasDecor", o.get("hasDecor"));
         v.put("checkedInAt", o.get("checkedInAt")); // epoch ms: dem thoi gian khach dang dung bua
         v.put("checkedInAtMs", o.get("checkedInAt"));
         v.put("linkLabel", o.get("linkLabel")); // moc noi ban tach / khach den them

@@ -232,7 +232,7 @@
     @media (max-width: 1100px) { .ck-layout { grid-template-columns: 1fr; } .ck-panel { position: static; } }
 </style>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261215k"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261215l"></script>
 <script>
 (function () {
     const CTX = '${ctx}';
@@ -260,6 +260,7 @@
     function checkinTableSelect(b, tableId, tableNumber) {
         const list = CHECKIN_TABLES[b.bookingId] || [];
         const others = list.filter(x => !x.current);
+        if (!b.extra && list.some(x => x.decorLocked)) return '<div class="text-muted" style="font-size: 0.78rem;"><i class="fa-solid fa-wand-magic-sparkles"></i> Có trang trí chủ đề tại bàn đã đặt: không đổi bàn được (trang trí không chuyển sang bàn khác).</div>';
         if (b.extra || others.length === 0) return '';
         let s = '<select name="targetTableId" class="form-select ck-table-select" title="Bấm để chọn bàn trên sơ đồ" data-booking-id="' + esc(b.bookingId) + '" data-guests="' + esc(b.guestCount) + '">'
             + '<option value="' + esc((list.find(x => x.current) || {}).tableId || tableId) + '" data-table="' + esc(tableNumber) + '" data-current="1" selected>Bàn ' + esc(tableNumber) + ' (bàn đã đặt)</option>'
@@ -307,7 +308,9 @@
             if (b.status === 'ARRIVED' && !b.extra) {
                 // Doi ban nhanh cho khach dang ngoi (ban cu chuyen sang "Dang don")
                 const free = (DATA.tables || []).filter(x => (x.mapStatus === 'AVAILABLE') && String(x.tableId) !== String(t.tableId));
-                if (free.length) {
+                if (b.hasDecor) {
+                    html += '<div class="text-muted" style="font-size: 0.8rem; padding: 6px 8px; border: 1px dashed var(--color-border); border-radius: 8px;"><i class="fa-solid fa-wand-magic-sparkles"></i> Có trang trí chủ đề tại bàn đã đặt: không đổi bàn được (trang trí không chuyển sang bàn khác).</div>';
+                } else if (free.length) {
                     html += '<form method="post" action="' + LIST + '" class="fm-inline-row" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px;"'
                         + ' data-confirm="' + esc('Chuyển khách ' + b.bookerName + ' (đơn ' + b.bookingCode + ') từ Bàn ' + t.tableNumber + ' sang bàn đã chọn? Bàn ' + t.tableNumber + ' sẽ chuyển sang Đang dọn.') + '">'
                         + hidden('action', 'moveTable') + hidden('bookingId', b.bookingId)

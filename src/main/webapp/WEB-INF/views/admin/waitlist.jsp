@@ -385,11 +385,17 @@
         }
         next();
     }
-    // Goi khach: doc tieng Viet truoc roi tieng Anh
-    function speak(textVi, textEn) {
+    // May khong co giong tieng Viet va khong phat duoc qua Google: bao cach cai, khong doc bang giong tieng Anh
+    function noViVoice() {
+        speechEnd();
+        var msg = 'Máy này chưa có giọng đọc tiếng Việt nên chưa đọc được. Cài giọng Tiếng Việt trong Windows (Cài đặt → Thời gian & ngôn ngữ → Giọng nói → Thêm giọng nói) rồi tải lại trang, hoặc mở trang bằng Microsoft Edge.';
+        if (typeof App !== 'undefined' && App.toast) App.toast(msg, 'warning'); else alert(msg);
+    }
+    // Goi khach: chi doc tieng Viet
+    function speak(textVi) {
         if (!voiceBox.checked) return false;
         var hasNative = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
-        var list = toList([{ text: textVi, lang: 'vi' }, { text: textEn, lang: 'en' }]);
+        var list = toList([{ text: textVi, lang: 'vi' }]);
         if (!list.length) return false;
         if (pickVoice('vi') && hasNative) { speakNative(list, true); return true; }
         if (hasNative && (window.speechSynthesis.getVoices() || []).length === 0) {
@@ -397,16 +403,16 @@
             speechStart();
             setTimeout(function () {
                 if (pickVoice('vi')) speakNative(list, true);
-                else speakAudio(list, function () { speakNative(list, true); });
+                else speakAudio(list, noViVoice);
             }, 600);
             return true;
         }
         try {
-            // May khong co giong tieng Viet: doc qua dich vu doc cua Google, loi thi dung giong cua may
-            speakAudio(list, function () { if (hasNative) speakNative(list, true); });
+            // May khong co giong tieng Viet: doc qua dich vu doc cua Google, loi thi bao cach cai giong
+            speakAudio(list, noViVoice);
             return true;
         } catch (e) {
-            if (hasNative) { speakNative(list, true); return true; }
+            noViVoice();
             return false;
         }
     }

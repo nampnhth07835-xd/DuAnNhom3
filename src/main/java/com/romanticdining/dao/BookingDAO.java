@@ -2175,6 +2175,23 @@ public class BookingDAO extends BaseDAO {
     }
 
     /** So hang muc chuan bi (checklist) chua hoan thanh; onlyDecor = chi tinh hang muc trang tri. */
+    /** Don co dat trang tri ban (chu de / phong cach, chua huy). %s = bieu thuc booking_id. */
+    public static final String HAS_DECOR_SQL = "EXISTS (SELECT 1 FROM [booking_service_links] dl"
+            + " INNER JOIN [booking_decor_requests] dr ON dr.[decor_request_id] = dl.[decor_request_id]"
+            + " WHERE dl.[booking_id] = %s AND ISNULL(dr.[status], '') <> 'CANCELLED')";
+    public static final String DECOR_LOCK_MSG = "Đơn có trang trí chủ đề làm sẵn tại bàn đã đặt, trang trí không chuyển sang bàn khác được nên không đổi bàn.";
+
+    /** Trang tri gan tai ban da dat -> khong doi / chuyen ban duoc. */
+    public boolean hasTableDecor(int bookingId) throws SQLException {
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT CASE WHEN " + String.format(HAS_DECOR_SQL, "?") + " THEN 1 ELSE 0 END")) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) == 1;
+            }
+        }
+    }
+
     public int countIncompleteChecklist(int bookingId, boolean onlyDecor) throws SQLException {
         String sql = "SELECT COUNT(*) FROM [event_prep_checklists] WHERE [booking_id] = ? AND [is_completed] = 0"
                 + (onlyDecor ? " AND [item_name] LIKE N'%trang trí%'" : "");

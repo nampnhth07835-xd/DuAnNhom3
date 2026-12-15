@@ -478,6 +478,7 @@ public class BookingService {
             default -> { }
         }
         if (BookingStatus.ARRIVED.equals(target) && targetTableId != null && targetTableId != b.getTableId()) {
+            if (bookingDAO.hasTableDecor(bookingId)) throw new BusinessException(com.romanticdining.dao.BookingDAO.DECOR_LOCK_MSG);
             try {
                 bookingDAO.checkInToNewTable(bookingId, targetTableId, actorStaffId);
             } catch (IllegalArgumentException ex) {

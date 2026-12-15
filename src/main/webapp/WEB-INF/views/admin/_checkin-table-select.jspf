@@ -7,13 +7,17 @@
   Khong co ban nao khac -> khong hien o chon.
 --%>
 <c:set var="ckHasOther" value="false"/>
+<c:set var="ckDecorLocked" value="false"/>
 <c:set var="ckCurSurcharge" value="0"/>
 <c:forEach var="ft" items="${ckTables}">
     <c:choose>
-        <c:when test="${ft.current}"><c:set var="ckCurSurcharge" value="${ft.surcharge}"/></c:when>
+        <c:when test="${ft.current}"><c:set var="ckCurSurcharge" value="${ft.surcharge}"/><c:if test="${ft.decorLocked}"><c:set var="ckDecorLocked" value="true"/></c:if></c:when>
         <c:otherwise><c:set var="ckHasOther" value="true"/></c:otherwise>
     </c:choose>
 </c:forEach>
+<c:if test="${ckDecorLocked}">
+    <div class="text-muted" style="font-size: 0.78rem;"><i class="fa-solid fa-wand-magic-sparkles"></i> Có trang trí chủ đề tại bàn đã đặt: không đổi bàn được (trang trí không chuyển sang bàn khác).</div>
+</c:if>
 <c:if test="${ckHasOther}">
     <select name="targetTableId" class="form-select ck-table-select" data-booking-id="${ckBooking.bookingId}" data-guests="${ckBooking.guestCount}"
             title="Bấm để chọn bàn trên sơ đồ. Đổi bàn không mất phí đổi: chỉ tính chênh lệch phụ thu giữa bàn mới và bàn đã đặt.">

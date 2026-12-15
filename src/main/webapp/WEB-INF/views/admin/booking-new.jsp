@@ -841,7 +841,7 @@
     </main>
 </div>
 
-<script src="${ctx}/assets/js/floor-map.js?v=20261215k"></script>
+<script src="${ctx}/assets/js/floor-map.js?v=20261215l"></script>
 <script>
 (function () {
     const IS_STAFF = ${isStaffPortal ? 'true' : 'false'};
@@ -1927,5 +1927,5 @@
     sync();
 })();
 </script>
-<script src="${ctx}/assets/js/menu-picker.js?v=20261215k"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261215l"></script>
 <%@ include file="/WEB-INF/views/layout/admin-footer.jspf" %>

@@ -45,7 +45,8 @@ public class TableOpsDAO extends BaseDAO {
                        b.[checked_out_at],
                        pb.[booking_code] AS link_parent_code,
                        (SELECT COUNT(*) FROM [bookings] cb WHERE cb.[split_from_booking_id] = b.[booking_id] AND cb.[booking_status] <> 'CANCELLED') AS link_children,
-                       x.[table_id] AS occ_table_id, x.[is_extra]
+                       x.[table_id] AS occ_table_id, x.[is_extra],
+                       CASE WHEN HAS_DECOR THEN 1 ELSE 0 END AS has_decor
                 FROM [bookings] b
                 LEFT JOIN [time_slots] ts ON b.[slot_id] = ts.[slot_id]
                 LEFT JOIN [bookings] pb ON pb.[booking_id] = b.[split_from_booking_id]
@@ -57,7 +58,7 @@ public class TableOpsDAO extends BaseDAO {
                 ) x
                 WHERE b.[restaurant_id] = ? AND b.[booking_date] = ? AND b.[booking_status] <> 'CANCELLED'
                 ORDER BY st ASC, b.[booking_id] ASC
-                """;
+                """.replace("HAS_DECOR", String.format(BookingDAO.HAS_DECOR_SQL, "b.[booking_id]"));
         List<Map<String, Object>> list = new ArrayList<>();
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -81,6 +82,7 @@ public class TableOpsDAO extends BaseDAO {
                     m.put("remaining", getBigDecimalOrZero(rs, "remaining_amount"));
                     m.put("tableId", rs.getInt("occ_table_id"));
                     m.put("extra", rs.getInt("is_extra") == 1);
+                    m.put("hasDecor", rs.getInt("has_decor") == 1);
                     java.sql.Timestamp ci = rs.getTimestamp("checked_in_at");
                     m.put("checkedInAt", ci != null ? ci.getTime() : null);
                     // Het gio con no tien: don van ARRIVED de thu tien nhung ban da giai phong
@@ -298,6 +300,11 @@ public class TableOpsDAO extends BaseDAO {
                     list.add(m);
                 }
             }
+        }
+        // Trang tri lam tai ban da dat: chi giu ban do, danh dau de giao dien bao ly do
+        if (new BookingDAO().hasTableDecor(bookingId)) {
+            list.removeIf(m -> !Boolean.TRUE.equals(m.get("current")));
+            list.forEach(m -> m.put("decorLocked", true));
         }
         return list;
     }
@@ -1222,6 +1229,7 @@ public class TableOpsDAO extends BaseDAO {
      * @return {soBanCu, soBanMoi}
      */
     public String[] moveServingTable(int bookingId, int targetTableId, int actorStaffId) throws SQLException {
+        if (new BookingDAO().hasTableDecor(bookingId)) throw new IllegalArgumentException(BookingDAO.DECOR_LOCK_MSG);
         int maxChairs = com.romanticdining.service.BookingService.maxExtraChairs();
         return DBContext.executeInTransaction(conn -> {
             BookingRow b = lockBooking(conn, bookingId);

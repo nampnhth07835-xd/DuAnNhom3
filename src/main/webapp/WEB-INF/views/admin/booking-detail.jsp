@@ -811,6 +811,16 @@
                                 Array.prototype.forEach.call(sel.options, function (o) { baseNew[o.value] = o.text; });
                                 function capOf(o) { return parseInt(o.getAttribute('data-cap'), 10) || 0; }
                                 function mode() { var r = document.querySelector('input[name=companionMode]:checked'); return r ? r.value : 'JOIN'; }
+                                // Toi da khach den them = so cho con xep duoc nhieu nhat: ngoi chung / gop ban trong cung khu / mo 1 ban moi
+                                (function () {
+                                    var left = Math.max(0, seats - cur);
+                                    var mergeMax = left + mChecks.reduce(function (s2, c) { return s2 + capOf(c); }, 0);
+                                    var newMax = Array.prototype.reduce.call(sel.options, function (m, o) { return Math.max(m, capOf(o)); }, 0);
+                                    var max = Math.max(left, mergeMax, newMax);
+                                    g.max = String(Math.max(1, max));
+                                    if ((parseInt(g.value, 10) || 0) > max) g.value = String(Math.max(1, max));
+                                    g.title = 'Tối đa ' + max + ' khách (số chỗ còn xếp được)';
+                                })();
                                 // Goi y it ban nhat: 1 ban vua du nho nhat, neu khong co thi lay ban lon truoc cho den khi du cho
                                 function suggestMerge(need) {
                                     if (need <= 0) return [];
@@ -1172,7 +1182,7 @@
         </form>
     </div>
 </div>
-<script src="${ctx}/assets/js/menu-picker.js?v=20261215k"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261215l"></script>
 <script>
 function openBdOrderModal() {
     var picker = document.getElementById('bdMenuPicker');

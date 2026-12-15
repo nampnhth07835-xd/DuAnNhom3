@@ -202,7 +202,7 @@
         </form>
     </div>
 </div>
-<script src="${ctx}/assets/js/menu-picker.js?v=20261215k"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261215l"></script>
 <script>
 function openServingOrderModal(bookingId, label) {
     document.getElementById('svOrderBookingId').value = bookingId;

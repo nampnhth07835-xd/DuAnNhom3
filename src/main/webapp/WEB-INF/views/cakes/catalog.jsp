@@ -802,6 +802,6 @@ function focusCustomCake() {
 
 if (new URLSearchParams(location.search).get('tab') === 'gifts') switchCakeGiftTab('gift');
 </script>
-<script src="${ctx}/assets/js/menu-picker.js?v=20261215k"></script>
+<script src="${ctx}/assets/js/menu-picker.js?v=20261215l"></script>
 
 <%@ include file="/WEB-INF/views/layout/footer.jspf" %>
