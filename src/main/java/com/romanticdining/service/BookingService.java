@@ -544,6 +544,31 @@ public class BookingService {
         return null;
     }
 
+    /**
+     * Khach vao an ngay tai quay: gio ket thuc ngoi khong duoc qua gio dong cua (cuoi ca chua gio den,
+     * noi tiep cac ca lien nhau). Tra ve loi de hien cho nhan vien, null = hop le / ngoai gio phuc vu (bao o cho khac).
+     */
+    public static String stayPastCloseError(List<TimeSlot> slots, LocalTime arrival, double hours) {
+        TimeSlot ts = resolveSlotForTime(slots, arrival);
+        if (ts == null) return null;
+        if (hours <= 0) hours = defaultStayHours();
+        LocalTime close = ts.getEndTime();
+        for (int i = 0; i < slots.size(); i++) {
+            LocalTime c = close;
+            TimeSlot next = slots.stream().filter(s -> c.equals(s.getStartTime())).findFirst().orElse(null);
+            if (next == null || next == ts) break;
+            close = next.getEndTime();
+        }
+        int a = arrival.toSecondOfDay() / 60, c = close.toSecondOfDay() / 60;
+        if (c <= a) c += 1440; // ca qua nua dem
+        if (a + Math.round(hours * 60) <= c) return null;
+        int left = c - a;
+        String hhmm = String.format("%02d:%02d", close.getHour(), close.getMinute());
+        return "Nhà hàng đóng cửa lúc " + hhmm + ": khách vào lúc " + String.format("%02d:%02d", arrival.getHour(), arrival.getMinute())
+                + " chỉ ngồi được " + (left >= 60 ? left / 60 + " giờ" + (left % 60 > 0 ? " " + left % 60 + " phút" : "") : left + " phút")
+                + ". Chọn thời gian dùng bữa ngắn hơn.";
+    }
+
     /** Da bo tinh nang ke them ghe: suc chua chi tinh theo ban chinh + ban ghep. */
     public static int maxExtraChairs() {
         return 0;
@@ -809,6 +834,10 @@ public class BookingService {
         bindSlotAndValidateTable(draft);
         com.romanticdining.util.StayWindow.requireAll(draft);
         if (walkIn) {
+            String closeErr = stayPastCloseError(new RestaurantSpaceService().getOpenTimeSlotsByRestaurantAndDate(
+                            draft.getRestaurantId(), draft.getBookingDate()), draft.getArrivalTime(),
+                    draft.getDurationHours() != null ? draft.getDurationHours().doubleValue() : 0);
+            if (closeErr != null) throw new BusinessException(closeErr);
             // Ban vua thanh toan con 15 phut don: chi khach vao an ngay tai quay phai cho (dat truoc thi khong)
             List<Integer> seatIds = new java.util.ArrayList<>();
             seatIds.add(draft.getTableId());

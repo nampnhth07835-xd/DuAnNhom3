@@ -58,7 +58,7 @@
                             <span>Trung bình mỗi cặp đôi</span>
                         </div>
                         <div class="home-stat">
-                            <strong>10:00 – 23:00</strong>
+                            <strong><c:out value="${openingHours}"/></strong>
                             <span>Mở cửa mỗi ngày</span>
                         </div>
                     </div>
@@ -79,7 +79,7 @@
                         <li><i class="fa-solid fa-phone"></i><div><span>Hotline</span><c:out value="${primaryRestaurant.phone}"/></div></li>
                         <li><i class="fa-solid fa-utensils"></i><div><span>Ẩm thực</span><c:out value="${primaryRestaurant.cuisineType}"/></div></li>
                     </c:if>
-                    <li><i class="fa-regular fa-clock"></i><div><span>Giờ mở cửa</span>10:00 – 23:00 mỗi ngày</div></li>
+                    <li><i class="fa-regular fa-clock"></i><div><span>Giờ mở cửa</span><c:out value="${openingHours}"/> mỗi ngày</div></li>
                 </ul>
                 <c:if test="${not restaurantInactive}">
                     <div class="home-info-actions">

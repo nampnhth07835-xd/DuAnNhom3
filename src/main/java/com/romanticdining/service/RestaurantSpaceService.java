@@ -296,6 +296,26 @@ public class RestaurantSpaceService {
         }
     }
 
+    private static volatile String cachedOpeningHours;
+    private static volatile long cachedOpeningHoursAt;
+
+    /** "01:00 – 23:00": gio mo / dong cua lay tu cac ca phuc vu (Khung gio) cua nha hang chinh, cache 60 giay. */
+    public static String getOpeningHoursText() {
+        long now = System.currentTimeMillis();
+        String cached = cachedOpeningHours;
+        if (cached != null && (now - cachedOpeningHoursAt) < FILTER_CACHE_TTL_MS) return cached;
+        try {
+            int[] oc = com.romanticdining.controller.FloorMapJson.openCloseMinutes(
+                    new TimeSlotDAO().findByRestaurantId(com.romanticdining.config.AppConfig.getPrimaryRestaurantId()));
+            cached = com.romanticdining.controller.FloorMapJson.hm(oc[0]) + " – " + com.romanticdining.controller.FloorMapJson.hm(oc[1]);
+        } catch (SQLException ex) {
+            return cached != null ? cached : "10:00 – 23:00";
+        }
+        cachedOpeningHours = cached;
+        cachedOpeningHoursAt = now;
+        return cached;
+    }
+
     private static volatile String cachedPrimaryName;
     private static volatile long cachedPrimaryNameAt;
     private static volatile String cachedPrimaryImage;

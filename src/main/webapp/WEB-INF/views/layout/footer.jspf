@@ -40,7 +40,7 @@
                     <li><i class="fa-solid fa-phone" style="color: var(--color-accent);"></i> Hotline: 1900 6868</li>
                     <li><i class="fa-regular fa-envelope" style="color: var(--color-accent);"></i> concierge@lamour.vn</li>
                     <li><i class="fa-solid fa-location-dot" style="color: var(--color-accent);"></i> Hoàn Kiếm, Hà Nội</li>
-                    <li><i class="fa-regular fa-clock" style="color: var(--color-accent);"></i> 10:00 – 23:00 mỗi ngày</li>
+                    <li><i class="fa-regular fa-clock" style="color: var(--color-accent);"></i> <c:out value="${openingHours}"/> mỗi ngày</li>
                 </ul>
             </div>
         </div>

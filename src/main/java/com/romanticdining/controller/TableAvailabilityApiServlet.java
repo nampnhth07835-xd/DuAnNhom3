@@ -72,12 +72,23 @@ public class TableAvailabilityApiServlet extends HttpServlet {
         }
         if (slotId == null && arrivalTime != null && bookingDate != null) {
             try {
-                com.romanticdining.entity.TimeSlot ts = com.romanticdining.service.BookingService.resolveSlotForTime(
-                        spaceService.getOpenTimeSlotsByRestaurantAndDate(restaurantId, bookingDate), arrivalTime);
+                List<com.romanticdining.entity.TimeSlot> open = spaceService.getOpenTimeSlotsByRestaurantAndDate(restaurantId, bookingDate);
+                com.romanticdining.entity.TimeSlot ts = com.romanticdining.service.BookingService.resolveSlotForTime(open, arrivalTime);
                 if (ts == null) {
                     JsonResponseUtil.sendError(resp, HttpServletResponse.SC_OK,
-                            "Giờ " + arrivalTime + " nằm ngoài giờ phục vụ của ngày đã chọn.");
+                            "Giờ " + arrivalTime + " nằm ngoài giờ phục vụ của ngày đã chọn."
+                                    + ("1".equals(req.getParameter("counter")) ? " Nhà hàng đã đóng / chưa mở cửa, không nhận khách vào bàn lúc này." : ""));
                     return;
+                }
+                if ("1".equals(req.getParameter("counter"))) {
+                    // Khach vao an ngay: ngoi qua gio dong cua thi bao truoc khi chon ban
+                    double dh = 0;
+                    try { dh = Double.parseDouble(String.valueOf(req.getParameter("durationHours")).trim()); } catch (NumberFormatException ignored) { }
+                    String closeErr = com.romanticdining.service.BookingService.stayPastCloseError(open, arrivalTime, dh);
+                    if (closeErr != null) {
+                        JsonResponseUtil.sendError(resp, HttpServletResponse.SC_OK, closeErr);
+                        return;
+                    }
                 }
                 slotId = ts.getSlotId();
             } catch (SQLException ex) {

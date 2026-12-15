@@ -219,11 +219,6 @@
                                     <label class="form-label" for="nbGuests">Số người</label>
                                     <input id="nbGuests" name="guestCount" type="number" min="1" max="20" value="2" class="form-control" data-no-hint>
                                 </div>
-                                <c:choose>
-                                    <c:when test="${isStaffPortal}">
-                                        <input type="hidden" id="nbDuration" name="durationHours" value="${freeStayHours}">
-                                    </c:when>
-                                    <c:otherwise>
                                         <div class="form-group mb-0">
                                             <label class="form-label" for="nbDuration">Thời gian dùng bữa</label>
                                             <select id="nbDuration" name="durationHours" class="form-select">
@@ -233,8 +228,6 @@
                                             </select>
                                             <div id="nbDurationNote" class="bk-duration-note"></div>
                                         </div>
-                                    </c:otherwise>
-                                </c:choose>
                             </div>
                             <div class="form-group mb-0 mt-2">
                                 <label class="form-label" for="nbTable">Bàn <span class="required">*</span></label>
@@ -1437,6 +1430,7 @@
         }
     }
 
+    let tableLoadError = '';
     async function loadTables() {
         const sel = el('nbTable');
         const date = el('nbDate').value;
@@ -1459,7 +1453,8 @@
             const json = await res.json();
             const prev = sel.value;
             sel.innerHTML = '<option value="" data-surcharge="0">-- Chọn bàn --</option>';
-            if (!json.success) { el('nbTableHint').textContent = json.message || 'Không tải được bàn.'; recalc(); return; }
+            tableLoadError = json.success ? '' : (json.message || 'Không tải được bàn.');
+            if (!json.success) { el('nbTableHint').textContent = tableLoadError; recalc(); loadFloorMap(); return; }
             let free = 0;
             // Dat tai quay (vao an ngay): ban vua thanh toan dang don 15 phut thi chua xep duoc
             const cleanMin = t => IS_STAFF && t.cleaningUntilMs > Date.now() ? Math.ceil((t.cleaningUntilMs - Date.now()) / 60000) : 0;
@@ -1861,7 +1856,7 @@
         } else {
             el('nbTime').value = nowTime();
         }
-        if (!el('nbTable').value) errs.push('Chọn bàn.');
+        if (!el('nbTable').value) errs.push(tableLoadError || 'Chọn bàn.');
         else if (needMerge && seatsNow() < guestsNow()) errs.push('Đoàn ' + guestsNow() + ' người: bàn chính + bàn ghép mới đủ ' + seatsNow() + ' chỗ. Tích thêm bàn ghép cho đủ chỗ.');
         // Hang cho con khach vua ban nay -> khach vang lai den sau phai lay so (tru khi chinh la khach dang cho / nhan vien xac nhan)
         const queueMsg = IS_STAFF ? walkInQueueIssue() : '';
